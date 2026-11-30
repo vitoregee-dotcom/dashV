@@ -3626,3 +3626,8 @@
   abertos ficava POR TRÁS (telas cheias z 58). `pfTelasCheiasFechar` (as mesmas do clique no dock + menu da Gestão, Equipe, Quadro de vendas) roda 0,9 s depois do `vendasAbrirModal` se a cotação está à vista e não minimizada.
   2) "99738-2800 qtd 44 não achei" no 📄 Cotar do WhatsApp: telefone "(44) 99738-2800" virava peça — `pfExtLerPedido` pula 9NNNN-NNNN e NNNN-NNNN logo depois de um DDD (menos se existir no estoque);
   "30-234336" com o inteiro fora do estoque e o 234336 no estoque = 30 × 234336. O submenu ilegível do botão direito já tinha sido corrigido na extensão 7.7.
+- v115.3017 + extensão **11.6** **🚫 Não era pedido com motivo + regra guardada** (Vitor: "veio pra cá sem ser pedido. coloca uma opção de escolher não ser um pedido… entende o motivo… corrigir pra próxima vez… guarda em algum lugar, pra consultar a regra"):
+  no lembrete 📦 (menu do 📦 Meus pedidos `pfPeNaoEraAbrir` → janela `pfNeJan`, e no cartão do anel do WhatsApp "🚫 Não era pedido" → `mpNeAbrir`/`mpNeOk` → acao `peNaoEra`) escolhe o MOTIVO (`PF_PE_NAOERA_MOT`) + trecho opcional
+  → `pfPeNaoEraGravar`: regra em `pfWhatsExtCfg_v1.naoEra` [{id,frase,n = `pfPeNaoN` (sem acento/pontuação),gatDe,cli,k,motivo,motTxt,obs,trecho,por,porNome,em,del}] (compartilhada, vale pra todos e qualquer contato:
+  `pfExtPedidoEmitir` → `pfPeNaoEraBate` não cria lembrete com a mesma frase); o trecho vai pro "🚫 NÃO contam" do Pedido a emitir (`o.pedido.nao`); o lembrete sai. Lista "🧠 Aprendido no Não era pedido" em
+  📒 O que a extensão entende → 📦 (`pfPeNaoEraCfgHtml`, ✕ desfaz `pfPeNaoEraTirar`, só gestor). `pfMpExt` manda `gat`/`gatDe` pro cartão. Captura `docs/referencias/whatsapp-avisos-discretos/feito-nao-era-pedido.png`.

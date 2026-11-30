@@ -3602,3 +3602,6 @@
   Regras novas do 📥 no PF = `o.rf` do `pfWhatsExtCfg_v1` (`pfRfCfg`/`pfRfCfgSet`, `pfExtCfg().rf`): liga/desliga, `semPreco` (bloco do cliente desde a sua última mensagem com 2+ códigos e SEM preço "R$"/",00" = pedido),
   frases de pedido `nao` (padrão `PF_RF_NAO_PADRAO`: cliente quer, consegue ver, cotação, orçamento…) e `contatos` que não respondem mapa (✕ tira). Extensão: `rfNaoEh(el)` no `rfVigiar` (lê `r.rf` no `peConfig`).
   **Aviso novo da extensão que pode errar → entrar no menu do botão direito com a seção dele nas regras.**
+- v115.3011 + extensão **11.2** ("mudei o nome da empresa… não salvou" — Luiz Carlos Clemaq, 📱 Só no WhatsApp): no `waSalvarNome` o sobrenome que o WhatsApp já tinha era juntado de novo mesmo
+  quando as palavras dele já estavam no nome novo ("Luiz Carlos - Clemaq" + sobrenome "Carlos Clemaq" virava "Luiz Carlos Carlos Clemaq - Clemaq"). Agora só junta se alguma palavra do sobrenome
+  não estiver no nome novo. Se ainda não renomear, falta o print da mensagem embaixo dos botões (seletores do Editar contato não testados no WhatsApp real).

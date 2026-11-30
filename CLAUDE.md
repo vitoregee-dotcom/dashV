@@ -3615,3 +3615,10 @@
   item "🔔 Avise-me os que não são imediato (PF)" no submenu 🧩 PartsFlow da mensagem com FOTO (`img_avise`, fotoDados) ou PDF (`doc_avise`, motor `midia`) → acao `aviseMeDoc` → `pfExtAviseMeDoc`:
   IA com `PF_JB_PROMPT` (coluna Prazo), código = coluna de código ou começo da descrição "9968077 - PARAFUSO", IMEDIATO/IMEDIATO* ficam fora, "SEM CADASTRO" fica fora → `pfExtAviseMe({itens})`
   (aceita lista pronta, até 40) com o cliente da conversa (ou pelo "10828 - NIAGARA" da cotação). Aviso no WhatsApp: códigos que entraram, quantos já estavam e quantos imediato ficaram fora.
+- v115.3015 (janela 💲 Preço do concorrente: "se não tiver o concorrente cadastrado, opção de colocar o CNPJ que busca na internet, pra já ficar cadastrado… o concorrente é um distribuidor" +
+  "quando coloco o nome do cliente, não poderia já puxar o cliente? nome, código ou código do JBoss" + "se for com print de cotação do fornecedor pro cliente, deixar registrado que foi através de print"):
+  1) embaixo do CONCORRENTE: "✔ cadastrado · tipo · cidade · CNPJ" ou "➕ não está cadastrado — cadastrar pelo CNPJ" (`pfPcConcInfoHtml`/`pfPcConcCadastrar`: CNPJ + tipo `PF_PC_CONC_TIPOS`, Distribuidor
+  padrão → `pfExtCnpjDados` (Receita) + `pfGeocodificarCidade` → grava no cadastro de concorrentes do Mapa Comercial `pfMapaConcorrentes` {nome, razao, fantasia, cnpj, cidade, estado, tipo, lat/lng}; CNPJ que
+  já existe só usa). Datalist com os cadastrados (`pfPcConcTodosNomes`), `pfPcConcCad(nome)` acha pelo nome. Mapa Comercial pula concorrente sem lat/lng. 2) CLIENTE QUE PASSOU busca no cadastro
+  (`pfPcCliBusca` → `pfExtClientesSugerir`: nome, código do PF, Código JBoss) → lista `#pfPcCliSug`, escolher liga o `k` (✔ cód. / JBoss). 3) arquivo lido é IMAGEM = `print:1` (PDF = `pdf:1`) no preço gravado
+  → "📷 pelo print da cotação dele" em ⚔️ Ver todos e no title da etiqueta da cotação. **Elemento com onclick embaixo de um campo que redesenha no change: usar onmousedown (o blur redesenha antes do clique).**

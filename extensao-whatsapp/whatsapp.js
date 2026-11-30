@@ -2165,7 +2165,11 @@
     if (sobAnt && !/\d/.test(sobAnt)) {
       var mP = nomeFull.match(/^(.*?)(\s+[-–—]\s+.*|\s*\(\s*\d+\s*\)\s*)?$/), pes = (mP && mP[1] || nomeFull).trim(), resto = (mP && mP[2]) || '';
       var nn = function (s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase(); };
-      if (pes && nn(pes).indexOf(nn(sobAnt)) < 0) nomeFull = (pes + ' ' + sobAnt + resto).replace(/\s+/g, ' ').trim();
+      // 11.2 - A pedido do Vitor ("mudei o nome da empresa… não salvou" — Luiz Carlos Clemaq): sobrenome cujas palavras já estão no nome novo (pessoa OU empresa) não entra de novo
+      // (antes "Luiz Carlos - Clemaq" + sobrenome "Carlos Clemaq" virava "Luiz Carlos Carlos Clemaq - Clemaq").
+      var _pal = nn(nomeFull).split(/[^A-Z0-9]+/).filter(Boolean), _sp = nn(sobAnt).split(/[^A-Z0-9]+/).filter(Boolean);
+      var _ja = _sp.length && _sp.every(function (w) { return _pal.indexOf(w) >= 0; });
+      if (pes && !_ja && nn(pes).indexOf(nn(sobAnt)) < 0) nomeFull = (pes + ' ' + sobAnt + resto).replace(/\s+/g, ' ').trim();
     }
     try { navigator.clipboard.writeText(nomeFull); } catch (e) { }
     var nP = nomeFull, sP = '';

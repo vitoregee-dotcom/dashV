@@ -3640,4 +3640,7 @@
   o texto do balão. Agora o nome do arquivo do balão aceita .pdf/.xlsx/.xlsm/.xls/.csv/.ods (`DOC_RE`, `ehPlanilhaNome`) no Copiar pro JBoss, no 📄 Cotar no PF ("lê a planilha") e no 🤖 do painel; o PF lê a planilha sem IA:
   `pfArqEhPlanilha`, `pfLpLerSemTela` → `lpLerExcelReal` com `window._lpSemTela` (a janela de confirmar colunas não abre, usa as achadas) e `pfExtCotarImg` → `pfPlanilhaLinhasTexto` (colunas CÓD/QUANT → "COD - QTD") → `pfExtCotar`.
   Testado com a planilha dele: 11 peças com as quantidades. Precisa do ⚙️ motor (baixa o arquivo pelo `midia`).
+- v115.3020 + extensão **12.0** ("se eu tiro a opção de cotar todas as marcas, não posso colocar a marca que eu quero cotar?" — selo 📄): o "Cotar todas as marcas" veio pra cima
+  e, DESMARCADO, abre logo embaixo a caixa "🏷️ Qual marca cotar?" (`soMarcaHtml` com `!TODAS`) com as marcas que apareceram nos códigos (marca de cada item + as sugeridas `o.sug`) em
+  etiquetas clicáveis (`data-pfsomchip` → `soMarcaDigitada`) + "ou outra:" pra digitar; trocar a caixinha redesenha o selo e o painel. Vale no selo do balão e na aba Cotação do painel.
 

@@ -1224,6 +1224,14 @@
   function soMarcaHtml(r, ctx) {
     var det = (r && r.soMarcaDet) || [];
     // 8.8 - A pedido do Vitor ("não vai ter campo para eu falar para cotar só alguma?"): sem o cliente ter falado, link "🏷️ Só uma marca…" → campo pra digitar a marca.
+    // 12.0 - A pedido do Vitor ("se eu tiro a opção de cotar todas as marcas, não posso colocar a marca que eu quero cotar?"): desmarcou "todas as marcas" = já abre
+    // "Qual marca cotar?" com as marcas que apareceram nos códigos (clique = cota só ela) + campo pra digitar outra.
+    if (!det.length && !TODAS) {
+      var mk = [], vis = {}; ((r && r.itens) || []).forEach(function (o) { [o.marca].concat((o.sug || []).map(function (x) { return x.marca; })).forEach(function (m) { m = String(m || '').trim(); if (m && !vis[m.toUpperCase()]) { vis[m.toUpperCase()] = 1; mk.push(m); } }); });
+      return '<div class="pfwa-somask" style="flex:0 0 100%;width:100%;box-sizing:border-box;margin:4px 0 2px;font-size:12px;background:#FFF6EC;border:1px solid #f3c79b;border-radius:8px;padding:6px 8px"><b style="color:#7a4a12">🏷️ Qual marca cotar?</b> ' +
+        mk.map(function (m) { return '<span data-pfsomchip="' + ctx + '" data-m="' + esc(m) + '" style="display:inline-block;margin:2px 3px 2px 0;padding:2px 8px;border-radius:12px;background:#fff;border:1px solid #E67E22;color:#a14f08;font-weight:700;cursor:pointer">' + esc(m) + '</span>'; }).join('') +
+        '<div style="margin-top:4px">ou outra: <input data-pfsomtx="' + ctx + '" placeholder="ex.: Spicer, Fleet" style="width:120px;padding:3px 6px;border:1px solid #c9d3df;border-radius:6px;font-size:12px"> <button data-pfsomok="' + ctx + '" style="padding:3px 9px;border-radius:6px;border:0;background:#1F4E79;color:#fff;font-weight:700;font-size:12px;cursor:pointer">OK</button></div></div>';
+    }
     if (!det.length) return '<div class="pfwa-somask" style="flex:0 0 100%;width:100%;box-sizing:border-box;margin:4px 0 2px;font-size:12px"><a href="#" data-pfsomabrir="' + ctx + '" style="color:#1F4E79;font-weight:700;text-decoration:none">🏷️ Cotar só uma marca…</a>' +
       '<span data-pfsomcx="' + ctx + '" style="display:none"> <input data-pfsomtx="' + ctx + '" placeholder="ex.: Spicer, Fleet" style="width:130px;padding:3px 6px;border:1px solid #c9d3df;border-radius:6px;font-size:12px"> <button data-pfsomok="' + ctx + '" style="padding:3px 9px;border-radius:6px;border:0;background:#1F4E79;color:#fff;font-weight:700;font-size:12px;cursor:pointer">OK</button></span></div>';
     var on = !!(r.soMarca && r.soMarca.length);
@@ -1248,11 +1256,12 @@
   document.addEventListener('click', function (e) {
     var t = e.target; if (!t || !t.closest) return;
     var ab = t.closest('[data-pfsomabrir]'); if (ab) { e.preventDefault(); e.stopPropagation(); var c = ab.getAttribute('data-pfsomabrir'), cx = ab.parentNode.querySelector('[data-pfsomcx="' + c + '"]'); if (cx) { cx.style.display = 'inline'; ab.style.display = 'none'; var i = cx.querySelector('input'); if (i) i.focus(); } return; }
+    var ch = t.closest('[data-pfsomchip]'); if (ch) { e.preventDefault(); e.stopPropagation(); soMarcaDigitada(ch.getAttribute('data-pfsomchip'), ch.getAttribute('data-m')); return; }
     var ok = t.closest('[data-pfsomok]'); if (ok) { e.preventDefault(); e.stopPropagation(); var c2 = ok.getAttribute('data-pfsomok'), inp = ok.parentNode.querySelector('input'); soMarcaDigitada(c2, inp && inp.value); }
   }, true);
   document.addEventListener('keydown', function (e) { var t = e.target; if (e.key === 'Enter' && t && t.hasAttribute && t.hasAttribute('data-pfsomtx')) { e.preventDefault(); e.stopPropagation(); soMarcaDigitada(t.getAttribute('data-pfsomtx'), t.value); } }, true);
   function todasHtml() { return '<label class="pfwa-todas" title="A cotação no PF já vem com todas as marcas que tiver de cada código (uma linha por marca)"><input type="checkbox" data-pftodas' + (TODAS ? ' checked' : '') + '> Cotar <b>todas as marcas</b> de cada código</label>'; }
-  document.addEventListener('change', function (e) { var t = e.target; if (t && t.hasAttribute && t.hasAttribute('data-pftodas')) { TODAS = !!t.checked; try { chrome.storage.local.set({ todasFichas: TODAS }); } catch (er) { } document.querySelectorAll('input[data-pftodas]').forEach(function (x) { x.checked = TODAS; }); } }, true);
+  document.addEventListener('change', function (e) { var t = e.target; if (t && t.hasAttribute && t.hasAttribute('data-pftodas')) { TODAS = !!t.checked; try { chrome.storage.local.set({ todasFichas: TODAS }); } catch (er) { } document.querySelectorAll('input[data-pftodas]').forEach(function (x) { x.checked = TODAS; }); try { if (SP && SP.style.display !== 'none' && spR) spPinta(); if (cot) pintaCorpo(); } catch (er2) { } } }, true);
   function itensPF(lista) {
     return (lista || []).filter(function (o) { return o.cod; }).map(function (o) {
       var x = o.perg ? (o.parecidos || []).filter(function (y) { return y.cod === o.perg; })[0] : null;
@@ -1358,7 +1367,7 @@
     h += '</table><div class="pfwa-tot"><span>Total (com saldo)</span><span>' + reais(cot.total) + '</span></div>';
     if (CFG.sug !== false) h += juntoHtml(); // 4.20 - 💡 quem leva isso também leva
     h += '<div class="pfwa-bt" style="margin-top:10px">💬 Resposta (dá pra mexer antes)</div><textarea class="pfwa-resp">' + esc(cot.resposta) + '</textarea>';
-    h += soMarcaHtml(cot, 'cot') + todasHtml();
+    h += todasHtml() + soMarcaHtml(cot, 'cot');
     h += '<div class="pfwa-bots"><button data-acao="escrever" class="pfwa-verde">💬 Pôr na conversa</button><button data-acao="abrirCot">📄 Abrir a cotação no PF</button><button data-acao="abrirCotMin" title="Cria a cotação no PF e deixa ela minimizada lá (não troca de tela)">⬇ Criar minimizada</button><button data-acao="pdf" class="pfwa-laranja">📤 PDF</button></div>';
     if (mqSemSaldo(cot.itens).length) h += '<div class="pfwa-bots"><button data-acao="mapaAbrir" class="pfwa-laranja" title="Cria o mapa de compras no PF e manda pros fornecedores (6.3)">🗂️ Mandar pro mapa (' + mqSemSaldo(cot.itens).length + ' sem saldo)</button></div>';
     h += '<div class="pfwa-nada" style="margin-top:6px">"Pôr na conversa" escreve na caixa do WhatsApp — você confere e aperta Enter. O PDF abre a cotação no PF e baixa o arquivo pra anexar.</div>';
@@ -3558,7 +3567,7 @@
     }).join('') + '</div>';
     var feito = !!spFeitos[s._h];
     h += '<div class="sp-b"><button data-sp="jboss" class="sp-jb" title="Lê pelas regras do Leitor de Peças e copia no modelo do JBoss — é só colar no JBoss">📋 Copiar pro JBoss</button></div>'; // 9.7
-    h += '<div class="sp-b" style="flex-direction:column;align-items:flex-start;gap:4px">' + soMarcaHtml(r, 'sp') + todasHtml() + '</div>';
+    h += '<div class="sp-b" style="flex-direction:column;align-items:flex-start;gap:4px">' + todasHtml() + soMarcaHtml(r, 'sp') + '</div>';
     h += '<div class="sp-b"><button data-sp="criar">' + (feito ? '📄 Criar de novo no PF' : '📄 Criar cotação no PF') + '</button><button data-sp="min" class="sp-min" title="Cria a cotação no PF e deixa ela minimizada lá (não troca de tela)">⬇ Criar minimizada</button><span class="sp-lk" data-sp="painel">ver no painel ›</span></div>' +
       (feito ? '<div class="sp-ok">✓ Você já criou a cotação desta mensagem.</div>' : '') + (mqSemSaldo(its).length ? '<div class="sp-b"><button data-sp="mapa" class="sp-mapa">🗂️ Mandar pro mapa (' + mqSemSaldo(its).length + ' sem saldo)</button></div>' : '');
     SP.innerHTML = h; spPos();

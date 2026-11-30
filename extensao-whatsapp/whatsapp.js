@@ -834,7 +834,8 @@
   async function clique(e) {
     var b = e.target.closest('[data-acao]'); if (!b) return;
     var ac = b.getAttribute('data-acao'), arg = b.getAttribute('data-arg') || '';
-    if (ac === 'mpConv' || ac === 'mpVer' || ac === 'mpEmitido' || ac === 'mpCobrar' || ac === 'mpAvisar' || ac === 'mpTirar') { mpAcao(ac, arg); return; } // 4.95
+    if (ac === 'mpConv' || ac === 'mpVer' || ac === 'mpEmitido' || ac === 'mpCobrar' || ac === 'mpAvisar' || ac === 'mpTirar' || ac === 'mpNaoEra') { mpAcao(ac, arg); return; } // 4.95
+    if (ac === 'mpNeMot') { mpNeMot(arg); return; } if (ac === 'mpNeOk') { mpNeOk(); return; } // 11.6
     if (ac === 'mpLimpar') { mpLimparPop(b); return; } if (ac === 'mpLimparA' || ac === 'mpLimparT') { mpLimpar(ac === 'mpLimparT' ? 'todos' : 'antigos'); return; } // 5.0
     if (ac === 'aba') { ajuda = false; config = false; irAba(arg); return; }
     if (ac === 'config') { config = !config; ajuda = false; abrirPainel(); pinta(); return; }
@@ -3205,7 +3206,7 @@
     MPPOP.innerHTML = '<div class="t">' + (x.num ? mpEsc(x.num) + ' · ' : '') + mpEsc(x.nome) + '</div><div class="s">' + mpEsc(x.det || '') + '</div>' +
       (x.tipo !== 'emit' ? '<div class="bar">' + bar + '</div><div class="lb">' + et.map(function (e) { return '<i>' + e + '</i>'; }).join('') + '</div>' : '') +
       (x.aviso ? '<div class="av">⚠ ' + mpEsc(x.aviso) + '</div>' : '') +
-      '<div class="bt">' + (x.col === 'faturado' && !x.avisado ? bt('mpAvisar', '💬 Avisar o cliente', 1) : bt('mpConv', '💬 Abrir conversa')) + bt('mpVer', '📄 Ver no PF') + (x.col === 'conferido' ? bt('mpCobrar', '📋 Cobrar faturamento') : '') + (x.tipo === 'emit' ? bt('mpEmitido', '✔ Já emiti') : x.tipo === 'av' ? bt('mpEmitido', '⏩ Avançar') : '') /* 10.8 */ + bt('mpTirar', '✕ Tirar daqui') + '</div>';
+      '<div class="bt">' + (x.col === 'faturado' && !x.avisado ? bt('mpAvisar', '💬 Avisar o cliente', 1) : bt('mpConv', '💬 Abrir conversa')) + bt('mpVer', '📄 Ver no PF') + (x.col === 'conferido' ? bt('mpCobrar', '📋 Cobrar faturamento') : '') + (x.tipo === 'emit' ? bt('mpEmitido', '✔ Já emiti') : x.tipo === 'av' ? bt('mpEmitido', '⏩ Avançar') : '') /* 10.8 */ + (x.tipo === 'emit' ? bt('mpNaoEra', '🚫 Não era pedido') : '') + bt('mpTirar', '✕ Tirar daqui') + '</div>';
     var r = el.getBoundingClientRect(); MPPOP.style.display = 'block';
     MPPOP.style.left = (r.right + 10) + 'px'; MPPOP.style.top = Math.max(8, Math.min(window.innerHeight - MPPOP.offsetHeight - 8, r.top - 10)) + 'px';
   }
@@ -3228,7 +3229,8 @@
     if (el && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('#pfwa-mppop,.pfwa-mpr'))) mpPopFechar(350); }, true);
   async function mpAbrirConversa(x) { if (!x) return false; var nm = x.wa || ''; if (nm) { await flAbrir(nm, x.waId || ''); return true; } if (x.nome) { await flAbrir(x.nome, ''); return true; } return false; }
   async function mpAcao(ac, id) {
-    var x = MP.find(function (y) { return y.id === id; }); if (!x) return; mpPopFechar(0);
+    var x = MP.find(function (y) { return y.id === id; }); if (!x) return; if (ac !== 'mpNaoEra') mpPopFechar(0);
+    if (ac === 'mpNaoEra') { mpNeAbrir(x); return; }
     if (ac === 'mpConv') { await mpAbrirConversa(x); return; }
     if (ac === 'mpTirar') { MP_OCULTOS[id] = Date.now(); try { chrome.storage.local.set({ mpOcultos: MP_OCULTOS }); } catch (e) { } mpPintar(); msg({ t: 'acao', acao: 'mpTirar', arg: { id: id } }); /* 11.0: grava no PF também */ audToast('✕ Tirei da coluna — o pedido continua no PF'); return; }
     if (ac === 'mpVer') { msg({ t: 'acao', acao: 'mpVer', arg: { id: id }, focar: true }); return; }
@@ -3236,6 +3238,18 @@
     if (ac === 'mpCobrar') { var r = await msg({ t: 'acao', acao: 'mpTexto', arg: { id: id, tipo: 'cobrar' } }); if (r && r.txt) { try { await navigator.clipboard.writeText(r.txt); } catch (e) { } audToast('📋 Texto copiado — cole pro faturamento'); } return; }
     if (ac === 'mpAvisar') { var r2 = await msg({ t: 'acao', acao: 'mpTexto', arg: { id: id, tipo: 'avisar' } }); if (!r2 || !r2.txt) return; await mpAbrirConversa(x); await dormir(900); escreverNaCaixa(r2.txt); audToast('💬 Mensagem na caixa — confira e envie'); mpCarregar(); return; }
   }
+  // 11.6 - A pedido do Vitor ("veio pra cá sem ser pedido. coloca uma opção de escolher não ser um pedido… entende o motivo… corrigir pra próxima vez"):
+  // 🚫 Não era pedido no cartão do lembrete 📝 → escolhe o motivo (e, se quiser, um trecho pra não contar) → o PF grava a regra e tira o lembrete.
+  var NE_MOT = [['cot', '💰 Era cotação / preço'], ['conv', '💬 Só conversa'], ['assunto', '🗂️ Outro assunto'], ['ja', '✅ Já tinha emitido'], ['forn', '🏭 Fornecedor / colega'], ['outro', '✏️ Outro motivo']], NE = { id: '', m: '' };
+  function mpNeAbrir(x) { if (!MPPOP) return; clearTimeout(mpTmr); NE = { id: x.id, m: '' };
+    MPPOP.innerHTML = '<div class="t">🚫 Não era pedido — por quê?</div>' + (x.gat ? '<div class="s">Anotei por causa de ' + (x.gatDe === 'mim' ? 'uma mensagem <b>sua</b>' : 'uma mensagem <b>do cliente</b>') + ':<br><i>“' + mpEsc(x.gat) + '”</i></div>' : '') +
+      '<div class="bt pfwa-nemots">' + NE_MOT.map(function (m) { return '<b data-acao="mpNeMot" data-arg="' + m[0] + '">' + m[1] + '</b>'; }).join('') + '</div>' +
+      '<div class="s" style="margin-top:6px">Não contar também frases com o trecho (opcional):</div><input class="pfwa-netr" placeholder="ex.: pode fechar o orçamento" style="width:100%;box-sizing:border-box;margin-top:3px;padding:5px 7px;border:1px solid #f0c4c0;border-radius:6px;font-size:12px">' +
+      '<div class="s" style="margin-top:6px;color:#2E7D32">✔ Essa mesma frase não vira mais lembrete (regra guardada no PF).</div><div class="bt"><b data-acao="mpNeOk" class="g">🚫 Gravar</b></div>'; }
+  function mpNeMot(m) { NE.m = m; try { MPPOP.querySelectorAll('.pfwa-nemots b').forEach(function (b) { var on = b.getAttribute('data-arg') === m; b.style.background = on ? '#1F4E79' : ''; b.style.color = on ? '#fff' : ''; }); } catch (e) { } }
+  async function mpNeOk() { if (!NE.m) { audToast('Escolha o motivo'); return; } var tr = ''; try { tr = (MPPOP.querySelector('.pfwa-netr') || {}).value || ''; } catch (e) { }
+    var r = await msg({ t: 'acao', acao: 'peNaoEra', arg: { id: NE.id, motivo: NE.m, trecho: tr } }); mpPopFechar(0);
+    audToast(r && r.ok ? (r.regra ? '🚫 Tirei e aprendi — essa frase não vira mais lembrete' : '🚫 Tirei o lembrete') : naoDeu()); mpCarregar(); }
   // 5.1 - o chip do Menu desligado ficava em cima do título "WhatsApp": procura um canto livre na faixa de cima da lista (senão, embaixo dela)
   function pfwaChipOffPos() {
     if (!MENU || menuLig) return; var w = MENU.offsetWidth || 64, h = MENU.offsetHeight || 26, sd = document.querySelector('#side') || document.querySelector('#pane-side');

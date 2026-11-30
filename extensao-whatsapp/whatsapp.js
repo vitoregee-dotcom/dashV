@@ -3633,7 +3633,7 @@
     jbTxt = ''; var jbT0 = Date.now();
     jbPinta('<style>@keyframes pfwaJbGira{to{transform:rotate(360deg)}}</style><div style="text-align:center;padding:12px 0">' +
       '<div style="width:34px;height:34px;margin:0 auto 10px;border:4px solid #dfe6ee;border-top-color:#E67E22;border-radius:50%;animation:pfwaJbGira .8s linear infinite"></div>' +
-      '<div style="font-weight:800;font-size:15px;color:#1a2332">⏳ Lendo ' + (a.pdf ? 'o PDF' : a.img ? 'a foto' : 'a lista') + '… <span data-jbseg>0 s</span></div>' +
+      '<div style="font-weight:800;font-size:15px;color:#1a2332">⏳ Lendo ' + (a.pdf ? (ehPlanilhaNome(a.nome) ? 'a planilha' : 'o PDF') : a.img ? 'a foto' : 'a lista') + '… <span data-jbseg>0 s</span></div>' +
       '<div style="margin-top:8px;background:#FFF3E0;color:#B35C00;border-radius:8px;padding:8px;font-weight:700">Ainda NÃO cole no JBoss — aviso aqui quando copiar</div>' +
       '<div style="font-size:11.5px;color:#778;margin-top:6px">' + (a.img || a.pdf ? 'com IA, pode levar uns segundos' : 'lista grande pode levar uns segundos') + '</div></div>', '');
     var jbTick = setInterval(function () { var s = JB && JB.querySelector('[data-jbseg]'); if (!s) { clearInterval(jbTick); return; } s.textContent = Math.round((Date.now() - jbT0) / 1000) + ' s'; }, 1000);
@@ -4203,9 +4203,12 @@
   function msgEhMinha(el) { return minhaEl(el); }
   // 4.76 - A pedido do Vitor ("como não achou?" — o cliente mandou os códigos num PDF "Peças para cotação" e o painel só lia o texto):
   // acha o último PDF ou foto que o cliente mandou, pro painel oferecer "🤖 Ler o PDF com IA e cotar" sem precisar do botão direito.
+  // 11.8 - nome do arquivo do balão: PDF ou planilha (Excel/CSV)
+  var DOC_RE = /([^\n]+?\.(?:pdf|xlsx|xlsm|xls|csv|ods))\b/i;
+  function ehPlanilhaNome(n) { return /\.(xlsx|xlsm|xls|csv|ods)$/i.test(String(n || '')); }
   function docCliAchar() {
     try { var els = msgLinhas(); for (var i = els.length - 1; i >= 0 && i >= els.length - 12; i--) { var b = els[i]; if (minhaEl(b)) continue;
-      var tb = String(b.innerText || ''), m = tb.match(/([^\n]+?\.pdf)\b/i); if (m) return { tipo: 'pdf', nome: m[1].trim(), b: b }; if (/\bPDF\b\s*[•·]/.test(tb)) return { tipo: 'pdf', nome: '', b: b };
+      var tb = String(b.innerText || ''), m = tb.match(DOC_RE); if (m) return { tipo: 'pdf', nome: m[1].trim(), b: b }; if (/\bPDF\b\s*[•·]/.test(tb)) return { tipo: 'pdf', nome: '', b: b };
       var s = fotoMelhor(b); if (s) return { tipo: 'img', src: s, b: b }; } } catch (e) { }
     return null;
   }
@@ -4674,12 +4677,12 @@
     if (id === 'sel_jb') { jbLer({ texto: sel }); return; } // 9.7 - 📋 Copiar pro JBoss
     if (id === 'msg_jb') {
       var _jImg = ''; try { _jImg = fotoMelhor(A.b) || (!A.b && fotoDoVisualizador(600) ? 'viz' : ''); } catch (e) { }
-      var _jDoc = ''; try { var _tb = String((A.b && A.b.innerText) || ''), _md = _tb.match(/([^\n]+?\.pdf)\b/i); if (_md) _jDoc = _md[1].trim(); else if (/\bPDF\b\s*[•·]/.test(_tb)) _jDoc = '?'; } catch (e) { }
+      var _jDoc = ''; try { var _tb = String((A.b && A.b.innerText) || ''), _md = _tb.match(DOC_RE); if (_md) _jDoc = _md[1].trim(); else if (/\bPDF\b\s*[•·]/.test(_tb)) _jDoc = '?'; } catch (e) { }
       if (_jImg) { var _jDu = await fotoDados(A.b, _jImg === 'viz' ? '' : _jImg); if (!_jDu) { cmToast('Não consegui pegar a foto — abra a foto e tente de novo'); return; } jbLer({ img: _jDu }); return; }
       if (_jDoc) { if (!motorOk) await motorChecar(); if (!motorOk) { cmToast('Pra ler o PDF daqui o ⚙️ motor precisa estar ligado (F5 no WhatsApp).'); return; }
         jbPinta('<div style="color:#556;padding:14px 0;text-align:center">Baixando o PDF…</div>', ''); var _mj = await motor('midia', { nome: _jDoc === '?' ? '' : _jDoc }, 60000);
         if (!_mj || _mj.erro || !_mj.data) { jbPinta('<div style="color:#C0392B">Não consegui baixar o PDF' + (_mj && _mj.erro ? ' (' + esc(_mj.erro) + ')' : '') + '</div>', ''); return; }
-        jbLer({ pdf: _mj.data, nome: _mj.nome || 'pedido.pdf' }); return; }
+        jbLer({ pdf: _mj.data, nome: _mj.nome || (_jDoc !== '?' ? _jDoc : 'pedido.pdf'), mime: _mj.mime || '' }); return; }
       if (!A.b) { cmToast('Clique com o botão direito em cima da mensagem'); return; }
       jbLer({ texto: cmTxt(A.b) }); return; }
     if (id === 'sel_leitor' || id === 'msg_leitor') { // 7.4 - A pedido do Vitor ("mandei para o leitor. mas não foi" — foto do caderno): mensagem com FOTO manda a foto (o Leitor lê com IA)
@@ -4897,12 +4900,12 @@
     if (imgSrc) itens.push(['img_plaq', '🏷️ Mandar a plaqueta pra Máquinas (PF)', imgSrc]); // 4.91
     // 4.74 - A pedido do Vitor ("não consegui mandar o PDF pra já ler e fazer a cotação no PF"): mensagem com PDF = ler o PDF com IA e cotar
     var docNome = '';
-    try { var tb = String((cmAlvo && cmAlvo.b && cmAlvo.b.innerText) || ''), md = tb.match(/([^\n]+?\.pdf)\b/i); if (md) docNome = md[1].trim(); else if (/\bPDF\b\s*[•·]/.test(tb)) docNome = '?'; } catch (e) { }
+    try { var tb = String((cmAlvo && cmAlvo.b && cmAlvo.b.innerText) || ''), md = tb.match(DOC_RE); if (md) docNome = md[1].trim(); else if (/\bPDF\b\s*[•·]/.test(tb)) docNome = '?'; } catch (e) { }
     if (docNome) itens.push(['doc_ped', '🧾 Ler como pedido de compra (PF)', docNome === '?' ? '' : docNome]); // 8.0
     if (docNome) itens.push(['doc_iamin', '⬇ Ler o PDF e criar a cotação minimizada (PF)', docNome === '?' ? '' : docNome]); // 5.6
     // 7.9 - A pedido do Vitor ("esse cotar no pf faz exatamente o que?" → "pode ser"): mensagem com foto/PDF = o próprio 📄 Cotar no PF lê o arquivo com IA
     // (o item separado "Ler a foto/PDF com IA e cotar" saiu); só texto = lê os códigos sem IA, como antes.
-    if (imgSrc) itens.push(['img_ia', '📄 Cotar no PF (lê a foto com IA)', imgSrc]); else if (docNome) itens.push(['doc_ia', '📄 Cotar no PF (lê o PDF com IA)', docNome === '?' ? '' : docNome]); else itens.push(['msg_cotar', '📄 Cotar no PF']);
+    if (imgSrc) itens.push(['img_ia', '📄 Cotar no PF (lê a foto com IA)', imgSrc]); else if (docNome) itens.push(['doc_ia', ehPlanilhaNome(docNome) ? '📄 Cotar no PF (lê a planilha)' : '📄 Cotar no PF (lê o PDF com IA)', docNome === '?' ? '' : docNome]); else itens.push(['msg_cotar', '📄 Cotar no PF']);
     // 10.3 - A pedido do Vitor (print do "manda pra mim por favor" + foto da cotação: "algo para eu marcar que é pedido, caso o PF não leia, e eu esquecer de emitir… pra ir lá na coluna")
     itens.push(['msg_pedm', '📦 É pedido — anotar pra emitir (PF)', imgSrc ? '📷 foto' : (docNome ? '📎 ' + (docNome === '?' ? 'PDF' : docNome) : '')]);
     itens.push(['msg_mc', '🔗 Monta com (PF)']); // 4.92

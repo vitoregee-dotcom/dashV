@@ -3643,4 +3643,9 @@
 - v115.3020 + extensão **12.0** ("se eu tiro a opção de cotar todas as marcas, não posso colocar a marca que eu quero cotar?" — selo 📄): o "Cotar todas as marcas" veio pra cima
   e, DESMARCADO, abre logo embaixo a caixa "🏷️ Qual marca cotar?" (`soMarcaHtml` com `!TODAS`) com as marcas que apareceram nos códigos (marca de cada item + as sugeridas `o.sug`) em
   etiquetas clicáveis (`data-pfsomchip` → `soMarcaDigitada`) + "ou outra:" pra digitar; trocar a caixinha redesenha o selo e o painel. Vale no selo do balão e na aba Cotação do painel.
+- v115.3021 + extensão **12.1** ("nessa tela aqui. do alt+b q digitei na extensão. coloca o ícone do preço dos concorrentes tbm"): o 🔎 Alt+B da extensão mostra o bloco
+  "⚔️ Preço do concorrente (N)" (até 3: concorrente curto, marca, data, preço e % contra o nosso 1º preço — vermelho = ele mais barato) — `pfExtAltB` devolve `pc`/`nPc` do `pfPcDoCod`;
+  "ver todos ›" = acao `pcVer` → `pfPcVer`; botão 💲 no rodapé = `pcMandar({texto:cod})` (guardar preço do concorrente). Captura `docs/referencias/whatsapp-menu/feito-altb-concorrente.png`.
+  Junto ("coloca isso aqui oculto. mas se eu quiser puxar eu vejo" — card do Alt+B do PF): período/Kardex, saldo/consumo/trânsito/pedido/cotações/curva, custo/venda, qtd mínima e vincular ficam
+  num `<details class="pfIcNum">` "📊 Estoque, consumo e custo · saldo N · custo R$" fechado; abrir/fechar fica lembrado neste navegador (`pf_ic_num`). Captura `docs/referencias/altb-solto/feito-numeros-fechados.png`.
 

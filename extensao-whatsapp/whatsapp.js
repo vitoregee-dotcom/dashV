@@ -5285,13 +5285,17 @@
         (tem ? x.marcas.map(function (m) { return '<div class="ab-mar ' + (m.saldo > 0 ? 'ok' : 'zero') + '"><span>' + esc(m.marca || '—') + '</span><span>' + (m.saldo > 0 ? 'saldo ' + esc(m.saldo) : 'sem saldo') + '</span><b>' + (m.preco ? reais(m.preco) : '') + '</b></div>'; }).join('')
           : '<div class="ab-nada">' + (x.cc ? 'Não está no estoque — está no catálogo dos Componentes Cardan.' : (x.parec && x.parec.length ? 'Nenhum código igual — achei estes parecidos:' : 'Não achei no PF.')) + '</div>');
       if (!tem && x.parec && x.parec.length) h += x.parec.map(function (p) { return '<div class="ab-mc" data-ab="par" data-c="' + esc(p.cod) + '" title="Ver esse código"><b>' + esc(p.cod) + '</b><span>' + esc([p.marca, p.desc, p.de].filter(Boolean).join(' · ')) + '</span><i class="s">ver ›</i></div>'; }).join('');
+      // 12.1 - A pedido do Vitor ("coloca o ícone do preço dos concorrentes também"): preços do concorrente guardados no PF
+      if (x.pc && x.pc.length) h += '<div class="ab-pc"><div class="ab-pct">⚔️ Preço do concorrente (' + esc(x.nPc) + ')<span data-ab="pcver" data-c="' + esc(x.cod) + '">ver todos ›</span></div>' + x.pc.map(function (p) {
+        var nos = (x.marcas || []).find(function (m) { return m.preco > 0; }), dif = nos && p.preco ? Math.round((p.preco / nos.preco - 1) * 100) : null;
+        return '<div class="ab-pcl" title="' + esc(p.conc + (p.cliente ? ' · passado por ' + p.cliente : '')) + '"><span><b>' + esc(String(p.curto).slice(0, 14)) + '</b>' + (p.marca ? ' · ' + esc(p.marca) : '') + ' <i>' + esc(p.data) + (p.dias ? ' (' + esc(p.dias) + ')' : '') + '</i></span><b>' + reais(p.preco) + (dif != null ? ' <small class="' + (dif < 0 ? 'm' : 'p') + '">' + (dif > 0 ? '+' : '') + dif + '%</small>' : '') + '</b></div>'; }).join('') + '</div>';
       if (x.cc) h += '<div class="ab-cc">🔩 Componentes Cardan · ' + esc(x.cc.fam) + (x.cc.cod && x.cc.cod !== x.cod ? ' · ' + esc(x.cc.cod) : '') + '</div>';
       if (x.mc && x.mc.length) h += '<div class="ab-mct">🔗 Monta com (' + esc(x.nMc) + ')</div>' + x.mc.map(function (m) {
         return '<div class="ab-mc" data-ab="mc" data-f="' + esc(m.famK) + '" data-c="' + esc(m.cod) + '" title="Abrir no catálogo"><b>' + esc(m.cod) + '</b><span>' + esc(m.fam) + (m.outros && m.outros.length ? ' · também ' + esc(m.outros.join(', ')) : '') + '</span>' +
           (m.saldo == null ? '<i class="z">sem cadastro</i>' : m.saldo > 0 ? '<i class="s">saldo ' + esc(m.saldo) + '</i>' : '<i class="z">sem saldo</i>') + '</div>'; }).join('');
       if (x.mc && x.mc.length) h += '<div class="ab-bts"><button data-ab="mcsel" data-c="' + esc(x.cod) + '">🔗 Marcar peças do Monta com ›</button></div>'; // 4.92
       h += '<div class="ab-bts"><button class="v" data-ab="cot" data-i="' + i + '">➕ Pôr na cotação</button><button data-ab="pf" data-c="' + esc(x.cod) + '">Abrir no PF ›</button>' +
-        (x.cc || (x.mc && x.mc.length) ? '<button data-ab="cat" data-c="' + esc(x.cod) + '">🔩 Catálogo</button>' : '') + '</div></div>';
+        (x.cc || (x.mc && x.mc.length) ? '<button data-ab="cat" data-c="' + esc(x.cod) + '">🔩 Catálogo</button>' : '') + '<button data-ab="pcnovo" data-c="' + esc(x.cod) + '" title="Guardar preço do concorrente">💲</button></div></div>';
       return h;
     }).join('') + '</div>';
   }
@@ -5309,6 +5313,8 @@
     if (a === 'maq') { msg({ t: 'acao', acao: 'altbMaq', focar: true, arg: { chave: c } }); return; }
     if (a === 'serie') { msg({ t: 'acao', acao: 'altbSerie', focar: true, arg: { gk: c } }); return; }
     if (a === 'par') { abAbrir(c); return; }
+    if (a === 'pcver') { msg({ t: 'acao', acao: 'pcVer', focar: true, arg: { cod: c } }); return; } // 12.1
+    if (a === 'pcnovo') { AB.style.display = 'none'; pcMandar({ texto: c }); return; } // 12.1
     if (a === 'mcsel') { AB.style.display = 'none'; mcAbrir(c); return; } // 4.92
   }
   setTimeout(function () { try { autoStatusPill(); } catch (e) { } }, 2500);

@@ -3648,4 +3648,11 @@
   "ver todos ›" = acao `pcVer` → `pfPcVer`; botão 💲 no rodapé = `pcMandar({texto:cod})` (guardar preço do concorrente). Captura `docs/referencias/whatsapp-menu/feito-altb-concorrente.png`.
   Junto ("coloca isso aqui oculto. mas se eu quiser puxar eu vejo" — card do Alt+B do PF): período/Kardex, saldo/consumo/trânsito/pedido/cotações/curva, custo/venda, qtd mínima e vincular ficam
   num `<details class="pfIcNum">` "📊 Estoque, consumo e custo · saldo N · custo R$" fechado; abrir/fechar fica lembrado neste navegador (`pf_ic_num`). Captura `docs/referencias/altb-solto/feito-numeros-fechados.png`.
-
+- v115.3022 **🧩 Componentes da máquina em cartões por série + 🎨 padrão visual único** ("ESSA TELA ESTÁ CONFUSA. Fui ver qual eixo vai aqui na máquina e não entendi nada" → opção B
+  `docs/referencias/maquina-componentes/previa-b-altb.png` + "precisamos padronizar o sistema e a extensão" + "gostei das fontes verdes, insinuando coisas positivas"): `maqCompHtml` = um cartão por SÉRIE
+  (série da ficha técnica, `compsFicha[].fs`; ficha sem série = "Sem série informada"; série ligada vale em todos os cartões ou só nos marcados `maqCompSeries`), linha por componente (verde = ligado à série
+  ou confirmado; ⚠ laranja = só a ficha cita; transmissão/eixos/motor vazios = "—"), aviso vermelho quando o MESMO modelo aparece em posições diferentes (DL-200: 176/324 dianteiro numa ficha e traseiro na outra).
+  Clique na linha = menu `maqCompMenu` (pfCardMenuMostrar) com as opções que antes eram 3–5 botões por linha. Confirmar agora é por componente+modelo (`maqCompConfDe`: chave g, ou g|modelo quando o g já
+  tem outro confirmado). O desenho antigo ficou em `maqCompHtmlAntigo`. **PADRÃO VISUAL (PF e extensão) = o card do Alt+B da extensão**: `pfUiCss()` → `.pfUiCard` (branco, cantos 14, sombra leve) / `.pfUiHd`
+  (faixa escura) / `.pfUiRow` (linha cinza clara; `.ok` verde) / `.pfUiOk` (VERDE = positivo, certo, confirmado) / `.pfUiWarn` (laranja = conferir) / `.pfUiAviso` (vermelho = problema) / `.pfUiFt`; no máximo
+  2 botões embaixo, o resto no clique da linha. **Tela/janela nova ou refeita → usar essas classes.** Próximas a passar pro padrão: cotação, Meu dia, Mesa, painel da extensão (uma por vez, com prévia).

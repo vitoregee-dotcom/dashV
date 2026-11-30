@@ -3569,9 +3569,36 @@
   // ═══ 📋 COPIAR PRO JBOSS (9.7) ═══ A pedido do Vitor ("qnd for texto assim, vamos colocar a opção de já sair igual sai no esquema do leitor… pra eu já mandar
   // pro JBoss" + "PDF tbm. imagem tbm" + "seguindo as regras de lá"): o PF lê pelo Leitor de Peças (as mesmas regras, correções guardadas e a IA dele, sem abrir a
   // tela) e devolve no modelo do JBoss (o mesmo do Copiar do Leitor). Texto = do selo 📄 ou do botão direito; foto/PDF = botão direito na mensagem.
-  var JB = null, jbTxt = '';
+  var JB = null, jbTxt = '', jbIts = [], jbFmt = {};
+  // 11.4 - A pedido do Vitor ("esses que não entendeu. quero poder já ajustar o código… eu tiraria o P"): código e quantidade viram campos; mexeu = o texto
+  // copiado é refeito e copiado de novo, e o código corrigido vai pro Leitor de Peças do PF (da próxima vez já vem certo).
+  function jbMontar() {
+    var L = jbIts.filter(function (o) { return String(o.codigo || '').trim(); });
+    if (jbFmt.conv) return [jbFmt.cab].concat(L.map(function (o) { return [String(o.codigo).trim(), '', '', '', Number(o.qtd) || 1, '', '', ''].join('\t'); })).join('\n');
+    return 'CODIGO\tQUANTIDADE\tDESCRICAO\n' + L.map(function (o) { return String(o.codigo).trim() + '\t' + (Number(o.qtd) || 1) + '\t' + (o.desc || ''); }).join('\n');
+  }
+  function jbLinhaHtml(o, i) {
+    var ed = String(o.codigo) !== String(o.orig);
+    return '<div data-jbl="' + i + '" style="display:flex;gap:6px;align-items:center;padding:3px 0;border-top:1px solid #eef1f5' + (ed ? ';background:#FFF3B0' : (o.duvida ? ';background:#FFF7F5' : '')) + '">' +
+      '<input data-jbc="' + i + '" value="' + esc(o.codigo) + '" spellcheck="false" style="flex:1;min-width:0;font:700 13px monospace;border:1px solid ' + (o.duvida && !ed ? '#E8A39A' : '#d5dde6') + ';border-radius:6px;padding:4px 6px;background:#fff;color:#1a2332">' +
+      '<span style="color:#667">×</span><input data-jbq="' + i + '" value="' + esc(String(o.qtd)) + '" inputmode="numeric" style="width:44px;font:13px Segoe UI,Arial;border:1px solid #d5dde6;border-radius:6px;padding:4px;text-align:center;background:#fff;color:#1a2332">' +
+      (ed ? '<span title="O Leitor vai lembrar: ' + esc(o.orig) + ' → ' + esc(o.codigo) + '" style="color:#8a5a00">💾</span>' : (o.duvida ? '<span title="' + esc(o.duvida) + '" style="color:#C0392B">⚠</span>' : '<span style="width:14px"></span>')) + '</div>';
+  }
+  var jbCpT = null;
+  function jbMudou(i, final) {
+    jbTxt = jbMontar();
+    var o = jbIts[i], row = JB && JB.querySelector('[data-jbl="' + i + '"]');
+    if (final && row) { var nv = document.createElement('div'); nv.innerHTML = jbLinhaHtml(o, i); row.replaceWith(nv.firstChild); }
+    var b = JB && JB.querySelector('[data-jb="cp"]'); if (b) { b.textContent = '📋 Copiar de novo'; b.style.background = '#27AE60'; }
+    if (final) { clearTimeout(jbCpT); jbCpT = setTimeout(function () { jbCopiar(true); }, 120);
+      if (o && o.orig && String(o.codigo).trim() && String(o.codigo).trim() !== String(o._salvo || o.orig)) { o._salvo = String(o.codigo).trim(); msg({ t: 'acao', acao: 'jbCorrigir', arg: { de: o.orig, para: o._salvo, qtd: o.qtd } }); } }
+  }
   function jbEl() { if (!JB) { JB = document.createElement('div'); JB.id = 'pfwa-jb'; JB.style.cssText = 'position:fixed;right:24px;top:90px;z-index:10050;width:340px;max-height:70vh;display:none;flex-direction:column;background:#fff;color:#1a2332;border-radius:12px;box-shadow:0 10px 34px rgba(0,0,0,.3);font:13px Segoe UI,Arial,sans-serif;overflow:hidden';
-      document.body.appendChild(JB); JB.addEventListener('click', function (e) { var b = e.target.closest('[data-jb]'); if (!b) return; e.preventDefault(); e.stopPropagation(); var a = b.getAttribute('data-jb'); if (a === 'x') { JB.style.display = 'none'; return; } if (a === 'cp') jbCopiar(true); }); }
+      document.body.appendChild(JB);
+      JB.addEventListener('input', function (e) { var t = e.target, i = t.getAttribute('data-jbc') || t.getAttribute('data-jbq'); if (i === null || !jbIts[+i]) return; if (t.hasAttribute('data-jbc')) jbIts[+i].codigo = t.value.toUpperCase().replace(/\s+/g, ''); else jbIts[+i].qtd = t.value.replace(/[^0-9]/g, '') || 1; jbMudou(+i, false); });
+      JB.addEventListener('change', function (e) { var t = e.target, i = t.getAttribute('data-jbc') || t.getAttribute('data-jbq'); if (i === null || !jbIts[+i]) return; jbMudou(+i, true); });
+      JB.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); e.target.blur(); } });
+      JB.addEventListener('click', function (e) { var b = e.target.closest('[data-jb]'); if (!b) return; e.preventDefault(); e.stopPropagation(); var a = b.getAttribute('data-jb'); if (a === 'x') { JB.style.display = 'none'; return; } if (a === 'cp') jbCopiar(true); }); }
     return JB; }
   function jbPinta(corpo, rodape) { jbEl(); JB.style.display = 'flex';
     JB.innerHTML = '<div style="background:#1c2940;color:#fff;padding:10px 12px;display:flex;align-items:center;gap:8px"><b style="flex:1">📋 Copiar pro JBoss</b><span data-jb="x" style="cursor:pointer;background:#C0392B;color:#fff;border-radius:5px;padding:0 7px;font-weight:800" title="Fechar (Esc)">✕</span></div>' +
@@ -3595,9 +3622,11 @@
     var r = await msg({ t: 'acao', acao: 'jbossLer', arg: a }); clearInterval(jbTick);
     if (!r || r.erro || !r.ok) { jbPinta('<div style="color:#C0392B;padding:10px 0">' + esc(r && r.msg ? r.msg : naoDeu()) + '</div>', ''); return; }
     jbTxt = r.txt || '';
-    var its = r.itens || [];
+    var its = r.itens || []; jbIts = its.map(function (o) { return { codigo: o.codigo, qtd: o.qtd, desc: o.desc || '', duvida: o.duvida || '', orig: o.orig !== undefined ? o.orig : o.codigo }; });
+    jbFmt = { conv: r.conv, cab: r.cab || '' }; if (r.conv === undefined) jbFmt = {};
     jbPinta('<div style="background:#E8F5E9;color:#1a7a1a;border-radius:8px;padding:8px;font-weight:800;margin-bottom:8px;text-align:center">✔ Pronto — copiado, pode colar no JBoss</div><div style="font-size:12px;color:#667;margin-bottom:6px">' + its.length + ' ite' + (its.length === 1 ? 'm' : 'ns') + ' · lido pelas regras do Leitor de Peças</div>' +
-      its.map(function (o) { return '<div style="display:flex;gap:8px;padding:4px 0;border-top:1px solid #eef1f5"><b style="flex:1;font-family:monospace">' + esc(o.codigo) + '</b><span>× ' + esc(String(o.qtd)) + '</span>' + (o.duvida ? '<span title="' + esc(o.duvida) + '" style="color:#C0392B">⚠</span>' : '') + '</div>'; }).join(''),
+      (jbFmt.cab !== undefined && r.conv !== undefined ? '<div style="font-size:11.5px;color:#5a6b80;margin-bottom:4px">✏️ Dá pra corrigir o código ou a quantidade aqui — copia de novo sozinho e o Leitor aprende.</div>' + jbIts.map(jbLinhaHtml).join('') :
+      its.map(function (o) { return '<div style="display:flex;gap:8px;padding:4px 0;border-top:1px solid #eef1f5"><b style="flex:1;font-family:monospace">' + esc(o.codigo) + '</b><span>× ' + esc(String(o.qtd)) + '</span>' + (o.duvida ? '<span title="' + esc(o.duvida) + '" style="color:#C0392B">⚠</span>' : '') + '</div>'; }).join('')),
       '<button data-jb="cp" style="width:100%;border:0;border-radius:8px;padding:10px;background:#27AE60;color:#fff;font-weight:800;cursor:pointer">📋 Copiar</button>' + (its.some(function (o) { return o.duvida; }) ? '<div style="font-size:11.5px;color:#C0392B;margin-top:6px">⚠ tem item com dúvida — confira antes de colar</div>' : ''));
     jbCopiar(false);
   }

@@ -3608,3 +3608,6 @@
 - v115.3012 + extensão **11.3** BUG ("o nome do cliente não é Paulo… nessa empresa falo com algumas pessoas" — mensagem automática pro José Vitor - Ricambi saiu "Opa Paulo!"): o `autoPrimeiroNome`
   usava o `resp.contato` do PF, que sem contato casado pelo telefone caía no contato de Compras do cadastro. Agora a PESSOA do nome da conversa ("José Vitor - Ricambi") vem primeiro; o cadastro só vale
   pelo contato que casou com o telefone (`R.contatoPessoa` no `pfExtCardCliente`).
+- v115.3013 + extensão **11.4** (print do 📋 Copiar pro JBoss do Gabriel - Niagara com 561201P/9967993P ⚠: "quero poder já ajustar o código… eu tiraria o P"): na janela `#pfwa-jb` código e quantidade
+  viram campos (`jbLinhaHtml`, `jbIts`); mexeu = o texto do JBoss é refeito na extensão (`jbMontar`, formato que o PF manda em `conv`/`cab` no `pfLpLerSemTela`) e copiado de novo sozinho; o código corrigido
+  vai pro Leitor de Peças (acao `jbCorrigir` → `pfLpJbCorrigir` → `lp_exemplos_v1`, cada item leva `orig`) — da próxima vez já vem certo (`lpCorrecoesIdx`). Linha corrigida = amarela com 💾.

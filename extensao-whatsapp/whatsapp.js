@@ -685,6 +685,9 @@
     pinta();
   }
   var AJUDA = [
+    ['Novo (11.7)', [
+      ['📄', 'Ver os itens sem abrir', 'Botão direito numa conversa da lista → 📄 Ver os itens sem abrir: o PF lê o pedido do cliente (texto, foto ou PDF) sem abrir a conversa — ela continua NÃO lida — e mostra código × quantidade × saldo, com Criar cotação, Criar minimizada e Copiar pro JBoss. Precisa do ⚙️ motor ligado (sem ele, usa só a prévia da lista).'],
+      ['🧩', 'Menu do botão direito organizado', 'As opções do PF ficam no item 🧩 PartsFlow ›, separadas por assunto (cotação, responder, cliente, concorrente…). NEGATIVO / SEM CADASTRO / ZEROU viram botõezinhos numa linha só.']]],
     ['Novo (9.4)', [
       ['🧠', 'O que aprendi com você', 'A extensão olha o que o cliente pediu e o que você fez logo depois (criou cotação, mandou o portfólio, mandou o PIX, respondeu NEGATIVO…). No PF, em Ferramentas → 🧠 O que a extensão aprendeu, aparece a tabela "quando o cliente pede… você costuma…". Por enquanto só registra — não faz nada sozinha. Desliga em ⚙️.']]],
     ['Comece por aqui', [
@@ -3524,6 +3527,7 @@
   function spFechar() { if (SP) SP.style.display = 'none'; spMsg = null; spR = null; }
   function spPos() {
     if (!SP || !spMsg || SP.style.display === 'none') return;
+    if (spMsg._sa) { var rr = spMsg._rr || { right: 420, top: 120 }, hh = SP.offsetHeight || 160; SP.style.left = Math.min(window.innerWidth - 310, rr.right + 8) + 'px'; SP.style.top = Math.max(10, Math.min(window.innerHeight - hh - 10, rr.top)) + 'px'; return; } // 11.7 - ao lado da conversa na lista
     if (!document.body.contains(spMsg)) { spFechar(); return; }
     var r = spMsg.getBoundingClientRect(), w = 300, h = SP.offsetHeight || 160;
     var bal = spMsg.parentElement ? spMsg.parentElement.getBoundingClientRect() : r; var left = Math.min(window.innerWidth - w - 10, Math.max(10, bal.left));
@@ -3535,7 +3539,7 @@
     spEl(); spMsg = s; spR = null;
     SP.style.display = 'block'; SP.innerHTML = '<div class="sp-cab"><b>📄 ' + s._n + ' código' + (s._n > 1 ? 's' : '') + ' neste pedido</b><span class="sp-x" data-sp="x" title="Fechar (Esc)">✕</span></div><div class="sp-b"><button data-sp="jboss" class="sp-jb" title="Lê pelas regras do Leitor de Peças e copia no modelo do JBoss — é só colar no JBoss">📋 Copiar pro JBoss</button></div><div class="sp-b"><button data-sp="criar">📄 Criar cotação no PF</button><button data-sp="min" class="sp-min" title="Cria a cotação no PF e deixa ela minimizada lá (não troca de tela)">⬇ Criar minimizada</button></div><div class="sp-nada">Lendo ' + s._n + ' código' + (s._n > 1 ? 's' : '') + ' no PF… (pedido grande pode levar uns segundos)</div>';
     spPos(); spQuer = ''; // 9.9 - A pedido do Vitor ("cadê as outras opções?"): os botões aparecem já enquanto lê; clicou antes de terminar = faz quando terminar
-    spArgs = { k: resp && resp.k, contato: resp && resp.contato, msgs: s._t.split('\n').map(function (x) { return { t: x, eu: false }; }) };
+    spArgs = { k: s._sa ? s._k : (resp && resp.k), contato: s._sa ? '' : (resp && resp.contato), msgs: s._t.split('\n').map(function (x) { return { t: x, eu: false }; }) };
     var r = await msg({ t: 'acao', acao: 'cotar', arg: spArgs });
     if (spMsg !== s) return;
     spR = r; spPinta();
@@ -3543,7 +3547,7 @@
   }
   function spPinta() {
     var s = spMsg, r = spR; if (!s || !SP) return;
-    var h = '<div class="sp-cab"><b>📄 ' + s._n + ' código' + (s._n > 1 ? 's' : '') + ' neste pedido</b><span class="sp-x" data-sp="x" title="Fechar (Esc)">✕</span></div>';
+    var h = '<div class="sp-cab"><b>📄 ' + s._n + ' código' + (s._n > 1 ? 's' : '') + ' neste pedido' + (s._sa ? '<br><small style="font-weight:400">' + esc(s._nome || '') + ' · sem abrir a conversa' + (s._de ? ' · ' + esc(s._de) : '') + '</small>' : '') + '</b><span class="sp-x" data-sp="x" title="Fechar (Esc)">✕</span></div>';
     if (!r || r.erro) { SP.innerHTML = h + '<div class="sp-nada">' + (r && r.erro === 'pfF5' ? 'Dê F5 na aba do PartsFlow.' : 'Abra o PartsFlow numa aba deste Chrome.') + '</div>'; spPos(); return; }
     var its = (r.itens || []).filter(function (o) { return o.cod; });
     if (!its.length) { SP.innerHTML = h + '<div class="sp-nada">Não achei código de peça aqui.</div>'; spPos(); return; }
@@ -3565,11 +3569,11 @@
     if (a === 'x') { spFechar(); return; }
     if (a === 'painel') { if (spR && !spR.erro) { cot = spR; cotErro = ''; } spFechar(); irAba('cot'); return; }
     if (a === 'mapa') { var rm = spR; spFechar(); mqAbrir(rm); return; } // 6.3
-    if (a === 'jboss') { var sj = spMsg; spFechar(); if (sj) jbLer({ texto: sj._t }); return; } // 9.7
+    if (a === 'jboss') { var sj = spMsg; spFechar(); if (sj) jbLer(sj._img ? { img: sj._img } : sj._pdf ? { pdf: sj._pdf, nome: sj._pdfNome || 'pedido.pdf' } : { texto: sj._t }); return; } // 9.7 (11.7: foto/PDF da conversa não aberta)
     if (a === 'criar' || a === 'min') {
       var s = spMsg, r = spR; if (s && !r) { spQuer = a; var nd = SP.querySelector('.sp-nada'); if (nd) nd.textContent = '⏳ Ainda lendo… a cotação ' + (a === 'min' ? '(minimizada) ' : '') + 'é criada assim que terminar.'; return; }
       if (!s || !r) return; var _min = a === 'min'; // 4.83 - criar minimizada (não traz o PF pra frente)
-      msg({ t: 'acao', acao: 'abrirCot', focar: !_min, arg: { minimizar: _min, k: resp && resp.k, pessoa: pessoaComprador(), todas: TODAS, soMarca: r.soMarca || [], itens: itensPF(r.itens) } });
+      msg({ t: 'acao', acao: 'abrirCot', focar: !_min, arg: { minimizar: _min, k: s._sa ? s._k : (resp && resp.k), pessoa: s._sa ? s._pessoa : pessoaComprador(), todas: TODAS, soMarca: r.soMarca || [], itens: itensPF(r.itens) } });
       spFeitos[s._h] = Date.now(); try { sessionStorage.setItem('pfwa_sp_feitos', JSON.stringify(spFeitos)); } catch (er) { }
       s._f = null; spFechar(); selosVigiar(); if (_min) cmToast('✔ Cotação criada no PF (minimizada)');
     }
@@ -4782,6 +4786,7 @@
       cmToast(rp && rp.ok ? '✔ Abri no PF — confira a máquina e clique em Gravar' : 'Não deu — ' + ((rp && rp.msg) || 'abra o PF')); return;
     }
     if (id === 'cv_mat') { matMandadosAbrir(A.nome || ultimo); return; } // 6.8
+    if (id === 'cv_ver') { svaAbrir(A.nome, A.row); return; } // 11.7
     if (id === 'msg_conh') { conhLinkPor(); return; } // 10.4
     if (/^cv_/.test(id) && !A.nome) { cmToast('Clique com o botão direito em cima da conversa na lista'); return; }
     if (id === 'cv_pend' || id === 'cv_pendok') { // 6.2 - ⏳ pendência com o contato (marcada à mão)
@@ -4845,11 +4850,12 @@
     setTimeout(function () {
       if (Date.now() - cvT > 2500) return; var it = cvMenu(); if (!it) { if (n < 15) cvProcurar(n + 1); return; }
       var lista = it.parentElement; if (!lista || lista.querySelector('.pfwa-wm')) return;
-      var A = cmAlvo || {}, st = sitCache[A.nome] || {}, its = [];
+      var A = cmAlvo || {}, st = sitCache[A.nome] || {}, its = [['cv_ver', '📄 Ver os itens sem abrir (PF)']]; // 11.7
       its.push(st.pend ? ['cv_pendok', '✔ Resolvi a pendência (tirar o ⏳)'] : ['cv_pend', '⏳ Tenho pendência com esse contato (PF)']); // 6.2
       its.push(st.emitir ? ['cv_pedok', '✔ Pedido enviado (tirar o 📦)'] : ['cv_ped', '📦 Tem pedido pra enviar (PF)']);
       if (st.tipo === 'cliente') its.push(['cv_ficha', '🤝 Abrir ficha do cliente (PF)']);
       if (st.tipo === 'cliente') its.push(['cv_mat', '📎 O que já mandei pra ele (PF)']); // 6.8
+      its.push(['cv_grupo', '🏷️ Trocar grupo / tipo (PF)']); // 11.7
       its.push(['cv_nunca', ((AUTO.nunca || []).indexOf(A.nome) >= 0 ? '🔔 Voltar a mandar mensagem automática' : '🔕 Não mandar mensagem automática')]);
       wmPor(lista, it, its);
     }, n ? 60 : 30);
@@ -4873,7 +4879,7 @@
   }
   var WM_ICO = { msg_conh: 'nota', msg_cotar: 'cot', msg_pedm: 'ped', img_ia: 'cot', doc_ia: 'cot', img_iamin: 'min', doc_iamin: 'min', img_ped: 'ped', doc_ped: 'ped', img_plaq: 'plaq', msg_mc: 'mc', msg_pc: 'pc', img_pc: 'pc', doc_pc: 'pc',
     msg_leitor: 'leitor', msg_jb: 'leitor', msg_qk: 'curta', msg_avise: 'avise', img_avise: 'avise', doc_avise: 'avise', msg_nota: 'nota', msg_lemb: 'lemb', cv_mat: 'mat', msg_rr: 'prontas', msg_mapa: 'mapa',
-    __sub: 'pf', cv_pend: 'pend', cv_pendok: 'ok', cv_ped: 'ped', cv_pedok: 'ok', cv_ficha: 'ficha', cv_nunca: 'nunca' }; // 7.1
+    __sub: 'pf', cv_ver: 'cot', cv_grupo: 'ficha', cv_pend: 'pend', cv_pendok: 'ok', cv_ped: 'ped', cv_pedok: 'ok', cv_ficha: 'ficha', cv_nunca: 'nunca' }; // 7.1
   function wmItemHtml(x) { var k = WM_ICO[x[0]], t = esc(String(x[1]).replace(/ \(PF\)$/, ''));
     if (!k || ICO_EST === 'emoji') return t;
     t = t.replace(/^[^A-Za-z0-9À-ÿ"“]+\s*/, '');
@@ -4917,11 +4923,11 @@
     // 6.7 - A pedido do Vitor ("to procurando a função de responder a msg, mas está ficando escondido lá em cima"): no menu da MENSAGEM só ficam
     // "📄 Cotar no PF" e "🧩 PartsFlow ›" — o resto abre ao lado (submenu), o menu do WhatsApp não cresce e o Responder fica à vista.
     var sub = null;
-    if (!fixos && itens.length > 2) { var _pri = function (x) { return x[0] === 'msg_cotar' || x[0] === 'img_ia' || x[0] === 'doc_ia' || x[0] === 'msg_pedm'; }; sub = itens.filter(function (x) { return !_pri(x); }); itens = itens.filter(_pri); itens.push(['__sub', '🧩 PartsFlow ›']); }
+    if (itens.length > 2) { var _pri = function (x) { return x[0] === 'msg_cotar' || x[0] === 'img_ia' || x[0] === 'doc_ia' || x[0] === 'msg_pedm' || x[0] === 'cv_ver'; }; /* 11.7 - a conversa também: 📄 + 🧩 PartsFlow › */ sub = itens.filter(function (x) { return !_pri(x); }); itens = itens.filter(_pri); itens.push(['__sub', '🧩 PartsFlow ›']); }
     itens.forEach(function (x) {
       var li = modelo.cloneNode(true); li.classList.add('pfwa-wm'); li.removeAttribute('aria-label'); li.removeAttribute('data-testid');
       li.innerHTML = ''; li.style.cssText = (li.style.cssText || '') + ';display:flex;align-items:center;cursor:pointer';
-      var sp = document.createElement('span'); if (WM_ICO[x[0]] && ICO_EST !== 'emoji') sp.innerHTML = wmItemHtml(x); else sp.textContent = x[1]; sp.style.cssText = 'padding:9px 16px;font-size:14.5px;white-space:nowrap;display:block;width:100%';
+      var sp = document.createElement('span'); if (WM_ICO[x[0]] && ICO_EST !== 'emoji') sp.innerHTML = wmItemHtml(x); else sp.textContent = x[1]; sp.style.cssText = 'padding:6px 16px;font-size:14.5px;white-space:nowrap;display:block;width:100%';
       li.appendChild(sp);
       li.addEventListener('mouseenter', function () { li.style.background = 'rgba(127,127,127,.12)'; });
       li.addEventListener('mouseleave', function () { li.style.background = ''; });
@@ -4940,6 +4946,17 @@
       lista.appendChild(li);
     });
   }
+  // 11.7 - grupos do submenu 🧩 PartsFlow ›
+  var WM_GRP_NOME = ['Cotação e pedido', 'Responder', 'Cliente e lembretes', 'Concorrente · mapa · máquina', 'Marcar na conversa', 'Cliente', 'Mensagem automática', 'Outros'];
+  function wmGrupo(id) {
+    if (/^(img_iamin|doc_iamin|img_ped|doc_ped|msg_jb|msg_leitor|msg_mc)$/.test(id)) return 0;
+    if (/^(msg_qk|msg_rr)$/.test(id)) return 1;
+    if (/^(msg_avise|img_avise|doc_avise|msg_nota|msg_lemb|msg_conh|cv_ficha|cv_mat|cv_grupo)$/.test(id)) return 2;
+    if (/^(msg_pc|img_pc|doc_pc|msg_mapa|img_plaq)$/.test(id)) return 3;
+    if (/^(cv_pend|cv_pendok|cv_ped|cv_pedok)$/.test(id)) return 4;
+    if (/^cv_nunca$/.test(id)) return 6;
+    return 7;
+  }
   // 6.7 - submenu "🧩 PartsFlow ›" do menu da mensagem (abre ao lado do menu do WhatsApp; fecha no Esc, clicando fora ou quando o menu some)
   var WS = null, wsLista = null;
   function wmSubFechar() { if (WS) WS.style.display = 'none'; wsLista = null; }
@@ -4957,21 +4974,79 @@
     var _rgb = (cor.match(/\d+(\.\d+)?/g) || [0, 0, 0]).map(Number), _clara = (_rgb[0] * 299 + _rgb[1] * 587 + _rgb[2] * 114) / 1000 > 140;
     bg = _clara ? '#233138' : '#ffffff'; cor = _clara ? '#e9edef' : '#111b21';
     WS.style.background = bg; WS.style.color = cor; WS.innerHTML = '';
-    its.forEach(function (x) {
-      var d = document.createElement('div'); d.innerHTML = wmItemHtml(x); d.style.cssText = 'padding:9px 16px;font-size:14.5px;white-space:nowrap;cursor:pointer';
+    // 11.7 - A pedido do Vitor ("conferir todas as opções do botão direito… não ficar janela muito grande… de maneira organizada"):
+    // o submenu vem separado por assunto (título pequeno) e as respostas curtas (NEGATIVO, SEM CADASTRO…) viram botõezinhos numa linha só.
+    var _g = its.map(function (x, i) { return { x: x, g: wmGrupo(x[0]), i: i }; }).sort(function (a, b) { return a.g - b.g || a.i - b.i; }), _ult = -1, _chips = null, _box = WS, _2c = its.length > 9;
+    WS.style.columnCount = _2c ? '2' : ''; WS.style.columnGap = _2c ? '0' : ''; WS.style.minWidth = _2c ? '520px' : '240px'; // muitos itens = 2 colunas (a janela fica baixa)
+    var _vai = function (x) { wmSubFechar();
+      try { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true })); } catch (e) { }
+      try { var ap = lista.closest('[role="application"]') || lista; if (document.body.contains(ap)) ap.style.display = 'none'; } catch (e) { }
+      cmExec(x[0], '', x[2] || '').catch(function (e) { console.warn('PF menu', e); }); };
+    _g.forEach(function (o) {
+      var x = o.x;
+      if (o.g !== _ult) { _ult = o.g; _chips = null; _box = document.createElement('div'); _box.style.cssText = 'break-inside:avoid;padding:2px 0 6px'; WS.appendChild(_box); var hd = document.createElement('div'); hd.textContent = WM_GRP_NOME[o.g] || ''; hd.style.cssText = 'padding:6px 16px 3px;font-size:10.5px;font-weight:700;letter-spacing:.06em;opacity:.55;text-transform:uppercase;white-space:nowrap'; _box.appendChild(hd); }
+      if (x[0] === 'msg_qk') {
+        if (!_chips) { _chips = document.createElement('div'); _chips.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;padding:4px 16px 6px'; _box.appendChild(_chips); }
+        var c = document.createElement('span'); c.textContent = x[2] || x[1]; c.title = 'Escreve "CÓDIGO - ' + (x[2] || '') + '" pra cada código da mensagem';
+        c.style.cssText = 'cursor:pointer;padding:4px 9px;border-radius:12px;font-size:12px;font-weight:600;border:1px solid rgba(127,127,127,.35)';
+        c.addEventListener('mouseenter', function () { c.style.background = 'rgba(127,127,127,.16)'; }); c.addEventListener('mouseleave', function () { c.style.background = ''; });
+        c.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); _vai(x); }); _chips.appendChild(c); return;
+      }
+      var d = document.createElement('div'); d.innerHTML = wmItemHtml(x); d.style.cssText = 'padding:7px 16px;font-size:14px;white-space:nowrap;cursor:pointer';
       d.addEventListener('mouseenter', function () { d.style.background = 'rgba(127,127,127,.14)'; });
       d.addEventListener('mouseleave', function () { d.style.background = ''; });
-      d.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); wmSubFechar();
-        try { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true })); } catch (e) { }
-        try { var ap = lista.closest('[role="application"]') || lista; if (document.body.contains(ap)) ap.style.display = 'none'; } catch (e) { }
-        cmExec(x[0], '', x[2] || '').catch(function (e) { console.warn('PF menu', e); }); });
-      WS.appendChild(d);
+      d.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); _vai(x); });
+      _box.appendChild(d);
     });
     WS.style.display = 'block'; WS.style.visibility = 'hidden';
     var r = li.getBoundingClientRect(), m = (lista.closest('[role="application"]') || lista).getBoundingClientRect(), w = WS.offsetWidth, h = WS.offsetHeight;
     var x = m.right + 4; if (x + w > innerWidth - 8) x = Math.max(8, m.left - w - 4);
     var y = Math.min(r.top - 6, innerHeight - h - 8); if (y < 8) y = 8;
     WS.style.left = x + 'px'; WS.style.top = y + 'px'; WS.style.visibility = '';
+  }
+  // 11.7 - A pedido do Vitor ("botão direito aqui na msg que eu nem abri ainda… se for itens de cotação, já meio que cotar igual aquela etiquetinha laranja"):
+  // 📄 Ver os itens sem abrir — o ⚙️ motor lê as últimas mensagens do cliente sem abrir a conversa (continua NÃO lida) e mostra a mesma janelinha do selo 📄.
+  async function svaAbrir(nome, row) {
+    nome = String(nome || '').trim(); if (!nome) { cmToast('Clique com o botão direito em cima da conversa na lista'); return; }
+    var st = sitCache[nome] || {}, pt = svPartes(nome);
+    var s = { _sa: 1, _nome: nome, _k: st.k || '', _pessoa: pt.length >= 2 ? svNomeBase(nome) : '', _t: '', _n: 0, _h: 'sa|' + nome, _rr: row ? row.getBoundingClientRect() : null };
+    spEl(); spMsg = s; spR = null; spQuer = '';
+    SP.style.display = 'block'; SP.innerHTML = '<div class="sp-cab"><b>📄 ' + esc(nome) + '<br><small style="font-weight:400">sem abrir a conversa</small></b><span class="sp-x" data-sp="x" title="Fechar (Esc)">✕</span></div><div class="sp-nada">⏳ Lendo as mensagens…</div>'; spPos();
+    var txt = '', med = null;
+    if (!motorOk) await motorChecar();
+    if (motorOk) {
+      var ri = await motor('idPorNome', { nome: nome }, 20000);
+      if (ri && ri.id) {
+        var rm = await motor('msgs', { id: ri.id, n: 40 }, 20000), L = (rm && rm.l) || [];
+        L.sort(function (a, b) { return (a.t || 0) - (b.t || 0); });
+        var ue = -1; for (var i = L.length - 1; i >= 0; i--) if (L[i].eu) { ue = i; break; }
+        var bl = L.slice(ue + 1).filter(function (m) { return !m.eu; });
+        if (!bl.length && ue >= 0) { var j = ue; while (j >= 0 && L[j].eu) j--; var fim = j; while (j >= 0 && !L[j].eu) j--; bl = L.slice(j + 1, fim + 1); s._de = 'pedido antes da sua resposta'; }
+        txt = bl.map(function (m) { return m.txt || ''; }).filter(Boolean).join('\n');
+        med = bl.filter(function (m) { return /image|document/.test(m.tipo || ''); }).pop() || null;
+      }
+    }
+    if (!txt && !med && row) { // sem motor: o texto da prévia que aparece na lista
+      txt = String(row.innerText || '').split('\n').map(function (x) { return x.trim(); }).filter(function (x) { return x && x !== nome && !/^(\d{1,2}:\d{2}|ontem|hoje|yesterday|\d{1,2}\/\d{1,2}\/\d{2,4}|segunda|terça|quarta|quinta|sexta|sábado|domingo|\d+)$/i.test(x); }).join('\n');
+      s._de = 'pela prévia da lista' + (motorOk ? '' : ' (ligue o ⚙️ motor pra ler a conversa toda)');
+    }
+    if (spMsg !== s) return;
+    s._t = txt; var r = null;
+    if (txt) r = await msg({ t: 'acao', acao: 'cotar', arg: { k: s._k, contato: '', msgs: txt.split('\n').map(function (x) { return { t: x, eu: false }; }) } });
+    var nIt = r && !r.erro ? (r.itens || []).filter(function (o) { return o.cod; }).length : 0;
+    if (!nIt && med && motorOk) {
+      if (spMsg !== s) return; var nd = SP.querySelector('.sp-nada'); if (nd) nd.textContent = '🤖 Lendo ' + (med.tipo === 'document' ? 'o PDF' : 'a foto') + ' com IA…';
+      var md = await motor('midia', { id: med.id }, 60000);
+      if (md && md.data) {
+        if (med.tipo === 'document') { s._pdf = md.data; s._pdfNome = med.arq || 'pedido.pdf'; } else s._img = md.data;
+        r = await msg({ t: 'acao', acao: 'cotarImg', arg: { img: md.data, nome: med.arq || '', mime: med.mime || md.mime || '', k: s._k, contato: '' } });
+        s._de = (med.tipo === 'document' ? 'PDF' : 'foto') + ' lida com IA';
+        if (r && r.jboss) { if (spMsg !== s) return; spFechar(); await msg({ t: 'acao', acao: 'jbAbrir', focar: true, arg: {} }); cmToast('✔ É a cotação ' + (r.num || '') + ' da Triex — abri no PF'); return; }
+      }
+    }
+    if (spMsg !== s) return;
+    s._n = r && !r.erro ? (r.itens || []).filter(function (o) { return o.cod; }).length : 0;
+    spR = r || { itens: [] }; spPinta();
   }
   // 6.8 - A pedido do Vitor ("qual melhor maneira de eu consultar se já mandei o portfólio para esse cliente e quando?"): botão direito na conversa
   // (ou na mensagem) → 📎 O que já mandei pra ele = lista dos materiais (portfólio, catálogo, tabela…) mandados, com a data — os mesmos do 💡 Já ofereci.

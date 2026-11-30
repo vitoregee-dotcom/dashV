@@ -3595,3 +3595,10 @@
 - v115.3009 + extensão **11.0** ("já tirei daqui e continua" — ✕ Tirar daqui no cartão do anel do WhatsApp): o tirar ficava só no navegador (`chrome.storage.local.mpOcultos`);
   noutro navegador/perfil o anel voltava. Agora também manda a acao `mpTirar` pro PF → `pfMpOcultos_v1` (por usuário, sincronizado, o mesmo do 🙈 Ocultar do 📦 Meus pedidos) e
   o `pfMpDados` também esconde lembrete 📝 oculto. "↩ N ocultos" no 📦 Meus pedidos traz de volta.
+- v115.3010 + extensão **11.1** (print do "📥 lançar no mapa 0012" numa lista que o Lima - Chai Tractor mandou pedindo cotação: "botão direito nesses avisos, opção de abrir as regras…
+  ir calibrando o que a extensão entendeu errado"): botão direito em qualquer selo do PF no balão (📄 `.pfwa-selo`, 📥 `.pfwa-rfselo`, ⚡ `.pfwa-rrselo`, 📦/📌/📨 `.pfwa-anselo`) abre o menu `#pfwa-sm`
+  (`smAbrir`/`smFazer`) com "⚙️ Abrir as regras no PF" (acao `extCfgAbrir` com a seção → `pfExtCfgAbrir(alvo)` rola e destaca `pfExtCfgSec_<alvo>`; a janela virou "📒 O que a extensão entende"); no 📥 também
+  "📄 Não é resposta — é pedido de cotação" (esconde e `cotarTxt` do bloco), "🙈 Não é resposta pro mapa" (só nesta mensagem, sessionStorage `pfwa_rfign`) e "🙅 Esse contato não responde mapa" (acao `rfNao`).
+  Regras novas do 📥 no PF = `o.rf` do `pfWhatsExtCfg_v1` (`pfRfCfg`/`pfRfCfgSet`, `pfExtCfg().rf`): liga/desliga, `semPreco` (bloco do cliente desde a sua última mensagem com 2+ códigos e SEM preço "R$"/",00" = pedido),
+  frases de pedido `nao` (padrão `PF_RF_NAO_PADRAO`: cliente quer, consegue ver, cotação, orçamento…) e `contatos` que não respondem mapa (✕ tira). Extensão: `rfNaoEh(el)` no `rfVigiar` (lê `r.rf` no `peConfig`).
+  **Aviso novo da extensão que pode errar → entrar no menu do botão direito com a seção dele nas regras.**

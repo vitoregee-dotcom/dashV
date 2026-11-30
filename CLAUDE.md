@@ -3622,3 +3622,7 @@
   já existe só usa). Datalist com os cadastrados (`pfPcConcTodosNomes`), `pfPcConcCad(nome)` acha pelo nome. Mapa Comercial pula concorrente sem lat/lng. 2) CLIENTE QUE PASSOU busca no cadastro
   (`pfPcCliBusca` → `pfExtClientesSugerir`: nome, código do PF, Código JBoss) → lista `#pfPcCliSug`, escolher liga o `k` (✔ cód. / JBoss). 3) arquivo lido é IMAGEM = `print:1` (PDF = `pdf:1`) no preço gravado
   → "📷 pelo print da cotação dele" em ⚔️ Ver todos e no title da etiqueta da cotação. **Elemento com onclick embaixo de um campo que redesenha no change: usar onmousedown (o blur redesenha antes do clique).**
+- v115.3016 BUGs (prints de 25/11 com a extensão 7.6): 1) "pedi para abrir no PF mas será que está abrindo atrás?" — a cotação aberta com o 📦 Meus pedidos / 🛒 Mesa / 📥 Minha mesa / Gestão / Chamados
+  abertos ficava POR TRÁS (telas cheias z 58). `pfTelasCheiasFechar` (as mesmas do clique no dock + menu da Gestão, Equipe, Quadro de vendas) roda 0,9 s depois do `vendasAbrirModal` se a cotação está à vista e não minimizada.
+  2) "99738-2800 qtd 44 não achei" no 📄 Cotar do WhatsApp: telefone "(44) 99738-2800" virava peça — `pfExtLerPedido` pula 9NNNN-NNNN e NNNN-NNNN logo depois de um DDD (menos se existir no estoque);
+  "30-234336" com o inteiro fora do estoque e o 234336 no estoque = 30 × 234336. O submenu ilegível do botão direito já tinha sido corrigido na extensão 7.7.

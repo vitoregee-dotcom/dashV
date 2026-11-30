@@ -3611,3 +3611,7 @@
 - v115.3013 + extensão **11.4** (print do 📋 Copiar pro JBoss do Gabriel - Niagara com 561201P/9967993P ⚠: "quero poder já ajustar o código… eu tiraria o P"): na janela `#pfwa-jb` código e quantidade
   viram campos (`jbLinhaHtml`, `jbIts`); mexeu = o texto do JBoss é refeito na extensão (`jbMontar`, formato que o PF manda em `conv`/`cab` no `pfLpLerSemTela`) e copiado de novo sozinho; o código corrigido
   vai pro Leitor de Peças (acao `jbCorrigir` → `pfLpJbCorrigir` → `lp_exemplos_v1`, cada item leva `orig`) — da próxima vez já vem certo (`lpCorrecoesIdx`). Linha corrigida = amarela com 💾.
+- v115.3014 + extensão **11.5** (print do botão direito na foto da cotação da Triex mandada pro Gabriel - Niagara: "quero botão direito, para enviar para o avise-me os que não estiverem como imediato"):
+  item "🔔 Avise-me os que não são imediato (PF)" no submenu 🧩 PartsFlow da mensagem com FOTO (`img_avise`, fotoDados) ou PDF (`doc_avise`, motor `midia`) → acao `aviseMeDoc` → `pfExtAviseMeDoc`:
+  IA com `PF_JB_PROMPT` (coluna Prazo), código = coluna de código ou começo da descrição "9968077 - PARAFUSO", IMEDIATO/IMEDIATO* ficam fora, "SEM CADASTRO" fica fora → `pfExtAviseMe({itens})`
+  (aceita lista pronta, até 40) com o cliente da conversa (ou pelo "10828 - NIAGARA" da cotação). Aviso no WhatsApp: códigos que entraram, quantos já estavam e quantos imediato ficaram fora.

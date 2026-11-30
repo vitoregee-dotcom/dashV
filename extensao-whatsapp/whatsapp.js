@@ -4734,6 +4734,22 @@
       var r3 = await msg({ t: 'acao', acao: 'cotarImg', arg: { img: du2, k: resp && resp.k, contato: resp && resp.contato } });
       cotando = false; if (r3 && r3.jboss) { cotErro = ''; pintaCorpo(); await msg({ t: 'acao', acao: 'jbAbrir', focar: !_iaMin, arg: {} }); cmToast('✔ É a cotação ' + (r3.num || '') + ' da Triex — abri no PF pra criar com o preço da Triex'); return; } if (!r3 || r3.erro) cotErro = 'Não consegui ler a imagem' + (r3 && r3.msg ? ': ' + r3.msg : ''); else { cot = r3; if (_iaMin) { if (cot.itens && cot.itens.length) abrirCot(false, true); else cmToast('A IA não achou peças na foto'); } } pintaCorpo(); return;
     }
+    // 11.5 - A pedido do Vitor ("botão direito, para enviar para o avise-me os que não estiverem como imediato"): foto/PDF da cotação da Triex → o PF lê a coluna Prazo
+    // e põe no 🔔 Avise-me os itens que não estão IMEDIATO, com o cliente da conversa.
+    if (id === 'img_avise' || id === 'doc_avise') {
+      var dA = null;
+      if (id === 'doc_avise') { if (!motorOk) await motorChecar(); if (!motorOk) { cmToast('Pra ler o PDF daqui o ⚙️ motor precisa estar ligado (recarregue o WhatsApp, F5).'); return; }
+        cmToast('🔔 Pegando o PDF…'); var mdA = await motor('midia', { nome: src || '' }, 60000); if (!mdA || mdA.erro || !mdA.data) { cmToast('Não consegui baixar o PDF'); return; } dA = { img: mdA.data, nome: mdA.nome, mime: mdA.mime }; }
+      else { if (!src) { var imA = A.b && A.b.querySelector('img'); src = imA ? imA.getAttribute('src') : ''; } if (!src) { cmToast('Clique com o botão direito em cima da foto'); return; }
+        var duA = await fotoDados(A.b, src); if (!duA) { cmToast('Não consegui pegar a foto — abra a foto no WhatsApp e tente de novo'); return; } dA = { img: duA }; }
+      dA.k = resp && resp.k; dA.contato = (contatoAt && contatoAt.nome) || ''; dA.tel = (contatoAt && contatoAt.tel) || '';
+      audToast('🔔 Lendo a cotação — os que não são imediato vão pro Avise-me…');
+      var rA = await msg({ t: 'acao', acao: 'aviseMeDoc', arg: dA });
+      if (!rA || rA.erro) { audToast(naoDeu()); return; } if (!rA.ok) { audToast(rA.msg || 'Não deu'); return; }
+      var novA = (rA.itens || []).filter(function (x) { return !x.ja; }), jaA = (rA.itens || []).filter(function (x) { return x.ja; });
+      audToast('🔔 Avise-me' + (rA.num ? ' (cot. ' + rA.num + ')' : '') + ': ' + (novA.length ? novA.map(function (x) { return x.cod; }).join(', ') : 'nada novo') + (jaA.length ? ' · ' + jaA.length + ' já estava' : '') + (rA.imed ? ' · ' + rA.imed + ' imediato ficaram fora' : '') + (rA.cliente ? ' — ' + rA.cliente : ''));
+      return;
+    }
     if (id === 'img_pc') { // 4.93 - foto da cotação do concorrente que o cliente mandou
       if (!src) { var imP = A.b && A.b.querySelector('img'); src = imP ? imP.getAttribute('src') : ''; } if (!src) { cmToast('Clique com o botão direito em cima da foto'); return; }
       cmToast('💲 Lendo a cotação do concorrente no PF…'); var duP = await fotoDados(A.b, src); pcMandar({ img: duP }); return;
@@ -4842,7 +4858,7 @@
     }, n ? 60 : 30);
   }
   var WM_ICO = { msg_conh: 'nota', msg_cotar: 'cot', msg_pedm: 'ped', img_ia: 'cot', doc_ia: 'cot', img_iamin: 'min', doc_iamin: 'min', img_ped: 'ped', doc_ped: 'ped', img_plaq: 'plaq', msg_mc: 'mc', msg_pc: 'pc', img_pc: 'pc', doc_pc: 'pc',
-    msg_leitor: 'leitor', msg_jb: 'leitor', msg_qk: 'curta', msg_avise: 'avise', msg_nota: 'nota', msg_lemb: 'lemb', cv_mat: 'mat', msg_rr: 'prontas', msg_mapa: 'mapa',
+    msg_leitor: 'leitor', msg_jb: 'leitor', msg_qk: 'curta', msg_avise: 'avise', img_avise: 'avise', doc_avise: 'avise', msg_nota: 'nota', msg_lemb: 'lemb', cv_mat: 'mat', msg_rr: 'prontas', msg_mapa: 'mapa',
     __sub: 'pf', cv_pend: 'pend', cv_pendok: 'ok', cv_ped: 'ped', cv_pedok: 'ok', cv_ficha: 'ficha', cv_nunca: 'nunca' }; // 7.1
   function wmItemHtml(x) { var k = WM_ICO[x[0]], t = esc(String(x[1]).replace(/ \(PF\)$/, ''));
     if (!k || ICO_EST === 'emoji') return t;
@@ -4877,6 +4893,7 @@
     itens.push(['msg_leitor', '📝 Mandar pro Leitor de Peças (PF)']); // 4.85
     // 4.86 - A pedido do Vitor ("cadê o sem cadastro"): cada resposta curta direto no menu (NEGATIVO / SEM CADASTRO / ZEROU…), sem abrir a janelinha
     qkPal.forEach(function (w) { itens.push(['msg_qk', '🏷️ ' + w, w]); });
+    if (imgSrc) itens.push(['img_avise', '🔔 Avise-me os que não são imediato (PF)', imgSrc]); else if (docNome) itens.push(['doc_avise', '🔔 Avise-me os que não são imediato (PF)', docNome === '?' ? '' : docNome]); /* 11.5 */
     itens.push(['msg_avise', '🔔 Avise-me (PF)']);
     if (resp && resp.k) { itens.push(['msg_nota', '📝 Anotar na ficha (PF)']); itens.push(['msg_lemb', '⏰ Lembrete (PF)']); itens.push(['cv_mat', '📎 O que já mandei pra ele (PF)']); itens.push(['msg_conh', '📨 Mandar o link "Conhecer você" (PF)']); }
     itens.push(['msg_rr', '⚡ Salvar como resposta rápida (PF)']);

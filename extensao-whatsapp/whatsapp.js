@@ -1061,6 +1061,8 @@
     var bt = ((resp && resp.botoes) || []).find(function (x) { return x && x.acao === 'respForn'; });
     var liga = CFG.rfselo !== false && contatoAt && !contatoAt.grupo && resp && resp.tipo === 'fornecedor' && bt;
     var el = null; if (liga) { var u = ultimaMsg(); if (u && !u.eu) el = rrUltimoIn(); }
+    if (liga) { try { peConfig(); } catch (e) { } }
+    if (el && rfNaoEh(el)) el = null; // 11.1 - pedido de cotação / contato marcado / regra do PF = não é resposta pro mapa
     document.querySelectorAll('#main .pfwa-rfselo').forEach(function (s) { if (!el || s.parentElement !== el) s.remove(); });
     if (el) {
       var num = (String(bt.rot || '').match(/mapa\s+(\S+)/i) || [])[1] || '';
@@ -1074,8 +1076,59 @@
       var pr = String(bt.arg).split('|'); rfAvisar(pr[0], pr[1], contatoAt.nome, contatoAt.nome + '|' + rrTxt(el).slice(0, 60));
     }
     // pela lista: conversa de fornecedor com mapa esperando e mensagem não lida = ele respondeu
-    if (CFG.rfselo !== false) linhasLista().forEach(function (x) { var st = sitCache[x.nome]; if (st && st.tipo === 'fornecedor' && st.mapaId && x.unread) rfAvisar(st.mapaId, st.fid || '', x.nome, x.nome + '|' + x.hora); });
+    if (CFG.rfselo !== false && !(rfCfgX && rfCfgX.ligado === false)) linhasLista().forEach(function (x) { var st = sitCache[x.nome]; if (st && st.tipo === 'fornecedor' && st.mapaId && x.unread && !rfContatoFora(x.nome)) rfAvisar(st.mapaId, st.fid || '', x.nome, x.nome + '|' + x.hora); });
   }
+  // 11.1 - A pedido do Vitor (print do "📥 lançar no mapa 0012" na lista que o Lima - Chai Tractor mandou: "aqui é o cliente solicitando cotação. e não me
+  // mandando algo pra eu lançar no mapa" + "botão direito nesses avisos… abrir as regras e ir calibrando o que a extensão entendeu errado"): regras do 📥 no PF
+  // (📒 O que vai pro CRM → 📥 Resposta do fornecedor): liga/desliga, frases que são PEDIDO (não resposta), lista com 2+ códigos e SEM preço = pedido, e
+  // contatos que não respondem mapa. Botão direito em qualquer aviso do PF na conversa = menu com ⚙️ Abrir as regras (+ correções do aviso).
+  var rfCfgX = null, rfReNao = null, rfIgn = {};
+  try { rfIgn = JSON.parse(sessionStorage.getItem('pfwa_rfign') || '{}') || {}; } catch (e) { rfIgn = {}; }
+  function rfAN(s) { return String(s || '').normalize('NFD').replace(/[^a-zA-Z0-9]/g, '').toLowerCase(); }
+  function rfContatoFora(nm) { var a = rfAN(nm); return !!a && ((rfCfgX && rfCfgX.contatos) || []).some(function (c) { return rfAN(c) === a; }); }
+  function rfHashEl(el) { return spHash(((contatoAt && contatoAt.nome) || '') + '|' + rrTxt(el).slice(0, 80)); }
+  function rfBlocoTxt() { try { return msgsPedido().map(function (m) { return m.t || ''; }).join('\n'); } catch (e) { return ''; } }
+  function rfNaoEh(el) {
+    var C = rfCfgX || {};
+    if (C.ligado === false) return true;
+    if (contatoAt && rfContatoFora(contatoAt.nome)) return true;
+    if (rfIgn[rfHashEl(el)]) return true;
+    var t = rfBlocoTxt() || rrTxt(el), n = peNorm(t);
+    if (rfReNao && rfReNao.test(n)) return true;
+    if (C.semPreco !== false && spContaCods(t) >= 2 && !/r\$|\d,\d{2}\b/i.test(t)) return true;
+    return false;
+  }
+  var SMN = null;
+  function smFechar() { if (SMN) SMN.style.display = 'none'; }
+  function smAbrir(ev, selo) {
+    var tipo = selo.classList.contains('pfwa-rfselo') ? 'rf' : selo.classList.contains('pfwa-selo') ? 'cot' : selo.classList.contains('pfwa-rrselo') ? 'rr' : 'an';
+    if (!SMN) { SMN = document.createElement('div'); SMN.id = 'pfwa-sm'; document.body.appendChild(SMN);
+      SMN.addEventListener('click', function (e) { var it = e.target.closest('[data-sm]'); if (!it) return; e.preventDefault(); e.stopPropagation(); var a = it.getAttribute('data-sm'); smFechar(); smFazer(a, SMN._selo, SMN._tipo); });
+      document.addEventListener('mousedown', function (e) { if (SMN && SMN.style.display !== 'none' && !SMN.contains(e.target)) smFechar(); }, true);
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && SMN && SMN.style.display !== 'none') { smFechar(); e.stopPropagation(); } }, true); }
+    SMN._selo = selo; SMN._tipo = tipo;
+    var nomes = { rf: '📥 Lançar no mapa', cot: '📄 Pedido de cotação', rr: '⚡ Resposta rápida', an: '📦 Lembrete anotado' };
+    var it = function (a, ic, t, sub) { return '<div class="pfwa-smi" data-sm="' + a + '"><span class="pfwa-smic">' + ic + '</span><div><b>' + t + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div></div>'; };
+    var h = '<div class="pfwa-smt">' + nomes[tipo] + ' — entendeu errado?</div>';
+    if (tipo === 'rf') h += it('rfCot', '📄', 'Não é resposta — é pedido de cotação', 'some daqui e abre pra cotar') + it('rfMsg', '🙈', 'Não é resposta pro mapa', 'esconde só nesta mensagem') + it('rfCont', '🙅', 'Esse contato não responde mapa', 'nunca mais mostra nele (vale pra equipe)');
+    h += it('regras', '⚙️', 'Abrir as regras no PF', 'ver e ajustar o que a extensão entende');
+    SMN.innerHTML = h; SMN.style.display = 'block';
+    var w = SMN.offsetWidth || 280, hh = SMN.offsetHeight || 160;
+    SMN.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, ev.clientX)) + 'px';
+    SMN.style.top = Math.max(8, Math.min(window.innerHeight - hh - 8, ev.clientY)) + 'px';
+  }
+  function smFazer(a, selo, tipo) {
+    var el = selo && selo.parentElement;
+    if (a === 'regras') { msg({ t: 'acao', acao: 'extCfgAbrir', focar: true, arg: tipo === 'rf' ? 'rf' : tipo === 'an' ? 'pedido' : '' }); return; }
+    if (a === 'rfMsg' || a === 'rfCot') { if (el) { rfIgn[rfHashEl(el)] = Date.now(); try { sessionStorage.setItem('pfwa_rfign', JSON.stringify(rfIgn)); } catch (e) { } } if (selo) selo.remove();
+      if (a === 'rfCot') { var t = rfBlocoTxt() || (el ? rrTxt(el) : ''); if (t) cotarTxt(t); } return; }
+    if (a === 'rfCont') { var nm = contatoAt && contatoAt.nome; if (!nm) return; rfCfgX = rfCfgX || {}; rfCfgX.contatos = (rfCfgX.contatos || []).concat([nm]); if (selo) selo.remove();
+      msg({ t: 'acao', acao: 'rfNao', arg: { nome: nm } }).then(function () { peCfgTs = 0; }); return; }
+  }
+  document.addEventListener('contextmenu', function (ev) {
+    var s = ev.target && ev.target.closest && ev.target.closest('.pfwa-selo,.pfwa-rfselo,.pfwa-rrselo,.pfwa-anselo'); if (!s) return;
+    ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation(); smAbrir(ev, s);
+  }, true);
   setInterval(function () { try { rfVigiar(); } catch (e) { } }, 2500);
   function respFornColher() {
     var bolhas = msgLinhas(); // 4.43
@@ -1401,7 +1454,7 @@
   }
   // 1.9 - BUG (Vitor: foto aberta em tela cheia ficava com o aviso e o botão "PF" por cima): se alguma coisa do WhatsApp cobre a conversa
   // (foto, vídeo, documento, janela), esconde os avisos e os botões da extensão até fechar.
-  var MEUS = '#pfwa-ccb,#pfwa-ccn,#pfwa-ccp,#pfwa-sp,.pfwa-selo,.pfwa-rfselo,#pfwa-rr2,.pfwa-rrselo,#pfwa,#pfwa-bots,#pfwa-aviso,#pfwa-of,#pfwa-ja,#pfwa-st,#pfwa-vf,#pfwa-pe,.pfwa-anselo,#pfwa-ancnt,#pfwa-anpop,#pfwa-menu,#pfwa-rail,#pfwa-svb,#pfwa-sv';
+  var MEUS = '#pfwa-sm,#pfwa-ccb,#pfwa-ccn,#pfwa-ccp,#pfwa-sp,.pfwa-selo,.pfwa-rfselo,#pfwa-rr2,.pfwa-rrselo,#pfwa,#pfwa-bots,#pfwa-aviso,#pfwa-of,#pfwa-ja,#pfwa-st,#pfwa-vf,#pfwa-pe,.pfwa-anselo,#pfwa-ancnt,#pfwa-anpop,#pfwa-menu,#pfwa-rail,#pfwa-svb,#pfwa-sv';
   // 2.8 - BUG (Vitor: documento/PDF aberto no WhatsApp ainda ficava com o aviso e o "PF" por cima): o visualizador do WhatsApp nem sempre
   // aparece no elementsFromPoint (partes com pointer-events:none). Agora também conta janela aberta (dialog/aria-modal) e imagem/vídeo/canvas
   // GRANDE fora da conversa e da lista (foto, documento, vídeo em tela cheia).
@@ -2490,7 +2543,7 @@
     if (peCfg && Date.now() - peCfgTs < 60000) return peCfg;
     try { var r = await msg({ t: 'acao', acao: 'extCfg' }); if (r && r.pedido) { peCfg = r.pedido; peReMim = peMontaRe(peCfg.palavrasMim); peReCli = peMontaRe(peCfg.palavrasCliente); peCfgTs = Date.now();
       // 9.3 - 📒 O que vai pro CRM (config do gestor no PF): frases que NÃO contam, frases a mais do Vou verificar, liga/desliga de cada tipo
-      var M = r.crm || {}; crmCfg = M; peReNao = peMontaRe(M.pedidoNao); vfReX = peMontaRe(M.verif && M.verif.palavras); vfReNao = peMontaRe(M.verif && M.verif.nao); prReNao = peMontaRe(M.prom && M.prom.nao); } } catch (e) { }
+      var M = r.crm || {}; crmCfg = M; peReNao = peMontaRe(M.pedidoNao); vfReX = peMontaRe(M.verif && M.verif.palavras); vfReNao = peMontaRe(M.verif && M.verif.nao); prReNao = peMontaRe(M.prom && M.prom.nao); rfCfgX = r.rf || null; rfReNao = peMontaRe(r.rf && r.rf.nao); } } catch (e) { }
     return peCfg;
   }
   // 4.69 - A pedido do Vitor ("tem cliente que costuma fazer o pedido do mesmo jeito… dá pra entender como pedido?"): "favor confirmar o pedido abaixo /

@@ -82,6 +82,13 @@
         out.push({ id: id, nome: c.formattedTitle || c.name || (c.contact && (c.contact.name || c.contact.pushname)) || '', t: (c.t || 0) * 1000, tel: await telDe(c.id) }); }
       return { l: out };
     },
+    // 11.7 - 📄 ver os itens sem abrir: acha a conversa pelo nome que aparece na lista (sem abrir nem marcar como lida)
+    idPorNome: async function (a) {
+      var nm = String(a.nome || '').trim().toLowerCase(); if (!nm) return { erro: 'semNome' };
+      var l = await W().chat.list({}), achou = null;
+      for (var i = 0; i < l.length; i++) { var c = l[i], t = String(c.formattedTitle || c.name || (c.contact && (c.contact.name || c.contact.pushname)) || '').trim().toLowerCase(); if (t && t === nm) { achou = c; break; } }
+      return achou ? { id: ser(achou.id) } : { erro: 'naoAchou' };
+    },
     abrir: async function (a) { await W().chat.openChatBottom(a.id); return { ok: true }; }, // 4.69 - abrir conversa pela lista do filtro
     naoLida: async function (a) { await W().chat.markIsUnread(a.id); return { ok: true }; },
     // todas as conversas de pessoa, com quantas listas/etiquetas cada uma tem (pra pôr na lista "Cliente PF" só quem não tem nenhuma)

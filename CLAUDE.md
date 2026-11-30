@@ -3605,3 +3605,6 @@
 - v115.3011 + extensão **11.2** ("mudei o nome da empresa… não salvou" — Luiz Carlos Clemaq, 📱 Só no WhatsApp): no `waSalvarNome` o sobrenome que o WhatsApp já tinha era juntado de novo mesmo
   quando as palavras dele já estavam no nome novo ("Luiz Carlos - Clemaq" + sobrenome "Carlos Clemaq" virava "Luiz Carlos Carlos Clemaq - Clemaq"). Agora só junta se alguma palavra do sobrenome
   não estiver no nome novo. Se ainda não renomear, falta o print da mensagem embaixo dos botões (seletores do Editar contato não testados no WhatsApp real).
+- v115.3012 + extensão **11.3** BUG ("o nome do cliente não é Paulo… nessa empresa falo com algumas pessoas" — mensagem automática pro José Vitor - Ricambi saiu "Opa Paulo!"): o `autoPrimeiroNome`
+  usava o `resp.contato` do PF, que sem contato casado pelo telefone caía no contato de Compras do cadastro. Agora a PESSOA do nome da conversa ("José Vitor - Ricambi") vem primeiro; o cadastro só vale
+  pelo contato que casou com o telefone (`R.contatoPessoa` no `pfExtCardCliente`).

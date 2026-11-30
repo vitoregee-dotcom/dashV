@@ -4011,9 +4011,12 @@
   function autoSaudacao() { var h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; }
   function autoPrimeiroNome(n) {
     // só usa nome de PESSOA: o contato do cadastro (PF) ou o 1º pedaço de "Pessoa - Empresa"; nome de empresa sozinho = sem nome
-    var b = '';
-    if (resp && contatoAt && contatoAt.nome === n && resp.contato) b = resp.contato;
-    else if (svPartes(n).length >= 2) b = svNomeBase(n);
+    // 11.3 - A pedido do Vitor ("o nome do cliente não é Paulo… nessa empresa falo com algumas pessoas"): a PESSOA do nome da conversa
+    // ("José Vitor - Ricambi") vem primeiro; o contato do cadastro só vale se casou pelo telefone (o de Compras pode ser outra pessoa).
+    var b = '', r = (resp && contatoAt && contatoAt.nome === n) ? resp : null;
+    if (svPartes(n).length >= 2) b = svNomeBase(n);
+    else if (r && r.contatoPessoa) b = r.contatoPessoa;
+    else if (r && r.contatoPessoa === undefined && r.contato) b = r.contato;
     b = String(b || '').replace(/[^A-Za-zÀ-ÿ\s'-]/g, ' ').trim().split(/\s+/)[0] || '';
     if (b.length < 2) return ''; return b.charAt(0).toUpperCase() + b.slice(1).toLowerCase();
   }

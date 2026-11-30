@@ -3656,3 +3656,6 @@
   tem outro confirmado). O desenho antigo ficou em `maqCompHtmlAntigo`. **PADRÃO VISUAL (PF e extensão) = o card do Alt+B da extensão**: `pfUiCss()` → `.pfUiCard` (branco, cantos 14, sombra leve) / `.pfUiHd`
   (faixa escura) / `.pfUiRow` (linha cinza clara; `.ok` verde) / `.pfUiOk` (VERDE = positivo, certo, confirmado) / `.pfUiWarn` (laranja = conferir) / `.pfUiAviso` (vermelho = problema) / `.pfUiFt`; no máximo
   2 botões embaixo, o resto no clique da linha. **Tela/janela nova ou refeita → usar essas classes.** Próximas a passar pro padrão: cotação, Meu dia, Mesa, painel da extensão (uma por vez, com prévia).
+- v115.3023 ("pq está com 2 cores aqui?" — lista de Cotações: painel de cima azul-escuro e cabeçalho da tabela azul #1F4E79 da v115.2857 → prévias `docs/referencias/cotacoes-cabecalho-cor/` → "o A"):
+  o cabeçalho da tabela usa a mesma cor do painel (`var(--pf-painel-bg,#1c2940)`, `headGrad` no `vendasAtualizarLista`) — um bloco só, no padrão pfUi.
+

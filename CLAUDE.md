@@ -26,6 +26,13 @@
   `.pfBtn pfBtnEscuro`) + `pfBtnCarregarArquivoHtml(h,inputId,accept,onchange)` (⬆ Carregar arquivo, `pfBtnVermelho`), lado a lado,
   com o Ctrl+V continuando a funcionar. Nada de "clique aqui e cole" em texto/link.
 
+- **🎨 REGRA Nº 1 — TUDO NO PADRÃO VISUAL, SEMPRE, SEM ELE PEDIR** (Vitor, 01/12/2026: "anotou aí pra padronizar tudo quando eu pedir algo?" + "tem que ser
+  profissional" + "não quero passar vergonha quando tiver que apresentar o sistema"). Toda coisa nova OU mexida — no PF e na extensão — sai no padrão do card do
+  Alt+B da extensão (`pfUiCss()`: `.pfUiCard` branco, cantos 14, sombra leve · `.pfUiHd` faixa escura · `.pfUiRow` linha cinza clara · VERDE = positivo/confirmado ·
+  LARANJA = conferir · VERMELHO = problema · campos cinza clarinho, selecionado verde · no máximo 2 botões presos embaixo, o resto no clique/menu). Nada de botão
+  gigante colorido, emoji solto no lugar de ícone, texto saindo do card, cores misturadas, alturas diferentes na mesma linha, tela que só funciona larga.
+  ANTES de publicar: tirar captura (Playwright) e conferir alinhamento, tamanho e se está igual às telas vizinhas — se ficou "amador", arrumar antes de mandar.
+  Mexeu numa tela antiga que está fora do padrão = aproveitar e trazer pro padrão (avisando o que mudou).
 - **✅ PADRÃO DO SISTEMA — conferir ANTES de criar qualquer tela/janela/botão** (pedido do Vitor, 07/10/2026: "tudo que for
   criado ser padrão com o sistema"). Copiar de uma janela que já existe (ex.: `ccNovoItem`, `pfFreteModalRender`) e conferir:
   - **Fechar**: ✕ = `pfXGlossyHtml(22..24)` (quadrado vermelho) num `<button>` sem fundo — nunca "✕"/"×" em texto.

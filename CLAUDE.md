@@ -3728,3 +3728,8 @@
 - v115.3040 BUG ("pq não achou o item que acabei de cadastrar" — Alt+B da extensão com 04425: achou no Cardan o terminal 04-425 cujo código principal é REI S-117 e depois buscou
   S-117 no estoque → mostrou PARAFUSO CUMMINS de mesmo número): o código achado por outro (`pfAltbAchados`, 1 resultado) só usa as fichas do estoque da MARCA dele (`pfAltbFichasDaMarca`, no
   `pfExtAltB` e no `pfExtMontaComReal`); nenhuma = sem ficha e vale a descrição do Componentes Cardan. O Alt+B do PF já passava a marca.
+- v115.3041 + extensão **13.0** ("quero poder arrastar essa janela" + "se tiver foto o item, quero poder ampliá-la para mandar para o cliente" + "como ele descobriu que monta com a S-118?"):
+  1) 🔎 Alt+B da extensão (`#pfwa-ab`) se arrasta pela faixa escura (pointerdown em captura no `.ab-cab`). 2) fotos da peça (`pfExtAltBFotos`: ficha do cadastro > Componentes Cardan pelo `ccFotosGrupoCC` > Data Sheet, até 4)
+  em miniatura; clique = `#pfwa-fv` (`fvAbrir`/`fvAcao`: ‹ ›, Esc, 💬 Pôr na conversa = cola a imagem na caixa e o WhatsApp abre a prévia, 📋 Copiar a foto = PNG na área de transferência).
+  3) Monta com do Alt+B (PF e extensão, `pfItemCardMcLista`) compara o código IGUAL (`ccMontaComBuscar(t,{exato:true})` — antes era "contém") e cada peça diz o porquê (`r.porque`: "o cadastro X cita Y no Monta com dele" /
+  "está no Monta com do cadastro X", no title). A busca "Buscar por monta com" da tela continua por "contém".

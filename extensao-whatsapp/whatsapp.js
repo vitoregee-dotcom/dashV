@@ -5306,6 +5306,8 @@
       var h = '<div class="ab-it"><div class="ab-cod"><b>' + esc(x.cod) + '</b>' + (x.qtd > 1 ? ' <span class="ab-q2">× ' + esc(x.qtd) + '</span>' : '') + '<span class="ab-cp" data-ab="copiar" data-c="' + esc(x.cod) + '" title="Copiar o código">📋</span>' +
         (x.codCli ? ' <small>(achado por ' + esc(x.codCli) + ')</small>' : '') + '</div>' +
         (x.desc ? '<div class="ab-desc">' + esc(x.desc) + '</div>' : '') +
+        // 13.0 - A pedido do Vitor ("se tiver foto o item, quero poder ampliá-la para mandar para o cliente")
+        ((x.fotos && x.fotos.length) ? '<div class="ab-fotos">' + x.fotos.map(function (u, k) { return '<img src="' + esc(u) + '" data-ab="foto" data-i="' + i + '" data-k="' + k + '" title="Ampliar">'; }).join('') + '</div>' : '') +
         (tem ? x.marcas.map(function (m) { return '<div class="ab-mar ' + (m.saldo > 0 ? 'ok' : 'zero') + '"><span>' + esc(m.marca || '—') + '</span><span>' + (m.saldo > 0 ? 'saldo ' + esc(m.saldo) : 'sem saldo') + '</span><b>' + (m.preco ? reais(m.preco) : '') + '</b></div>'; }).join('')
           : '<div class="ab-nada">' + (x.cc ? 'Não está no estoque — está no catálogo dos Componentes Cardan.' : (x.parec && x.parec.length ? 'Nenhum código igual — achei estes parecidos:' : 'Não achei no PF.')) + '</div>');
       if (!tem && x.parec && x.parec.length) h += x.parec.map(function (p) { return '<div class="ab-mc" data-ab="par" data-c="' + esc(p.cod) + '" title="Ver esse código"><b>' + esc(p.cod) + '</b><span>' + esc([p.marca, p.desc, p.de].filter(Boolean).join(' · ')) + '</span><i class="s">ver ›</i></div>'; }).join('');
@@ -5315,7 +5317,7 @@
         return '<div class="ab-pcl" title="' + esc(p.conc + (p.cliente ? ' · passado por ' + p.cliente : '')) + '"><span><b>' + esc(String(p.curto).slice(0, 14)) + '</b>' + (p.marca ? ' · ' + esc(p.marca) : '') + ' <i>' + esc(p.data) + (p.dias ? ' (' + esc(p.dias) + ')' : '') + '</i></span><b>' + reais(p.preco) + (dif != null ? ' <small class="' + (dif < 0 ? 'm' : 'p') + '">' + (dif > 0 ? '+' : '') + dif + '%</small>' : '') + '</b></div>'; }).join('') + '</div>';
       if (x.cc) h += '<div class="ab-cc">🔩 Componentes Cardan · ' + esc(x.cc.fam) + (x.cc.cod && x.cc.cod !== x.cod ? ' · ' + esc(x.cc.cod) : '') + '</div>';
       if (x.mc && x.mc.length) h += '<div class="ab-mct">🔗 Monta com (' + esc(x.nMc) + ')</div>' + x.mc.map(function (m) {
-        return '<div class="ab-mc" data-ab="mc" data-f="' + esc(m.famK) + '" data-c="' + esc(m.cod) + '" title="Abrir no catálogo"><b>' + esc(m.cod) + '</b><span>' + esc(m.fam) + (m.outros && m.outros.length ? ' · também ' + esc(m.outros.join(', ')) : '') + '</span>' +
+        return '<div class="ab-mc" data-ab="mc" data-f="' + esc(m.famK) + '" data-c="' + esc(m.cod) + '" title="' + esc((m.porque ? 'Por quê: ' + m.porque + ' · ' : '') + 'abrir no catálogo') + '"><b>' + esc(m.cod) + '</b><span>' + esc(m.fam) + (m.outros && m.outros.length ? ' · também ' + esc(m.outros.join(', ')) : '') + '</span>' +
           (m.saldo == null ? '<i class="z">sem cadastro</i>' : m.saldo > 0 ? '<i class="s">saldo ' + esc(m.saldo) + '</i>' : '<i class="z">sem saldo</i>') + '</div>'; }).join('');
       if (x.mc && x.mc.length) h += '<div class="ab-bts"><button data-ab="mcsel" data-c="' + esc(x.cod) + '">🔗 Marcar peças do Monta com ›</button></div>'; // 4.92
       h += '<div class="ab-bts"><button class="v" data-ab="cot" data-i="' + i + '">➕ Pôr na cotação</button><button data-ab="pf" data-c="' + esc(x.cod) + '">Abrir no PF ›</button>' +
@@ -5327,6 +5329,7 @@
     var el = e.target.closest('[data-ab]'); if (!el) return; e.preventDefault(); e.stopPropagation();
     var a = el.getAttribute('data-ab'), c = el.getAttribute('data-c') || '';
     if (a === 'x') { AB.style.display = 'none'; return; }
+    if (a === 'foto') { var xf = abR && abR.itens && abR.itens[+el.getAttribute('data-i')]; if (xf) fvAbrir(xf.fotos || [], +el.getAttribute('data-k') || 0, xf.cod); return; }
     if (a === 'buscar') { var i = AB.querySelector('.ab-in'); abAbrir(i ? i.value.trim() : ''); return; }
     if (a === 'copiar') { try { navigator.clipboard.writeText(c.replace(/\s+/g, '')); el.textContent = '✓'; setTimeout(function () { el.textContent = '📋'; }, 1500); } catch (er) { } return; }
     if (a === 'cot') { var x = abR && abR.itens && abR.itens[+el.getAttribute('data-i')]; if (!x) return; var m0 = (x.marcas || []).find(function (m) { return m.saldo > 0; }) || (x.marcas || [])[0];
@@ -5342,6 +5345,47 @@
     if (a === 'mcsel') { AB.style.display = 'none'; mcAbrir(c); return; } // 4.92
   }
   setTimeout(function () { try { autoStatusPill(); } catch (e) { } }, 2500);
+  // 13.0 - A pedido do Vitor ("quero poder arrastar essa janela"): o Alt+B se arrasta pela faixa escura de cima (fica onde você soltou até fechar)
+  document.addEventListener('pointerdown', function (e) {
+    var cab = e.target.closest && e.target.closest('#pfwa-ab .ab-cab'); if (!cab || e.target.closest('[data-ab]') || e.button !== 0) return;
+    var r = AB.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top; e.preventDefault();
+    AB.style.transform = 'none'; AB.style.left = r.left + 'px'; AB.style.top = r.top + 'px';
+    function mv(ev) { var L = Math.max(0, Math.min(window.innerWidth - 80, ev.clientX - dx)), T = Math.max(0, Math.min(window.innerHeight - 40, ev.clientY - dy)); AB.style.left = L + 'px'; AB.style.top = T + 'px'; }
+    function up() { document.removeEventListener('pointermove', mv, true); document.removeEventListener('pointerup', up, true); }
+    document.addEventListener('pointermove', mv, true); document.addEventListener('pointerup', up, true);
+  }, true);
+  // 13.0 - foto da peça ampliada: ‹ › entre as fotos, 📋 Copiar a foto (cola no WhatsApp com Ctrl+V) e 💬 Pôr na conversa (abre a prévia do WhatsApp; você aperta enviar)
+  var FV = null, fvL = [], fvI = 0, fvCod = '';
+  function fvAbrir(lista, i, cod) {
+    fvL = lista || []; fvI = i || 0; fvCod = cod || ''; if (!fvL.length) return;
+    if (!FV) { FV = document.createElement('div'); FV.id = 'pfwa-fv'; document.body.appendChild(FV);
+      FV.addEventListener('click', function (e) { var b = e.target.closest('[data-fv]'); if (!b) { if (e.target === FV) FV.style.display = 'none'; return; } e.stopPropagation(); fvAcao(b.getAttribute('data-fv'), b); });
+      document.addEventListener('keydown', function (e) { if (!FV || FV.style.display !== 'flex') return; if (e.key === 'Escape') { FV.style.display = 'none'; e.stopPropagation(); e.preventDefault(); } else if (e.key === 'ArrowRight') fvAcao('prox'); else if (e.key === 'ArrowLeft') fvAcao('ant'); }, true); }
+    fvPinta(); FV.style.display = 'flex';
+  }
+  function fvPinta() {
+    var n = fvL.length;
+    FV.innerHTML = '<div class="fv-box"><div class="fv-cab"><b>📷 ' + esc(fvCod) + (n > 1 ? ' · ' + (fvI + 1) + ' de ' + n : '') + '</b><span class="ab-x" data-fv="x" title="Fechar (Esc)">✕</span></div>' +
+      '<div class="fv-img">' + (n > 1 ? '<span class="fv-nav" data-fv="ant">‹</span>' : '') + '<img src="' + esc(fvL[fvI]) + '">' + (n > 1 ? '<span class="fv-nav d" data-fv="prox">›</span>' : '') + '</div>' +
+      '<div class="fv-ft"><button class="v" data-fv="conv">💬 Pôr na conversa</button><button data-fv="cop">📋 Copiar a foto</button></div></div>';
+  }
+  async function fvBlob() {
+    var r = await fetch(fvL[fvI]); var b = await r.blob(); if (b.type === 'image/png') return b;
+    var bm = await createImageBitmap(b), cv = document.createElement('canvas'); cv.width = bm.width; cv.height = bm.height; cv.getContext('2d').drawImage(bm, 0, 0);
+    return await new Promise(function (ok) { cv.toBlob(ok, 'image/png'); });
+  }
+  async function fvAcao(a, b) {
+    if (a === 'x') { FV.style.display = 'none'; return; }
+    if (a === 'prox' || a === 'ant') { fvI = (fvI + (a === 'prox' ? 1 : -1) + fvL.length) % fvL.length; fvPinta(); return; }
+    try {
+      var bl = await fvBlob();
+      if (a === 'cop') { await navigator.clipboard.write([new ClipboardItem({ 'image/png': bl })]); if (b) b.textContent = '✓ Copiada — Ctrl+V na conversa'; return; }
+      if (a === 'conv') { var f = new File([bl], (fvCod || 'peca').replace(/[^\w.-]+/g, '_') + '.png', { type: 'image/png' }), dt = new DataTransfer(); dt.items.add(f);
+        var cx = caixaTexto(); if (!cx) { cmToast('Abra a conversa do cliente primeiro'); return; } cx.focus();
+        cx.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+        FV.style.display = 'none'; if (AB) AB.style.display = 'none'; cmToast('📷 Foto na conversa — confira e aperte enviar'); }
+    } catch (er) { cmToast('Não consegui pegar a foto (' + (er.message || er) + ') — abra no PF'); }
+  }
 
   function autoModoSet(m) {
     AUTO.modo = m; AUTO.ausDesde = m === 'normal' ? 0 : Date.now();

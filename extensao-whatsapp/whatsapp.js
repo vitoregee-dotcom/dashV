@@ -1810,7 +1810,7 @@
     var SVd = (resp && resp.salvo) || {}, _an = function (x) { return String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); };
     var _soEmp = svPartes(c.nome).length === 1 && r && !r.contatoPessoa;
     var _pS = SVd.pessoa && _an(SVd.pessoa) !== _an(c.nome) ? SVd.pessoa : '';
-    var nome = _pS || (_soEmp ? '' : (svNomeBase(c.nome) || (r && r.contatoPessoa) || '')), emp = svEmpBase(c.nome) || (r ? r.titulo : ''), cod = svCodBase(c.nome) || SVd.cod || (r && r.cod) || '';
+    var nome = _pS || (_soEmp ? '' : (svNomeBase(c.nome) || (r && r.contatoPessoa) || '')), emp = svEmpBase(c.nome) || (r ? (r.curto || r.titulo) : '') /* 12.6 - nome curto (fantasia/abreviação), não a razão social */, cod = svCodBase(c.nome) || SVd.cod || (r && r.cod) || '';
     var semNum = /^[+\d\s()\-]{8,}$/.test(c.nome || '');
     SV.className = svModo === 'forn' ? 'sv-isforn' : svModo === 'colega' ? 'sv-iscol' : 'sv-iscli'; // 4.60 · 4.91
     if (svModo === 'colega') { emp = (resp && resp.emp) || 'Triex'; }

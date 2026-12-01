@@ -89,6 +89,15 @@
       for (var i = 0; i < l.length; i++) { var c = l[i], t = String(c.formattedTitle || c.name || (c.contact && (c.contact.name || c.contact.pushname)) || '').trim().toLowerCase(); if (t && t === nm) { achou = c; break; } }
       return achou ? { id: ser(achou.id) } : { erro: 'naoAchou' };
     },
+    // 12.3 - A pedido do Vitor ("ainda não salvou no whats conforme eu preenchi"): salva/renomeia o contato pelo próprio WhatsApp (sem clicar na tela),
+    // vale também pra conversa sem número (@lid). Nome = 1ª palavra, Sobrenome = o resto (o código fica no fim). Sincroniza com o celular.
+    salvarContato: async function (a) {
+      var id = a.id; if (!id) { var ch = W().chat.getActiveChat(); if (!ch) return { erro: 'semConversa' }; id = ser(ch.id); }
+      var n = String(a.nome || '').trim().replace(/\s+/g, ' '); if (!n) return { erro: 'semNome' };
+      var p = n.split(' '), fn = p.shift(), ln = p.join(' ');
+      await W().contact.save(id, fn, { lastName: ln, syncAddressBook: true });
+      return { ok: true, id: id };
+    },
     abrir: async function (a) { await W().chat.openChatBottom(a.id); return { ok: true }; }, // 4.69 - abrir conversa pela lista do filtro
     naoLida: async function (a) { await W().chat.markIsUnread(a.id); return { ok: true }; },
     // todas as conversas de pessoa, com quantas listas/etiquetas cada uma tem (pra pôr na lista "Cliente PF" só quem não tem nenhuma)

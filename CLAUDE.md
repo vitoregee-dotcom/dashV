@@ -3725,3 +3725,6 @@
   cartões 🚜 máquina citada / 💡 oferta brancos com faixa de cor só na esquerda). Selo 📄 (`spPinta`): linhas cinza clarinho, "Criar cotação" (verde) + "Criar minimizada" presos embaixo (`.sp-ft`), JBoss/Mapa/painel numa linha discreta;
   BUG junto: o cabeçalho contava os códigos do SELO ("2 códigos" com 1 lido) — agora = itens que o PF leu. ⚡ "Pôr na caixa" sem quebrar linha. Capturas antes/depois em `docs/referencias/extensao-padrao/`.
   Ainda pra revisar no padrão: painel lateral (abas), ⚙️ Configurações, 🔎 Alt+B (`#pfwa-ab`), 🗂️ Mandar pro mapa (`#pfwa-mp`), 📋 Copiar pro JBoss (`#pfwa-jb`, estilo inline).
+- v115.3040 BUG ("pq não achou o item que acabei de cadastrar" — Alt+B da extensão com 04425: achou no Cardan o terminal 04-425 cujo código principal é REI S-117 e depois buscou
+  S-117 no estoque → mostrou PARAFUSO CUMMINS de mesmo número): o código achado por outro (`pfAltbAchados`, 1 resultado) só usa as fichas do estoque da MARCA dele (`pfAltbFichasDaMarca`, no
+  `pfExtAltB` e no `pfExtMontaComReal`); nenhuma = sem ficha e vale a descrição do Componentes Cardan. O Alt+B do PF já passava a marca.

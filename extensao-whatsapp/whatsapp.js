@@ -4229,7 +4229,7 @@
   // 4.76 - A pedido do Vitor ("como não achou?" — o cliente mandou os códigos num PDF "Peças para cotação" e o painel só lia o texto):
   // acha o último PDF ou foto que o cliente mandou, pro painel oferecer "🤖 Ler o PDF com IA e cotar" sem precisar do botão direito.
   // 11.8 - nome do arquivo do balão: PDF ou planilha (Excel/CSV)
-  var DOC_RE = /([^\n]+?\.(?:pdf|xlsx|xlsm|xls|csv|ods))\b/i;
+  var DOC_RE = /([^\n]+?\.(?:pdf|docx|xlsx|xlsm|xls|csv|ods))\b/i; // 12.7 - Word (.docx) também
   function ehPlanilhaNome(n) { return /\.(xlsx|xlsm|xls|csv|ods)$/i.test(String(n || '')); }
   function docCliAchar() {
     try { var els = msgLinhas(); for (var i = els.length - 1; i >= 0 && i >= els.length - 12; i--) { var b = els[i]; if (minhaEl(b)) continue;

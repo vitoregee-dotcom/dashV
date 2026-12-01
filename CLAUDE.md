@@ -3763,3 +3763,4 @@
   🔓 Liberação de preço por 2 itens abaixo do mínimo — o 5-153X e o 3011066, os dois "⚠ pediu TX" (marca que não temos). Agora item com `marcaPedidaFalta` NÃO vem marcado pro PV (pfExtAtualizarCot e
   ☑ marcar todos `vendasToggleAllPV`/`vendasTodosPV`). E o cliente pediu 301106 e entrou 3011066 (CONEXÃO DE ÁGUA): no `vendasBuscarItem`, código só de números só aceita variante com LETRA no sufixo
   (301106A1) ou separada por traço/ponto/espaço (230857-90) — `_varOk`.
+- v115.3049 BUG ("MARCANDO 2 VEZES?" — 📎 O que já mandei pra ele com o portfólio 2x no mesmo dia): o botão 📎 Mandar do PF (`pfExtMaterialEnviado`) e a leitura do arquivo na conversa (`pfOfConversa`) gravavam cada um uma oferta. `pfOfSalvar` agora não grava material igual (mesma `key`) pro mesmo cliente no mesmo dia; a lista do matMandados junta os já gravados (nome + dia).

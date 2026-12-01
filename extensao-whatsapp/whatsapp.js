@@ -872,10 +872,15 @@
     if (ac === 'svGueri') { svGueri = !svGueri; var _gr = SV && SV.querySelector('.sv-gueri [data-acao="svGueri"]'); if (_gr) _gr.classList.toggle('on', svGueri); return; } // 4.37 - selo Gueri
     if (ac === 'svFatSp') { svFatSp = !svFatSp; var _fs = SV && SV.querySelector('.sv-gueri [data-acao="svFatSp"]'); if (_fs) _fs.classList.toggle('on', svFatSp); return; } // 4.39 - selo Faturar por SP
     if (ac === 'svMarca') { svMarcaSet(arg); return; } // 4.26 - marca da concessionária
+    if (ac === 'svDist') { svDistSet(arg); return; } // 13.0
+    if (ac === 'svMarcaOk') { svMarcaOk(); return; } // 13.0
+    if (ac === 'svDistNova') { svDistNova(); return; } // 13.0
     if (ac === 'svMarcaNova') { svMarcaNova(); return; } // 4.26
     if (ac === 'svGrupoNovo') { svGrupoNovo(); return; } // 4.15
     if (ac === 'svSalvar') { svSalvar(b); return; }
     if (ac === 'svSalvarLink') { svSalvar(b, false, true); return; } // 12.2
+    if (ac === 'svPesq') { svPqCarregar(true); return; } // 13.0
+    if (ac === 'svPqDec') { var _pp = String(arg || '').split('|'); svPqDecidir(_pp[0], _pp[1], _pp[2]); return; } // 13.0
     if (ac === 'svCriar') { svSalvar(b, true); return; }
     if (ac === 'svCadAbrir') { if (svK) msg({ t: 'acao', acao: 'irTela', arg: { tela: 'cadcliK', k: svK } }); return; }
     if (ac === 'svModo') { svModoSet(arg); return; } // 4.60 - 🤝 Cliente | 🏭 Fornecedor
@@ -1730,9 +1735,28 @@
     return lista.map(function (m) { return '<span class="sv-g' + (svConcMarcas.indexOf(m) >= 0 ? ' on' : '') + '" data-acao="svMarca" data-arg="' + esc(m) + '" style="--c:#1F4E79">' + esc(m) + '</span>'; }).join('') +
       '<span class="sv-g sv-gnovo" data-acao="svMarcaNova" title="Outra marca">➕ marca</span>';
   }
-  function svMarcaRender() { var r = SV && SV.querySelector('.sv-marca'); if (r) r.innerHTML = svTipo === 'conc' ? ('<div class="sv-gl">MARCA DA CONCESSIONÁRIA <span style="font-weight:600;text-transform:none;color:#8a9ab0">(pode escolher mais de uma)</span></div><div class="sv-gr">' + svMarcaRowHtml() + '</div>') : ''; }
+  function svMarcaRender() { var r = SV && SV.querySelector('.sv-marca'); if (r) r.innerHTML = (svTipo === 'conc' ? ('<div class="sv-gl">MARCA DA CONCESSIONÁRIA <span style="font-weight:600;text-transform:none">(de máquina — pode escolher mais de uma)</span></div><div class="sv-gr">' + svMarcaRowHtml() + '</div>' + svMarcaCampoHtml('conc')) : '') + svDistribHtml(); }
+  // 13.0 - A pedido do Vitor ("coloquei concessionária e não consigo escolher as marcas que ele distribui?"): DISTRIBUIDOR DE = marcas de PEÇAS (revenda e concessionária)
+  var SV_DISTRIB = ['Spicer', 'Dana', 'Carraro', 'ZF', 'Perkins', 'Cummins', 'MWM', 'Fleetguard', 'Mann', 'Tecfil', 'Wega', 'Donaldson', 'Albarus', 'Eaton', 'Meritor', 'SKF', 'Timken'], svDistrib = [], svDistMexeu = false;
+  function svDistribHtml() { if (svTipo !== 'revenda' && svTipo !== 'conc') return '';
+    var lista = SV_DISTRIB.slice(), up = svDistrib.map(function (m) { return m.toUpperCase(); });
+    svDistrib.forEach(function (m) { if (!lista.some(function (x) { return x.toUpperCase() === m.toUpperCase(); })) lista.push(m); });
+    return '<div class="sv-gl">DISTRIBUIDOR DE <span style="font-weight:600;text-transform:none">(marcas de peças que ele distribui — pode escolher várias)</span></div><div class="sv-gr">' +
+      lista.map(function (m) { return '<span class="sv-g' + (up.indexOf(m.toUpperCase()) >= 0 ? ' on' : '') + '" data-acao="svDist" data-arg="' + esc(m) + '" style="--c:#0D7377">' + esc(m) + '</span>'; }).join('') +
+      '<span class="sv-g sv-gnovo" data-acao="svDistNova" title="Outra marca (pode separar por vírgula)">➕ marca</span></div>' + svMarcaCampoHtml('dist'); }
+  function svDistSet(m) { svDistMexeu = true; var i = svDistrib.findIndex(function (x) { return x.toUpperCase() === m.toUpperCase(); }); if (i >= 0) svDistrib.splice(i, 1); else svDistrib.push(m); svMarcaRender(); }
+  function svDistNova() { svMarcaCampoAbrir('dist'); }
   function svMarcaSet(m) { var i = svConcMarcas.indexOf(m); if (i >= 0) svConcMarcas.splice(i, 1); else svConcMarcas.push(m); svMarcaRender(); }
-  function svMarcaNova() { var nome = (prompt('Marca da concessionária:') || '').trim(); if (!nome) return; if (svConcMarcas.indexOf(nome) < 0) svConcMarcas.push(nome); svMarcaRender(); }
+  // 13.0 - A pedido do Vitor ("não deveria meio que achar aqui? a que existe no PF"): ➕ marca abre um campo com as marcas do PF, em vez da caixinha do navegador
+  var SV_MARCAS_PF = [], svMarcaCampo = '';
+  function svMarcasPfCarregar() { if (SV_MARCAS_PF.length) return; msg({ t: 'acao', acao: 'marcasLista' }).then(function (r) { if (r && r.l && r.l.length) { SV_MARCAS_PF = r.l; var dl = document.getElementById('pfwa-sv-marcas'); if (dl) dl.innerHTML = SV_MARCAS_PF.map(function (m) { return '<option value="' + esc(m) + '">'; }).join(''); } }); }
+  function svMarcaCampoHtml(tipo) { if (svMarcaCampo !== tipo) return ''; return '<div class="sv-gr" style="gap:6px;margin-top:4px"><input class="sv-mnova" data-tipo="' + tipo + '" list="pfwa-sv-marcas" placeholder="Digite: aparecem as marcas do PF" autocomplete="off" style="flex:1;min-width:160px"><datalist id="pfwa-sv-marcas">' + SV_MARCAS_PF.map(function (m) { return '<option value="' + esc(m) + '">'; }).join('') + '</datalist><span class="sv-g on" data-acao="svMarcaOk" style="--c:#25a35a">✔ pôr</span></div>'; }
+  function svMarcaPfNome(v) { v = String(v || '').trim(); var n = v.toUpperCase().replace(/[^A-Z0-9]/g, ''); var f = SV_MARCAS_PF.find(function (m) { return m.toUpperCase().replace(/[^A-Z0-9]/g, '') === n; }); return f || v; }
+  function svMarcaOk() { var i = SV && SV.querySelector('.sv-mnova'); if (!i) return; var tipo = i.getAttribute('data-tipo'), lista = tipo === 'dist' ? svDistrib : svConcMarcas;
+    String(i.value || '').split(/\s*[,;\/]\s*/).forEach(function (m) { m = svMarcaPfNome(m); if (m && !lista.some(function (x) { return x.toUpperCase() === m.toUpperCase(); })) lista.push(m); });
+    if (tipo === 'dist') svDistMexeu = true; svMarcaCampo = ''; svMarcaRender(); }
+  function svMarcaCampoAbrir(t) { svMarcaCampo = svMarcaCampo === t ? '' : t; svMarcasPfCarregar(); svMarcaRender(); var i = SV && SV.querySelector('.sv-mnova'); if (i) { i.focus(); i.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); svMarcaOk(); } }; } }
+  function svMarcaNova() { svMarcaCampoAbrir('conc'); }
   function svTipoSet(t) { svTipo = svTipo === t ? '' : t; var r = SV && SV.querySelector('.sv-tp'); if (r) r.innerHTML = svTipoRowHtml(); svMarcaRender(); }
   // 4.55 - BUG (Vitor: "desmarquei, salvei, mas ainda continua aqui"): desmarcar TODOS os grupos mandava lista vazia e o PF ignorava. Agora avisa que você mexeu.
   var svGrpMexeu = false;
@@ -1814,7 +1838,7 @@
     svTipo = (r && r.tipoCli) || ''; // 4.24 - já vem com o tipo do cadastro
     svGueri = !!(r && r.gueri); // 4.37 / v115.2695 - selo Gueri (NF baixa) já vem marcado se o cadastro tiver
     svFatSp = !!(r && r.fatSp); // 4.39 / v115.2697 - selo Faturar por SP
-    svConcMarcas = (r && r.concMarcas && r.concMarcas.length) ? r.concMarcas.slice() : []; // 4.26 - marcas da concessionária já cadastradas
+    svConcMarcas = (r && r.concMarcas && r.concMarcas.length) ? r.concMarcas.slice() : []; svDistrib = (r && r.distrib && r.distrib.length) ? r.distrib.slice() : []; svDistMexeu = false; // 13.0 // 4.26 - marcas da concessionária já cadastradas
     svK = r ? r.k : ''; svSug = []; svIntim = (resp && resp.intim) || ''; // 4.47
     var _rg = (r && r.grupos) || (resp && !resp.achou && resp.grupos) || null; /* 4.57 - contato com grupo (ex.: Triex) */ if (_rg) _rg.forEach(function (g) { var id = svGrupoIdDoNome(g); if (id && svGrupos.indexOf(id) < 0) svGrupos.push(id); }); // 4.27 - grupos do cadastro já marcados
     // 12.2 - A pedido do Vitor ("salvei o contato aqui. mas não ficou certo. não veio o código JBoss, nem nome, nem nada"): reabre com o que foi
@@ -1852,11 +1876,13 @@
       '<span class="sv-g' + (svFatSp ? ' on' : '') + '" data-acao="svFatSp" style="--c:#1F4E79">🧾 Faturar por SP</span></div>' + // 4.39 / v115.2697
       '</div>' +
       '<label class="sv-so-nc">CNPJ <span class="sv-so-cli" style="font-weight:600;text-transform:none">(cliente novo entra como pré-cadastro 🌱)</span><input class="sv-cnpj" value="' + esc(fmtCnpj(cnpjPre || '')) + '" placeholder="00.000.000/0000-00" inputmode="numeric"></label>' +
+      // 13.0 - A pedido do Vitor: 🔎 pesquisar a empresa na internet → aprovar ou não cada informação no cadastro (a pesquisa fica guardada no PF mesmo sem aprovar)
+      '<div class="sv-pq sv-so-cli"><button class="sv-pqbt" data-acao="svPesq" title="A IA procura no site, Instagram e Google: tipo, linhas, marcas que vende e distribui…">🔎 Pesquisar a empresa na internet</button><div class="sv-pqres"></div></div>' +
       '<div class="sv-pv">Vai ficar: <b class="sv-prev"></b></div>' +
       '<div class="sv-k">' + (svK && r && r.titulo ? '🔗 ligado a <b>' + esc(r.titulo) + '</b>' : '') + '</div>' +
       '<div class="sv-bts"><button class="sv-ok" data-acao="svSalvar">💾 Salvar no PF</button><button class="sv-wa" data-acao="svWa" title="Só renomeia/salva o contato no WhatsApp (e no celular) — nada vai pro PF">📱 Só no WhatsApp</button></div>' +
       '<div class="sv-st"></div>';
-    SV.style.display = 'block'; svAberto = true; svPos(); svPrev(); svMarcaRender(); // 4.26 - mostra a marca se já vier Concessionária
+    SV.style.display = 'block'; svAberto = true; svPos(); svPrev(); svMarcaRender(); svPqCarregar(false); // 4.26 - mostra a marca se já vier Concessionária
     ['sv-nome', 'sv-emp', 'sv-cod'].forEach(function (k) { var i = SV.querySelector('.' + k); if (i) i.oninput = function () { svPrev(); if (k === 'sv-emp' || (k === 'sv-cod' && !svK)) { if (k === 'sv-emp') { svK = ''; svFornId = ''; SV.querySelector('.sv-k').innerHTML = ''; } clearTimeout(svT); svT = setTimeout(function () { svBuscar(i.value); }, 250); } }; });
     var cnI = SV.querySelector('.sv-cnpj'); if (cnI) cnI.oninput = function () { var d = cnI.value.replace(/\D/g, '').slice(0, 14); cnI.value = d.length === 14 ? d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5') : d; };
     var f = SV.querySelector(nome ? '.sv-emp' : '.sv-nome'); if (f) f.focus();
@@ -1883,7 +1909,7 @@
     if (inf.tipoCli && !svTipo) svTipo = inf.tipoCli;
     if (inf.gueri) { svGueri = true; var _gr = SV && SV.querySelector('.sv-gueri [data-acao="svGueri"]'); if (_gr) _gr.classList.add('on'); } // 4.37 - Gueri do cadastro já marcado
     if (inf.fatSp) { svFatSp = true; var _fs = SV && SV.querySelector('.sv-gueri [data-acao="svFatSp"]'); if (_fs) _fs.classList.add('on'); } // 4.39 - Fat. SP do cadastro
-    (inf.concMarcas || []).forEach(function (m) { if (svConcMarcas.indexOf(m) < 0) svConcMarcas.push(m); });
+    (inf.concMarcas || []).forEach(function (m) { if (svConcMarcas.indexOf(m) < 0) svConcMarcas.push(m); }); (inf.distrib || []).forEach(function (m) { if (!svDistrib.some(function (x) { return x.toUpperCase() === String(m).toUpperCase(); })) svDistrib.push(m); });
     svGruposRender(); var r = SV && SV.querySelector('.sv-tp'); if (r) r.innerHTML = svTipoRowHtml(); try { svMarcaRender(); } catch (e) { } }
   function svUsar(i) {
     var s = svSug[+i]; if (!s) return; svK = s.k; svAplicarCad(s);
@@ -1893,6 +1919,42 @@
   }
   // 2.8 - A pedido do Vitor ("quando eu cadastrar um contato que no PartsFlow não tem cadastrado, quero poder já salvar contato e cargo, pra já
   // ficar no cadastro do cliente"): campo CARGO e, se a empresa não está no PF, "➕ Criar cliente no PF" (cadastro mínimo com o contato + cargo).
+  // 13.0 - 🔎 pesquisa da empresa na internet (o PF chama a IA com busca na web e guarda tudo em pfPesqCli_v1)
+  var svPqLendo = false;
+  function svPqEmp() { var e = SV && SV.querySelector('.sv-emp'); return e ? e.value.trim() : ''; }
+  function svPqRender(r) {
+    var el = SV && SV.querySelector('.sv-pqres'), bt = SV && SV.querySelector('.sv-pqbt'); if (!el) return;
+    if (bt) { bt.disabled = svPqLendo; bt.textContent = svPqLendo ? '⏳ Pesquisando na internet… (até 1 min)' : (r && r.lista && r.lista.length ? '🔎 Pesquisar de novo' : '🔎 Pesquisar a empresa na internet'); }
+    if (!r) { el.innerHTML = ''; return; }
+    if (r.ok === false && r.msg && !(r.lista && r.lista.length)) { el.innerHTML = '<div style="color:#b03a2e;margin-top:6px">' + esc(r.msg) + '</div>'; return; }
+    var x = r.lista && r.lista[0]; if (!x) { el.innerHTML = ''; return; }
+    var dt = new Date(x.em || 0).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    var h = '<div class="sv-pqdt">pesquisado ' + esc(dt) + (x.por ? ' · ' + esc(x.por) : '') + ' · fica guardado no PF' + (r.lista.length > 1 ? ' · ' + r.lista.length + ' pesquisas' : '') + '</div>';
+    if (x.erro) h += '<div style="color:#b03a2e">⚠ ' + esc(x.erro) + '</div>';
+    if (x.resumo) h += '<div class="sv-pqrs">📝 ' + esc(x.resumo) + (x.temK || svK ? (x.resumoDec ? ' <b style="color:' + (x.resumoDec === 'ok' ? '#127a3a' : '#8a94a3') + '">' + (x.resumoDec === 'ok' ? '✔ na ficha' : '✖') + '</b>' : ' <span class="sv-lk" data-acao="svPqDec" data-arg="' + esc(x.id + '|resumo|ok') + '" style="color:#127a3a;font-weight:700;cursor:pointer">✔ anotar na ficha</span>') : '') + '</div>';
+    if (!x.erro && !(x.itens || []).length) h += '<div style="color:#6b7a8f">' + (x.achou ? 'Nada que dê pra gravar.' : 'Não achei nada dessa empresa na internet.') + '</div>';
+    (x.itens || []).forEach(function (it) {
+      var cc = /alta/i.test(it.certeza) ? '#127a3a' : /baixa/i.test(it.certeza) ? '#b9770e' : '#4a5a70';
+      h += '<div class="sv-pqit' + (it.dec ? ' ' + it.dec : '') + '"><div style="flex:1;min-width:0"><div class="sv-pqr">' + esc(it.ic + ' ' + it.rot) + ' <span style="color:' + cc + ';text-transform:none">· ' + esc(it.certeza || '?') + '</span></div><div class="sv-pqv">' + esc(it.val) + '</div>' +
+        (it.fonte ? '<a class="sv-pqf" href="' + esc(it.fonte) + '" target="_blank" rel="noopener">' + esc(String(it.fonte).replace(/^https?:\/\/(www\.)?/, '').slice(0, 48)) + '</a>' : '') + '</div>' +
+        (it.dec ? '<span class="sv-pqst" style="color:' + (it.dec === 'ok' ? '#127a3a' : '#8a94a3') + '">' + (it.dec === 'ok' ? '✔ gravado' : '✖ não') + '<br><span data-acao="svPqDec" data-arg="' + esc(x.id + '|' + it.i + '|') + '" style="cursor:pointer;font-weight:600;color:#6b7a8f">desfazer</span></span>' :
+          '<button class="sv-pqb ok" data-acao="svPqDec" data-arg="' + esc(x.id + '|' + it.i + '|ok') + '" title="Gravar no cadastro do cliente">✔</button><button class="sv-pqb" data-acao="svPqDec" data-arg="' + esc(x.id + '|' + it.i + '|nao') + '" title="Não gravar (a pesquisa continua guardada)">✖</button>') + '</div>';
+    });
+    if ((x.itens || []).some(function (it) { return !it.dec; })) h += '<div style="text-align:right"><button class="sv-pqb ok" data-acao="svPqDec" data-arg="' + esc(x.id + '|todos|ok') + '">✔ Aprovar todos</button></div>';
+    el.innerHTML = h;
+  }
+  async function svPqCarregar(novo) {
+    if (!SV) return; var emp = svPqEmp(), c = contatoAtual(); if (!novo && !svK && !emp) { svPqRender(null); return; }
+    var cn = (SV.querySelector('.sv-cnpj') || {}).value || '';
+    if (novo) { if (!svK && !emp && !cn.replace(/\D/g, '')) { svPqRender({ ok: false, msg: 'Escreva a empresa ou o CNPJ pra pesquisar.' }); return; } svPqLendo = true; svPqRender({ lista: [] }); }
+    var r = await msg({ t: 'acao', acao: 'pesqCli', arg: { k: svK, emp: emp, nomeWa: c ? c.nome : '', cnpj: cn.replace(/\D/g, ''), novo: !!novo } });
+    svPqLendo = false; svPqRender(r || { ok: false, msg: novo ? naoDeu() : '' });
+  }
+  async function svPqDecidir(id, i, dec) {
+    var r = await msg({ t: 'acao', acao: 'pesqDec', arg: { id: id, i: i, dec: dec || '', k: svK, emp: svPqEmp() } });
+    if (r && r.ok === false && r.msg) { var el = SV && SV.querySelector('.sv-pqres'); if (el) el.insertAdjacentHTML('afterbegin', '<div style="color:#b03a2e;margin:6px 0">' + esc(r.msg) + '</div>'); return; }
+    svPqRender(r);
+  }
   async function svSalvar(b, criar, comLink) {
     var c = contatoAt; if (!c) return; var nomeFull = svMontar(); if (!nomeFull) { flash(b, 'Escreva o nome'); return; }
     var v = function (k) { return (SV.querySelector('.' + k) || {}).value || ''; };
@@ -1903,7 +1965,7 @@
     var cn = v('sv-cnpj').replace(/\D/g, ''); if (cn && cn.length !== 14 && cn.length !== 11) { flash(b, 'CNPJ incompleto'); b.disabled = false; b.textContent = txt; return; }
     if (cn) b.textContent = 'Buscando o CNPJ…';
     var _gs = svGrupos.map(function (id) { var g = svGruposTodos().find(function (x) { return x[0] === id; }); return g && /^g_/.test(id) ? g[1] : id; }).filter(Boolean); // 4.15 - grupo base = chave; grupo criado = o nome
-    var r = await msg({ t: 'acao', acao: 'salvarContato', arg: { tel: c.tel, nomeWa: c.nome, nome: nomeFull, pessoa: v('sv-nome'), cargo: v('sv-cargo'), k: svK, cod: v('sv-cod'), emp: v('sv-emp'), cnpj: cn, criar: !!criar, grupo: _gs[0] || '', grupos: _gs, gruposMexeu: svGrpMexeu, tipoCli: svTipo, concMarcas: svTipo === 'conc' ? svConcMarcas : [], gueri: svGueri, fatSp: svFatSp, intim: svIntim, apelido: (SV.querySelector('.sv-apel') ? v('sv-apel').trim() : undefined) } }); // 4.26 - marca da concessionária · 4.37 Gueri · 4.39 Fat. SP
+    var r = await msg({ t: 'acao', acao: 'salvarContato', arg: { tel: c.tel, nomeWa: c.nome, nome: nomeFull, pessoa: v('sv-nome'), cargo: v('sv-cargo'), k: svK, cod: v('sv-cod'), emp: v('sv-emp'), cnpj: cn, criar: !!criar, grupo: _gs[0] || '', grupos: _gs, gruposMexeu: svGrpMexeu, tipoCli: svTipo, concMarcas: svTipo === 'conc' ? svConcMarcas : [], distrib: svDistrib, distribMexeu: svDistMexeu, gueri: svGueri, fatSp: svFatSp, intim: svIntim, apelido: (SV.querySelector('.sv-apel') ? v('sv-apel').trim() : undefined) } }); // 4.26 - marca da concessionária · 4.37 Gueri · 4.39 Fat. SP
     b.disabled = false; b.textContent = txt;
     var st = SV.querySelector('.sv-st');
     if (r && r.ok) {

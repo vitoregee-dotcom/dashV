@@ -3658,4 +3658,9 @@
   2 botões embaixo, o resto no clique da linha. **Tela/janela nova ou refeita → usar essas classes.** Próximas a passar pro padrão: cotação, Meu dia, Mesa, painel da extensão (uma por vez, com prévia).
 - v115.3023 ("pq está com 2 cores aqui?" — lista de Cotações: painel de cima azul-escuro e cabeçalho da tabela azul #1F4E79 da v115.2857 → prévias `docs/referencias/cotacoes-cabecalho-cor/` → "o A"):
   o cabeçalho da tabela usa a mesma cor do painel (`var(--pf-painel-bg,#1c2940)`, `headGrad` no `vendasAtualizarLista`) — um bloco só, no padrão pfUi.
+- v115.3024 **🔎 Busca na Órbita** ("vamos colocar uma busca na órbita, qnd digitar o cliente já exibe só ele" → prévia `docs/referencias/busca-orbita-resumo-whats/previa.png` → "ok"; captura `feito-orbita.png`):
+  campo "🔎 Buscar cliente…" no cabeçalho da Órbita (`pfOrbBuscaHtml`, logo depois do título): sugestões enquanto digita (`pfOrbBuscaSug`/`pfOrbBuscaLista`: nome, fantasia, cidade por `pfBuscaPalavras`;
+  código do PF/Código JBoss com número), ↑ ↓ Enter, Esc. Escolher (`pfOrbBuscaEscolher`) = `window._pfOrbBusca`/`_pfOrbBuscaNome` → `pfOrbPassa` deixa só ele aceso, só ele ganha o nome em cima (`querRot`)
+  e o balão abre sozinho (2D, `pfOrbHover` + `_pfOrbTipFixo`). Faixa "Mostrando só: cliente: X ✕"; ✕ / ver todos (`pfOrbBuscaLimpar`, `pfOrbFiltrosLimpar`). As sugestões não redesenham a órbita.
+  Resumo do cliente no WhatsApp (A etiqueta + B cartão, opção "só quando preocupa") = esperando, junto da ideia de básico × analítico.
 

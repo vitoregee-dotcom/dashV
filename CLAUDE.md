@@ -3688,3 +3688,8 @@
   sem 2 CNPJs diferentes (filial fica: Mercadão, Alta Paulista); fica o com CNPJ > Código JBoss > mais preenchido, recebe os campos vazios e soma listas (contatos, grupos…), o outro vai pro
   `cad_clientes_deletados` e o código dele pra `codigosAntigos` → `pcMontarDadosReal` (porCod) e `pfCrmDoCliente` (`pfCliAliasDe`) continuam achando cotações/pedidos/CRM antigos; contatos do WhatsApp
   passam pro que ficou. Prevenção: `cadSalvarClienteV2` não deixa criar cliente NOVO com o mesmo nome de outro (CNPJ diferente = filial, deixa). Roda sempre → duplicado novo é juntado sozinho.
+- v115.3029 + extensão **12.3** (print do 👤 Salvar contato da Rg Equipamentos: "ainda não salvou no whats conforme eu preenchi" + "esse botão laranja deste tamanho tá horrível, deixa mais discreto"
+  + "cadê aquele padrão que combinamos ontem igual o Alt+B"): 1) salvar/renomear o contato no WhatsApp agora vai pelo ⚙️ motor — op nova **`salvarContato`** no motor.js (`WPP.contact.save(id, Nome = 1ª palavra,
+  {lastName: resto, syncAddressBook:true})`, conversa aberta; vale pra conversa sem número/@lid) chamada no começo do `waSalvarNome`; sem motor ou erro = o jeito antigo clicando na tela. 2) formulário no
+  padrão do card do Alt+B (CSS 12.3 no fim do whatsapp.css): Cliente/Fornecedor/Colega em seletor cinza com o escolhido branco, campos cinza clarinho, seleção em verde, botões presos embaixo (💾 Salvar no PF verde
+  + 📱 Só no WhatsApp branco), "📨 Salvar e mandar o link…" virou pílula pequena laranja-clara. Simulador ganhou o mock do `salvarContato`. Captura `docs/referencias/whatsapp-menu/feito-salvar-padrao.png`.

@@ -2157,6 +2157,8 @@
     var dizer = function (h) { if (st) st.innerHTML += '<br>' + h; };
     try { navigator.clipboard.writeText(nomeFull); } catch (e) { }
     if (String(c.nome || '').trim() === nomeFull.trim()) { dizer('📱 No WhatsApp já está com esse nome.'); return; }
+    // 12.3 - salva pelo motor do WhatsApp (sem clicar na tela; vale também pra conversa sem número). Não deu = o jeito antigo, clicando.
+    try { if (!motorOk) await motorChecar(); if (motorOk) { var rm = await motor('salvarContato', { nome: nomeFull }, 15000); if (rm && rm.ok) { dizer('📱 Salvo no WhatsApp (e no celular) como <b>' + esc(nomeFull) + '</b>.'); return; } } } catch (e) { }
     var bt = waBotao(/adicionar aos contatos|add to contacts/i, $('#main'));
     var peloMenu = false;
     if (!bt) { if (await waPeloMenuMais()) peloMenu = true; }

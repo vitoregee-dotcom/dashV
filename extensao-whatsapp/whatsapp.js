@@ -3269,7 +3269,9 @@
     MPPOP.innerHTML = '<div class="t">🚫 Não era pedido — por quê?</div>' + (x.gat ? '<div class="s">Anotei por causa de ' + (x.gatDe === 'mim' ? 'uma mensagem <b>sua</b>' : 'uma mensagem <b>do cliente</b>') + ':<br><i>“' + mpEsc(x.gat) + '”</i></div>' : '') +
       '<div class="bt pfwa-nemots">' + NE_MOT.map(function (m) { return '<b data-acao="mpNeMot" data-arg="' + m[0] + '">' + m[1] + '</b>'; }).join('') + '</div>' +
       '<div class="s" style="margin-top:6px">Não contar também frases com o trecho (opcional):</div><input class="pfwa-netr" placeholder="ex.: pode fechar o orçamento" style="width:100%;box-sizing:border-box;margin-top:3px;padding:5px 7px;border:1px solid #f0c4c0;border-radius:6px;font-size:12px">' +
-      '<div class="s" style="margin-top:6px;color:#2E7D32">✔ Essa mesma frase não vira mais lembrete (regra guardada no PF).</div><div class="bt"><b data-acao="mpNeOk" class="g">🚫 Gravar</b></div>'; }
+      '<div class="s" style="margin-top:6px;color:#2E7D32">✔ Essa mesma frase não vira mais lembrete (regra guardada no PF).</div><div class="bt"><b data-acao="mpNeOk" class="g">🚫 Gravar</b></div>'; mpPopCaber(); }
+  // 12.4 - o cartão crescia (Não era pedido) e passava do fim da tela: sobe até caber; maior que a tela = rola por dentro
+  function mpPopCaber() { try { if (!MPPOP) return; var h = MPPOP.offsetHeight, top = parseFloat(MPPOP.style.top) || 8; if (top + h > window.innerHeight - 8) MPPOP.style.top = Math.max(8, window.innerHeight - h - 8) + 'px'; } catch (e) { } }
   function mpNeMot(m) { NE.m = m; try { MPPOP.querySelectorAll('.pfwa-nemots b').forEach(function (b) { var on = b.getAttribute('data-arg') === m; b.style.background = on ? '#1F4E79' : ''; b.style.color = on ? '#fff' : ''; }); } catch (e) { } }
   async function mpNeOk() { if (!NE.m) { audToast('Escolha o motivo'); return; } var tr = ''; try { tr = (MPPOP.querySelector('.pfwa-netr') || {}).value || ''; } catch (e) { }
     var r = await msg({ t: 'acao', acao: 'peNaoEra', arg: { id: NE.id, motivo: NE.m, trecho: tr } }); mpPopFechar(0);

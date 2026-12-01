@@ -921,6 +921,7 @@
     if (ac === 'qkX') { QK.style.display = 'none'; return; }
     if (ac === 'ask') { askAcao(+arg, b.getAttribute('data-o') || ''); return; }
     if (ac === 'b-cot' || ac === 'cotar') { irAba('cot'); cotar(); return; }
+    if (ac === 'rgVer' || ac === 'rgAdd' || ac === 'rgDel') { cotRgFazer(ac === 'rgVer' ? '' : ac === 'rgAdd' ? 'add' : 'del', +arg); return; } // 13.5
     if (ac === 'b-saldo') { var sel = String(window.getSelection() || '').trim(); irAba('pecas'); if (sel && sel.length < 30) { var i = P.querySelector('.pfwa-saldo-in'); if (i) i.value = sel; buscarSaldo(sel); } else setTimeout(function () { var i = P.querySelector('.pfwa-saldo-in'); if (i) i.focus(); }, 50); return; }
     if (ac === 'b-ficha') { if (resp && resp.k) msg({ t: 'acao', acao: 'ficha', arg: resp.k, focar: true }); else irAba('cli'); return; }
     if (ac === 'b-assist') { if (resp && resp.k) msg({ t: 'acao', acao: 'assistente', arg: resp.k, focar: true }); else irAba('cli'); return; } // 2.3
@@ -1365,6 +1366,33 @@
     o.sug = o.sug.filter(function (y) { return y !== x; }); if (antes.marca) o.sug.unshift({ marca: antes.marca, cod: antes.cod, saldo: antes.saldo, preco: antes.preco, desc: antes.desc });
     refazResposta(); pintaCorpo();
   }
+  // 13.5 - A pedido do Vitor (VOE15071270… "não achei": "desconsiderar VOE do início. coloque aqui para eu incluir regra, já que já está ligado aqui e eu não perder"):
+  // na aba Cotação, "⚙️ Regras de leitura" lista/inclui/apaga as mesmas regras do Leitor de Peças (acao lpRegras). Incluiu = lê a conversa de novo.
+  var cotRgAb = false, cotRgL = null, cotRgErr = '';
+  function cotRgHtml() {
+    var h = '<div style="margin:8px 0"><span data-acao="rgVer" style="cursor:pointer;color:#1F4E79;font-weight:700;font-size:12px">⚙️ ' + (cotRgAb ? 'Fechar as regras de leitura' : 'Leu errado? Ver / incluir regra de leitura') + '</span></div>';
+    if (!cotRgAb) return h;
+    h += '<div style="background:#F4F6F9;border-radius:10px;padding:8px 10px;margin:0 0 10px">';
+    if (cotRgErr) h += '<div style="color:#C0392B;font-size:12px">' + esc(cotRgErr) + '</div>';
+    if (!cotRgL) return h + '<div style="color:#778;font-size:12px">Carregando as regras…</div></div>';
+    h += '<div style="font-size:10.5px;font-weight:800;color:#607080;letter-spacing:.3px;margin-bottom:4px">REGRAS DE LEITURA (' + cotRgL.length + ') · as mesmas do Leitor de Peças</div>';
+    h += cotRgL.length ? cotRgL.map(function (g, i) { return '<div style="display:flex;gap:6px;align-items:flex-start;padding:4px 0;border-top:1px solid #e3e8ef;font-size:12px"><span style="flex:1">' + esc(g.t) + '</span><span data-acao="rgDel" data-arg="' + i + '" title="Apagar esta regra" style="cursor:pointer;color:#C0392B">✕</span></div>'; }).join('') : '<div style="font-size:12px;color:#778">Nenhuma regra ainda.</div>';
+    h += '<textarea data-cotrgt rows="2" placeholder="Ex.: desconsiderar VOE do início" style="width:100%;box-sizing:border-box;margin-top:6px;border:1px solid #d5dde6;border-radius:7px;padding:6px;font:12px Segoe UI,Arial;resize:vertical"></textarea>' +
+      '<button data-acao="rgAdd" style="margin-top:4px;border:0;border-radius:7px;padding:6px 10px;background:#2E7D32;color:#fff;font-weight:700;cursor:pointer">+ Incluir regra e ler de novo</button>' +
+      '<div style="font-size:11px;color:#778;margin-top:5px">"Desconsiderar XXX do início" já vale na hora (aqui, na cotação e no Leitor).</div></div>';
+    return h;
+  }
+  async function cotRgFazer(modo, i) {
+    if (!modo && cotRgAb) { cotRgAb = false; pintaCorpo(); return; }
+    var arg = { modo: modo || 'listar' };
+    if (modo === 'add') { var ta = P.querySelector('[data-cotrgt]'); arg.texto = ta ? ta.value.trim() : ''; if (!arg.texto) { if (ta) ta.focus(); return; } }
+    if (modo === 'del') { if (!cotRgL || !cotRgL[i] || !confirm('Apagar esta regra de leitura?\n\n' + cotRgL[i].t)) return; arg.idx = i; arg.texto = cotRgL[i].t; }
+    cotRgAb = true; cotRgErr = ''; if (!modo) cotRgL = null; pintaCorpo();
+    var r = await msg({ t: 'acao', acao: 'lpRegras', arg: arg });
+    if (!r || r.erro || !r.ok) { cotRgErr = (r && r.msg) || naoDeu(); pintaCorpo(); return; }
+    cotRgL = r.regras || []; pintaCorpo();
+    if (modo === 'add') { cmToast('✔ Regra incluída — lendo de novo'); if (cotArgs) { cotando = true; pintaCorpo(); var r2 = await msg({ t: 'acao', acao: 'cotar', arg: cotArgs }); cotando = false; if (r2 && !r2.erro) cot = r2; pintaCorpo(); } }
+  }
   function htmlCot() {
     var r = resp, h = '';
     if (r && r.achou) h += cabCliente(r) + avisosHtml(r, true);
@@ -1375,6 +1403,7 @@
     if (!cot) { var _d0 = docCliAchar(); if (_d0) { var _ehPed = _d0.tipo === 'pdf' && PE_DOC_PED_RE.test(_d0.nome || ''); h += '<div class="pfwa-vazio" style="padding-bottom:4px"><b>📎 O cliente mandou ' + (_d0.tipo === 'pdf' ? (_ehPed ? 'um PEDIDO em PDF' : 'um PDF') + ' <i>' + esc(_d0.nome || '') + '</i>' : 'uma foto') + '</b><br><button class="pfwa-btn pfwa-lar" data-acao="lerDocCli" style="margin-top:8px">🤖 Ler ' + (_d0.tipo === 'pdf' ? (_ehPed ? 'o pedido' : 'o PDF') : 'a foto') + ' com IA e montar a cotação</button></div>'; } }
     if (!cot) return h + '<div class="pfwa-vazio">O PF lê os códigos e a quantidade que o cliente mandou nesta conversa, mostra saldo e preço e escreve a resposta.<br><br><button class="pfwa-btn pfwa-lar" data-acao="cotar">📄 Cotar no PF</button> <button class="pfwa-btn" data-acao="cotarIA" title="Pra quando o cliente pede pelo nome da peça">🧠 Entender com IA</button></div>';
     if (!cot.itens.length) { var _da = docCliAchar(); if (_da) h += '<div class="pfwa-vazio" style="padding-bottom:4px"><b>O cliente mandou ' + (_da.tipo === 'pdf' ? 'o PDF <i>' + esc(_da.nome || '') + '</i>' : 'uma foto') + '</b> — os códigos devem estar nele.<br><button class="pfwa-btn pfwa-lar" data-acao="lerDocCli" style="margin-top:8px">🤖 Ler ' + (_da.tipo === 'pdf' ? 'o PDF' : 'a foto') + ' com IA e cotar</button></div>'; }
+    if (!cot.itens.length) h += cotRgHtml(); // 13.5
     if (!cot.itens.length) return h + '<div class="pfwa-vazio">Não achei códigos nas últimas mensagens do cliente.<br><small>Se ele pediu pelo nome da peça ("kit de vedação da 28000"), use 🧠 Entender com IA.</small><br><br><button class="pfwa-btn pfwa-lar" data-acao="cotarIA">🧠 Entender com IA</button> <button class="pfwa-btn" data-acao="cotar">🔁 Ler de novo</button></div>';
     h += '<div class="pfwa-cotinfo">' + cot.itens.length + ' código' + (cot.itens.length > 1 ? 's' : '') + (cot.geral ? ' · ' + cot.geral + ' de cada' : '') + (cot.margem != null ? ' · margem ' + cot.margem + '% · ' + esc(cot.uf) : '') + ' <span data-acao="cotar" class="pfwa-link">🔁 ler de novo</span> <span data-acao="cotarIA" class="pfwa-link">🧠 entender com IA</span>' + (cot.ia ? ' <small>(lido pela IA — confira)</small>' : '') + '</div>';
     h += '<table class="pfwa-tab"><tr><th>Código</th><th>Qtd</th><th>Saldo</th><th>Unit.</th><th></th></tr>';
@@ -1382,7 +1411,7 @@
       var sl = !o.achou ? '<span class="no">não achei</span>' : !(o.saldo > 0) ? '<span class="no">✖ 0</span>' : o.saldo < o.qtd ? '<span class="mid">◐ ' + o.saldo + '</span>' : '<span class="ok">✔ ' + o.saldo + '</span>';
       h += '<tr><td><b>' + esc(o.cod) + '</b>' + (o.desc ? '<br><small>' + esc(o.desc) + (o.marca ? ' · ' + esc(o.marca) : '') + '</small>' : '') + marcaPedHtml(o, i) + parecHtml(o, i) + '</td><td>' + o.qtd + '</td><td>' + sl + '</td><td>' + (o.preco > 0 ? reais(o.preco) : '—') + '</td><td><span data-acao="tirar" data-arg="' + i + '" title="Tirar da cotação" class="pfwa-tirar">✕</span></td></tr>';
     });
-    h += '</table><div class="pfwa-tot"><span>Total (com saldo)</span><span>' + reais(cot.total) + '</span></div>';
+    h += '</table>' + cotRgHtml() + '<div class="pfwa-tot"><span>Total (com saldo)</span><span>' + reais(cot.total) + '</span></div>';
     if (CFG.sug !== false) h += juntoHtml(); // 4.20 - 💡 quem leva isso também leva
     h += '<div class="pfwa-bt" style="margin-top:10px">💬 Resposta (dá pra mexer antes)</div><textarea class="pfwa-resp">' + esc(cot.resposta) + '</textarea>';
     h += todasHtml() + soMarcaHtml(cot, 'cot');

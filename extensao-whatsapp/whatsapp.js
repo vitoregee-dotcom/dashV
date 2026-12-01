@@ -3176,12 +3176,14 @@
     FL.innerHTML = h;
   }
   async function flAbrir(nome, id) {
+    // 12.5 - A pedido do Vitor ("clickei no abrir conversa e não abre a conversa"): sem o id, acha a conversa pelo nome pelo motor (a busca na tela falhava)
+    if (!id && nome) { try { if (!motorOk) await motorChecar(); if (motorOk) { var ri = await motor('idPorNome', { nome: nome }, 15000); if (ri && ri.id) id = ri.id; } } catch (e) { } }
     if (id && motorOk) { try { var r = await motor('abrir', { id: id }, 8000); if (r && r.ok) { flSig = ''; return; } } catch (e) { } }
     var lin = linhaDoNome(nome); if (lin) { clicar(lin); flSig = ''; return; }
     var cx = caixaBusca(); if (!cx) return;
     escreverBusca(cx, nome);
     var l2 = await esperar(function () { return linhaDoNome(nome); }, 5000);
-    if (l2) clicar(l2);
+    if (l2) clicar(l2); else audToast('Não achei a conversa "' + nome + '" — ligue o ⚙️ motor ou abra pela lista');
     await dormir(400); escreverBusca(cx, ''); flSig = '';
   }
   // ═══ 📦 MEUS PEDIDOS NA COLUNA (4.95) ═══ A pedido do Vitor ("um formato tipo o B, só que redondo… na coluna do lado esquerdo… q qnd passar o

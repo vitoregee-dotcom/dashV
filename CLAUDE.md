@@ -3720,3 +3720,8 @@
 - v115.3037 BUG ("pq mostra mais de 1 cliente se só coloquei 1?" — 🔎 Busca da Órbita no 3D): no 3D os nomes dos maiores clientes (`x.rotulo`) continuavam aparecendo; agora, com cliente buscado, o `pfOrb3DMontar` só põe o nome dele (os planetas dos outros já ficavam apagados).
 - v115.3038 ("no link que o cliente preenche, se ele for distribuidor de mais de uma marca, ele consegue preencher?"): já dava pra tocar em várias marcas por linha; agora o "+ outras" de cada linha e o campo novo da
   CONCESSIONÁRIA ("+ outras (separe por vírgula)", `d.concOutra`) aceitam várias marcas separadas por vírgula / "/" / "e" — o `pfConhEnviarForm` separa (`_spl`) e grava cada uma.
+- v115.3039 + extensão **12.9** (print do selo 📄 com cabeçalho e botões laranja: "isso está no padrão? Revisa toda extensão"): bloco CSS "12.7 padrão" no fim do `whatsapp.css` põe as janelinhas no padrão do Alt+B
+  (`#pfwa-sp/rr2/qk/ask/of/anpop/ccp/mppop/sm/rr/crmp/mc/ab/mp`: branco, cantos 14, borda cinza, sombra leve; faixa de cima escura #1c2940 no 📄, ⚡ e 🏷️; verde = ação principal, branco com borda = secundário;
+  cartões 🚜 máquina citada / 💡 oferta brancos com faixa de cor só na esquerda). Selo 📄 (`spPinta`): linhas cinza clarinho, "Criar cotação" (verde) + "Criar minimizada" presos embaixo (`.sp-ft`), JBoss/Mapa/painel numa linha discreta;
+  BUG junto: o cabeçalho contava os códigos do SELO ("2 códigos" com 1 lido) — agora = itens que o PF leu. ⚡ "Pôr na caixa" sem quebrar linha. Capturas antes/depois em `docs/referencias/extensao-padrao/`.
+  Ainda pra revisar no padrão: painel lateral (abas), ⚙️ Configurações, 🔎 Alt+B (`#pfwa-ab`), 🗂️ Mandar pro mapa (`#pfwa-mp`), 📋 Copiar pro JBoss (`#pfwa-jb`, estilo inline).

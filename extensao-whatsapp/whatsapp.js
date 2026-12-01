@@ -3649,7 +3649,7 @@
       JB.addEventListener('input', function (e) { var t = e.target, i = t.getAttribute('data-jbc') || t.getAttribute('data-jbq'); if (i === null || !jbIts[+i]) return; if (t.hasAttribute('data-jbc')) jbIts[+i].codigo = t.value.toUpperCase().replace(/\s+/g, ''); else jbIts[+i].qtd = t.value.replace(/[^0-9]/g, '') || 1; jbMudou(+i, false); });
       JB.addEventListener('change', function (e) { var t = e.target, i = t.getAttribute('data-jbc') || t.getAttribute('data-jbq'); if (i === null || !jbIts[+i]) return; jbMudou(+i, true); });
       JB.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); e.target.blur(); } });
-      JB.addEventListener('click', function (e) { var b = e.target.closest('[data-jb]'); if (!b) return; e.preventDefault(); e.stopPropagation(); var a = b.getAttribute('data-jb'); if (a === 'x') { JB.style.display = 'none'; return; } if (a === 'cp') jbCopiar(true); }); }
+      JB.addEventListener('click', function (e) { var b = e.target.closest('[data-jb]'); if (!b) return; e.preventDefault(); e.stopPropagation(); var a = b.getAttribute('data-jb'); if (a === 'x') { JB.style.display = 'none'; return; } if (a === 'cp') jbCopiar(true); if (a === 'rg') jbRegras(); if (a === 'rgadd') jbRegras('add'); if (a === 'rgdel') jbRegras('del', +b.getAttribute('data-i')); }); }
     return JB; }
   function jbPinta(corpo, rodape) { jbEl(); JB.style.display = 'flex';
     JB.innerHTML = '<div style="background:#1c2940;color:#fff;padding:10px 12px;display:flex;align-items:center;gap:8px"><b style="flex:1">📋 Copiar pro JBoss</b><span data-jb="x" style="cursor:pointer;background:#C0392B;color:#fff;border-radius:5px;padding:0 7px;font-weight:800" title="Fechar (Esc)">✕</span></div>' +
@@ -3660,6 +3660,25 @@
   async function jbCopiar(clique) { if (!jbTxt) return; var ok = await jbCopiarTexto(jbTxt); var b = JB && JB.querySelector('[data-jb="cp"]');
     if (b) { b.textContent = ok ? '✔ Copiado — cole no JBoss' : 'Não deu pra copiar — clique de novo'; b.style.background = ok ? '#1a7a1a' : '#C0392B'; }
     if (ok && !clique) cmToast('📋 Copiado no modelo do JBoss — é só colar'); return ok; }
+  // 13.2 - A pedido do Vitor ("coloca a regra de leitura aqui na extensão também, caso eu queira ver ou incluir alguma"): as regras do Leitor de Peças do PF
+  var jbRg = [];
+  async function jbRegras(modo, i) {
+    var box = JB && JB.querySelector('[data-jbrg]'); if (!box) return;
+    if (!modo && box.style.display === 'block') { box.style.display = 'none'; return; }
+    box.style.display = 'block'; var arg = { modo: modo || 'listar' };
+    if (modo === 'add') { var ta = box.querySelector('[data-jbrgt]'); arg.texto = ta ? ta.value.trim() : ''; if (!arg.texto) { if (ta) ta.focus(); return; } }
+    if (modo === 'del') { if (!jbRg[i] || !confirm('Apagar esta regra do Leitor de Peças?\n\n' + jbRg[i].t)) return; arg.idx = i; arg.texto = jbRg[i].t; }
+    if (!modo) box.innerHTML = '<div style="color:#778;padding:6px 0">Carregando as regras…</div>';
+    var r = await msg({ t: 'acao', acao: 'lpRegras', arg: arg });
+    if (!r || r.erro || !r.ok) { box.innerHTML = '<div style="color:#C0392B;padding:6px 0">' + esc((r && r.msg) || naoDeu()) + '</div>'; return; }
+    jbRg = r.regras || [];
+    box.innerHTML = '<div style="background:#F4F6F9;border-radius:10px;padding:8px 10px;margin:6px 0 10px"><div style="font-size:10.5px;font-weight:800;color:#607080;letter-spacing:.3px;margin-bottom:4px">REGRAS DE LEITURA DO LEITOR DE PEÇAS (' + jbRg.length + ')</div>' +
+      (jbRg.length ? jbRg.map(function (g, k) { return '<div style="display:flex;gap:6px;align-items:flex-start;padding:4px 0;border-top:1px solid #e3e8ef;font-size:12px"><span style="flex:1">' + esc(g.t) + (g.img ? ' <i title="tem print de exemplo">🖼</i>' : '') + '</span><span data-jb="rgdel" data-i="' + k + '" title="Apagar" style="cursor:pointer;color:#C0392B;font-weight:800">✕</span></div>'; }).join('') : '<div style="font-size:12px;color:#778">Nenhuma regra ainda.</div>') +
+      '<textarea data-jbrgt rows="2" placeholder="Ex.: quando tiver → Ref. Carraro, vale o número da direita" style="width:100%;box-sizing:border-box;margin-top:6px;border:1px solid #d5dde6;border-radius:7px;padding:6px;font:12px Segoe UI,Arial;resize:vertical;color:#1a2332;background:#fff"></textarea>' +
+      '<button data-jb="rgadd" style="margin-top:4px;border:0;border-radius:7px;padding:6px 10px;background:#2E7D32;color:#fff;font-weight:700;cursor:pointer">+ Incluir regra</button>' +
+      '<div style="font-size:11px;color:#778;margin-top:5px">Vale pra próxima leitura (aqui e no Leitor do PF). ' + (r.correcoes ? r.correcoes + ' correções de código guardadas também valem.' : '') + '</div></div>';
+    if (modo === 'add') cmToast('✔ Regra incluída no Leitor de Peças');
+  }
   async function jbLer(a) {
     // 10.2 - A pedido do Vitor ("bom colocar um aviso que está lendo" — colou antes de terminar e foi o print que estava copiado): aviso grande com
     // rodinha, segundos contando e "ainda NÃO cole"; no fim, faixa verde "copiado — pode colar".
@@ -3675,7 +3694,7 @@
     jbTxt = r.txt || '';
     var its = r.itens || []; jbIts = its.map(function (o) { return { codigo: o.codigo, qtd: o.qtd, desc: o.desc || '', duvida: o.duvida || '', orig: o.orig !== undefined ? o.orig : o.codigo }; });
     jbFmt = { conv: r.conv, cab: r.cab || '' }; if (r.conv === undefined) jbFmt = {};
-    jbPinta('<div style="background:#E8F5E9;color:#1a7a1a;border-radius:8px;padding:8px;font-weight:800;margin-bottom:8px;text-align:center">✔ Pronto — copiado, pode colar no JBoss</div><div style="font-size:12px;color:#667;margin-bottom:6px">' + its.length + ' ite' + (its.length === 1 ? 'm' : 'ns') + ' · lido pelas regras do Leitor de Peças</div>' +
+    jbPinta('<div style="background:#E8F5E9;color:#1a7a1a;border-radius:8px;padding:8px;font-weight:800;margin-bottom:8px;text-align:center">✔ Pronto — copiado, pode colar no JBoss</div><div style="font-size:12px;color:#667;margin-bottom:6px">' + its.length + ' ite' + (its.length === 1 ? 'm' : 'ns') + ' · lido pelas regras do Leitor de Peças · <span data-jb="rg" style="color:#1F4E79;font-weight:700;cursor:pointer">⚙️ ver / incluir regra</span></div><div data-jbrg style="display:none"></div>' +
       (jbFmt.cab !== undefined && r.conv !== undefined ? '<div style="font-size:11.5px;color:#5a6b80;margin-bottom:4px">✏️ Dá pra corrigir o código ou a quantidade aqui — copia de novo sozinho e o Leitor aprende.</div>' + jbIts.map(jbLinhaHtml).join('') :
       its.map(function (o) { return '<div style="display:flex;gap:8px;padding:4px 0;border-top:1px solid #eef1f5"><b style="flex:1;font-family:monospace">' + esc(o.codigo) + '</b><span>× ' + esc(String(o.qtd)) + '</span>' + (o.duvida ? '<span title="' + esc(o.duvida) + '" style="color:#C0392B">⚠</span>' : '') + '</div>'; }).join('')),
       '<button data-jb="cp" style="width:100%;border:0;border-radius:8px;padding:10px;background:#27AE60;color:#fff;font-weight:800;cursor:pointer">📋 Copiar</button>' + (its.some(function (o) { return o.duvida; }) ? '<div style="font-size:11.5px;color:#C0392B;margin-top:6px">⚠ tem item com dúvida — confira antes de colar</div>' : ''));

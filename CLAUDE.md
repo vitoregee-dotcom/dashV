@@ -3733,3 +3733,11 @@
   em miniatura; clique = `#pfwa-fv` (`fvAbrir`/`fvAcao`: ‹ ›, Esc, 💬 Pôr na conversa = cola a imagem na caixa e o WhatsApp abre a prévia, 📋 Copiar a foto = PNG na área de transferência).
   3) Monta com do Alt+B (PF e extensão, `pfItemCardMcLista`) compara o código IGUAL (`ccMontaComBuscar(t,{exato:true})` — antes era "contém") e cada peça diz o porquê (`r.porque`: "o cadastro X cita Y no Monta com dele" /
   "está no Monta com do cadastro X", no title). A busca "Buscar por monta com" da tela continua por "contém".
+- v115.3042 + extensão **13.1** **🔎 Ler a plaqueta e ver as peças** (cliente mandou a foto da plaqueta Carraro Drivetech: "botão direito… o PF identifica o PN do eixo, puxa a lista e já dá uma
+  analisada… qualquer coisa abre uma janela pra eu enviar o catálogo" → prévia `docs/referencias/whatsapp-plaqueta/previa.png` → "tudo aberto · peças prováveis pode ser · já faz tudo (Carraro, DANA, ZF)" +
+  "a IA pode ler a plaqueta errada, pode ser que eu precise corrigir"): botão direito na FOTO (submenu 🧩 PartsFlow › e menu do Chrome `img_plaqp`) → janela `#pfwa-pq` (arrastável, Esc, padrão pfUi):
+  foto + campos EDITÁVEIS (fabricante, modelo, referência/PN, nº do cliente, série) com "🔎 Procurar com esses números" (acao `plaqBuscar` → `pfExtPlaqBuscar`) e "🤖 Ler de novo". PF: `pfPlaqLer` (IA com `PF_PLAQ_PROMPT`,
+  marca `pfPlaqMarcaN` CARRARO/DANA(Spicer/Clark)/ZF) → `pfPlaqBuscar(L,k)`: 1) catálogo do 📖 pela referência/nº do cliente/série (`pfPlaqChaves`/`pfPlaqBate`: só letras+números, sem zero na frente, igual ou contido com 6+) →
+  grupos do catálogo; 2) série em Aplicações (por catGrupo/equip); 3) 🧬 Variações do modelo (`pfVarCalc`, % de chance por peça); sempre "🛡 Vedação (de todos os grupos)" primeiro e tudo aberto; peça = `pfPlaqItem` (saldo, marca, preço do cliente `pfExtPreco`).
+  Marcadas → "➕ Pôr na cotação" (cotHoje); "💬 Mandar o desenho" = visualizador de foto (`fvAbrir`) com os desenhos dos grupos. Sem catálogo (só o Vitor `pfCatPodeSubir`): arrastar/⬆ o PDF → acao `plaqCatSubir` →
+  `pfPlaqCatSubir` (formato Carraro de texto grava sozinho como o 📚 lote; ZF/Dana/escaneado abre a leitura normal no PF pra conferir e salvar) e procura de novo. Simulador com o mock `plaqLer`/`plaqBuscar`.

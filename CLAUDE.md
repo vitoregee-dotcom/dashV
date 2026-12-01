@@ -3759,3 +3759,7 @@
   pra revenda/concessionária; "➕ marca" virou campo com as marcas do PF (`svMarcaCampoHtml` + acao `marcasLista` → `pfExtMarcasLista`). BUG: "Abrir conversa" do anel abria outra pessoa da mesma empresa — `pfMpExt` usa o `nomeWa` do lembrete antes do contato ligado ao cliente.
 - v115.3047 BUG ("mandei uma cotação pro PF pela extensão… abriu a cotação e fechou"): logo depois de o PF carregar/recarregar, a reabertura das cotações guardadas (`pfCotAbertas_v1`, v115.2923, ~4 s depois do login)
   abria a antiga, MINIMIZAVA tudo e ia pra tela inicial — a cotação que a extensão tinha acabado de abrir sumia. Agora, com uma cotação já na tela, as guardadas só voltam como abas minimizadas.
+- v115.3048 BUG (cotação #151 da Cardans do Vale: "pq não deixa criar? marca diferente?… se a marca fosse diferente a gente não tinha q tirar do pedido, pra pelo menos simular certo"): o Gerar pedido parava na
+  🔓 Liberação de preço por 2 itens abaixo do mínimo — o 5-153X e o 3011066, os dois "⚠ pediu TX" (marca que não temos). Agora item com `marcaPedidaFalta` NÃO vem marcado pro PV (pfExtAtualizarCot e
+  ☑ marcar todos `vendasToggleAllPV`/`vendasTodosPV`). E o cliente pediu 301106 e entrou 3011066 (CONEXÃO DE ÁGUA): no `vendasBuscarItem`, código só de números só aceita variante com LETRA no sufixo
+  (301106A1) ou separada por traço/ponto/espaço (230857-90) — `_varOk`.

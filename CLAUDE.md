@@ -3705,3 +3705,7 @@
 - v115.3032 + extensão **12.6** ("o nome da empresa não ficar a razão social… melhor o nome fantasia ou uma abreviação, pq dependendo do que tiver aberto o código não aparece"): no 👤 Salvar contato
   a EMPRESA vem curta — `pfEmpCurto(cad,razão)`: fantasia (senão razão) sem LTDA/ME/EIRELI/COMÉRCIO/IMPORTAÇÃO… (`PF_EMP_TIRA`), DE/DA/E só no meio (`PF_EMP_LIGA`), até 3 palavras e ~22 letras, sigla em maiúscula
   (RG EQUIPAMENTOS LTDA = RG Equipamentos, COMERCIO DE CARDAN BRASIL LTDA = Cardan Brasil, MG DA COSTA COMERCIO E IMPORTACAO LTDA - ME = MG da Costa). Vale na lista de empresas (`pfExtSugItem.curto`) e ao abrir (`R.curto`).
+- v115.3033 + extensão **12.7** BUG ("como leu só 1 item? veja o arquivo" — pedido do cliente num Word K467.docx, 📋 Copiar pro JBoss deu só K000467 ×1) + ("tem q ler tudo. imagem"):
+  a extensão só reconhecia PDF/planilha (`DOC_RE` da linha ~4232) e lia o NOME do arquivo como código. Agora .docx também: o motor baixa e o PF abre o Word (`pfArqEhWord`, `pfDocxTexto` = parágrafos/linhas
+  de tabela via JSZip; `pfDocxImagens` = fotos/prints de dentro do Word, até 12, lidos pela IA do Leitor) em `pfLpLerSemTela` e `pfExtCotarImg`. Leitor (`lpLerTextoReal`): traço solto no fim da linha ("02 - K467 -")
+  e código com até 4 letras na frente (MU1209V, BL209ZNR) entram pelas regras, sem IA. Testado com o arquivo: 41 de 41.

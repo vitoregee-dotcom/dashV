@@ -2070,7 +2070,7 @@ button { min-height:36px; }
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3032</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3033</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2232,7 +2232,7 @@ button { min-height:36px; }
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3032</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3033</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -51663,7 +51663,7 @@ async function lpLerTextoReal(txt){
   var linhas=txt.trim().split('\n');
   var jsItens=[];var allParsed=true;
   linhas.forEach(function(linha){
-    linha=linha.trim();if(!linha||linha.length<2)return;
+    linha=linha.trim().replace(/\s+[-–—]+$/,'');if(!linha||linha.length<2)return; /* v115.3033 - "02 - K467 -": traço solto no fim não atrapalha */
     // v115.2886 - A pedido do Vitor (lista encaminhada do WhatsApp com "quando tiver tempo dá uma olhada nesses daqui tambem:" em cima):
     // linha sem NENHUM número é recado, não peça — não conta (antes ela fazia a lista inteira ir pra IA).
     if(!/\d/.test(linha))return;
@@ -51678,7 +51678,7 @@ async function lpLerTextoReal(txt){
     // real entre eles. Agora exige separador de verdade (traço OU pelo
     // menos 1 espaço) entre os dois grupos -- "236646" sozinho não bate
     // mais nesse padrão de QTD+CÓDIGO.
-    var m=linha.match(/^(\d{1,3})(?:\s*-\s*|\s+)([A-Z]\s*\d[\w\s\/\-]*|\d[\w\/\-]*)(?:\s{2,}(.+))?$/i);
+    var m=linha.match(/^(\d{1,3})(?:\s*-\s*|\s+)([A-Z]{1,4}\s*\d[\w\s\/\-]*|\d[\w\/\-]*)(?:\s{2,}(.+))?$/i); /* v115.3033 - até 4 letras na frente (MU1209V, BL209ZNR) */
     if(m){
       var rawCod=(m[2]||'').replace(/\s+/g,'').toUpperCase();
       jsItens.push({codigo:lpApplyRuleCase(rawCod),qtd:parseInt(m[1])||1,desc:(m[3]||'').trim(),duvida:''});
@@ -80732,6 +80732,9 @@ async function pfExtPlaqueta(a){try{a=a||{};if(!a.img)return {ok:false,msg:'não
   try{if(du&&typeof pfComprimirImagemDataUrl==='function')du=await pfComprimirImagemDataUrl(du,1000,0.78);}catch(e){}
   pfAplPrintLer(f,{wa:1,foto:du||''});return {ok:true};}catch(e){return {ok:false,msg:String(e.message||e)};}}
 async function pfExtCotarImg(a){try{a=a||{};if(!a.img)return {erro:'img',msg:'não consegui pegar a imagem'};
+  if(pfArqEhWord(a.nome,a.mime)){var _bw=await (await fetch(a.img)).blob(),_tw=await pfDocxTexto(_bw); /* v115.3033 - Word (.docx): lê o texto, sem IA */
+    if(!_tw){var _iw=await pfDocxImagens(_bw);if(_iw.length){var _rd=new FileReader();a.img=await new Promise(function(ok){_rd.onload=function(){ok(_rd.result);};_rd.readAsDataURL(_iw[0]);});a.nome='';a.mime=_iw[0].type;return await pfExtCotarImg(a);}
+      return {erro:'vazio',msg:'Não achei nada no arquivo do Word'};}return await pfExtCotar({k:a.k,contato:a.contato,msgs:_tw.split('\n').map(function(x){return {t:x,eu:false};})});}
   if(pfArqEhPlanilha(a.nome,a.mime)){var _bl=await (await fetch(a.img)).blob(),_L=await pfPlanilhaLinhasTexto(_bl,a.nome); /* v115.3019 - planilha: lê as colunas, sem IA */
     if(!_L.length)return {erro:'vazio',msg:'Não achei códigos na planilha'};return await pfExtCotar({k:a.k,contato:a.contato,msgs:_L.map(function(x){return {t:x,eu:false};})});}
   var bl=await (await fetch(a.img)).blob(),_pdf=/pdf/i.test(a.mime||bl.type||'')||/\.pdf$/i.test(a.nome||''); // v115.2757 - PDF da conversa também
@@ -82099,11 +82102,25 @@ async function pfPlanilhaLinhasTexto(blob,nome){if(!window.XLSX)throw new Error(
     if(hi<0){rows.forEach(function(rw){var s=(rw||[]).map(function(x){return String(x).trim();}).filter(Boolean).join(' ');if(s)L.push(s);});return;}
     for(var r2=hi+1;r2<rows.length;r2++){var rw=rows[r2]||[],cod=String(rw[cC]==null?'':rw[cC]).trim();if(!cod)continue;var q=cQ>=0?String(rw[cQ]).trim():'';L.push(cod+(q?' - '+q:''));}});
   return L;}
+/* v115.3033 - A pedido do Vitor ("como leu só 1 item? veja o arquivo" — pedido do cliente num Word K467.docx): a extensão só reconhecia PDF/planilha e lia o NOME
+   do arquivo ("K467") como código. Agora o Word (.docx) é aberto e o texto dele (cada parágrafo/linha de tabela = 1 linha) vai pras regras do Leitor. */
+function pfArqEhWord(nome,mime){return /\.docx$/i.test(String(nome||''))||/wordprocessingml/i.test(String(mime||''));}
+async function pfDocxTexto(blob){var JSZipMod=window.JSZip||(await import('https://esm.sh/jszip@3.10.1')).default;var z=await JSZipMod.loadAsync(blob);var f=z.file('word/document.xml');if(!f)return '';
+  var x=await f.async('string');x=x.replace(/<\/w:tc>/g,'\t').replace(/<\/w:p>/g,'\n').replace(/<w:tab\/>/g,'\t').replace(/<w:br[^>]*\/>/g,'\n').replace(/<[^>]+>/g,'');
+  var ta=document.createElement('textarea');ta.innerHTML=x;x=ta.value;
+  return x.split('\n').map(function(l){return l.replace(/\s+/g,' ').trim();}).filter(Boolean).join('\n');}
+/* v115.3033 ("tem q ler tudo. imagem"): fotos/prints colados DENTRO do Word também são lidos (pelas regras + IA do Leitor) */
+async function pfDocxImagens(blob){var JSZipMod=window.JSZip||(await import('https://esm.sh/jszip@3.10.1')).default;var z=await JSZipMod.loadAsync(blob),out=[];
+  var ns=Object.keys(z.files).filter(function(n){return /^word\/media\/.+\.(png|jpe?g|gif|webp|bmp)$/i.test(n);}).sort();
+  for(var i=0;i<ns.length&&i<12;i++){var ext=ns[i].split('.').pop().toLowerCase(),mt=ext==='jpg'?'image/jpeg':'image/'+ext;var b=await z.file(ns[i]).async('blob');if(b.size<3000)continue;out.push(new File([b],'word-'+(i+1)+'.'+ext,{type:mt}));}
+  return out;}
 async function pfLpLerSemTela(a){
   var salvoI=window._lpItens,salvoS=window._lpStep,rend=window.lpRenderFerr,alertOrig=window.pfAlert,erro='',cap=[];
   window._lpItens=[];window.lpRenderFerr=function(){};window.pfAlert=function(m){erro=String(m||'');};
   try{
-    if(a.pdf&&pfArqEhPlanilha(a.nome,a.mime)){var bP=await (await fetch(a.pdf)).blob();var fP=new File([bP],a.nome||'lista.xlsx',{type:bP.type||'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    if(a.pdf&&pfArqEhWord(a.nome,a.mime)){var bW=await (await fetch(a.pdf)).blob();var tW=await pfDocxTexto(bW),iW=await pfDocxImagens(bW);
+      if(!tW&&!iW.length)return {ok:false,msg:'Não achei nada pra ler no arquivo do Word'};if(tW)await lpLerTextoReal(tW);if(iW.length)await lpLerArquivoReal({files:iW},iW);} /* v115.3033 - texto + imagens do Word */
+    else if(a.pdf&&pfArqEhPlanilha(a.nome,a.mime)){var bP=await (await fetch(a.pdf)).blob();var fP=new File([bP],a.nome||'lista.xlsx',{type:bP.type||'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
       window._lpSemTela=1;try{await lpLerExcelReal([fP]);}finally{window._lpSemTela=0;}} /* v115.3019 - planilha (Excel/CSV) mandada no WhatsApp */
     else if(a.img||a.pdf){var du=a.img||a.pdf;var b=await (await fetch(du)).blob();
       var f=new File([b],a.pdf?(a.nome||'pedido.pdf'):'whatsapp.'+(((b.type||'').split('/')[1])||'jpg'),{type:a.pdf?'application/pdf':(b.type||'image/jpeg')});
@@ -83476,7 +83493,7 @@ function pfExtBaixarZip(){
 function pfExtBaixarZipSimples(){var a=document.createElement('a');a.href=PF_EXT_ZIP;a.download='partsflow-whatsapp.zip';document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},200);}
 // v115.2601 - A pedido do Vitor ("tá atualizada a extensão?" — estava na 1.5 com a 1.9 publicada): versão mais nova = a do manifest.
 // Subiu a "version" do extensao-whatsapp/manifest.json → subir aqui também.
-var PF_EXT_VER_NOVA='12.6'; /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
+var PF_EXT_VER_NOVA='12.7'; /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
  var _pfExtVerAnt='4.75'; // v115.2760 - manifest 4.75 (quem mandou a última mensagem) · // v115.2757 - manifest 4.74 (ler PDF da conversa) · v115.2756 - manifest 4.73 (mensagem só com código conta como pedido) · // v115.2745 - manifest 4.71 · v115.2739 - manifest 4.67 (📦 Pedido a emitir + card de ajustes no PF)
 function pfExtVerMenor(a,b){a=String(a||'0').split('.').map(Number);b=String(b||'0').split('.').map(Number);for(var i=0;i<Math.max(a.length,b.length);i++){var x=a[i]||0,y=b[i]||0;if(x!==y)return x<y;}return false;}
 function pfExtInstalarAbrir(){

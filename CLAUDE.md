@@ -3678,3 +3678,7 @@
   3) conversa com o nome só da empresa ("Rg Equipamentos", 1 pedaço, cliente achado sem contato pelo telefone) não vira mais o nome da pessoa (campo vem vazio). 4) botão laranja
   **"📨 Salvar e mandar o link pro cliente preencher"** logo embaixo de Cliente/Fornecedor/Colega (só no modo Cliente, `svSalvarLink` → `svSalvar(b,false,true)`): salva e põe na caixa a mensagem do link
   📨 Conhecer (`conhLinkPor(k)` aceita a chave). Empresa fora do PF = avisa pra escolher/criar o cliente. `PF_EXT_VER_NOVA`='12.2', zip refeito.
+- v115.3027 ("se vira, já faz algo pra salvar os antigos, que já deveriam estar salvos corretamente"): `pfExtContAntigosArrumar` (4 s depois de cada pull, junto do `pfExtContResgatarSombra`)
+  completa os contatos do `pfContatosWhats_v1` salvos antes da v115.3026 — só o que está VAZIO: pessoa = 1º pedaço do nome "Fulano - Empresa (123)" (mesma regra do `svNomeBase` da extensão) ou,
+  com nome só da empresa, o contato do cadastro do cliente com o mesmo telefone; cargo = o do contato do cadastro (menos "WhatsApp"); Código JBoss = "(123)" do nome ou o do cadastro ligado.
+  No banco em 01/12: 502 contatos, 500 sem pessoa. Nome sozinho sem cliente/telefone no cadastro (ex.: "Joana") continua vazio.

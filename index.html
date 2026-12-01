@@ -2070,7 +2070,7 @@ button { min-height:36px; }
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3026</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3027</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2232,7 +2232,7 @@ button { min-height:36px; }
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3026</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3027</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -42690,6 +42690,7 @@ async function pfSyncPull(){
     // v115.2583 - A pedido do Vitor ("nada de navegador"): os contatos do WhatsApp importados antes da v115.2582 ficaram só no navegador
     // e a sync só sobe uma lista quando ela muda. Depois do 1º pull de cada abertura, se este navegador tem contatos, sobe essa lista 1x.
     try{if(typeof pfExtContResgatarSombra==='function')pfExtContResgatarSombra();}catch(e){}
+    try{if(typeof pfExtContAntigosArrumar==='function')setTimeout(pfExtContAntigosArrumar,4000);}catch(e){} // v115.3027
     try{if(typeof pfExtDuplicadosArrumar==='function'&&typeof pfModoDemoAtivo==='function'&&!pfModoDemoAtivo())pfExtDuplicadosArrumar();}catch(e){} // v115.2676
     if(!window._pfContWhatsSubiu){try{var _cw=JSON.parse(pfSafeGetItem('pfContatosWhats_v1')||'[]');if(Array.isArray(_cw)&&_cw.length&&typeof pfSyncPush==='function'){window._pfContWhatsSubiu=true;setTimeout(function(){try{pfSyncPush(['pfContatosWhats_v1']);}catch(e){}},1500);}}catch(e){}}
     if(typeof pfAplicarIconOverridesNaTela==='function')pfAplicarIconOverridesNaTela();
@@ -83024,6 +83025,33 @@ function pfExtContResgatarSombra(){try{
   pfSafeSetItem(PF_EXT_CONT_KEY,JSON.stringify(l));localStorage.removeItem(sk);window._pfContWhatsSubiu=false;
   console.log('v115.2584: '+n+' contato(s) do WhatsApp resgatados da sombra da demonstração');return n;
 }catch(e){console.warn('pfExtContResgatarSombra',e);return 0;}}
+// v115.3027 - A pedido do Vitor ("se vira, já faz algo pra salvar os antigos, que já deveriam estar salvos corretamente"): os contatos salvos antes da
+// v115.3026 não guardavam pessoa/cargo nem o Código JBoss. Acerto (a cada pull, só preenche o que está VAZIO): pessoa = 1º pedaço do nome
+// "Fulano - Empresa (123)" (igual à extensão) ou o contato do cadastro do cliente com o mesmo telefone; cargo = o do contato do cadastro (menos "WhatsApp");
+// Código JBoss = o "(123)" do nome ou o do cadastro do cliente ligado.
+function pfExtContAntigosArrumar(){try{
+  var l=pfExtContatosRaw();if(!Array.isArray(l)||!l.length)return 0;
+  var partes=function(n){return String(n||'').replace(/\s*\(\s*\d+\s*\)\s*/g,' ').trim().split(/\s+[-–—]\s+/).map(function(s){return s.trim();}).filter(Boolean);};
+  var letras=function(s){return String(s||'').replace(/[^A-Za-zÀ-ú]/g,'').length;};
+  var pessoaDoNome=function(n){n=String(n||'').trim();if(/^[+\d\s()\-]{8,}$/.test(n))return '';var p=partes(n);if(p.length<2)return '';
+    var q=p.slice(0,-1).filter(function(s){return letras(s)>=3;});return q[0]||'';};
+  var cl=[];try{cl=cadLoad(CLIE_KEY)||[];}catch(e){}
+  var porK={};cl.forEach(function(c){if(c&&!c.del)porK['c:'+String(c.codigo||c.razao||'').toUpperCase()]=c;});
+  var agora=Date.now(),n=0;
+  l.forEach(function(x){if(!x||x.del||x.colega)return;var mud=false,cad=x.clienteK?porK[x.clienteK]:null,ct=null;
+    if(cad){var cs=[];try{cs=pfCrmContatos(cad)||[];}catch(e){}cs=(cad.contatos||[]).concat(cs);
+      if(x.tel)ct=cs.find(function(o){return o&&o.tel&&pfExtTelBate(o.tel,x.tel);})||null;}
+    if(!x.pessoa){var p=pessoaDoNome(x.nome||x.nomeWa);
+      if(!p&&ct&&ct.nome&&pfExtNomeAN(ct.nome)!==pfExtNomeAN(x.nome)&&(!cad||pfExtNomeAN(ct.nome)!==pfExtNomeAN(cad.razao)))p=String(ct.nome).trim();
+      if(p){x.pessoa=p.slice(0,60);mud=true;}}
+    if(!x.cargo&&cad){var c2=ct;if(!c2&&x.pessoa){var pa=pfExtNomeAN(x.pessoa);c2=(cad.contatos||[]).find(function(o){return o&&pfExtNomeAN(o.nome)===pa;})||null;}
+      var cg=c2&&String(c2.cargo||'').trim();if(cg&&!/^whats/i.test(cg)){x.cargo=cg.slice(0,40);mud=true;}}
+    if(!x.codJboss){var m=String(x.nome||x.nomeWa||'').match(/\(\s*(\d{2,8})\s*\)/),cj=m?m[1]:((cad&&cad.codJboss)?String(cad.codJboss).replace(/\D/g,''):'');
+      if(cj){x.codJboss=cj;mud=true;}}
+    if(mud){x.tsMod=agora;n++;}});
+  if(n){pfExtContatosSave(l);console.log('v115.3027: '+n+' contato(s) antigo(s) do WhatsApp completados (pessoa/cargo/Código JBoss)');}
+  return n;
+}catch(e){console.warn('pfExtContAntigosArrumar',e);return 0;}}
 function pfExtContatosRaw(){try{return JSON.parse(pfSafeGetItem(PF_EXT_CONT_KEY)||'[]')||[];}catch(e){return [];}}
 // v115.2676 - nome do contato (como está no WhatsApp) → cliente ligado (o mais novo vence)
 function pfExtContNomeIdx(){var raw=pfSafeGetItem(PF_EXT_CONT_KEY)||'',c=window._pfExtContNomeC;if(c&&c.n===raw.length)return c.i;var i={},t={};

@@ -14,6 +14,8 @@
   | 28/10/2026 | 93.761 | ~195 mil | 2.887 | 3.252 | 127 | v115.2437 | 78 commits (v115.2361→2437): busca sem acento, robô laranja, mapa do sistema + tour, cargos, catálogos (ZF, Dana, observações, lista, zoom), nomes padrão, cliques, Máquinas mais organizada, notícias de volta |
 
 ## Fluxo de trabalho combinado
+- **📋 REGISTRAR CADA PEDIDO** (Vitor, 01/12/2026: "o tanto de coisa que peço no dia, quero ter isso como parâmetro, registrado"): todo pedido (novo, correção ou prévia) vira uma linha em
+  `docs/pedidos/AAAA-MM.md` (data · pedido · tipo · versão) no mesmo commit. O gráfico 📅 Pedidos por dia do 📈 O tamanho do PF conta as versões por dia (`porDia` do `scripts/pf-numeros.py`).
 - Trabalhar na branch da sessão, abrir PR e **fazer o merge (squash) na `main` sem perguntar** — o Vitor autorizou.
 - **Toda mudança sobe a versão** (`v115.NNNN`, aparece em 2 lugares no `index.html`: selo do login e do logo)
   e **sempre informar "a versão mudou de X para Y"**.
@@ -3747,3 +3749,7 @@
 - v115.3044 + extensão **13.3** ("coloca um botão aqui no direito, no ícone que leu, pra eu excluir a cotação… vai me ajudar nos testes"): botão direito no selo verde **✓ cot.** do balão → "🗑 Excluir a cotação criada" (`smFazer('cotDel')`)
   → acao `cotExcluirWa` → `pfExtCotExcluirWa` (1ª chamada pergunta com nº/cliente/itens, 2ª com `ok` exclui): `pfExtCotAchaWa` = cotação com os códigos da mensagem (`pfExtLerPedido`, código ou código do cliente), do mesmo cliente,
   criada depois do clique do selo (`spFeitos[h]` − 2 min) ou mexida depois; cotação que já existia (só foi atualizada) ou com item em pedido NÃO é excluída. Fecha a aba aberta e usa `pfCotExcluir` (marca que não volta na sync); o selo volta a 📄.
+- v115.3045 + extensão **13.4**: 1) BUG ("pq não entendeu como item pra cotar?" — "Cota por favor" + "2 - 1760705503"): 10 dígitos tinha cara de telefone e o `pfExtLerPedido` jogava fora; agora número com a QUANTIDADE na linha
+  ("2 - N", "N - 2", "N x2" — `pfExtLinhaQtdCod`) é peça mesmo fora do estoque; na extensão o `soCodigo` tira a quantidade ("2 - …", "… - 2", "x2", com espaço antes do traço — 41-230 e 2-70-59 não mudam) e o selo 📄 aparece.
+  2) **📅 Pedidos por dia** ("o tanto de coisa que peço no dia, quero ter isso como parâmetro, registrado"): `scripts/pf-numeros.py` grava `porDia` (versões novas publicadas por dia) → box no 📈 O tamanho do PF (`pfTamPedDiaBox`: últimos 30 dias,
+  média, recorde, hoje, média por dia da semana) + registro de cada pedido em `docs/pedidos/AAAA-MM.md` (regra no "Fluxo de trabalho combinado").

@@ -49,7 +49,14 @@ for r in rows:
     mm = VER.match(r[2])
     if mm and mm.group(0) not in seen:
         seen.add(mm.group(0)); vmes[r[1][:7]] = vmes.get(r[1][:7], 0) + 1
+# pedidos por dia (A pedido do Vitor, 01/12/2026: "o tanto de coisa que peço no dia, quero ter isso como parâmetro, registrado"): versões novas publicadas no dia
+vdia = {}; seen2 = set()
+for r in rows:
+    mm = VER.match(r[2])
+    if mm and mm.group(0) not in seen2:
+        seen2.add(mm.group(0)); vdia[r[1]] = vdia.get(r[1], 0) + 1
 out = {'inicio': rows[0][1], 'atualizado': hoje.isoformat(), 'atual': atual, 'semanas': semanas,
+       'porDia': [{'d': k, 'v': vdia[k]} for k in sorted(vdia)],
        'porMes': [{'m': k, 'commits': porMes[k], 'versoes': vmes.get(k, 0)} for k in sorted(porMes)]}
 json.dump(out, open('data/pf-numeros.json', 'w'), ensure_ascii=False, indent=1)
 print(json.dumps(atual, ensure_ascii=False)); print(len(semanas), 'semanas')

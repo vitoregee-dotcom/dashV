@@ -334,6 +334,7 @@
   var PECA_RE = /\b(luvas?|ponteiras?|pontuvas?|cruzetas?|garfos?|flanges?|terminal|terminais|mancais?|mancal|coifas?|retentor(es)?|rolamentos?|filtros?|juntas?|an[ée]is|anel|bronzinas?|kit|jogo|eixos?|engrenagens?|pinh[ãa]o|coroa|semi.?eixo|bomba|bico|turbina)\b/i;
   function ehCodTk(tk) { tk = String(tk || ''); if (/^\d{1,2}[\/.:]\d{2}/.test(tk)) return false; var d = tk.replace(/\D/g, '').length; return d >= 4 || /^[A-Za-z]{1,4}[-.]?\d{3}[A-Za-z0-9]*$/.test(tk); }
   function soCodigo(t) {
+    t = String(t || '').split(/\n+/).map(function (l) { return l.trim().replace(/^0*\d{1,4}(?:\s+[-=:]|\s*[x×])\s*(?=\S{4,})/i, '').replace(/(?:\s+[-=:]|\s*[x×])\s*0*\d{1,4}\s*(p[çc]s?|un\w*)?\.?$/i, ''); }).join(' '); // 13.4 - "2 - 1760705503" (quantidade - código) é só código
     var w = String(t || '').trim().split(/[\s,;]+/).filter(Boolean); if (!w.length || w.length > 3) return false;
     return w.every(function (x) { x = x.replace(/[.:!?]+$/, ''); var d = x.replace(/\D/g, ''); return d.length >= 3 && x.length <= 20 && (/[A-Za-z]/.test(x) ? /\d/.test(x) : d.length >= 5) && !/^\d{1,2}[\/.:]\d{2}/.test(x); });
   }

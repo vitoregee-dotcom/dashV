@@ -837,7 +837,7 @@
   async function clique(e) {
     var b = e.target.closest('[data-acao]'); if (!b) return;
     var ac = b.getAttribute('data-acao'), arg = b.getAttribute('data-arg') || '';
-    if (ac === 'mpConv' || ac === 'mpVer' || ac === 'mpEmitido' || ac === 'mpCobrar' || ac === 'mpAvisar' || ac === 'mpTirar' || ac === 'mpNaoEra') { mpAcao(ac, arg); return; } // 4.95
+    if (ac === 'mpConv' || ac === 'mpVer' || ac === 'mpEmitido' || ac === 'mpEmitirSim' || ac === 'mpCobrar' || ac === 'mpAvisar' || ac === 'mpTirar' || ac === 'mpNaoEra') { mpAcao(ac, arg); return; } // 4.95
     if (ac === 'mpNeMot') { mpNeMot(arg); return; } if (ac === 'mpNeOk') { mpNeOk(); return; } // 11.6
     if (ac === 'mpLimpar') { mpLimparPop(b); return; } if (ac === 'mpLimparA' || ac === 'mpLimparT') { mpLimpar(ac === 'mpLimparT' ? 'todos' : 'antigos'); return; } // 5.0
     if (ac === 'aba') { ajuda = false; config = false; irAba(arg); return; }
@@ -2614,7 +2614,11 @@
     var last = ms[ms.length - 1], origem = '', gat = '';
     // 4.79 - A pedido do Vitor ("não tinha que ir pro meu dia?" — cliente "Despachar hoje ok", você "Claro. mando sim", depois "Ótimo dia" + 🙏): olhava só a
     // ÚLTIMA mensagem sua e as 4 últimas da conversa. Agora: as suas 4 últimas do fim da conversa e as 4 últimas do cliente nas 12 últimas mensagens.
-    if (cfg.ligado && cfg.deMim) { var nm = 0; for (var a = ms.length - 1; a >= 0 && a >= ms.length - 12 && nm < 4; a--) { if (!ms[a].eu) { if (nm) break; continue; } nm++; var ta = peNorm(ms[a].t); if (((peReMim && peReMim.test(ta)) || pePromessa(ta)) && !_naoPe(ms[a].t)) { origem = 'mim'; gat = ms[a].t; break; } } }
+    // 12.8 - BUG (Vitor: "onde ele viu 'mando sim' pra entender que é pedido? cotação é cotação" — Adailton: Preço + 2 códigos, você mandou a cotação; o "mando sim" era
+    // de OUTRO dia): frase sua só vale se for de HOJE, e não vale quando o cliente, logo antes dela, pediu preço/cotação/orçamento (aí é cotação).
+    var _h0 = new Date(); _h0.setHours(0, 0, 0, 0);
+    var _cliAntesOrc = function (ix) { for (var z = ix - 1, nz = 0; z >= 0 && nz < 6; z--) { if (ms[z].eu) { if (nz) break; continue; } nz++; if (peEhPedidoOrc(ms[z].t) || /\bpre[cç]o\b|cota[cç]|or[cç]amento|quanto/i.test(ms[z].t)) return true; } return false; };
+    if (cfg.ligado && cfg.deMim) { var nm = 0; for (var a = ms.length - 1; a >= 0 && a >= ms.length - 12 && nm < 4; a--) { if (!ms[a].eu) { if (nm) break; continue; } if (ms[a].q && ms[a].q < _h0.getTime()) break; if (_cliAntesOrc(a)) break; nm++; var ta = peNorm(ms[a].t); if (((peReMim && peReMim.test(ta)) || pePromessa(ta)) && !_naoPe(ms[a].t)) { origem = 'mim'; gat = ms[a].t; break; } } }
     // 8.7 - BUG (Vitor: "pq entendeu como pedido?" — "pode me passar um orçamento de 17 peças…" virou 📦 emitir): o gatilho era uma mensagem ANTIGA dela ("pode fechar
     // o pedido", de outro dia). Agora só valem mensagens do cliente de HOJE e a procura para quando acha um pedido de orçamento/preço mais novo (o assunto mudou).
     var hoje0 = new Date(); hoje0.setHours(0, 0, 0, 0);
@@ -3232,7 +3236,7 @@
     MPPOP.innerHTML = '<div class="t">' + (x.num ? mpEsc(x.num) + ' · ' : '') + mpEsc(x.nome) + '</div><div class="s">' + mpEsc(x.det || '') + '</div>' +
       (x.tipo !== 'emit' ? '<div class="bar">' + bar + '</div><div class="lb">' + et.map(function (e) { return '<i>' + e + '</i>'; }).join('') + '</div>' : '') +
       (x.aviso ? '<div class="av">⚠ ' + mpEsc(x.aviso) + '</div>' : '') +
-      '<div class="bt">' + (x.col === 'faturado' && !x.avisado ? bt('mpAvisar', '💬 Avisar o cliente', 1) : bt('mpConv', '💬 Abrir conversa')) + bt('mpVer', '📄 Ver no PF') + (x.col === 'conferido' ? bt('mpCobrar', '📋 Cobrar faturamento') : '') + (x.tipo === 'emit' ? bt('mpEmitido', '✔ Já emiti') : x.tipo === 'av' ? bt('mpEmitido', '⏩ Avançar') : '') /* 10.8 */ + (x.tipo === 'emit' ? bt('mpNaoEra', '🚫 Não era pedido') : '') + bt('mpTirar', '✕ Tirar daqui') + '</div>';
+      '<div class="bt">' + (x.col === 'faturado' && !x.avisado ? bt('mpAvisar', '💬 Avisar o cliente', 1) : bt('mpConv', '💬 Abrir conversa')) + bt('mpVer', '📄 Ver no PF') + (x.col === 'conferido' ? bt('mpCobrar', '📋 Cobrar faturamento') : '') + (x.tipo === 'emit' ? bt('mpEmitirSim', '🧪 Emitir simulado', 1) + bt('mpEmitido', '✔ Já emiti') : x.tipo === 'av' ? bt('mpEmitido', '⏩ Avançar') : '') /* 10.8 */ + (x.tipo === 'emit' ? bt('mpNaoEra', '🚫 Não era pedido') : '') + bt('mpTirar', '✕ Tirar daqui') + '</div>';
     var r = el.getBoundingClientRect(); MPPOP.style.display = 'block';
     MPPOP.style.left = (r.right + 10) + 'px'; MPPOP.style.top = Math.max(8, Math.min(window.innerHeight - MPPOP.offsetHeight - 8, r.top - 10)) + 'px';
   }
@@ -3260,6 +3264,7 @@
     if (ac === 'mpConv') { await mpAbrirConversa(x); return; }
     if (ac === 'mpTirar') { MP_OCULTOS[id] = Date.now(); try { chrome.storage.local.set({ mpOcultos: MP_OCULTOS }); } catch (e) { } mpPintar(); msg({ t: 'acao', acao: 'mpTirar', arg: { id: id } }); /* 11.0: grava no PF também */ audToast('✕ Tirei da coluna — o pedido continua no PF'); return; }
     if (ac === 'mpVer') { msg({ t: 'acao', acao: 'mpVer', arg: { id: id }, focar: true }); return; }
+    if (ac === 'mpEmitirSim') { var rS = await msg({ t: 'acao', acao: 'mpEmitirSim', arg: { id: id } }); try { cmToast((rS && rS.msg) || naoDeu()); } catch (e) {} mpCarregar(); return; } // 12.8 - v115.3036
     if (ac === 'mpEmitido') { await msg({ t: 'acao', acao: 'mpEmitido', arg: { id: id } }); mpCarregar(); return; }
     if (ac === 'mpCobrar') { var r = await msg({ t: 'acao', acao: 'mpTexto', arg: { id: id, tipo: 'cobrar' } }); if (r && r.txt) { try { await navigator.clipboard.writeText(r.txt); } catch (e) { } audToast('📋 Texto copiado — cole pro faturamento'); } return; }
     if (ac === 'mpAvisar') { var r2 = await msg({ t: 'acao', acao: 'mpTexto', arg: { id: id, tipo: 'avisar' } }); if (!r2 || !r2.txt) return; await mpAbrirConversa(x); await dormir(900); escreverNaCaixa(r2.txt); audToast('💬 Mensagem na caixa — confira e envie'); mpCarregar(); return; }

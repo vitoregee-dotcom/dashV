@@ -3581,16 +3581,19 @@
     if (!r || r.erro) { SP.innerHTML = h + '<div class="sp-nada">' + (r && r.erro === 'pfF5' ? 'Dê F5 na aba do PartsFlow.' : 'Abra o PartsFlow numa aba deste Chrome.') + '</div>'; spPos(); return; }
     var its = (r.itens || []).filter(function (o) { return o.cod; });
     if (!its.length) { SP.innerHTML = h + '<div class="sp-nada">Não achei código de peça aqui.</div>'; spPos(); return; }
+    h = h.replace(/📄 \d+ código(s)? neste pedido/, '📄 ' + its.length + ' código' + (its.length > 1 ? 's' : '') + ' neste pedido'); // 12.7 - o nº do cabeçalho = o que o PF leu (antes contava o selo e dava "2" com 1 código)
     h += '<div class="sp-l">' + its.map(function (o) {
       var cor = !o.achou ? '#b0bccb' : o.saldo > 0 ? '#2E7D32' : '#C0392B', st = !o.achou ? 'não localizei' : o.saldo > 0 ? 'saldo ' + o.saldo : 'sem saldo';
       var mk = o.marcaPed ? (o.marcaOk ? ' ' + o.marcaPed : ' <span style="color:#C0392B">sem ' + esc(o.marcaPed) + (o.marca ? ' → ' + esc(o.marca) : '') + '</span>') : (o.marca ? ' ' + o.marca : ''); // 4.28
-      return '<div><i style="background:' + cor + '"></i><b>' + esc(o.cod) + '</b> × ' + (o.qtd || 1) + '<small>' + (o.marcaPed && !o.marcaOk ? mk : esc(mk)) + ' · ' + esc(st) + '</small></div>';
+      return '<div><i style="background:' + cor + '"></i><b>' + esc(o.cod) + ' <span style="font-weight:400;white-space:nowrap">× ' + (o.qtd || 1) + '</span></b><small>' + (o.marcaPed && !o.marcaOk ? mk : esc(mk)) + ' · ' + esc(st) + '</small></div>';
     }).join('') + '</div>';
     var feito = !!spFeitos[s._h];
-    h += '<div class="sp-b"><button data-sp="jboss" class="sp-jb" title="Lê pelas regras do Leitor de Peças e copia no modelo do JBoss — é só colar no JBoss">📋 Copiar pro JBoss</button></div>'; // 9.7
+    // 12.7 - padrão (Alt+B): os 2 botões principais presos embaixo (Criar cotação verde + Minimizada branco); JBoss, mapa e painel numa linha de cima, discretos
     h += '<div class="sp-b" style="flex-direction:column;align-items:flex-start;gap:4px">' + todasHtml() + soMarcaHtml(r, 'sp') + '</div>';
-    h += '<div class="sp-b"><button data-sp="criar">' + (feito ? '📄 Criar de novo no PF' : '📄 Criar cotação no PF') + '</button><button data-sp="min" class="sp-min" title="Cria a cotação no PF e deixa ela minimizada lá (não troca de tela)">⬇ Criar minimizada</button><span class="sp-lk" data-sp="painel">ver no painel ›</span></div>' +
-      (feito ? '<div class="sp-ok">✓ Você já criou a cotação desta mensagem.</div>' : '') + (mqSemSaldo(its).length ? '<div class="sp-b"><button data-sp="mapa" class="sp-mapa">🗂️ Mandar pro mapa (' + mqSemSaldo(its).length + ' sem saldo)</button></div>' : '');
+    h += '<div class="sp-b" style="flex-wrap:wrap;gap:6px"><button data-sp="jboss" class="sp-jb" title="Lê pelas regras do Leitor de Peças e copia no modelo do JBoss — é só colar no JBoss">📋 Copiar pro JBoss</button>' + // 9.7
+      (mqSemSaldo(its).length ? '<button data-sp="mapa" class="sp-mapa">🗂️ Mapa (' + mqSemSaldo(its).length + ' sem saldo)</button>' : '') + '<span class="sp-lk" data-sp="painel" style="margin-left:auto">ver no painel ›</span></div>' +
+      (feito ? '<div class="sp-ok">✓ Você já criou a cotação desta mensagem.</div>' : '');
+    h += '<div class="sp-ft"><button data-sp="criar">' + (feito ? '📄 Criar de novo' : '📄 Criar cotação') + '</button><button data-sp="min" class="sp-min" title="Cria a cotação no PF e deixa ela minimizada lá (não troca de tela)">⬇ Criar minimizada</button></div>';
     SP.innerHTML = h; spPos();
   }
   function spClique(e) {
@@ -3862,7 +3865,7 @@
     h += rr2L.map(function (o, i) {
       return '<div class="rr2-it"><div class="rr2-nm">' + esc(o.nome) + (o.falta && o.falta.length ? ' <span class="rr2-fl">⚠ falta ' + esc(o.falta.join(', ')) + '</span>' : '') + '</div>' +
         '<div class="rr2-tx">' + esc(o.txt) + '</div>' +
-        '<div class="rr2-b"><button class="rr2-cx" data-rr="cx" data-i="' + i + '">✍️ Pôr na caixa (conferir)</button><button class="rr2-env" data-rr="env" data-i="' + i + '" title="Escreve e já envia">📤 Enviar</button></div></div>';
+        '<div class="rr2-b"><button class="rr2-cx" data-rr="cx" data-i="' + i + '" title="Escreve na caixa pra você conferir antes de enviar">✍️ Pôr na caixa</button><button class="rr2-env" data-rr="env" data-i="' + i + '" title="Escreve e já envia">📤 Enviar</button></div></div>';
     }).join('');
     RR2.innerHTML = h; rr2Pos();
   }

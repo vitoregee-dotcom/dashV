@@ -2070,7 +2070,7 @@ button { min-height:36px; }
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3027</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3028</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2232,7 +2232,7 @@ button { min-height:36px; }
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3027</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3028</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -38579,6 +38579,9 @@ function cadSalvarClienteV2(idx){
   var cnpjNovoClieV2=document.getElementById('clieCnpj').value||'';
   var dupClieV2=pfAcharDocDuplicado(cadLoad(CLIE_KEY),cnpjNovoClieV2,idAtualClieV2);
   if(dupClieV2){pfAlert('Já existe um cliente com esse CNPJ/CPF: "'+(dupClieV2.razao||dupClieV2.nome)+'". Verifique antes de salvar.');return;}
+  // v115.3028 - A pedido do Vitor ("cliente duplicado… isso não pode ficar acontecendo"): cliente NOVO com o mesmo nome de outro (só letras+números) e sem CNPJ diferente = não deixa criar 2.
+  if(idx<0){try{var _anR=pfBuscaAN(razao),_dR=String(cnpjNovoClieV2).replace(/\D/g,'');if(_anR.length>=10){var _jaR=(cadLoad(CLIE_KEY)||[]).find(function(c){if(!c||c.del||c.demo)return false;var dc=String(c.cnpj||'').replace(/\D/g,'');return pfBuscaAN(c.razao)===_anR&&!(dc.length>=11&&_dR.length>=11&&dc!==_dR);});
+    if(_jaR){pfAlert('Esse cliente já está cadastrado: "'+(_jaR.razao||'')+'" (código '+(_jaR.codigo||'?')+'). Abra o cadastro dele em vez de criar outro — se for uma FILIAL, coloque o CNPJ dela.');return;}}}catch(e){}}
   // v115.1845 - A pedido do Vitor: cliente NOVO com o mesmo CNPJ de um
   // fornecedor já cadastrado herda o MESMO código, em vez de ganhar um
   // novo -- é a mesma empresa dos dois lados. Só pergunta pra cadastro
@@ -42691,6 +42694,7 @@ async function pfSyncPull(){
     // e a sync só sobe uma lista quando ela muda. Depois do 1º pull de cada abertura, se este navegador tem contatos, sobe essa lista 1x.
     try{if(typeof pfExtContResgatarSombra==='function')pfExtContResgatarSombra();}catch(e){}
     try{if(typeof pfExtContAntigosArrumar==='function')setTimeout(pfExtContAntigosArrumar,4000);}catch(e){} // v115.3027
+    try{if(typeof pfCliJuntarDuplicados==='function')setTimeout(pfCliJuntarDuplicados,3000);}catch(e){} // v115.3028
     try{if(typeof pfExtDuplicadosArrumar==='function'&&typeof pfModoDemoAtivo==='function'&&!pfModoDemoAtivo())pfExtDuplicadosArrumar();}catch(e){} // v115.2676
     if(!window._pfContWhatsSubiu){try{var _cw=JSON.parse(pfSafeGetItem('pfContatosWhats_v1')||'[]');if(Array.isArray(_cw)&&_cw.length&&typeof pfSyncPush==='function'){window._pfContWhatsSubiu=true;setTimeout(function(){try{pfSyncPush(['pfContatosWhats_v1']);}catch(e){}},1500);}}catch(e){}}
     if(typeof pfAplicarIconOverridesNaTela==='function')pfAplicarIconOverridesNaTela();
@@ -66641,6 +66645,7 @@ function pcMontarDadosReal(){
     if(c.fantasia&&!porRazao[c.fantasia.toUpperCase().trim()])porRazao[c.fantasia.toUpperCase().trim()]=c;
     if(c.codigo)porCod[String(c.codigo).toUpperCase().trim()]=c;
     var d=pfVR2SoDig(c.cnpj);if(d)porCnpj[d]=c;
+    (c.codigosAntigos||[]).forEach(function(o){o=String(o||'').toUpperCase().trim();if(o&&!porCod[o])porCod[o]=c;}); /* v115.3028 - cadastro juntado */
   });
   var clientes={};
   function achar(razao,obj,jb){
@@ -68848,7 +68853,9 @@ function pfCrmAdd(ev){
   if(typeof pfSyncPush==='function')try{pfSyncPush([PF_CRM_KEY]);}catch(e){}
   return ev;
 }
-function pfCrmDoCliente(k){return pfCrmLoad().filter(function(e){return e&&e.k===k;});}
+function pfCrmDoCliente(k){var al=pfCliAliasDe(k);return pfCrmLoad().filter(function(e){return e&&(e.k===k||(al&&al[e.k]));});}
+// v115.3028 - chaves antigas ('c:000016') de um cadastro que foi juntado no que ficou ('c:000109')
+function pfCliAliasDe(k){try{var raw=pfSafeGetItem(CLIE_KEY)||'',C=window._pfCliAliasC;if(!C||C.n!==raw.length){var m={};(cadLoad(CLIE_KEY)||[]).forEach(function(c){if(!c||c.del||!(c.codigosAntigos||[]).length)return;var kk='c:'+String(c.codigo||c.razao||'').toUpperCase();m[kk]={};c.codigosAntigos.forEach(function(o){m[kk]['c:'+String(o).toUpperCase()]=1;});});C=window._pfCliAliasC={n:raw.length,m:m};}return C.m[k]||null;}catch(e){return null;}}
 // próxima ação em aberto = o "prox" mais novo que ainda não teve "feito"
 function pfCrmProxAtual(evs){
   var feitos={};evs.forEach(function(e){if(e.tipo==='feito'&&e.ref)feitos[e.ref]=e;});
@@ -83052,6 +83059,40 @@ function pfExtContAntigosArrumar(){try{
   if(n){pfExtContatosSave(l);console.log('v115.3027: '+n+' contato(s) antigo(s) do WhatsApp completados (pessoa/cargo/Código JBoss)');}
   return n;
 }catch(e){console.warn('pfExtContAntigosArrumar',e);return 0;}}
+// v115.3028 - BUG URGENTE ("cliente duplicado. ainda. precisa resolver isso urgente" — RS TORK 000109 e 000016 na Órbita): a volta dos clientes do backup (v115.2614)
+// trouxe 2 cadastros antigos da MESMA empresa com códigos diferentes (um com CNPJ/Código JBoss, outro vazio). Junta: mesmo nome (só letras+números) ou mesmo CNPJ,
+// sem 2 CNPJs diferentes (filial fica separada). Fica o que tem CNPJ > Código JBoss > mais preenchido; o outro passa contatos, anotações, grupos e campos vazios
+// e sai (cad_clientes_deletados); o código dele vai em codigosAntigos (cotações/pedidos/CRM antigos continuam no cliente certo). Roda no navegador do dono.
+function pfCliJuntarDuplicados(forcar){try{
+  if(!forcar&&!(typeof pfEhVitorGmail==='function'&&pfEhVitorGmail()))return 0;
+  var cl=cadLoad(CLIE_KEY)||[];if(!cl.length)return 0;
+  var dig=function(x){return String(x||'').replace(/\D/g,'');},AN=function(s){return typeof pfBuscaAN==='function'?pfBuscaAN(s||''):String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');};
+  var pai={},ach=function(i){while(pai[i]!==i)i=pai[i]=pai[pai[i]];return i;},une=function(a,b){a=ach(a);b=ach(b);if(a!==b)pai[b]=a;};
+  var vivos=[];cl.forEach(function(c,i){if(c&&!c.del&&!c.demo&&c.id){vivos.push(i);pai[i]=i;}});
+  var porN={},porC={};vivos.forEach(function(i){var c=cl[i],n=AN(c.razao),d=dig(c.cnpj);if(n.length>=10){if(porN[n]!=null)une(porN[n],i);else porN[n]=i;}if(d.length>=11){if(porC[d]!=null)une(porC[d],i);else porC[d]=i;}});
+  var grp={};vivos.forEach(function(i){var r=ach(i);(grp[r]=grp[r]||[]).push(i);});
+  var nota=function(c){var n=0;Object.keys(c).forEach(function(k){var v=c[k];if(v!=null&&v!==''&&!(Array.isArray(v)&&!v.length))n++;});return (dig(c.cnpj).length>=11?1e6:0)+(c.codJboss?1e5:0)+n;};
+  var tirar={},mapa={},n=0,agora=Date.now();
+  Object.keys(grp).forEach(function(r){var L=grp[r].map(function(i){return cl[i];});if(L.length<2)return;
+    var cnpjs={};L.forEach(function(c){var d=dig(c.cnpj);if(d.length>=11)cnpjs[d]=1;});if(Object.keys(cnpjs).length>1)return; // filiais / empresas diferentes
+    L.sort(function(a,b){return nota(b)-nota(a);});var fica=L[0];
+    L.slice(1).forEach(function(o){
+      Object.keys(o).forEach(function(k){if(/^(id|codigo|criado|restauradoDe|tsMod|ts$)/.test(k))return;var v=o[k];if(v==null||v===''||(Array.isArray(v)&&!v.length))return;
+        var f=fica[k];if(f==null||f===''||(Array.isArray(f)&&!f.length)){fica[k]=v;return;}
+        if(Array.isArray(f)&&Array.isArray(v)){var vis={};f.forEach(function(x){vis[JSON.stringify(x)]=1;});v.forEach(function(x){if(!vis[JSON.stringify(x)])f.push(x);});}});
+      fica.codigosAntigos=(fica.codigosAntigos||[]);if(o.codigo&&String(o.codigo)!==String(fica.codigo)&&fica.codigosAntigos.indexOf(o.codigo)<0)fica.codigosAntigos.push(o.codigo);
+      (o.codigosAntigos||[]).forEach(function(x){if(fica.codigosAntigos.indexOf(x)<0)fica.codigosAntigos.push(x);});
+      fica.idsAntigos=(fica.idsAntigos||[]);fica.idsAntigos.push(o.id);
+      tirar[o.id]=1;mapa['c:'+String(o.codigo||o.razao||'').toUpperCase()]='c:'+String(fica.codigo||fica.razao||'').toUpperCase();n++;});
+    fica.tsMod=agora;});
+  if(!n)return 0;
+  cl=cl.filter(function(c){return !(c&&tirar[c.id]);});cadSave(CLIE_KEY,cl);
+  var del=[];try{del=JSON.parse(localStorage.getItem('cad_clientes_deletados')||'[]')||[];}catch(e){}Object.keys(tirar).forEach(function(id){if(del.indexOf(id)<0)del.push(id);});localStorage.setItem('cad_clientes_deletados',JSON.stringify(del));
+  try{var l=pfExtContatosRaw(),mu=false;(l||[]).forEach(function(x){if(x&&mapa[x.clienteK]){x.clienteK=mapa[x.clienteK];x.tsMod=agora;mu=true;}});if(mu)pfExtContatosSave(l);}catch(e){}
+  window._pfExtCliCache=null;window._pcMemo=null;window._pfDadosRev=(window._pfDadosRev||0)+1;
+  try{if(typeof pfSyncPush==='function')pfSyncPush([CLIE_KEY,'cad_clientes_deletados']);}catch(e){}
+  console.log('v115.3028: '+n+' cadastro(s) de cliente duplicado(s) juntado(s)',mapa);return n;
+}catch(e){console.warn('pfCliJuntarDuplicados',e);return 0;}}
 function pfExtContatosRaw(){try{return JSON.parse(pfSafeGetItem(PF_EXT_CONT_KEY)||'[]')||[];}catch(e){return [];}}
 // v115.2676 - nome do contato (como está no WhatsApp) → cliente ligado (o mais novo vence)
 function pfExtContNomeIdx(){var raw=pfSafeGetItem(PF_EXT_CONT_KEY)||'',c=window._pfExtContNomeC;if(c&&c.n===raw.length)return c.i;var i={},t={};

@@ -3682,3 +3682,9 @@
   completa os contatos do `pfContatosWhats_v1` salvos antes da v115.3026 — só o que está VAZIO: pessoa = 1º pedaço do nome "Fulano - Empresa (123)" (mesma regra do `svNomeBase` da extensão) ou,
   com nome só da empresa, o contato do cadastro do cliente com o mesmo telefone; cargo = o do contato do cadastro (menos "WhatsApp"); Código JBoss = "(123)" do nome ou o do cadastro ligado.
   No banco em 01/12: 502 contatos, 500 sem pessoa. Nome sozinho sem cliente/telefone no cadastro (ex.: "Joana") continua vazio.
+- v115.3028 BUG URGENTE ("cliente duplicado. ainda… isso não pode ficar acontecendo" — RS TORK 000109 e 000016 na busca da Órbita): a volta dos clientes do backup (v115.2614) trouxe 2 cadastros
+  antigos da MESMA empresa com códigos diferentes (10 pares em 01/12: RS Tork, Loja dos Cardans, Cardan CV, Cardan Paulista, Cardans Rio, Cardans do Vale, TS Cardans Limeira, Cardan Diesel, Juntas Cardans,
+  Alan Batista — o antigo 0000xx sem CNPJ). `pfCliJuntarDuplicados` (3 s depois de cada pull, só no navegador do vitoregee, onde os soDono aparecem): junta mesmo nome (pfBuscaAN, 10+) ou mesmo CNPJ,
+  sem 2 CNPJs diferentes (filial fica: Mercadão, Alta Paulista); fica o com CNPJ > Código JBoss > mais preenchido, recebe os campos vazios e soma listas (contatos, grupos…), o outro vai pro
+  `cad_clientes_deletados` e o código dele pra `codigosAntigos` → `pcMontarDadosReal` (porCod) e `pfCrmDoCliente` (`pfCliAliasDe`) continuam achando cotações/pedidos/CRM antigos; contatos do WhatsApp
+  passam pro que ficou. Prevenção: `cadSalvarClienteV2` não deixa criar cliente NOVO com o mesmo nome de outro (CNPJ diferente = filial, deixa). Roda sempre → duplicado novo é juntado sozinho.

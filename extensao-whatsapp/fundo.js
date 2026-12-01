@@ -193,6 +193,7 @@ function cmCriar() {
       mk({ id: 'img_iamin', parentId: 'pf', title: '⬇ Ler com IA e criar a cotação minimizada', contexts: ['image'] }); // 5.6
       mk({ id: 'img_ped', parentId: 'pf', title: '🧾 Ler como pedido de compra', contexts: ['image'] }); // 8.0
       mk({ id: 'img_mapa', parentId: 'pf', title: '📥 Lançar no mapa (resposta do fornecedor)', contexts: ['image'] });
+      mk({ id: 'img_plaqp', parentId: 'pf', title: '🔎 Ler a plaqueta e ver as peças', contexts: ['image'] }); // 13.1
       mk({ id: 'img_plaq', parentId: 'pf', title: '🏷️ Mandar a plaqueta pra Máquinas', contexts: ['image'] }); // 4.91
       mk({ id: 'img_pc', parentId: 'pf', title: '💲 Cotação do concorrente (ler com IA)', contexts: ['image'] }); // 4.93
       mk({ id: 'msg_pc', parentId: 'pf', title: '💲 Preço do concorrente', contexts: ['page', 'link'] }); // 4.93

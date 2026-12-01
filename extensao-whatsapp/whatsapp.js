@@ -4815,6 +4815,10 @@
       if (!mdP || mdP.erro || !mdP.data) { cmToast('Não consegui baixar o PDF — baixe e use ⬆ Carregar arquivo no PF'); return; }
       pcMandar({ img: mdP.data, nome: mdP.nome, mime: mdP.mime }); return;
     }
+    if (id === 'img_plaqp') { // 13.1 - 🔎 Ler a plaqueta e ver as peças
+      if (!src) { var imq = A.b && A.b.querySelector('img'); src = imq ? imq.getAttribute('src') : ''; } if (!src) { cmToast('Clique com o botão direito em cima da foto da plaqueta'); return; }
+      var duq = await fotoDados(A.b, src); pqAbrir(duq); return;
+    }
     if (id === 'img_plaq') { // 4.91 - A pedido do Vitor ("botão direito na imagem… enviar a plaqueta para o PF, para Máquinas")
       if (!src) { var im = A.b && A.b.querySelector('img'); src = im ? im.getAttribute('src') : ''; } if (!src) { cmToast('Clique com o botão direito em cima da foto'); return; }
       cmToast('🏷️ Lendo a plaqueta no PF…'); var du3 = await fotoDados(A.b, src);
@@ -4913,7 +4917,7 @@
       var lista = it.parentElement; if (!lista || lista.querySelector('.pfwa-wm')) return; wmPor(lista, it);
     }, n ? 60 : 30);
   }
-  var WM_ICO = { msg_conh: 'nota', msg_cotar: 'cot', msg_pedm: 'ped', img_ia: 'cot', doc_ia: 'cot', img_iamin: 'min', doc_iamin: 'min', img_ped: 'ped', doc_ped: 'ped', img_plaq: 'plaq', msg_mc: 'mc', msg_pc: 'pc', img_pc: 'pc', doc_pc: 'pc',
+  var WM_ICO = { msg_conh: 'nota', msg_cotar: 'cot', msg_pedm: 'ped', img_ia: 'cot', doc_ia: 'cot', img_iamin: 'min', doc_iamin: 'min', img_ped: 'ped', doc_ped: 'ped', img_plaq: 'plaq', img_plaqp: 'plaq', msg_mc: 'mc', msg_pc: 'pc', img_pc: 'pc', doc_pc: 'pc',
     msg_leitor: 'leitor', msg_jb: 'leitor', msg_qk: 'curta', msg_avise: 'avise', img_avise: 'avise', doc_avise: 'avise', msg_nota: 'nota', msg_lemb: 'lemb', cv_mat: 'mat', msg_rr: 'prontas', msg_mapa: 'mapa',
     __sub: 'pf', cv_ver: 'cot', cv_grupo: 'ficha', cv_pend: 'pend', cv_pendok: 'ok', cv_ped: 'ped', cv_pedok: 'ok', cv_ficha: 'ficha', cv_nunca: 'nunca' }; // 7.1
   function wmItemHtml(x) { var k = WM_ICO[x[0]], t = esc(String(x[1]).replace(/ \(PF\)$/, ''));
@@ -4930,6 +4934,7 @@
     try { imgSrc = fotoMelhor((cmAlvo || {}).b); } catch (e) { }
     if (imgSrc) itens.push(['img_iamin', '⬇ Ler a foto e criar a cotação minimizada (PF)', imgSrc]); // 5.6
     if (imgSrc) itens.push(['img_ped', '🧾 Ler como pedido de compra (PF)', imgSrc]); // 8.0
+    if (imgSrc) itens.push(['img_plaqp', '🔎 Ler a plaqueta e ver as peças (PF)', imgSrc]); // 13.1
     if (imgSrc) itens.push(['img_plaq', '🏷️ Mandar a plaqueta pra Máquinas (PF)', imgSrc]); // 4.91
     // 4.74 - A pedido do Vitor ("não consegui mandar o PDF pra já ler e fazer a cotação no PF"): mensagem com PDF = ler o PDF com IA e cotar
     var docNome = '';
@@ -4988,7 +4993,7 @@
     if (/^(img_iamin|doc_iamin|img_ped|doc_ped|msg_jb|msg_leitor|msg_mc)$/.test(id)) return 0;
     if (/^(msg_qk|msg_rr)$/.test(id)) return 1;
     if (/^(msg_avise|img_avise|doc_avise|msg_nota|msg_lemb|msg_conh|cv_ficha|cv_mat|cv_grupo)$/.test(id)) return 2;
-    if (/^(msg_pc|img_pc|doc_pc|msg_mapa|img_plaq)$/.test(id)) return 3;
+    if (/^(msg_pc|img_pc|doc_pc|msg_mapa|img_plaq|img_plaqp)$/.test(id)) return 3;
     if (/^(cv_pend|cv_pendok|cv_ped|cv_pedok)$/.test(id)) return 4;
     if (/^cv_nunca$/.test(id)) return 6;
     return 7;
@@ -5354,6 +5359,114 @@
     function up() { document.removeEventListener('pointermove', mv, true); document.removeEventListener('pointerup', up, true); }
     document.addEventListener('pointermove', mv, true); document.addEventListener('pointerup', up, true);
   }, true);
+  // 13.1 - A pedido do Vitor ("botão direito na plaqueta… o PF identifica o PN do eixo, puxa a lista e já dá uma analisada… qualquer coisa abre uma janela
+  // pra eu enviar o catálogo" + "a IA pode ler a plaqueta errada, pode ser que eu precise corrigir"): 🔎 Ler a plaqueta e ver as peças. Os números lidos ficam
+  // em campos editáveis em cima (com a foto pra comparar) → "🔎 Procurar com esses números". Peças por grupo, tudo aberto, 🛡 Vedação primeiro.
+  var PQ = null, pqR = null, pqImg = '', pqSel = {}, pqK = '';
+  function pqEl() {
+    if (PQ) return PQ; PQ = document.createElement('div'); PQ.id = 'pfwa-pq'; document.body.appendChild(PQ);
+    PQ.addEventListener('click', pqClique, true);
+    PQ.addEventListener('pointerdown', function (e) { var cab = e.target.closest('.pq-cab'); if (!cab || e.target.closest('[data-pq]') || e.button !== 0) return;
+      var r = PQ.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top; e.preventDefault(); PQ.style.transform = 'none'; PQ.style.left = r.left + 'px'; PQ.style.top = r.top + 'px';
+      function mv(ev) { PQ.style.left = Math.max(0, Math.min(window.innerWidth - 80, ev.clientX - dx)) + 'px'; PQ.style.top = Math.max(0, Math.min(window.innerHeight - 40, ev.clientY - dy)) + 'px'; }
+      function up() { document.removeEventListener('pointermove', mv, true); document.removeEventListener('pointerup', up, true); }
+      document.addEventListener('pointermove', mv, true); document.addEventListener('pointerup', up, true); }, true);
+    PQ.addEventListener('dragover', function (e) { if (!e.target.closest('.pq-drop')) return; e.preventDefault(); e.target.closest('.pq-drop').classList.add('on'); });
+    PQ.addEventListener('dragleave', function (e) { var d = e.target.closest('.pq-drop'); if (d) d.classList.remove('on'); });
+    PQ.addEventListener('drop', function (e) { var d = e.target.closest('.pq-drop'); if (!d) return; e.preventDefault(); e.stopPropagation(); d.classList.remove('on');
+      var f = [].slice.call((e.dataTransfer && e.dataTransfer.files) || []).filter(function (x) { return /\.pdf$/i.test(x.name) || x.type === 'application/pdf'; })[0];
+      if (!f) { cmToast('Solte o PDF do catálogo'); return; } pqSubir(f); });
+    PQ.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.closest('.pq-lido input')) { e.preventDefault(); pqProcurar(); } e.stopPropagation(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && PQ && PQ.style.display === 'flex' && !(FV && FV.style.display === 'flex')) { PQ.style.display = 'none'; e.stopPropagation(); } }, true);
+    return PQ;
+  }
+  var PQ_CAB = function (t) { return '<div class="pq-cab"><b>🔎 ' + esc(t || 'Plaqueta') + '</b><span class="ab-x" data-pq="x" title="Fechar (Esc)">✕</span></div>'; };
+  async function pqAbrir(img) {
+    var el = pqEl(); el.style.display = 'flex'; pqImg = img || ''; pqR = null; pqSel = {}; pqK = resp && resp.k || '';
+    el.innerHTML = PQ_CAB('Lendo a plaqueta…') + '<div class="pq-corpo"><div class="pq-car">' + (pqImg ? '<img src="' + esc(pqImg) + '" class="pq-fotog">' : '') + '<div>⏳ A IA está lendo a plaqueta e o PF está procurando as peças…</div></div></div>';
+    var r = await msg({ t: 'acao', acao: 'plaqLer', arg: { img: pqImg, k: pqK } }); pqR = r; pqPinta();
+  }
+  function pqLidoDe() { var o = {}; [].forEach.call(PQ.querySelectorAll('.pq-lido [data-f]'), function (i) { o[i.getAttribute('data-f')] = i.value.trim(); }); var a = (pqR && pqR.lido) || {}; o.tipo = a.tipo || ''; o.relacao = o.relacao || a.relacao || ''; return o; }
+  async function pqProcurar() { var L = pqLidoDe(), c = PQ.querySelector('.pq-res'); if (c) c.innerHTML = '<div class="pq-car">⏳ Procurando no PF…</div>';
+    var r = await msg({ t: 'acao', acao: 'plaqBuscar', arg: { lido: L, k: pqK } }); if (r && !r.erro) r.lido = L; pqR = r; pqSel = {}; pqPinta(); }
+  async function pqLerDeNovo() { if (!pqImg) { cmToast('Sem a foto — clique de novo com o botão direito na plaqueta'); return; } pqAbrir(pqImg); }
+  async function pqSubir(f) {
+    var L = pqLidoDe(), c = PQ.querySelector('.pq-res'); if (c) c.innerHTML = '<div class="pq-car">⏳ Mandando o catálogo pro PF — ele lê, grava os desenhos e as Aplicações. Pode levar 1 ou 2 minutos…</div>';
+    var du = await new Promise(function (ok) { var rd = new FileReader(); rd.onload = function () { ok(rd.result); }; rd.onerror = function () { ok(''); }; rd.readAsDataURL(f); });
+    var r = await msg({ t: 'acao', acao: 'plaqCatSubir', focar: true, arg: { pdf: du, nome: f.name, lido: L, k: pqK } });
+    if (!r || r.erro) { cmToast(naoDeu()); pqPinta(); return; }
+    if (!r.grupos) { cmToast(r.msg || 'Não deu'); pqPinta(); return; }
+    r.lido = r.lido || L; pqR = r; pqSel = {}; pqPinta(); if (r.subiu) cmToast('✔ Catálogo gravado no PF');
+  }
+  function pqCampo(f, rot, v, w) { return '<label style="flex:' + (w || 1) + '"><span>' + rot + '</span><input data-f="' + f + '" value="' + esc(v || '') + '"></label>'; }
+  function pqPinta() {
+    var el = pqEl(), r = pqR;
+    if (!r || r.erro) { el.innerHTML = PQ_CAB('Plaqueta') + '<div class="pq-corpo"><div class="pq-car">' + esc(naoDeu()) + '</div></div>'; return; }
+    if (!r.ok && !r.grupos) { el.innerHTML = PQ_CAB('Plaqueta') + '<div class="pq-corpo"><div class="pq-car">' + esc(r.msg || 'Não consegui ler a plaqueta.') + (r.msg && /vers/.test(r.msg) ? '' : '<br><small>Se a aba do PartsFlow estiver antiga, dê F5 nela.</small>') + '</div></div>'; return; }
+    var L = r.lido || {};
+    var h = PQ_CAB(r.titulo || 'Plaqueta') + '<div class="pq-corpo">';
+    // números lidos — editáveis (a IA pode ler errado)
+    h += '<div class="pq-lido">' + (pqImg ? '<img src="' + esc(pqImg) + '" class="pq-foto" data-pq="foto" title="Ampliar a foto da plaqueta">' : '') +
+      '<div class="pq-campos"><div class="pq-lt">' + (r.leu ? '🤖 A IA LEU ASSIM — CONFIRA COM A FOTO E CORRIJA SE PRECISAR' : 'NÚMEROS DA PLAQUETA') + '</div>' +
+      '<div class="pq-lin">' + pqCampo('marca', 'Fabricante', L.marca, 1) + pqCampo('modelo', 'Modelo / tipo', L.modelo, 1) + '</div>' +
+      '<div class="pq-lin">' + pqCampo('ref', 'Referência / PN', L.ref, 1.2) + pqCampo('cliente', 'Nº do cliente', L.cliente, 1) + pqCampo('serie', 'Série', L.serie, 1) + '</div>' +
+      '<div class="pq-bts"><button class="v" data-pq="procurar">🔎 Procurar com esses números</button><button data-pq="ler">🤖 Ler de novo</button></div></div></div>';
+    h += '<div class="pq-res">' + pqResHtml(r) + '</div></div>';
+    var tem = (r.grupos || []).length, nSel = Object.keys(pqSel).filter(function (k) { return pqSel[k]; }).length, temDes = (r.grupos || []).some(function (g) { return g.img; });
+    h += '<div class="pq-ft">' + (tem ? '<button class="v" data-pq="cot">➕ Pôr as marcadas na cotação' + (nSel ? ' (' + nSel + ')' : '') + '</button>' + (temDes ? '<button data-pq="des">💬 Mandar o desenho</button>' : '<button data-pq="verif">💬 Vou verificar</button>')
+      : '<button data-pq="verif">💬 Vou verificar</button><button data-pq="procurar">🔁 Procurar de novo</button>') + '</div>';
+    el.innerHTML = h;
+  }
+  function pqResHtml(r) {
+    var h = '';
+    if (r.modo === 'cat') h += '<div class="pq-st ok">✔ Catálogo achado <span>' + esc(r.sub || '') + '</span></div>';
+    else if (r.modo === 'aplic') h += '<div class="pq-st ok">✔ Lista de peças achada (sem desenho) <span>' + esc(r.sub || '') + '</span></div>';
+    else if (r.modo === 'var') h += '<div class="pq-st warn">⚠ Não tenho o catálogo dessa referência <span>peças prováveis pelas ' + esc(r.nRefs) + ' outras referências do mesmo modelo (' + esc(r.todas) + ' iguais em todas)</span></div>';
+    else h += '<div class="pq-st bad">⚠ Não achei catálogo nem lista dessa referência no PF</div>';
+    if (r.grupos && r.grupos.length) {
+      h += '<div class="pq-sub">' + esc(r.nPecas) + ' peças em ' + r.grupos.filter(function (g) { return !/^🛡/.test(g.nome); }).length + ' grupos · <b class="ok">' + esc(r.nSaldo) + ' com saldo</b>' +
+        (r.catId ? ' · <span class="pq-lk" data-pq="cat">📖 abrir o desenho no PF ›</span>' : '') + (r.varKey ? ' · <span class="pq-lk" data-pq="var">🧬 ver as variações no PF ›</span>' : '') + '</div>';
+      if (r.modo === 'var') h += '<div class="pq-dica">A % é a chance de a peça ser a mesma nessa referência. Abaixo de 75% = confirmar com o cliente (série/PN).</div>';
+      h += r.grupos.map(function (g, gi) {
+        var ns = g.itens.filter(function (x) { return x.saldo > 0; }).length;
+        return '<div class="pq-grp' + (g.ved ? ' ved' : '') + '"><div class="pq-gh"><b>' + esc(g.nome) + '</b><span>' + g.itens.length + ' peças · ' + ns + ' com saldo' + (g.img ? ' · <i class="pq-lk" data-pq="desg" data-g="' + gi + '">🖼 desenho</i>' : '') + '</span></div>' +
+          g.itens.map(function (x) {
+            return '<label class="pq-it"><input type="checkbox" data-pq="sel" data-c="' + esc(x.cod) + '"' + (pqSel[x.cod] ? ' checked' : '') + '>' + (x.n ? '<i class="pq-n">' + esc(x.n) + '</i>' : '') + '<b>' + esc(x.cod) + '</b><span class="d">' + esc(x.desc || '') + '</span>' +
+              (x.ch != null ? '<i class="pq-ch ' + (x.ch >= 75 ? 'a' : x.ch >= 50 ? 'm' : 'b') + '">' + esc(x.ch) + '%</i>' : '') +
+              (x.saldo > 0 ? '<i class="chip">saldo ' + esc(x.saldo) + '</i>' : '<i class="chipz">' + (x.saldo == null ? 'sem cadastro' : 'sem saldo') + '</i>') + '<span class="p">' + (x.preco ? reais(x.preco) : '—') + '</span></label>';
+          }).join('') + '</div>';
+      }).join('');
+    }
+    if (r.modo !== 'cat') {
+      if (r.outros && r.outros.length) h += '<div class="pq-dica">Tenho catálogo de outra referência do mesmo modelo: ' + r.outros.map(function (o) { return '<span class="pq-lk" data-pq="catid" data-id="' + esc(o.id) + '">ref ' + esc(o.ref || '?') + ' ›</span>'; }).join(' · ') + '</div>';
+      if (r.pode) h += '<div class="pq-drop">📥 <b>Arraste aqui o PDF do catálogo ' + (r.modo === 'nada' ? '' : 'desta referência ') + '</b><br><small>o PF lê, grava (desenhos, Aplicações, fichas) e já mostra as peças deste ' + esc((L0(r).tipo || 'eixo').toLowerCase()) + '</small>' +
+        '<div class="pq-bts c"><button class="r" data-pq="arq">⬆ Carregar arquivo</button></div><small>Marca, modelo e referência vão dos campos aqui de cima.</small></div>';
+      else h += '<div class="pq-dica">Sem o catálogo desse ' + esc((L0(r).tipo || 'eixo').toLowerCase()) + ' — peça pro Vitor subir o PDF.</div>';
+    }
+    return h;
+  }
+  function L0(r) { return (r && r.lido) || {}; }
+  function pqClique(e) {
+    var el = e.target.closest('[data-pq]'); if (!el) return; var a = el.getAttribute('data-pq');
+    if (a === 'sel') { pqSel[el.getAttribute('data-c')] = el.checked; [].forEach.call(PQ.querySelectorAll('[data-pq="sel"][data-c="' + CSS.escape(el.getAttribute('data-c')) + '"]'), function (i) { i.checked = el.checked; });
+      var b = PQ.querySelector('[data-pq="cot"]'), n = Object.keys(pqSel).filter(function (k) { return pqSel[k]; }).length; if (b) b.textContent = '➕ Pôr as marcadas na cotação' + (n ? ' (' + n + ')' : ''); return; }
+    e.preventDefault(); e.stopPropagation(); var r = pqR || {};
+    if (a === 'x') { PQ.style.display = 'none'; return; }
+    if (a === 'procurar') { pqProcurar(); return; }
+    if (a === 'ler') { pqLerDeNovo(); return; }
+    if (a === 'foto') { fvAbrir([pqImg], 0, 'plaqueta'); return; }
+    if (a === 'cat') { msg({ t: 'acao', acao: 'plaqCatAbrir', focar: true, arg: { id: r.catId } }); return; }
+    if (a === 'catid') { msg({ t: 'acao', acao: 'plaqCatAbrir', focar: true, arg: { id: el.getAttribute('data-id') } }); return; }
+    if (a === 'var') { msg({ t: 'acao', acao: 'plaqVarAbrir', focar: true, arg: { key: r.varKey } }); return; }
+    if (a === 'arq') { var i = document.createElement('input'); i.type = 'file'; i.accept = 'application/pdf,.pdf'; i.onchange = function () { if (i.files && i.files[0]) pqSubir(i.files[0]); }; i.click(); return; }
+    if (a === 'desg') { var g = (r.grupos || [])[+el.getAttribute('data-g')]; if (g && g.img) fvAbrir([g.img], 0, g.nome); return; }
+    if (a === 'des') { var ds = (r.grupos || []).filter(function (g) { return g.img; }); if (!ds.length) return;
+      var mk = Object.keys(pqSel).filter(function (k) { return pqSel[k]; }), so = ds.filter(function (g) { return g.itens.some(function (x) { return pqSel[x.cod]; }); });
+      var L = (mk.length && so.length) ? so : ds; fvAbrir(L.map(function (g) { return g.img; }), 0, L.length === 1 ? L[0].nome : 'desenho'); return; }
+    if (a === 'verif') { var Lv = L0(r); escreverNaCaixa('Vou verificar as peças desse ' + ((Lv.tipo || 'eixo').toLowerCase()) + (Lv.modelo ? ' ' + Lv.modelo : '') + ' e já te retorno.'); cmToast('Mensagem na caixa — confira e aperte enviar'); return; }
+    if (a === 'cot') { var its = [], vis = {}; (r.grupos || []).forEach(function (g) { g.itens.forEach(function (x) { if (pqSel[x.cod] && !vis[x.cod]) { vis[x.cod] = 1; its.push({ cod: x.cod, qtd: 1, marca: x.marca || '' }); } }); });
+      if (!its.length) { cmToast('Marque as peças que o cliente precisa'); return; } cotHoje('', its); el.textContent = '✔ Mandei ' + its.length + ' pro PF'; return; }
+  }
   // 13.0 - foto da peça ampliada: ‹ › entre as fotos, 📋 Copiar a foto (cola no WhatsApp com Ctrl+V) e 💬 Pôr na conversa (abre a prévia do WhatsApp; você aperta enviar)
   var FV = null, fvL = [], fvI = 0, fvCod = '';
   function fvAbrir(lista, i, cod) {

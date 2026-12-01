@@ -3768,3 +3768,7 @@
   {p:'VOE',marca:'VOLVO'} (VOE15071270 = Volvo 15071270, código do cliente fica o com VOE). Regra do Leitor escrita "desconsiderar/ignorar/tirar/remover XXX do início/começo" vira prefixo
   cortado na hora (`pfLpRegrasPrefixos`, cache 3 s, lido pelo `lpRegrasLoad`) dentro do `pfCodPrefixo` → vale no WhatsApp, na cotação e no Leitor, sem IA. Extensão: aba Cotação do painel
   ganhou "⚙️ Leu errado? Ver / incluir regra de leitura" (`cotRgHtml`/`cotRgFazer`, acoes `rgVer/rgAdd/rgDel` → acao `lpRegras`); incluir = lê a conversa de novo.
+- v115.3051 + extensão **13.7** **📋 Resumo do cliente no WhatsApp** (prévia `docs/referencias/busca-orbita-resumo-whats/previa.png` → "as duas"; capturas `feito-resumo-etiqueta.png`/`feito-resumo-aba.png`):
+  PF `pfExtResumoCli(c,N)` (vai no `pfExtCardCliente` como `R.resumo`): último contato (`pfContatoRecente`), última compra e ritmo (`pfPerfilDe`: dias/gap), situação (sumido = alerta do Perfil, inativo > PF_INATIVO_DIAS,
+  atrasado > 1,5× o ritmo), resto do 🧠 Perfil, título vencido e cotações 90 dias; `nivel` 0/1/2 e `etq` (até 2). Extensão: **A** etiqueta `#pfwa-rsb` no bloco de selos do cabeçalho (`pfwaCabLayout`, depois do 👤+) só quando
+  preocupa (`CFG.resumoSempre` mostra o ✔ em dia); clique = cartão `#pfwa-rsp` (`rsAbrir`, "🙈 esconder" só nesta conversa `rsOculto`); **B** o mesmo cartão (`rsCardHtml`) no topo da aba Cliente. ⚙️ `resumo`/`resumoSempre` no CFG_LISTA; linha no AJUDA e no PF_FUNCOES.

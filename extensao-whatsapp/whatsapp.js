@@ -626,8 +626,10 @@
   var ajuda = false;
   // 3.4 - ⚙️ Configurações (A pedido do Vitor: "coloca botão de eu ligar ou desligar essas configurações. igual no Watidy"):
   // cada função da extensão liga/desliga aqui; guardado por navegador (chrome.storage.local 'cfg'). Menu e aviso de cotação usam as chaves que já existiam.
-  var config = false, CFG = { frota: true, mat: true, bots: true, etq: true, salvar: true, ofertas: true, ja: true, verif: true, audio: true, audioBotoes: false, sug: true, waEtqOff: true, rrselo: true, mp: true, apr: true };
+  var config = false, CFG = { frota: true, mat: true, bots: true, etq: true, salvar: true, ofertas: true, ja: true, verif: true, audio: true, audioBotoes: false, resumoSempre: false, sug: true, waEtqOff: true, rrselo: true, mp: true, apr: true };
   var CFG_LISTA = [
+    ['resumo', '📋', 'Resumo do cliente', 'Etiqueta ao lado do nome quando o cliente preocupa (sumido, atrasado, perfil fora do normal, título vencido) e o cartão do resumo na aba Cliente. Clique na etiqueta = o resumo.'],
+    ['resumoSempre', '✔', 'Etiqueta do resumo sempre', 'Mostra a etiqueta também quando está tudo normal (✔ em dia). Vem desligado.'],
     ['cc', '🧭', 'Conhecer o cliente', 'Selo 🧭 ao lado do nome com o que ainda falta saber do cliente (tipo, linhas, frota, estoque…) e uma dica quando a conversa acalma. 1 clique grava no cadastro.'],
     ['mp', '📦', 'Meus pedidos na coluna da esquerda', 'Um anel por pedido em andamento: enche conforme anda (emitido → despachado), vermelho = precisa de você. Mouse em cima mostra o pedido.'],
     ['menu', '🧭', 'Menu do PF em volta do WhatsApp', 'Barra de grupos em cima (Linha Amarela, Linha Agrícola…) e a coluna de atalhos à esquerda.'],
@@ -686,6 +688,9 @@
     pinta();
   }
   var AJUDA = [
+    ['Novo (13.7)', [
+      ['📋', 'Resumo do cliente', 'Ao lado do nome da conversa aparece uma etiqueta quando o cliente preocupa (🔴 sumido, 🟠 atrasado, 🧠 perfil fora do normal, título vencido). Clique nela = o resumo: último contato, última compra, de quanto em quanto tempo ele compra, situação, perfil e cotações dos últimos 90 dias. O mesmo resumo fica no topo da aba Cliente.']
+    ]],
     ['Novo (11.7)', [
       ['📄', 'Ver os itens sem abrir', 'Botão direito numa conversa da lista → 📄 Ver os itens sem abrir: o PF lê o pedido do cliente (texto, foto ou PDF) sem abrir a conversa — ela continua NÃO lida — e mostra código × quantidade × saldo, com Criar cotação, Criar minimizada e Copiar pro JBoss. Precisa do ⚙️ motor ligado (sem ele, usa só a prévia da lista).'],
       ['🧩', 'Menu do botão direito organizado', 'As opções do PF ficam no item 🧩 PartsFlow ›, separadas por assunto (cotação, responder, cliente, concorrente…). NEGATIVO / SEM CADASTRO / ZEROU viram botõezinhos numa linha só.']]],
@@ -1452,6 +1457,7 @@
           : '<div class="pfwa-nada" style="margin-top:10px">Pra cadastrar, use o 👤 ao lado do nome da conversa — dá pra pôr o CNPJ e entra como pré-cadastro 🌱.</div>')
         + '</div>';
     }
+    if (r.tipo === 'cliente' && CFG.resumo !== false && r.resumo) h += rsCardHtml(r.resumo, true); // 13.7 - 📋 resumo do cliente
     h += avisosHtml(r, false); // 2.3 - avisos do cliente (os mesmos da cotação)
     if (r.tipo === 'cliente') h += crmFichaHtml(r); // 9.3 - 📒 Foi pra ficha
     if (r.tipo === 'cliente' && CFG.cc !== false) h += ccBlocoHtml(); // 4.97 - 🧭 conhecer o cliente
@@ -1514,7 +1520,7 @@
   }
   // 1.9 - BUG (Vitor: foto aberta em tela cheia ficava com o aviso e o botão "PF" por cima): se alguma coisa do WhatsApp cobre a conversa
   // (foto, vídeo, documento, janela), esconde os avisos e os botões da extensão até fechar.
-  var MEUS = '#pfwa-sm,#pfwa-ccb,#pfwa-ccn,#pfwa-ccp,#pfwa-sp,.pfwa-selo,.pfwa-rfselo,#pfwa-rr2,.pfwa-rrselo,#pfwa,#pfwa-bots,#pfwa-aviso,#pfwa-of,#pfwa-ja,#pfwa-st,#pfwa-vf,#pfwa-pe,.pfwa-anselo,#pfwa-ancnt,#pfwa-anpop,#pfwa-menu,#pfwa-rail,#pfwa-svb,#pfwa-sv';
+  var MEUS = '#pfwa-sm,#pfwa-rsb,#pfwa-rsp,#pfwa-ccb,#pfwa-ccn,#pfwa-ccp,#pfwa-sp,.pfwa-selo,.pfwa-rfselo,#pfwa-rr2,.pfwa-rrselo,#pfwa,#pfwa-bots,#pfwa-aviso,#pfwa-of,#pfwa-ja,#pfwa-st,#pfwa-vf,#pfwa-pe,.pfwa-anselo,#pfwa-ancnt,#pfwa-anpop,#pfwa-menu,#pfwa-rail,#pfwa-svb,#pfwa-sv';
   // 2.8 - BUG (Vitor: documento/PDF aberto no WhatsApp ainda ficava com o aviso e o "PF" por cima): o visualizador do WhatsApp nem sempre
   // aparece no elementsFromPoint (partes com pointer-events:none). Agora também conta janela aberta (dialog/aria-modal) e imagem/vídeo/canvas
   // GRANDE fora da conversa e da lista (foto, documento, vídeo em tela cheia).
@@ -1569,7 +1575,7 @@
   // "Menu do PF" em cima do título "WhatsApp"): antes cada selo ia SEMPRE logo depois do nome. Agora procura um lugar LIVRE (sem botão, texto,
   // ícone ou foto do WhatsApp embaixo e sem outro selo do PF), andando pra direita; sem lugar na linha do nome, vai logo abaixo do cabeçalho.
   // Selo novo posicionado por cima do WhatsApp → usar pfwaLugar.
-  var PFWA_SELOS_CAB = ['#pfwa-svb', '#pfwa-ancnt', '#pfwa-ccb'];
+  var PFWA_SELOS_CAB = ['#pfwa-svb', '#pfwa-rsb', '#pfwa-ancnt', '#pfwa-ccb'];
   function pfwaOcupado(x, y, ignora) {
     if (x < 0 || y < 0 || x > window.innerWidth - 1 || y > window.innerHeight - 1) return true;
     var L = document.elementsFromPoint(x, y);
@@ -1665,7 +1671,7 @@
     return R;
   }
   function pfwaCabLayout() {
-    var els = [SVB, ANCNT, CCB].filter(function (e) { return e && e.style.display !== 'none'; });
+    var els = [SVB, RSB, ANCNT, CCB].filter(function (e) { return e && e.style.display !== 'none'; });
     if (!els.length) return; var nome = nomeEl(); if (!nome) return;
     var r = nome.getBoundingClientRect(); if (!r.width) return;
     var hd = document.querySelector('#main header'); if (!hd) return; var hr = hd.getBoundingClientRect();
@@ -2846,6 +2852,59 @@
   // ═══ 4.97 - A pedido do Vitor: 🧭 CONHECER O CLIENTE (prévias docs/referencias/conhecer-cliente/: "gostei da A e da C, mas gostei da parte de selecionar da B")
   // A = selo 🧭 N ao lado do nome (pisca quando a conversa acalma) · C = dica amarela em cima da caixa de digitar, só você vê · clique = UMA pergunta por vez
   // (chips com a resposta sugerida, 💬 Perguntar escreve na caixa, pular, depois, não mostrar mais). As perguntas e o que falta vêm do PF (acao conhecer).
+  // 13.7 - A pedido do Vitor (prévia busca-orbita-resumo-whats → "as duas"): 📋 Resumo do cliente.
+  // A = etiqueta curta logo depois do nome da conversa (só quando preocupa: sumido, atrasado, inativo, 🧠 perfil fora do normal, título vencido;
+  //     "Resumo sempre" no ⚙️ mostra também o ✔ em dia). Clique = cartão B ao lado.
+  // B = cartão do resumo (último contato, última compra, ritmo, situação, perfil, cotações 90 dias) — no clique da etiqueta e no topo da aba Cliente.
+  // Os dados vêm prontos do PF (resp.resumo = pfExtResumoCli). "🙈 esconder" esconde a etiqueta só nesta conversa.
+  var RSB = null, RSP = null, rsOculto = {};
+  function rsDados() { return (CFG.resumo !== false && resp && resp.achou && resp.tipo === 'cliente' && resp.resumo) ? resp.resumo : null; }
+  function rsVigiar() {
+    if (!RSB) {
+      RSB = document.createElement('div'); RSB.id = 'pfwa-rsb'; document.body.appendChild(RSB);
+      RSB.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); rsAbrir(); });
+    }
+    var R = rsDados(), el = nomeEl();
+    var mostra = R && el && !rsOculto[ultimo] && (R.etq.length || CFG.resumoSempre);
+    if (!mostra) {
+      if (RSB.style.display !== 'none') { RSB.style.display = 'none'; try { pfwaCabLayout(); } catch (e) { } }
+      if (RSP && RSP.style.display !== 'none' && !R) RSP.style.display = 'none';
+      return;
+    }
+    var e = R.etq.length ? R.etq : [{ t: '✔ em dia', c: 'v' }];
+    var h = e.map(function (x) { return '<span class="' + x.c + '"' + (x.title ? ' title="' + esc(x.title) + '"' : '') + '>' + esc(x.t) + '</span>'; }).join('');
+    if (RSB.innerHTML !== h) RSB.innerHTML = h;
+    RSB.title = 'Resumo do cliente — clique pra ver';
+    if (RSB.style.display !== 'flex') RSB.style.display = 'flex';
+    try { pfwaCabLayout(); } catch (e2) { }
+  }
+  function rsCardHtml(R, noPainel) {
+    var cor = { v: '#1a7a1a', l: '#B4610A', r: '#B3231C' };
+    var h = '<div class="pfwa-rscard"><div class="rs-hd"><span>📋 Resumo do cliente</span>' +
+      (noPainel ? '' : '<a data-rs="esconder" title="Esconde a etiqueta desta conversa (volta quando trocar de conversa e voltar). Pra desligar de vez: ⚙️ Configurações → Resumo do cliente.">🙈 esconder</a>') + '</div><div class="rs-bd">';
+    (R.linhas || []).forEach(function (l) {
+      h += '<div class="rs-ln"' + (l.title ? ' title="' + esc(l.title) + '"' : '') + '><span class="rs-t">' + l.ic + ' ' + esc(l.t) + '</span><b style="color:' + (cor[l.cor] || '#1a2332') + '">' + esc(l.v) + '</b></div>';
+    });
+    return h + '</div></div>';
+  }
+  function rsFechar() { if (RSP) RSP.style.display = 'none'; }
+  function rsAbrir() {
+    var R = rsDados(); if (!R) return;
+    if (!RSP) {
+      RSP = document.createElement('div'); RSP.id = 'pfwa-rsp'; document.body.appendChild(RSP);
+      RSP.addEventListener('click', function (ev) {
+        var a = ev.target.closest('[data-rs]'); if (!a) return; ev.preventDefault(); ev.stopPropagation();
+        if (a.getAttribute('data-rs') === 'esconder') { rsOculto[ultimo] = 1; rsFechar(); rsVigiar(); }
+      });
+      document.addEventListener('mousedown', function (ev) { if (RSP && RSP.style.display !== 'none' && !RSP.contains(ev.target) && !(ev.target.closest && ev.target.closest('#pfwa-rsb'))) rsFechar(); }, true);
+      document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && RSP && RSP.style.display !== 'none') { ev.stopPropagation(); rsFechar(); } }, true);
+    }
+    if (RSP.style.display === 'block') { rsFechar(); return; }
+    RSP.innerHTML = rsCardHtml(R, false); RSP.style.display = 'block';
+    var br = RSB.getBoundingClientRect(), w = RSP.offsetWidth || 340, lf = Math.max(8, Math.min(br.left, window.innerWidth - w - 8));
+    RSP.style.left = Math.round(lf) + 'px'; RSP.style.top = Math.round(br.bottom + 8) + 'px';
+  }
+  setInterval(function () { try { if (!vivo()) return; rsVigiar(); } catch (e) { } }, 1500);
   var CC = null, ccKey = '', ccTs = 0, CCB = null, CCN = null, CCP = null, ccI = 0, ccMulti = [], ccFechado = {};
   function ccDiaHoje() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
   function ccLembrouHoje(k) { try { var o = JSON.parse(localStorage.getItem('pfwa_cc_dia') || '{}'); return o[k] === ccDiaHoje(); } catch (e) { return false; } }

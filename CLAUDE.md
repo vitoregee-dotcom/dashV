@@ -3671,3 +3671,10 @@
   "🤔 Isso é importante?" em cima da lista pro assunto ainda não decidido (máx. 2 por dia, `pf_calib_perg`). **🎯 Central** `pfCalibAbrir` (janela `pfCalibJan`; 🎯 Calibrar na linha do tempo e ícone 🎯 `calib` na barra de notificações, só o Vitor, `pfCalibPendContar`):
   % calibrado, tarefas do dia T1 "Diga o que é importante" (1 exemplo real de cada assunto sem decisão, `pfCalibT1Lista` dos 60 clientes mais recentes) e T5 "O PF acertou?" (o que ele classificou sozinho na semana; ✖ corrige pra todo o assunto / só o cliente / só esta), feitas, tabela de todos os assuntos (clique muda) e exceções.
   Assunto novo → `PF_IMP_ASSUNTOS` + `pfImpAssunto`. Próximo: Básico/Completo e tarefas "Monte o Básico da tela" / "limite com exemplos" pro painel do WhatsApp, cotação, Meu dia, Alt+B e Gestão.
+- v115.3026 + extensão **12.2** BUG (print do 👤 Salvar contato da "Rg Equipamentos": "salvei o contato aqui. mas não ficou certo. não veio o código JBoss, nem nome, nem nada") + ("o negócio do link não
+  deveria já ficar aqui? bem na minha cara… na hora que eu for salvar o contato pro cliente, já posso mandar pra ele e ele mesmo já preenche" + "não quero ter que ficar procurando nada"):
+  1) o contato salvo (`pfContatosWhats_v1`) não guardava pessoa nem cargo → agora guarda (`pessoa`, `cargo`) e o `pfExtQuem` devolve `salvo` {pessoa,cargo,cod,apelido} (por telefone, senão nome/nomeWa)
+  e `cod` = Código JBoss do cadastro do cliente achado; o `svAbrir` reabre com isso. 2) a lista de empresas punha o CÓDIGO DO PF no campo Código JBoss → `pfExtSugItem` manda `codJb` e o `svUsar` usa ele.
+  3) conversa com o nome só da empresa ("Rg Equipamentos", 1 pedaço, cliente achado sem contato pelo telefone) não vira mais o nome da pessoa (campo vem vazio). 4) botão laranja
+  **"📨 Salvar e mandar o link pro cliente preencher"** logo embaixo de Cliente/Fornecedor/Colega (só no modo Cliente, `svSalvarLink` → `svSalvar(b,false,true)`): salva e põe na caixa a mensagem do link
+  📨 Conhecer (`conhLinkPor(k)` aceita a chave). Empresa fora do PF = avisa pra escolher/criar o cliente. `PF_EXT_VER_NOVA`='12.2', zip refeito.

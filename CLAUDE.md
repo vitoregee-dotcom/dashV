@@ -3772,3 +3772,6 @@
   PF `pfExtResumoCli(c,N)` (vai no `pfExtCardCliente` como `R.resumo`): último contato (`pfContatoRecente`), última compra e ritmo (`pfPerfilDe`: dias/gap), situação (sumido = alerta do Perfil, inativo > PF_INATIVO_DIAS,
   atrasado > 1,5× o ritmo), resto do 🧠 Perfil, título vencido e cotações 90 dias; `nivel` 0/1/2 e `etq` (até 2). Extensão: **A** etiqueta `#pfwa-rsb` no bloco de selos do cabeçalho (`pfwaCabLayout`, depois do 👤+) só quando
   preocupa (`CFG.resumoSempre` mostra o ✔ em dia); clique = cartão `#pfwa-rsp` (`rsAbrir`, "🙈 esconder" só nesta conversa `rsOculto`); **B** o mesmo cartão (`rsCardHtml`) no topo da aba Cliente. ⚙️ `resumo`/`resumoSempre` no CFG_LISTA; linha no AJUDA e no PF_FUNCOES.
+- v115.3052 + extensão **13.8** ("como vc está pesquisando se é distribuidor de alguma linha ou marca?" → "1 e 2"): o 🔎 Pesquisar o cliente na internet (`pfPqIA`) agora procura o "Distribuidor de" pelo lado das FÁBRICAS
+  (pesquisas "<nome> distribuidor autorizado" + páginas onde comprar/rede de distribuidores das marcas de peças e de máquinas; vender a marca ≠ autorizado), até 10 pesquisas (era 6), e a IA devolve `distribProcurou`.
+  Sem distribuidor achado = `rec.distribNada` ("não achei em nenhuma fonte — procurei: …"), linha cinza sem botão no PF (`pfPqRecHtml`) e no 👤 Salvar contato da extensão (`svPqRender`).

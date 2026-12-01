@@ -1975,6 +1975,7 @@
         (it.dec ? '<span class="sv-pqst" style="color:' + (it.dec === 'ok' ? '#127a3a' : '#8a94a3') + '">' + (it.dec === 'ok' ? '✔ gravado' : '✖ não') + '<br><span data-acao="svPqDec" data-arg="' + esc(x.id + '|' + it.i + '|') + '" style="cursor:pointer;font-weight:600;color:#6b7a8f">desfazer</span></span>' :
           '<button class="sv-pqb ok" data-acao="svPqDec" data-arg="' + esc(x.id + '|' + it.i + '|ok') + '" title="Gravar no cadastro do cliente">✔</button><button class="sv-pqb" data-acao="svPqDec" data-arg="' + esc(x.id + '|' + it.i + '|nao') + '" title="Não gravar (a pesquisa continua guardada)">✖</button>') + '</div>';
     });
+    if (x.distribNada) h += '<div class="sv-pqit" style="background:#F4F4F4"><div style="flex:1;min-width:0"><div class="sv-pqr">🤝 Distribuidor de</div><div class="sv-pqv" style="color:#6b7a8f;font-weight:600">' + esc(x.distribNada) + '</div></div></div>'; // 13.8 - não achou = fica dito
     if ((x.itens || []).some(function (it) { return !it.dec; })) h += '<div style="text-align:right"><button class="sv-pqb ok" data-acao="svPqDec" data-arg="' + esc(x.id + '|todos|ok') + '">✔ Aprovar todos</button></div>';
     el.innerHTML = h;
   }

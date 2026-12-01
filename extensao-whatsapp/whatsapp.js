@@ -1116,6 +1116,7 @@
     var it = function (a, ic, t, sub) { return '<div class="pfwa-smi" data-sm="' + a + '"><span class="pfwa-smic">' + ic + '</span><div><b>' + t + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div></div>'; };
     var h = '<div class="pfwa-smt">' + nomes[tipo] + ' — entendeu errado?</div>';
     if (tipo === 'rf') h += it('rfCot', '📄', 'Não é resposta — é pedido de cotação', 'some daqui e abre pra cotar') + it('rfMsg', '🙈', 'Não é resposta pro mapa', 'esconde só nesta mensagem') + it('rfCont', '🙅', 'Esse contato não responde mapa', 'nunca mais mostra nele (vale pra equipe)');
+    if (tipo === 'cot' && selo.classList.contains('ok')) h += it('cotDel', '🗑', 'Excluir a cotação criada', 'apaga no PF a cotação que essa mensagem criou'); // 13.3
     h += it('regras', '⚙️', 'Abrir as regras no PF', 'ver e ajustar o que a extensão entende');
     SMN.innerHTML = h; SMN.style.display = 'block';
     var w = SMN.offsetWidth || 280, hh = SMN.offsetHeight || 160;
@@ -1124,6 +1125,16 @@
   }
   function smFazer(a, selo, tipo) {
     var el = selo && selo.parentElement;
+    if (a === 'cotDel') { (async function () { // 13.3 - A pedido do Vitor ("um botão no direito, no ícone que leu, pra eu excluir a cotação… pros testes")
+      var arg = { texto: selo && selo._t || '', k: resp && resp.k, desde: (selo && spFeitos[selo._h]) || 0 };
+      var r = await msg({ t: 'acao', acao: 'cotExcluirWa', arg: arg });
+      if (!r || r.erro) { cmToast(naoDeu()); return; } if (!r.ok) { cmToast(r.msg || 'Não deu'); return; }
+      if (!confirm('Excluir no PF a cotação nº ' + (r.num || '?') + (r.cliente ? ' (' + r.cliente + ')' : '') + ' com ' + r.n + ' ite' + (r.n === 1 ? 'm' : 'ns') + '?')) return;
+      arg.ok = 1; var r2 = await msg({ t: 'acao', acao: 'cotExcluirWa', arg: arg });
+      if (!r2 || !r2.ok) { cmToast((r2 && r2.msg) || naoDeu()); return; }
+      if (selo) { delete spFeitos[selo._h]; try { sessionStorage.setItem('pfwa_sp_feitos', JSON.stringify(spFeitos)); } catch (er) { } selo._f = null; }
+      selosVigiar(); cmToast('🗑 Cotação nº ' + (r2.num || '') + ' excluída no PF');
+    })(); return; }
     if (a === 'regras') { msg({ t: 'acao', acao: 'extCfgAbrir', focar: true, arg: tipo === 'rf' ? 'rf' : tipo === 'an' ? 'pedido' : '' }); return; }
     if (a === 'rfMsg' || a === 'rfCot') { if (el) { rfIgn[rfHashEl(el)] = Date.now(); try { sessionStorage.setItem('pfwa_rfign', JSON.stringify(rfIgn)); } catch (e) { } } if (selo) selo.remove();
       if (a === 'rfCot') { var t = rfBlocoTxt() || (el ? rrTxt(el) : ''); if (t) cotarTxt(t); } return; }

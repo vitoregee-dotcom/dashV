@@ -2070,7 +2070,7 @@ button { min-height:36px; }
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3043</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3044</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2232,7 +2232,7 @@ button { min-height:36px; }
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3043</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3044</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -50854,6 +50854,25 @@ function lpDelRegra(idx){
   lpRenderFerr();
 }
 /* v115.3043 - A pedido do Vitor ("coloca a regra de leitura aqui na extensão também, caso eu queira ver ou incluir alguma"): as regras do Leitor de Peças pelo 📋 Copiar pro JBoss da extensão */
+/* v115.3044 - A pedido do Vitor ("coloca um botão aqui no direito, no ícone que leu, pra eu excluir a cotação… vai me ajudar nos testes"): botão direito no selo
+   ✓ cot. da extensão → acha a cotação que o selo CRIOU (origem WhatsApp, criada depois do clique, com os códigos daquela mensagem) e exclui. Cotação que já
+   existia e só foi atualizada NÃO é excluída (avisa); item já em pedido também segura. */
+function pfExtCotAchaWa(a){a=a||{};var desde=+a.desde||0,cods={};try{(pfExtLerPedido([{t:String(a.texto||''),eu:false}]).itens||[]).forEach(function(x){cods[pfBuscaAN(x.cod)]=1;if(x.codCli)cods[pfBuscaAN(x.codCli)]=1;});}catch(e){}
+  var cs=[];try{cs=JSON.parse(pfSafeGetItem('partsflow_cotacoes_v1')||'[]');}catch(e){}
+  var c=null;try{c=a.k?pfExtClienteCad(a.k):null;}catch(e){}var rz=c?pfBuscaAN(c.razao||c.nome||''):'';
+  var L=cs.filter(function(q){if(!q||q.del)return false;var t=new Date(q.criadaEm||q.data||0).getTime();if(desde&&t&&t<desde-120000&&!(q.tsMod&&q.tsMod>=desde-5000))return false;
+    var bate=(q.itens||[]).some(function(i){return i&&(cods[pfBuscaAN(i.codigo)]||cods[pfBuscaAN(i.codigoOriginal)]);});
+    var cli=!rz||pfBuscaAN(typeof q.cliente==='string'?q.cliente:((q.cliente&&q.cliente.razao)||(q.clienteObj&&q.clienteObj.razao)||''))===rz;return bate&&cli;})
+    .sort(function(x,y){return new Date(y.data||0)-new Date(x.data||0);});
+  return L[0]||null;}
+function pfExtCotExcluirWa(a){a=a||{};var q=pfExtCotAchaWa(a);if(!q)return {ok:false,msg:'Não achei a cotação criada por essa mensagem (pode já ter sido excluída).'};
+  var desde=+a.desde||0,criada=new Date(q.data||0).getTime();
+  if(desde&&criada&&criada<desde-120000)return {ok:false,msg:'A cotação nº '+(q.num||'?')+' já existia antes — a mensagem só atualizou ela. Não excluí (exclua pela lista se quiser).'};
+  if((q.itens||[]).some(function(i){return i&&i.pvNumero;}))return {ok:false,msg:'A cotação nº '+(q.num||'?')+' já tem item em pedido — não excluí.'};
+  if(!a.ok)return {ok:true,pergunta:1,num:q.num||'',cliente:(typeof q.cliente==='string'?q.cliente:(q.cliente&&q.cliente.razao))||'',n:(q.itens||[]).length};
+  try{Object.keys(window._vendasTabs||{}).forEach(function(t){var v=window._vendasTabs[t].venda;if(v&&((q.id&&v.id===q.id)||(v.nr&&v.nr===q.nr)||(q.num&&v.num===q.num))){v._excluida=true;vendasFecharTab(t);}});}catch(e){}
+  pfCotExcluir(q);setTimeout(function(){try{pfCotExcluir(q);}catch(e){}try{pfCotListaRefrescar();}catch(e){}},1500);
+  return {ok:true,num:q.num||''};}
 function pfExtLpRegras(a){a=a||{};var R=lpRegrasLoad();
   if(a.modo==='add'){var t=String(a.texto||'').trim();if(!t)return {ok:false,msg:'escreva a regra'};R.push(t);lpRegrasSave(R);}
   else if(a.modo==='del'){var i=+a.idx,rm=R[i];if(rm===undefined)return {ok:false,msg:'regra não achada'};
@@ -82418,6 +82437,7 @@ function pfExtAcao(acao,arg){
   if(acao==='cotarImg')return pfExtCotarImg(arg||{});
   if(acao==='pedLer')return pfExtPedLer(arg||{}); // v115.2942 - 🧾 ler como pedido de compra
   if(acao==='plaqueta')return pfExtPlaqueta(arg||{}); // v115.2807
+  if(acao==='cotExcluirWa')return pfExtCotExcluirWa(arg||{}); // v115.3044
   if(acao==='lpRegras')return pfExtLpRegras(arg||{}); // v115.3043
   if(acao==='plaqLer')return pfPlaqLer(arg||{}); // v115.3042 - 🔎 Ler a plaqueta e ver as peças
   if(acao==='plaqBuscar')return pfExtPlaqBuscar(arg||{});
@@ -83806,7 +83826,7 @@ function pfExtBaixarZip(){
 function pfExtBaixarZipSimples(){var a=document.createElement('a');a.href=PF_EXT_ZIP;a.download='partsflow-whatsapp.zip';document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},200);}
 // v115.2601 - A pedido do Vitor ("tá atualizada a extensão?" — estava na 1.5 com a 1.9 publicada): versão mais nova = a do manifest.
 // Subiu a "version" do extensao-whatsapp/manifest.json → subir aqui também.
-var PF_EXT_VER_NOVA='13.2'; /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
+var PF_EXT_VER_NOVA='13.3'; /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
  var _pfExtVerAnt='4.75'; // v115.2760 - manifest 4.75 (quem mandou a última mensagem) · // v115.2757 - manifest 4.74 (ler PDF da conversa) · v115.2756 - manifest 4.73 (mensagem só com código conta como pedido) · // v115.2745 - manifest 4.71 · v115.2739 - manifest 4.67 (📦 Pedido a emitir + card de ajustes no PF)
 function pfExtVerMenor(a,b){a=String(a||'0').split('.').map(Number);b=String(b||'0').split('.').map(Number);for(var i=0;i<Math.max(a.length,b.length);i++){var x=a[i]||0,y=b[i]||0;if(x!==y)return x<y;}return false;}
 function pfExtInstalarAbrir(){

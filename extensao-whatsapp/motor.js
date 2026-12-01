@@ -87,6 +87,7 @@
       var nm = String(a.nome || '').trim().toLowerCase(); if (!nm) return { erro: 'semNome' };
       var l = await W().chat.list({}), achou = null;
       for (var i = 0; i < l.length; i++) { var c = l[i], t = String(c.formattedTitle || c.name || (c.contact && (c.contact.name || c.contact.pushname)) || '').trim().toLowerCase(); if (t && t === nm) { achou = c; break; } }
+      if (!achou) { var an = function (x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, ''); }, na = an(nm); if (na.length >= 4) for (var j = 0; j < l.length; j++) { var c2 = l[j], t2 = an(c2.formattedTitle || c2.name || (c2.contact && (c2.contact.name || c2.contact.pushname))); if (t2 && t2 === na) { achou = c2; break; } } } // 12.5 - sem acento/pontuação
       return achou ? { id: ser(achou.id) } : { erro: 'naoAchou' };
     },
     // 12.3 - A pedido do Vitor ("ainda não salvou no whats conforme eu preenchi"): salva/renomeia o contato pelo próprio WhatsApp (sem clicar na tela),

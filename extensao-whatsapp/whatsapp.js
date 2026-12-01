@@ -874,6 +874,7 @@
     if (ac === 'svMarcaNova') { svMarcaNova(); return; } // 4.26
     if (ac === 'svGrupoNovo') { svGrupoNovo(); return; } // 4.15
     if (ac === 'svSalvar') { svSalvar(b); return; }
+    if (ac === 'svSalvarLink') { svSalvar(b, false, true); return; } // 12.2
     if (ac === 'svCriar') { svSalvar(b, true); return; }
     if (ac === 'svCadAbrir') { if (svK) msg({ t: 'acao', acao: 'irTela', arg: { tela: 'cadcliK', k: svK } }); return; }
     if (ac === 'svModo') { svModoSet(arg); return; } // 4.60 - 🤝 Cliente | 🏭 Fornecedor
@@ -1804,16 +1805,23 @@
     svConcMarcas = (r && r.concMarcas && r.concMarcas.length) ? r.concMarcas.slice() : []; // 4.26 - marcas da concessionária já cadastradas
     svK = r ? r.k : ''; svSug = []; svIntim = (resp && resp.intim) || ''; // 4.47
     var _rg = (r && r.grupos) || (resp && !resp.achou && resp.grupos) || null; /* 4.57 - contato com grupo (ex.: Triex) */ if (_rg) _rg.forEach(function (g) { var id = svGrupoIdDoNome(g); if (id && svGrupos.indexOf(id) < 0) svGrupos.push(id); }); // 4.27 - grupos do cadastro já marcados
-    var nome = svNomeBase(c.nome) || (r && r.contato) || '', emp = svEmpBase(c.nome) || (r ? r.titulo : ''), cod = svCodBase(c.nome) || (r && r.cod) || '';
+    // 12.2 - A pedido do Vitor ("salvei o contato aqui. mas não ficou certo. não veio o código JBoss, nem nome, nem nada"): reabre com o que foi
+    // salvo no PF (pessoa, cargo, Código JBoss); conversa com o nome SÓ da empresa ("Rg Equipamentos") não vira o nome da pessoa.
+    var SVd = (resp && resp.salvo) || {}, _an = function (x) { return String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+    var _soEmp = svPartes(c.nome).length === 1 && r && !r.contatoPessoa;
+    var _pS = SVd.pessoa && _an(SVd.pessoa) !== _an(c.nome) ? SVd.pessoa : '';
+    var nome = _pS || (_soEmp ? '' : (svNomeBase(c.nome) || (r && r.contatoPessoa) || '')), emp = svEmpBase(c.nome) || (r ? r.titulo : ''), cod = svCodBase(c.nome) || SVd.cod || (r && r.cod) || '';
     var semNum = /^[+\d\s()\-]{8,}$/.test(c.nome || '');
     SV.className = svModo === 'forn' ? 'sv-isforn' : svModo === 'colega' ? 'sv-iscol' : 'sv-iscli'; // 4.60 · 4.91
     if (svModo === 'colega') { emp = (resp && resp.emp) || 'Triex'; }
     SV.innerHTML = '<div class="sv-cab"><b>👤 Salvar contato</b><span class="sv-x" data-acao="svFechar" title="Fechar">✕</span></div>' +
       '<div class="sv-tel">📱 ' + esc(c.tel ? fmtTel(c.tel) : 'número não aparece na conversa') + '</div>' +
-      '<div class="sv-modo">' + svModoRowHtml() + '</div>' + // 4.60 - 🤝 Cliente | 🏭 Fornecedor
+      '<div class="sv-modo">' + svModoRowHtml() + '</div>' +
+      // 12.2 - A pedido do Vitor ("o negócio do link não deveria já ficar aqui? bem na minha cara… na hora que eu for salvar o contato, já mando pra ele e ele mesmo preenche"):
+      '<button class="sv-link sv-so-cli" data-acao="svSalvarLink" title="Salva no PF e põe na caixa da conversa a mensagem com o link — o cliente preenche o resto (tipo, linhas, marcas, frota…)">📨 Salvar e mandar o link pro cliente preencher</button>' + // 4.60 - 🤝 Cliente | 🏭 Fornecedor
       '<label>NOME DA PESSOA<input class="sv-nome" value="' + esc(nome) + '" placeholder="Ex.: Tiago"></label>' +
       '<label><span class="sv-emplab">' + (svModo === 'forn' ? 'FORNECEDOR' : 'EMPRESA (cliente do PF)') + '</span><input class="sv-emp" value="' + esc(emp) + '" placeholder="' + (svModo === 'forn' ? 'Razão social do fornecedor' : 'Digite pra procurar no PF') + '" autocomplete="off"></label><div class="sv-sug"></div>' +
-      '<label>CARGO<input class="sv-cargo" value="' + esc((r && r.cargo) || (resp && resp.tipo === 'colega' && resp.cargo) || (svModo === 'forn' ? 'Vendedor' : '')) + '" placeholder="Ex.: Compras, Dono, Mecânico" list="' + (svModo === 'colega' ? 'pfwa-sv-cargos-col' : 'pfwa-sv-cargos') + '"></label>' +
+      '<label>CARGO<input class="sv-cargo" value="' + esc(SVd.cargo || (r && r.cargo) || (resp && resp.tipo === 'colega' && resp.cargo) || (svModo === 'forn' ? 'Vendedor' : '')) + '" placeholder="Ex.: Compras, Dono, Mecânico" list="' + (svModo === 'colega' ? 'pfwa-sv-cargos-col' : 'pfwa-sv-cargos') + '"></label>' +
       '<datalist id="pfwa-sv-cargos"><option>Compras<option>Comprador<option>Dono<option>Sócio<option>Gerente<option>Financeiro<option>Mecânico<option>Encarregado<option>Vendedor<option>Balconista</datalist>' +
       '<datalist id="pfwa-sv-cargos-col">' + svCargosCol().map(function (x) { return '<option>' + esc(x); }).join('') + '</datalist>' +
       '<label class="sv-so-nc">CÓDIGO NO JBOSS<input class="sv-cod" value="' + esc(cod) + '" placeholder="Ex.: 12662" inputmode="numeric"></label>' +
@@ -1822,7 +1830,7 @@
       // ── cliente: tipo, intimidade, marca, grupo, gueri/fat.sp ──
       '<div class="sv-so-cli">' +
       '<div class="sv-gl">TIPO DO CLIENTE</div><div class="sv-gr sv-tp">' + svTipoRowHtml() + '</div>' + // 4.24
-      (function () { var jj = c ? autoJeitoDe(c.nome) : null, ap = (jj && jj.apelido) || '', sug = jeitoApSug(jj, c ? c.nome : ''); // 5.4 - 🪞
+      (function () { var jj = c ? autoJeitoDe(c.nome) : null, ap = (jj && jj.apelido) || ((resp && resp.salvo && resp.salvo.apelido) || ''), sug = jeitoApSug(jj, c ? c.nome : ''); // 5.4 - 🪞
         return '<label>COMO VOCÊ CHAMA ELE <span style="font-weight:600;text-transform:none;color:#8a9ab0">(apelido nas mensagens automáticas — vazio = 1º nome)</span><input class="sv-apel" value="' + esc(ap) + '" placeholder="Ex.: Lói, meu velho, chefe"></label>' +
           (sug ? '<div class="sv-intsug sv-apsug">💡 Você costuma chamar ele de <b>' + esc(sug) + '</b> <span class="sv-lk" data-acao="svApel" data-arg="' + esc(sug) + '">usar</span></div>' : '') + jeitoResumoHtml(jj); })() +
       '<div class="sv-gl">INTIMIDADE COM ESSA PESSOA <span style="font-weight:600;text-transform:none;color:#8a9ab0">(tom das mensagens automáticas)</span></div><div class="sv-gr sv-int">' + svIntRowHtml() + '</div>' + svIntSugHtml() + // 4.47
@@ -1868,12 +1876,12 @@
   function svUsar(i) {
     var s = svSug[+i]; if (!s) return; svK = s.k; svAplicarCad(s);
     var e = SV.querySelector('.sv-emp'); if (e) e.value = s.curto || s.razao;
-    var c = SV.querySelector('.sv-cod'); if (c && !c.value && s.codigo) c.value = String(s.codigo).replace(/^0+/, '');
+    var c = SV.querySelector('.sv-cod'); if (c && !c.value && s.codJb) c.value = String(s.codJb).replace(/^0+/, ''); // 12.2 - é o Código JBoss do cadastro (antes ia o código do PF)
     SV.querySelector('.sv-sug').innerHTML = ''; SV.querySelector('.sv-k').innerHTML = '🔗 ligado a <b>' + esc(s.razao) + '</b>'; svPrev();
   }
   // 2.8 - A pedido do Vitor ("quando eu cadastrar um contato que no PartsFlow não tem cadastrado, quero poder já salvar contato e cargo, pra já
   // ficar no cadastro do cliente"): campo CARGO e, se a empresa não está no PF, "➕ Criar cliente no PF" (cadastro mínimo com o contato + cargo).
-  async function svSalvar(b, criar) {
+  async function svSalvar(b, criar, comLink) {
     var c = contatoAt; if (!c) return; var nomeFull = svMontar(); if (!nomeFull) { flash(b, 'Escreva o nome'); return; }
     var v = function (k) { return (SV.querySelector('.' + k) || {}).value || ''; };
     if (svModo === 'forn') return svSalvarForn(b, c, nomeFull, v); // 4.60
@@ -1899,6 +1907,7 @@
       sitSig = ''; try { carregarSituacoes(); } catch (e) { }
       // 4.7 - A pedido do Vitor ("quando eu salvar aqui, tem que salvar o contato no WhatsApp também, do jeito que coloquei no nome"): já abre o
       // salvar/editar contato do próprio WhatsApp com o nome montado e aperta Salvar.
+      if (comLink) { var _kL = r.k || svK; if (_kL) { svAberto = false; SV.style.display = 'none'; conhLinkPor(_kL); return; } st.innerHTML += '<br><span style="color:#9A6B00">Pra mandar o link, escolha a empresa do PF ou ➕ crie o cliente.</span>'; }
       if (!criar) Promise.resolve(waSalvarNome(nomeFull, st)).then(function () { return dormir(900); }).then(function () { if (r.k) return waEtiquetar([nomeFull, c.nome], st); }).catch(function () { });
     }
     else st.textContent = 'Não deu — abra o PartsFlow numa aba.';
@@ -2840,10 +2849,11 @@
   }
   // 10.4 - A pedido do Vitor ("link de conhecer cliente mesmo. deixa mais fácil"): 1 clique = gera o link "Conhecer você melhor" e já põe a mensagem na caixa (você só aperta enviar)
   var conhIndo = false;
-  async function conhLinkPor() {
-    if (conhIndo) return; if (!resp || !resp.k) { cmToast('Esse contato ainda não é cliente do PF — salve pelo 👤 primeiro'); return; }
+  async function conhLinkPor(kDireto) {
+    var _k = kDireto || (resp && resp.k);
+    if (conhIndo) return; if (!_k) { cmToast('Esse contato ainda não é cliente do PF — salve pelo 👤 primeiro'); return; }
     conhIndo = true; cmToast('📨 Gerando o link…'); var ch = ultimo;
-    var r = await msg({ t: 'acao', acao: 'cadLink', arg: { k: resp.k, modo: 'conhecer', pessoa: (typeof pessoaComprador === 'function' && pessoaComprador()) || '' } });
+    var r = await msg({ t: 'acao', acao: 'cadLink', arg: { k: _k, modo: 'conhecer', pessoa: (typeof pessoaComprador === 'function' && pessoaComprador()) || '' } });
     conhIndo = false;
     if (!r || !r.ok || !r.msg) { cmToast((r && r.erro) || naoDeu()); return; }
     if (ch !== ultimo) { try { navigator.clipboard.writeText(r.msg); } catch (e) { } cmToast('📋 Você trocou de conversa — a mensagem com o link foi copiada'); return; }

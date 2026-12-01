@@ -3764,3 +3764,7 @@
   ☑ marcar todos `vendasToggleAllPV`/`vendasTodosPV`). E o cliente pediu 301106 e entrou 3011066 (CONEXÃO DE ÁGUA): no `vendasBuscarItem`, código só de números só aceita variante com LETRA no sufixo
   (301106A1) ou separada por traço/ponto/espaço (230857-90) — `_varOk`.
 - v115.3049 BUG ("MARCANDO 2 VEZES?" — 📎 O que já mandei pra ele com o portfólio 2x no mesmo dia): o botão 📎 Mandar do PF (`pfExtMaterialEnviado`) e a leitura do arquivo na conversa (`pfOfConversa`) gravavam cada um uma oferta. `pfOfSalvar` agora não grava material igual (mesma `key`) pro mesmo cliente no mesmo dia; a lista do matMandados junta os já gravados (nome + dia).
+- v115.3050 + extensão **13.6** (print do 📄 Cotar com VOE15071270… todos "não achei": "desconsiderar VOE do início… coloque aqui para eu incluir regra"): `PF_COD_PREFIXOS` ganhou
+  {p:'VOE',marca:'VOLVO'} (VOE15071270 = Volvo 15071270, código do cliente fica o com VOE). Regra do Leitor escrita "desconsiderar/ignorar/tirar/remover XXX do início/começo" vira prefixo
+  cortado na hora (`pfLpRegrasPrefixos`, cache 3 s, lido pelo `lpRegrasLoad`) dentro do `pfCodPrefixo` → vale no WhatsApp, na cotação e no Leitor, sem IA. Extensão: aba Cotação do painel
+  ganhou "⚙️ Leu errado? Ver / incluir regra de leitura" (`cotRgHtml`/`cotRgFazer`, acoes `rgVer/rgAdd/rgDel` → acao `lpRegras`); incluir = lê a conversa de novo.

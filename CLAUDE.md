@@ -3843,3 +3843,4 @@
   o código de cada peça virou clicável (`.pfwa-codedit` ✏️ → `codEditar(i)`: pergunta o código certo e a quantidade → acao `cotar` com `itensDiretos` só desse código → a linha troca; o que o cliente
   escreveu fica em `codCli`) e, achado, pergunta "Salvar como regra?" → acao `jbCorrigir` (`pfLpJbCorrigir` → `lp_exemplos_v1`, as correções do Leitor de Peças). `pfExtCotar` aplica essas correções
   (`lpCorrecoesIdx`) nos códigos lidos da conversa — da próxima vez o mesmo código já entra certo (selo 📄, painel, Leitor). Captura `docs/referencias/whatsapp-menu/feito-corrigir-codigo.png`.
+- v115.3077 BUG (iPad: "a barra tá zuada no iPad hein? Barra inferior" — dock sumido, só a pontinha do canto): o 📌 auto-ocultar escondia o dock e só voltava com o MOUSE perto do rodapé; no iPad não tem mouse. Em aparelho de toque (`(hover: none) and (pointer: coarse)`) o `pfAplicarNavAutoHide`/`pfNavAutoHideMouseMove` deixam o dock sempre à vista.

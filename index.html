@@ -2070,7 +2070,7 @@ button { min-height:36px; }
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3055</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3056</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2232,7 +2232,7 @@ button { min-height:36px; }
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3055</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3056</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -66745,6 +66745,12 @@ function pcMontarDadosReal(){
   var numsComPedido={};peds.forEach(function(p){if(p.cotacaoNum!=null)numsComPedido[String(p.cotacaoNum)]=1;});
   cots.forEach(function(c){c._pcFech=!!c.dataPedido||!!c.fechadaEm||!!numsComPedido[String(c.num)];var x=achar(c.cliente,c.clienteObj);if(x)x.cots.push(c);}); // v115.2687 - fechadaEm = fechada por pedido combinado
   peds.forEach(function(p){var x=achar(p.clienteRazao,p.clienteCodigo?{codigo:p.clienteCodigo}:null,p.erpCliCod);if(x){x.peds.push(p);if(!x.vendEmail&&!x.cad&&p.vendedorEmail)x.vendEmail=p.vendedorEmail.toLowerCase();}});
+  /* v115.3056 - A pedido do Vitor ("pq só está esse cliente no meu nome?"): cliente sem vendedor no cadastro fica com o do pedido mais novo
+     (pedido do JBoss traz só o NOME "VITOR LIMA" → e-mail pelo cadastro de usuários) e, sem pedido, com quem fez a cotação mais nova */
+  try{Object.keys(clientes).forEach(function(k){var x=clientes[k];if(x.vendEmail)return;var bt=0,be='';
+    x.peds.forEach(function(p){var e=String(p.vendedorEmail||'').toLowerCase()||pfVendEmailDoNome(p.vendedorNome);var t=Date.parse(p.data||'')||0;if(e&&t>=bt){bt=t;be=e;}});
+    if(!be)x.cots.forEach(function(c){var e=String(c.atendenteEmail||'').toLowerCase();var t=Date.parse(c.data||'')||0;if(e&&t>=bt){bt=t;be=e;}});
+    if(be){x.vendEmail=be;x.vendAuto=1;}});}catch(e){}
   return Object.keys(clientes).map(function(k){return clientes[k];});
 }
 
@@ -67162,12 +67168,22 @@ function pcVendedorInfo(c){
   return {nome:'',ultimo:false};
 }
 function pcVendedorTxt(c){var v=pcVendedorInfo(c);return v.nome?(v.ultimo?'último: '+v.nome:v.nome):'sem vendedor';}
+/* v115.3056 - nome do vendedor → e-mail (cadastro de usuários do PF; carrega 1x e refaz os números quando chega) */
+function pfVendNomeN(n){return String(n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();}
+function pfVendUsuarios(){var u=window._pfTrUs&&window._pfTrUs.l;if(u)return u;if(!window._pfVendUsCarr&&typeof pfTrUsuarios==='function'&&typeof sbUser!=='undefined'&&sbUser){window._pfVendUsCarr=1;pfTrUsuarios().then(function(l){if(l&&l.length){window._pcMemo=null;window._pfDadosRev=(window._pfDadosRev||0)+1;}}).catch(function(){});}return [];}
+function pfVendEmailDoNome(nome){var n=pfVendNomeN(nome);if(!n)return '';var u=pfVendUsuarios(),ach='';
+  u.forEach(function(x){if(!ach&&pfVendNomeN(x.nome)===n)ach=String(x.email).toLowerCase();});
+  if(!ach)try{var f=(cadLoad(FUNC_KEY)||[]).find(function(x){return pfVendNomeN(x.nome)===n&&x.email;});if(f)ach=String(f.email).toLowerCase();}catch(e){}
+  return ach;}
+/* mesma pessoa com 2 contas (ex.: Vitor Lima no gmail e na Triex) = mesmo vendedor nos filtros */
+function pfVendMesmo(a,b){a=String(a||'').toLowerCase();b=String(b||'').toLowerCase();if(!a||!b)return false;if(a===b)return true;
+  var u=pfVendUsuarios(),na='',nb='';u.forEach(function(x){var e=String(x.email).toLowerCase();if(e===a)na=pfVendNomeN(x.nome);if(e===b)nb=pfVendNomeN(x.nome);});return !!(na&&na===nb);}
 function pcVisiveis(lista,seg,tipo){
   var pg=pfVR2PodeGeral(),eu=pfVR2MeuEmail(),fv=window._pcVendedor||'';
   return lista.filter(function(c){return pcSegmentoOk(c,seg)&&(!tipo||pfTipoCli(c.cad)===tipo);}).filter(function(c){
-    if(!pg)return !!(eu&&c.vendEmail===eu);
+    if(!pg)return !!(eu&&pfVendMesmo(c.vendEmail,eu));
     if(fv==='__sem')return !c.vendEmail;
-    if(fv)return c.vendEmail===fv;
+    if(fv)return pfVendMesmo(c.vendEmail,fv);
     return true;
   });
 }

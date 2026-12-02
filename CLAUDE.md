@@ -3849,3 +3849,5 @@
 - v115.3080 BUG ("como que o último contato é hoje? … falei com ele ontem. Está salvando…?" — 📋 Resumo do cliente no WhatsApp do Arthur - Tratolin): estava gravando certo (pfWhatsDias_v1 tem 01/12 e 02/12),
   mas o "Último contato" contava a mensagem que o cliente mandou HOJE (a conversa aberta). Agora a linha é "💬 Conversa anterior" = dia de conversa do WhatsApp (`pfWdIdx`) ou evento do CRM ANTES de hoje
   (+ " · hoje ele chamou"); sem nada antes = "primeira conversa registrada". Só no `pfExtResumoCli` (extensão não mudou).
+- v115.3081 (Vitor: "talvez precise salvar toda a conversa. de repente fz uma leitura todo dia ou semanal para ver os contextos"): ideia **💾 Guardar a conversa inteira do WhatsApp e ler o contexto** no `PF_FUNC_IDEIAS`. NÃO feito.
+  Base: motor `recentes`/`msgs` (já usados no ⏱️ Atendimento e na 🔄 Varredura do CRM), `pfCrmEventos`, Perfil. Cuidar de espaço (só texto) e custo da IA.

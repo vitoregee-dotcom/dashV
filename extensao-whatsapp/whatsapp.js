@@ -3786,7 +3786,7 @@
       if (s._h === h && s._f === feito) return;
       s._h = h; s._f = feito; s._t = t; s._n = n;
       s.classList.toggle('ok', feito);
-      s.textContent = feito ? '✓ cot.' : '📄 ' + (n > 9 ? '9+' : n);
+      s.textContent = feito ? '✓ cot.' : '📄 ' + (n > 99 ? '99+' : n);
       s.title = feito ? 'Você já criou a cotação deste pedido no PF — clique pra ver de novo' : 'O PF achou ' + n + ' código' + (n > 1 ? 's' : '') + (A.junto ? ' nas ' + A.junto + ' mensagens seguidas do cliente' : ' neste pedido') + ' — clique pra ver e, se quiser, criar a cotação';
       s.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); spAbrir(s); };
     });

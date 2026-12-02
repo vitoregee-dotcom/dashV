@@ -3622,3 +3622,8 @@
   já existe só usa). Datalist com os cadastrados (`pfPcConcTodosNomes`), `pfPcConcCad(nome)` acha pelo nome. Mapa Comercial pula concorrente sem lat/lng. 2) CLIENTE QUE PASSOU busca no cadastro
   (`pfPcCliBusca` → `pfExtClientesSugerir`: nome, código do PF, Código JBoss) → lista `#pfPcCliSug`, escolher liga o `k` (✔ cód. / JBoss). 3) arquivo lido é IMAGEM = `print:1` (PDF = `pdf:1`) no preço gravado
   → "📷 pelo print da cotação dele" em ⚔️ Ver todos e no title da etiqueta da cotação. **Elemento com onclick embaixo de um campo que redesenha no change: usar onmousedown (o blur redesenha antes do clique).**
+- v115.3016 + extensão **11.6** (print do anel 📝 "Minari - Comercial Olimpia · 4 peças" no WhatsApp: "veio pra cá sem ser pedido… opção de não ser um pedido… além de sair daqui, entender o motivo pelo
+  qual entendeu como pedido e corrigir pra próxima vez… esse motivo guardar em algum lugar pra consultar a regra"): botão "🚫 Não era pedido" no cartão do lembrete (anel da coluna, `mpNaoEra`) e o
+  "🗑 Excluir — não era pedido" do 📦 Meus pedidos → `pfMpNaoEra(id)`: `pfPeMotivo(gat,gatDe)` diz qual regra casou (palavra da lista do cliente/sua, promessa com dia, PEDIDO + valor, verbo + qtd + código,
+  jeito falado, PDF com nome de pedido, marcado à mão); a frase (`pfPeFraseCurta`, 1ª linha, até 60 letras) entra nos 🚫 NÃO contam (`crm.pedido.nao`, a extensão lê); o motivo fica em
+  `pfWhatsExtCfg_v1.pedido.naoEraLog` (até 300) e aparece no 📒 O que a extensão entende → 📦 Pedido a emitir → "📚 Corrigidos pelo 🚫 Não era pedido" com ↩ desfazer (`pfPeNaoEraDesfazer`, gestor+).

@@ -2070,7 +2070,7 @@ button { min-height:36px; }
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3015</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3016</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2232,7 +2232,7 @@ button { min-height:36px; }
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3015</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3016</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -69593,7 +69593,7 @@ function pfMpMenu(ev,id){
     if(x.tipo==='av'){if(x.col!=='despachado')h+=it('⏩','Avançar pra próxima etapa','pfMpAvancar('+q(id)+')');h+=it('🗑','Tirar da lista','pfMpAvTirar('+q(id)+')');if(x.k)h+=it('🤝','Abrir a ficha do cliente','pfCrmAbrir('+q(x.k)+')');}
     else{h+=it('⏩','Avançar — já emiti, passa pra 🧾 Emitido','pfMpAvancar('+q(id)+')');
     h+=it('✔','Já emiti — tirar da lista','pfMpEmitido('+q(id)+')');
-    h+=it('🗑','Excluir — não era pedido','pfMpExcluir('+q(id)+')');
+    h+=it('🗑','Excluir — não era pedido','pfMpNaoEra('+q(id)+')');
     if(x.k)h+=it('🤝','Abrir a ficha do cliente','pfCrmAbrir('+q(x.k)+')');}
   }
   var mn=document.createElement('div');mn.id='pfMpMenu';mn.style.cssText='position:fixed;z-index:10045;background:#fff;border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.25);padding:6px;min-width:230px;left:'+Math.min(ev.clientX,window.innerWidth-260)+'px;top:'+Math.min(ev.clientY,window.innerHeight-200)+'px';
@@ -69622,6 +69622,42 @@ function pfMpLimpar(ev){var o=document.getElementById('pfMpMenu');if(o)o.remove(
     it('🧹 Limpar os de outros dias ('+c.antigos+')','pfMpLimparFazer(\'antigos\')',!c.antigos)+it('🧹 Limpar todos ('+c.todos+')','pfMpLimparFazer(\'todos\')');
   document.body.appendChild(mn);setTimeout(function(){document.addEventListener('mousedown',function f2(e){if(!mn.contains(e.target)){mn.remove();document.removeEventListener('mousedown',f2);}});},0);}
 // v115.2893 - A pedido do Vitor ("esse do Tuta não era emitir pedido… coloca opção pra eu excluir"): tira o lembrete e o mesmo aviso não volta pra essa conversa (30 dias, neste navegador).
+/* v115.3016 - A pedido do Vitor (cartão do anel no WhatsApp "Minari - Comercial Olimpia… 4 peças" que veio sem ser pedido: "opção de não ser um pedido… além de sair daqui,
+   entender o motivo pelo qual entendeu como pedido e corrigir pra próxima vez… esse motivo guardar em algum lugar, pra consultar a regra no futuro"):
+   pfPeMotivo = qual regra da extensão casou na frase (as mesmas do pedidoVigiar); a frase entra nos "🚫 NÃO contam" (crm.pedido.nao, lida pela extensão)
+   e o motivo fica em pedido.naoEraLog (pfWhatsExtCfg_v1, sincronizado), mostrado no 📒 O que a extensão entende com ↩ desfazer. */
+function pfPeNorm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\bhj\b/g,'hoje').replace(/\b(amnh|amanh)\b/g,'amanha').replace(/\bvc\b/g,'voce');}
+function pfPeMotivo(gat,de){var n=pfPeNorm(gat),C=pfExtCfg().pedido,ach=function(arr){var r='';(arr||[]).forEach(function(w){var x=pfPeNorm(w).trim();if(!x||r)return;
+    var re=new RegExp('(^|[^a-z0-9])'+x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\s+/g,'\\s+')+'([^a-z0-9]|$)');if(re.test(n))r=w;});return r;};
+  if(/^📎/.test(String(gat||'')))return {regra:'pdf',txt:'o cliente mandou um arquivo com nome de pedido ('+String(gat).replace(/^📎\s*/,'')+')'};
+  var w=ach(de==='mim'?C.palavrasMim:C.palavrasCliente)||ach(de==='mim'?C.palavrasCliente:C.palavrasMim);
+  if(w)return {regra:'palavra',palavra:w,txt:'a frase "'+w+'" está na lista '+(de==='mim'?'das suas frases':'das frases do cliente')};
+  if(/\b(segunda|terca|quarta|quinta|sexta|sabado|amanha|hoje)\b.{0,25}\b(mando|envio|emito|faturo|despacho|separo)\b|\b(mando|envio|emito|faturo|despacho|separo)\b.{0,25}\b(segunda|terca|quarta|quinta|sexta|sabado|amanha|hoje)\b/.test(n))return {regra:'promessa',txt:'promessa de mandar/faturar com dia ("'+String(gat).slice(0,40)+'")'};
+  if(/\bpedid\w?\b|\bpedidp\b/.test(n)&&(/\d+,\d{2}\b/.test(n)||/\btotal\b/.test(n)))return {regra:'pedidoValor',txt:'tem a palavra PEDIDO com código e valor'};
+  if(/\b(envi\w*|mand\w*|separ\w*|fatur\w*|despach\w*|emit\w*|reserv\w*|quero|levo)\b/.test(n)&&/\d/.test(n))return {regra:'pedidoDireto',txt:'verbo de pedido (manda/envia/separa…) com quantidade e código'};
+  if(/\bpedido\b/.test(n))return {regra:'falado',txt:'jeito falado de confirmar pedido ("pedido" + deixa/separa/retira…)'};
+  return {regra:'marcado',txt:'foi marcado à mão como pedido ou por uma regra antiga'};}
+function pfPeFraseCurta(gat){var t=pfPeNorm(String(gat||'').split(/\n/)[0]).replace(/^📎\s*/,'').replace(/\s+/g,' ').trim();if(t.length>60){t=t.slice(0,60);t=t.replace(/\s+\S*$/,'');}return t;}
+function pfMpNaoEra(id,daExt){var p=null;try{p=pfPendenciasPessoaisLoad().find(function(x){return x&&x.id===id;});}catch(e){}
+  var gat=p&&p.gat!=null?String(p.gat):'',de=(p&&p.gatDe)||'cliente',M=pfPeMotivo(gat,de),frase=(gat&&!/^📎/.test(gat))?pfPeFraseCurta(gat):'';
+  try{if(frase&&frase.length>=4){var nao=pfCrmCfg().pedidoNao||[];if(nao.indexOf(frase)<0){nao.push(frase);pfCrmCfgSet('pedido',{nao:nao});}}}catch(e){}
+  try{var o=pfExtCfgRaw();o.pedido=o.pedido||{};var lg=Array.isArray(o.pedido.naoEraLog)?o.pedido.naoEraLog:[];
+    var por=(typeof sbUser!=='undefined'&&sbUser&&sbUser.email)||'';
+    lg.unshift({id:'ne_'+Date.now().toString(36),em:Date.now(),por:por,cli:(p&&(p.nomeWa||p.titulo||p.texto)||'').slice(0,80),gat:gat.slice(0,200),de:de,regra:M.regra,palavra:M.palavra||'',motivo:M.txt,frase:frase,via:daExt?'whatsapp':'pf'});
+    o.pedido.naoEraLog=lg.slice(0,300);o.ts=Date.now();pfSafeSetItem('pfWhatsExtCfg_v1',JSON.stringify(o));if(typeof pfSyncPush==='function')pfSyncPush(['pfWhatsExtCfg_v1']);}catch(e){}
+  pfMpExcluir(id);try{if(!daExt)pfChToast('🚫 Tirei. Tinha entendido como pedido por: '+M.txt);}catch(e){}
+  return {ok:true,motivo:M.txt,frase:frase};}
+function pfPeNaoEraDesfazer(lid){if(!pfCrmCfgPode()){pfAlert('Só o gestor muda as regras.');return;}var o=pfExtCfgRaw(),lg=(o.pedido&&o.pedido.naoEraLog)||[],x=lg.find(function(z){return z.id===lid;});if(!x)return;
+  x.desfeito=Date.now();o.ts=Date.now();pfSafeSetItem('pfWhatsExtCfg_v1',JSON.stringify(o));
+  if(x.frase){var nao=(pfCrmCfg().pedidoNao||[]).filter(function(f){return f!==x.frase;});pfCrmCfgSet('pedido',{nao:nao});}else{try{if(typeof pfSyncPush==='function')pfSyncPush(['pfWhatsExtCfg_v1']);}catch(e){}}
+  pfExtCfgRender();}
+function pfPeNaoEraLogHtml(){var lg=((pfExtCfgRaw().pedido||{}).naoEraLog)||[];if(!lg.length)return '';var pode=pfCrmCfgPode();
+  return '<div style="margin-top:10px"><div style="font-size:12px;font-weight:800;color:#8a5a00;margin-bottom:4px">📚 Corrigidos pelo "🚫 Não era pedido" ('+lg.length+') <span style="font-weight:600;color:#8a9ab0">— o motivo de cada um fica guardado aqui</span></div>'+
+    '<div style="max-height:260px;overflow:auto;border:1px solid #f0dcae;border-radius:8px;background:#FFFBF2">'+lg.slice(0,60).map(function(x){var d=new Date(x.em);
+      return '<div style="padding:6px 9px;border-bottom:1px solid #f3e6c8;font-size:12px;color:#33415a;'+(x.desfeito?'opacity:.5':'')+'"><b>'+pfEscHtml(x.cli||'—')+'</b> <span style="color:#8a94a3">· '+d.toLocaleDateString('pt-BR')+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+' · '+pfEscHtml((x.por||'').split('@')[0])+'</span>'+
+        '<div>“'+pfEscHtml(String(x.gat||'').slice(0,140))+'” <span style="color:#8a94a3">('+(x.de==='mim'?'mensagem sua':'do cliente')+')</span></div>'+
+        '<div style="color:#8a5a00">Entendi como pedido porque '+pfEscHtml(x.motivo||'?')+'.'+(x.frase?' Correção: "'+pfEscHtml(x.frase)+'" entrou nos 🚫 NÃO contam.':'')+(x.desfeito?' <b>(desfeito)</b>':'')+'</div>'+
+        (pode&&!x.desfeito?'<span onclick="pfPeNaoEraDesfazer(\''+pfEscJs(x.id)+'\')" style="cursor:pointer;color:#1F4E79;font-weight:700">↩ desfazer a correção</span>':'')+'</div>';}).join('')+'</div></div>';}
 function pfMpExcluir(id){var p=null;try{p=pfPendenciasPessoaisLoad().find(function(x){return x&&x.id===id;});}catch(e){}
   try{var ne=JSON.parse(localStorage.getItem('pf_pe_naoera')||'{}');if(p&&p.gat!=null)ne[pfExtVerifHash('ne|'+(p.k||p.nomeWa||'')+'|'+String(p.gat).slice(0,120))]=Date.now();localStorage.setItem('pf_pe_naoera',JSON.stringify(ne));}catch(e){}
   pfMpEmitido(id);}
@@ -80869,7 +80905,7 @@ function pfExtCfgRender(){var el=document.getElementById('pfExtCfgBody');if(!el)
   h+='<div style="border:1.5px solid #BCD3EA;background:#EAF2FB;border-radius:10px;padding:9px 12px;margin-top:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:220px;font-size:12.5px;color:#1a2332"><b>🔄 Varrer as conversas antigas</b><br>Lê o histórico do WhatsApp e põe na ficha, com a data certa, o que não tinha entrado. Rode de novo sempre que mudar as frases — não duplica.</div><span style="font-size:12px;color:#1F4E79;font-weight:700">Na extensão: ⚙️ → 📒 CRM → 🔄 Varrer</span></div>';
   h+=sec('📦','Pedido a emitir','Cliente pede ("manda pra mim") ou você promete ("mando hoje") → lembrete do dia + ficha.',c.ligado,"pfExtCfgTog('ligado')",
     mini('quando o CLIENTE pede',c.doCliente,"pfExtCfgTog('doCliente')")+mini('quando VOCÊ promete',c.deMim,"pfExtCfgTog('deMim')")+
-    caixa('cli','🗣️ Frases do cliente',c.palavrasCliente)+caixa('mim','✍️ Suas frases',c.palavrasMim)+caixa('peNao','🚫 NÃO contam (mesmo batendo)',M.pedidoNao,1),'pedido');
+    caixa('cli','🗣️ Frases do cliente',c.palavrasCliente)+caixa('mim','✍️ Suas frases',c.palavrasMim)+caixa('peNao','🚫 NÃO contam (mesmo batendo)',M.pedidoNao,1)+pfPeNaoEraLogHtml(),'pedido');
   h+=sec('📌','Vou verificar','Quando VOCÊ diz "deixa eu ver", "já te retorno"… → lembrete pra amanhã + ficha.',M.verif.ligado,"pfCrmCfgTog('verif','ligado')",
     '<div style="font-size:12px;color:#5a6b80;margin-top:6px">Já vem com as frases de sempre ("vou verificar", "deixa eu ver", "já te retorno"…). Aqui você acrescenta mais.</div>'+caixa('vfPal','➕ Frases a mais',M.verif.palavras)+caixa('vfNao','🚫 NÃO contam',M.verif.nao,1));
   h+=sec('📨','Promessa de mandar','Você diz "te mando a tabela" ou o cliente pede "me manda o catálogo" → lembrete até o fim do dia; fecha sozinho quando você manda.',M.prom.ligado,"pfCrmCfgTog('prom','ligado')",
@@ -81884,6 +81920,7 @@ function pfExtAcao(acao,arg){
      ANDAR (vira 🧾 Emitido e segue as etapas, igual ao ⏩ Avançar do 📦 Meus pedidos); num cartão que já anda, avança 1 etapa */
   /* v115.3009 - A pedido do Vitor ("já tirei daqui e continua"): o ✕ Tirar daqui da coluna do WhatsApp grava no PF (por usuário, sincronizado) — vale em todo navegador */
   if(acao==='mpTirar'){try{var _oc=pfMpOcLoad();_oc.ids[String(arg&&arg.id||'')]=Date.now();pfMpOcSave(_oc);if(document.getElementById('pfMeusPed'))pfMpRender();}catch(e){}return {ok:true};}
+  if(acao==='mpNaoEra'){try{return pfMpNaoEra(String(arg&&arg.id||''),true);}catch(e){return {ok:false,msg:String(e.message||e)};}} /* v115.3016 */
   if(acao==='mpEmitido'){try{var _mid=String(arg&&arg.id||'');if(/^pp_emit_|^mpav_/.test(_mid))pfMpAvancar(_mid);else pfMpEmitido(_mid);}catch(e){}return {ok:true};}
   if(acao==='mpLimpar'){var _lm=String(arg&&arg.modo||'');if(_lm==='contar')return Object.assign({ok:true},pfMpLimparContar());return {ok:true,n:pfMpLimparFazer(_lm==='todos'?'todos':'antigos')};} /* v115.2833 */
   if(acao==='mpVer'){var _mid=String(arg&&arg.id||'');setTimeout(function(){try{pfMpAbrir();if(_mid.indexOf('pp_emit_')!==0)pvVerDetalhe(_mid);}catch(e){console.warn('mpVer',e);}},80);return {ok:true};}
@@ -83055,7 +83092,7 @@ function pfExtBaixarZip(){
 function pfExtBaixarZipSimples(){var a=document.createElement('a');a.href=PF_EXT_ZIP;a.download='partsflow-whatsapp.zip';document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},200);}
 // v115.2601 - A pedido do Vitor ("tá atualizada a extensão?" — estava na 1.5 com a 1.9 publicada): versão mais nova = a do manifest.
 // Subiu a "version" do extensao-whatsapp/manifest.json → subir aqui também.
-var PF_EXT_VER_NOVA='11.5'; // v115.2930 (cartão do anel com 2 s parado)
+var PF_EXT_VER_NOVA='11.6'; // v115.2930 (cartão do anel com 2 s parado)
  var _pfExtVerAnt='4.75'; // v115.2760 - manifest 4.75 (quem mandou a última mensagem) · // v115.2757 - manifest 4.74 (ler PDF da conversa) · v115.2756 - manifest 4.73 (mensagem só com código conta como pedido) · // v115.2745 - manifest 4.71 · v115.2739 - manifest 4.67 (📦 Pedido a emitir + card de ajustes no PF)
 function pfExtVerMenor(a,b){a=String(a||'0').split('.').map(Number);b=String(b||'0').split('.').map(Number);for(var i=0;i<Math.max(a.length,b.length);i++){var x=a[i]||0,y=b[i]||0;if(x!==y)return x<y;}return false;}
 function pfExtInstalarAbrir(){

@@ -965,6 +965,7 @@
     }
     if (ac === 'sugMarca') { sugMarcaUsar(arg); return; } // 4.28
     if (ac === 'parec') { parecUsar(arg); return; } // 4.48
+    if (ac === 'codEdit') { codEditar(+arg); return; } // 15.1
     if (ac === 'tirar') { if (cot) { cot.itens.splice(+arg, 1); refazResposta(); pintaCorpo(); } return; }
     if (ac === 'saldoBusca') { var i2 = P.querySelector('.pfwa-saldo-in'); buscarSaldo(i2 ? i2.value : ''); return; }
     if (ac === 'fechaAviso') { avisoFechado = ultimo; pintaAviso(0); return; }
@@ -1243,6 +1244,25 @@
     else cot = r;
     pintaCorpo();
   }
+  // 15.1 - A pedido do Vitor ("como eu corrijo aqui se ver q está errado a leitura mesmo?"): clicar no código da peça na aba Cotação = digitar o certo;
+  // o PF busca só esse código (saldo, preço, descrição) e a linha troca. O que o cliente escreveu fica como código do cliente.
+  async function codEditar(i) {
+    if (!cot || !cot.itens[i]) return; var o = cot.itens[i];
+    var novo = window.prompt('Código certo (o cliente escreveu ' + o.cod + '):', o.cod); if (novo === null) return;
+    novo = String(novo).trim().toUpperCase(); if (!novo || novo === String(o.cod).toUpperCase()) return;
+    var qq = window.prompt('Quantidade:', o.qtd); if (qq === null) return; var q = Math.max(1, parseInt(qq, 10) || o.qtd || 1);
+    cmToast('Buscando ' + novo + ' no PF…');
+    var r = await msg({ t: 'acao', acao: 'cotar', arg: { k: resp && resp.k, contato: resp && resp.contato, msgs: [], itensDiretos: [{ cod: novo, qtd: q }] } });
+    var x = r && !r.erro && r.itens && r.itens[0];
+    if (!x) { cmToast(naoDeu()); return; }
+    var de = String(o.codCli || o.cod); x.codCli = de; x.corrigido = 1; cot.itens[i] = x;
+    refazResposta(); pintaCorpo();
+    // salvar como regra: da próxima vez o PF já lê o certo (vale aqui, no selo 📄 e no Leitor de Peças)
+    if (x.achou && window.confirm('✔ Trocado por ' + x.cod + '.\n\nSalvar como regra?\nDa próxima vez que o cliente mandar ' + de + ', o PF já lê ' + x.cod + '.')) {
+      var rr = await msg({ t: 'acao', acao: 'jbCorrigir', arg: { de: de, para: x.cod, qtd: q } });
+      cmToast(rr && rr.ok ? '🧠 Regra salva: ' + de + ' → ' + x.cod : naoDeu());
+    } else cmToast(x.achou ? '✔ Trocado por ' + x.cod + ' (só desta vez)' : '⚠ ' + novo + ' também não está no PF');
+  }
   function refazResposta() {
     if (!cot) return; var nome = (resp && resp.contato || '').split(' ')[0], tot = 0;
     var ls = cot.itens.map(function (o) {
@@ -1448,7 +1468,7 @@
     h += '<div class="pfwa-bloco pfwa-cotc"><div class="pfwa-bt">📄 ' + nf + ' peça' + (nf > 1 ? 's' : '') + (cot.geral ? ' · ' + cot.geral + ' de cada' : '') + (cot.uf ? ' · ' + esc(cot.uf) : '') + (cot.ia ? ' · 🧠 IA' : '') + _lk + '</div>';
     cot.itens.forEach(function (o, i) {
       var sl = !o.achou ? '<span class="pfwa-sd no">não achei</span>' : !(o.saldo > 0) ? '<span class="pfwa-sd no">sem saldo</span>' : o.saldo < o.qtd ? '<span class="pfwa-sd mid">só ' + o.saldo + '</span>' : '<span class="pfwa-sd ok">✔ ' + o.saldo + '</span>';
-      h += '<div class="pfwa-itr"><div class="pfwa-l1"><b>' + esc(o.cod) + '</b><span class="pfwa-q">' + o.qtd + ' un</span><span class="pfwa-p">' + (o.preco > 0 ? reais(o.preco) : '—') + '</span><span data-acao="tirar" data-arg="' + i + '" title="Tirar da cotação" class="pfwa-tirar">✕</span></div>' +
+      h += '<div class="pfwa-itr"><div class="pfwa-l1"><b data-acao="codEdit" data-arg="' + i + '" class="pfwa-codedit" title="Leu errado? Clique pra corrigir o código — o PF busca de novo">' + esc(o.cod) + ' <span class="pfwa-cedi">✏️</span>' + (o.aprendido ? ' <span title="Corrigido pela regra salva (o cliente escreveu ' + esc(o.codCli || '') + ')" style="font-size:11px">🧠</span>' : '') + '</b><span class="pfwa-q">' + o.qtd + ' un</span><span class="pfwa-p">' + (o.preco > 0 ? reais(o.preco) : '—') + '</span><span data-acao="tirar" data-arg="' + i + '" title="Tirar da cotação" class="pfwa-tirar">✕</span></div>' +
         '<div class="pfwa-l2"><span class="pfwa-d">' + esc(o.desc || '') + (o.marca ? ' · ' + esc(o.marca) : '') + '</span>' + sl + '</div>' + marcaPedHtml(o, i) + parecHtml(o, i) + '</div>';
     });
     h += '<div class="pfwa-tot"><span>Total' + (cot.itens.some(function (o) { return !(o.achou && o.saldo > 0); }) ? ' <small>(com saldo)</small>' : '') + '</span><span>' + reais(cot.total) + '</span></div>' + todasHtml() + soMarcaHtml(cot, 'cot') + '</div>';

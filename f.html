@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Formulário</title>
+<meta name="theme-color" content="#1F4E79">
+<style>html,body{margin:0;background:#e9edf2;font-family:-apple-system,Segoe UI,Roboto,sans-serif}#pfFCarr{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font:600 15px -apple-system,Segoe UI,Roboto,sans-serif;color:#1F4E79}</style>
+</head><body><div id="pfFCarr">Carregando formulário…</div>
+<script>
+// v115.3074 - A pedido do Vitor ("o cliente disse que não carrega" — link 📨 Conhecer abrindo no celular): o link ?f= abria o PartsFlow INTEIRO (10 MB) só pra
+// mostrar o formulário — no celular com 4G ficava parado em "Carregando formulário…". Esta página é leve (só o formulário Conhecer você melhor).
+// Gerada a partir do index.html por scripts/gerar_f.py — mexeu no formulário Conhecer no index, rodar o script de novo.
+// Outros tipos de link (garantia, pesquisa, cadastro) continuam abrindo no index.html (?f=…&full=1).
+const SB_URL="https://bqbdypizmeirezedvefo.supabase.co";
+const SB_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJxYmR5cGl6bWVpcmV6ZWR2ZWZvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgyMDYzODQsImV4cCI6MjA5Mzc4MjM4NH0.U1Mp34FxsHobn8LGxSCkbSQtHiU4O8TyaARDuNn1IU8";
+function pfEscHtml(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+async function pfFormClienteBuscarPorCodigo(codigo){
+  try{
+    var r=await fetch(SB_URL+'/rest/v1/formulario_links?codigo=eq.'+encodeURIComponent(codigo)+'&select=atalho_id,atalho_nome,texto,tipo,expira_em,aceita_arquivos',{
+      headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY}
+    });
+    if(!r.ok)return null;
+    var linhas=await r.json();
+    if(!linhas||!linhas[0])return null;
+    var L=linhas[0];
+    if(L.expira_em&&new Date(L.expira_em).getTime()<Date.now())return null; // v115.2126 - link vencido
+    // v115.2126 - pré-preenchimento do cliente (função que devolve só deste link)
+    var pre={};
+    try{var rp=await fetch(SB_URL+'/rest/v1/rpc/pf_form_prefill',{method:'POST',headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_codigo:codigo})});if(rp.ok)pre=(await rp.json())||{};}catch(eP){}
+    return {id:L.atalho_id,nome:L.atalho_nome,texto:L.texto,codigo:codigo,tipo:L.tipo||'',aceitaArquivos:!!L.aceita_arquivos,prefill:pre};
+  }catch(e){return null;}
+}
+var PF_CONH_FUNCOES=['Compras','Almoxarife','Vendas','Dono / sócio','Mecânico','Financeiro','Supv. de Manutenção','Assistente','Secretário(a)']; /* v115.3063 +3 */
+/* v115.3063 - A pedido do Vitor ("caso o cliente informe alguma diferente, depois me perguntar se já deixa salvo como opção"): função digitada no "Outra…"
+   que não está na lista vira pendência em pfConhFuncoes_v1 {extras:[], nao:[], pend:[{f,cli,em}], ts} (compartilhada); o Vitor responde Salvar/Não salvar
+   (pfConhFuncPerguntar). Salva = vai pro prefill.fx dos links novos (a página pública não lê a sync). */
+function pfConhFuncN(f){return String(f||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/gi,'').toUpperCase();}
+function pfConhFuncCfg(){var o={};try{o=JSON.parse(localStorage.getItem('pfConhFuncoes_v1')||'{}')||{};}catch(e){}['extras','nao','pend'].forEach(function(k){if(!Array.isArray(o[k]))o[k]=[];});return o;}
+function pfConhFuncCfgSet(o){o.ts=Date.now();try{localStorage.setItem('pfConhFuncoes_v1',JSON.stringify(o));}catch(e){}try{if(typeof pfSyncPush==='function')pfSyncPush(['pfConhFuncoes_v1']);}catch(e){}}
+function pfConhFuncConhecida(f,o){var n=pfConhFuncN(f);if(!n)return true;o=o||pfConhFuncCfg();return PF_CONH_FUNCOES.concat(o.extras,o.nao).some(function(x){return pfConhFuncN(x)===n;});}
+function pfConhFuncAnotar(f,cli){f=String(f||'').trim();if(!f)return;var o=pfConhFuncCfg();if(pfConhFuncConhecida(f,o))return;var n=pfConhFuncN(f);
+  if(o.pend.some(function(x){return pfConhFuncN(x.f)===n;}))return;o.pend.push({f:f,cli:cli||'',em:Date.now()});pfConhFuncCfgSet(o);}
+function pfConhFuncDecidir(n,salvar){var o=pfConhFuncCfg(),p=o.pend.find(function(x){return pfConhFuncN(x.f)===n;});o.pend=o.pend.filter(function(x){return pfConhFuncN(x.f)!==n;});
+  if(p){if(salvar)o.extras.push(p.f);else o.nao.push(p.f);}pfConhFuncCfgSet(o);var j=document.getElementById('pfConhFuncJan');if(j)j.remove();setTimeout(pfConhFuncPerguntar,400);}
+function pfConhFuncPerguntar(){try{if(typeof pfEhVitorGmail!=='function'||!pfEhVitorGmail())return;}catch(e){return;}if(document.getElementById('pfConhFuncJan'))return;
+  if(window._pfConhFuncDepois&&Date.now()<window._pfConhFuncDepois)return;var o=pfConhFuncCfg(),p=o.pend[0];if(!p)return;var n=pfConhFuncN(p.f),nJ=JSON.stringify(n).replace(/"/g,'&quot;');
+  pfNcJanela('pfConhFuncJan','📨 Função nova no "Conhecer você melhor"',(p.cli?pfEscHtml(p.cli)+' · ':'')+'o cliente escreveu uma função que não está na lista',
+    '<div style="padding:16px;font-size:14px;line-height:1.5">O cliente preencheu a função <b style="font-size:15px">“'+pfEscHtml(p.f)+'”</b>.<br>Quer deixar salva como opção pros próximos links?'+
+    (o.pend.length>1?'<div style="font-size:12px;color:#607080;margin-top:8px">Mais '+(o.pend.length-1)+' esperando depois desta.</div>':'')+
+    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button class="pfBtn pfBtnClaro" onclick="window._pfConhFuncDepois=Date.now()+3600000;document.getElementById(\'pfConhFuncJan\').remove()">Depois</button>'+
+    '<button class="pfBtn pfBtnClaro" onclick="pfConhFuncDecidir('+nJ+',false)">Não salvar</button><button class="pfBtn pfBtnVerde" onclick="pfConhFuncDecidir('+nJ+',true)">✔ Salvar como opção</button></div></div>',460);}
+setTimeout(function(){pfConhFuncPerguntar();setInterval(pfConhFuncPerguntar,90000);},20000);
+// v115.3004 - A pedido do Vitor ("no link esquecemos de colocar: como conheceu a Triex")
+var PF_CONH_COMO=['Indicação','Google / internet','Instagram / redes sociais','Vendedor da Triex','Feira / evento','Já compro faz tempo'];
+var PF_CONH_TIPOS=[['revenda','🏪','Revende peças'],['consumo','🚜','Usa nas próprias máquinas / frota'],['servico','🔧','É oficina / presta serviço'],['conc','🏛','É concessionária'],['rental','🔑','É rental / locação de máquinas']];
+var PF_CONH_LINHAS=[['amarela','🟡','Linha amarela'],['agricola','🟢','Linha agrícola'],['rodoviario','🔴','Rodoviário'],['logistico','🚚','Logístico'],['energia','⚡','Energia'],['retifica','⚙️','Retífica'],['maritimo','⚓','Marítimo']];
+var PF_CONH_MOTOR=['Cummins','Perkins','MWM','Scania','Volvo Penta','Mercedes-Benz','FPT','Caterpillar'];
+var PF_CONH_MARCAS={amarela:['CAT','Case','John Deere','Komatsu','Volvo','JCB','New Holland','Hyundai'],agricola:['John Deere','Massey Ferguson','Valtra','Case IH','New Holland','Jacto','Stara','Agrale','Kuhn','Jumil','Baldan','Yanmar'],
+  rodoviario:['Spicer','Albarus','REI','LNG','Sorocard','Meritor'],logistico:['Mercedes-Benz','Volvo','Scania','Volkswagen','Iveco','Hyster','Toyota','Clark'],
+  energia:PF_CONH_MOTOR,retifica:PF_CONH_MOTOR,maritimo:PF_CONH_MOTOR};
+var PF_CONH_SETORES=[['Construção','amarela'],['Mineração','amarela'],['Agro / usina','agricola'],['Transporte / logístico','rodoviario'],['Energia / geradores','energia'],['Prefeitura','']];
+var PF_CONH_REPARA=['Cardan','Diferencial','Transmissão','Motor','Hidráulico','Eixo'];
+// o que o PF já sabe da empresa (não pergunta de novo)
+function pfConhJa(cad){cad=cad||{};var cc=cad.conhecer||{},v=function(id){return !!(cc[id]&&cc[id].v!=null&&cc[id].v!==''&&!(Array.isArray(cc[id].v)&&!cc[id].v.length));};
+  var tipo='';try{tipo=(cad.revPerfil==='concessionaria'||(cad.concMarcas||[]).length)?'conc':pfTipoCliX(cad);}catch(e){}
+  var lin=[];try{lin=pfOrbLinhasDe(cad)||[];}catch(e){}
+  return {tipo:tipo,linhas:lin.length>0,marcas:v('marcas')||v('revMarcas'),estoque:v('revEstoque'),oficina:v('revOficina'),setor:v('setor'),
+    frota:(cad.frotaLista||[]).length>0||v('frota'),repara:v('servRepara'),conc:(cad.concMarcas||[]).length>0,como:v('comoConheceu')};}
+function pfConhCadDoCrm(){var c=window._pfCrmC;if(!c)return null;var cad=c.cad||null;
+  if(cad&&cad.id)return cad;try{var r=pfExtCadDoCli({k:c.k,razao:c.razao||c.nome,cad:cad},{},'',[]);if(r&&r.cad)return r.cad;}catch(e){}return null;}
+async function pfConhCriarLink(cad){
+  var codigo=Math.random().toString(36).slice(2,8)+Math.random().toString(36).slice(2,6),ja=pfConhJa(cad);
+  var pre={v:1,cli:String(cad.fantasia||cad.razao||'').trim(),tipo:ja.tipo,ja:ja,fx:pfConhFuncCfg().extras.slice(0,30)}; /* v115.3063 fx = funções salvas */
+  var resp=await sbFetch('/rest/v1/formulario_links',{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify({codigo:codigo,atalho_id:'conhecer',atalho_nome:'Conhecer você melhor',texto:'',
+    cliente_ref:cad.id,cliente_nome:cad.razao||cad.fantasia||'',prefill:pre,tipo:'conhecer',expira_em:new Date(Date.now()+30*86400000).toISOString(),aceita_arquivos:false})});
+  if(!resp.ok)throw new Error('status '+resp.status);
+  return location.origin+location.pathname+'?f='+codigo;}
+function pfConhMsg(cad,url){var cc=(cad&&cad.contatoCompras)||{},nm=String(cc.nome||'').trim().split(/\s+/)[0]||'';
+  var s='';try{s=pfSaudacaoHorario();}catch(e){}if(!s){var h=new Date().getHours();s=h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';}
+  return s+(nm?', '+nm.charAt(0).toUpperCase()+nm.slice(1).toLowerCase():'')+'! Pra gente te atender cada vez melhor, pode responder umas perguntinhas rápidas? Leva menos de 1 minuto 🙂\n'+url;}
+async function pfConhEnviar(como){var cad=pfConhCadDoCrm();if(!cad){pfAlert('Esse cliente ainda não tem cadastro no PF — cadastre primeiro.');return;}
+  try{var url=await pfConhCriarLink(cad),msg=pfConhMsg(cad,url);
+    if(como==='whats'){var cc=cad.contatoCompras||{},tel=cc.tel||cad.whatsapp||cad.tel||cad.celular||'';pfWhatsAbrir(tel,msg);}
+    else{try{await navigator.clipboard.writeText(msg);}catch(e){window.prompt('Copie a mensagem:',msg);}pfAlert('📋 Mensagem com o link copiada — é só colar pro cliente.');}
+    try{pfCrmAdd({k:window._pfCrmC&&window._pfCrmC.k,tipo:'nota',texto:'📨 Mandei o link "conhecer você melhor" pro cliente preencher',origem:'conhecer'});}catch(e){}
+  }catch(e){pfAlert('Não consegui gerar o link: '+e.message);}}
+function pfConhBotoesHtml(){return '<div style="margin-top:10px;padding-top:9px;border-top:1px dashed #e3e8ef;font-size:12px;color:#607080">📨 Ou deixe o cliente responder sozinho (só o que falta):'+
+  '<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="pfBtn pfBtnVerde" style="height:30px;font-size:12px" onclick="pfConhEnviar(\'whats\')">💬 Mandar link pelo WhatsApp</button>'+
+  '<button class="pfBtn pfBtnClaro" style="height:30px;font-size:12px" onclick="pfConhEnviar(\'copiar\')">📋 Copiar link</button></div></div>';}
+// ── página pública (?f=) ──
+function pfConhPassos(S){var P=['voce'];var ja=S.ja||{};if(!S.pre.tipo)P.push('tipo');
+  var t=S.d.tipo||S.pre.tipo;var n=false;
+  if(t==='revenda')n=!ja.linhas||!ja.marcas||!ja.estoque||!ja.oficina;
+  else if(t==='conc')n=!ja.conc||!ja.linhas;
+  else if(t==='servico')n=!ja.repara||!ja.linhas||!ja.marcas;
+  else if(t==='consumo'||t==='rental')n=!ja.setor||!ja.frota;
+  if(!t)n=true; /* ainda não escolheu o tipo: a tela do negócio provavelmente vem */
+  if(n)P.push('neg');return P;}
+function pfConhFormRender(payload){var pre=payload.prefill||{};
+  window._pfCh={pay:payload,pre:pre,ja:pre.ja||{},i:0,d:{nome:'',funcao:'',dia:'',mes:'',tipo:'',linhas:[],sub:[],outra:'',marcas:{},outraM:{},estoque:'',oficina:'',setor:'',setorOutro:'',frota:[],repara:[],maqs:'',conc:[],obs:'',como:'',comoOutro:''}};
+  document.body.insertAdjacentHTML('beforeend','<div id="pfFormClienteOverlay" style="position:fixed;inset:0;background:#e9edf2;z-index:999999;overflow:auto;font-family:-apple-system,Segoe UI,Roboto,sans-serif;color:#1a2b3c"><div id="pfChRaiz" style="max-width:480px;margin:0 auto;padding:0 0 40px"></div></div>');
+  pfConhDesenhar();}
+function pfConhChip(on,txt,click,extra){return '<span onclick="'+click+'" style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;border:1.5px solid '+(on?'#1F4E79':'#cfd8e3')+';background:'+(on?'#1F4E79':'#fff')+';color:'+(on?'#fff':'#1a2b3c')+';font-weight:'+(on?'700':'500')+';border-radius:18px;padding:9px 13px;font-size:14px;margin:0 6px 7px 0;user-select:none">'+(extra||'')+txt+'</span>';}
+function pfConhQ(t,sub){return '<div style="font-size:14.5px;font-weight:800;color:#1F4E79;margin:18px 0 8px">'+t+(sub?' <span style="font-weight:500;color:#7a8a99;font-size:12.5px">'+sub+'</span>':'')+'</div>';}
+function pfConhE(s){return typeof pfEscHtml==='function'?pfEscHtml(s):String(s||'').replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function pfConhDesenhar(){var S=window._pfCh,R=document.getElementById('pfChRaiz');if(!S||!R)return;var P=pfConhPassos(S),i=Math.min(S.i,P.length-1),p=P[i],d=S.d,ult=i===P.length-1;
+  var pct=Math.round((i+1)/(P.length+1)*100),tit={voce:'Sobre você',tipo:'Sua empresa',neg:'Sobre o seu negócio'}[p];
+  var h='<div style="background:#1F4E79;color:#fff;padding:18px 18px 14px;position:sticky;top:0;z-index:2"><div style="font-size:17px;font-weight:800">'+tit+'</div>'+
+    '<div style="font-size:12.5px;opacity:.85;margin-top:2px">'+(S.pre.cli?pfConhE(S.pre.cli)+' · ':'')+'leva menos de 1 minuto</div>'+
+    '<div style="height:5px;background:rgba(255,255,255,.25);border-radius:3px;margin-top:10px"><i style="display:block;height:5px;width:'+pct+'%;background:#F5B041;border-radius:3px"></i></div></div><div style="padding:4px 18px 0">';
+  if(p==='voce'){
+    if(S.pre.tipo&&S.pre.cli)h+='<div style="background:#EAF7EF;border:1px solid #A9DFBF;color:#1E6B3A;border-radius:10px;padding:10px 12px;font-size:13.5px;margin-top:14px">✔ A <b>'+pfConhE(S.pre.cli)+'</b> já está com a gente — falta pouco!</div>';
+    h+=pfConhQ('Seu nome')+'<input id="pfChNome" value="'+pfConhE(d.nome)+'" oninput="window._pfCh.d.nome=this.value" autocomplete="off" style="width:100%;box-sizing:border-box;border:1.5px solid #cfd8e3;border-radius:10px;padding:12px;font-size:16px">';
+    var _fl=PF_CONH_FUNCOES.concat((S.pre.fx||[]).filter(function(x){return PF_CONH_FUNCOES.indexOf(x)<0;})); /* v115.3063 */
+    h+=pfConhQ('Sua função')+_fl.map(function(f){return pfConhChip(d.funcao===f,f,"pfConhSet('funcao',"+JSON.stringify(f).replace(/"/g,'&quot;')+")");}).join('')+
+      '<input placeholder="Outra…" data-pf-minusc autocomplete="off" value="'+(_fl.indexOf(d.funcao)<0?pfConhE(d.funcao):'')+'" oninput="window._pfCh.d.funcao=this.value" style="border:1.5px dashed #cfd8e3;border-radius:18px;padding:9px 13px;font-size:14px;width:160px;text-transform:none">';
+    var dias='<option value="">dia</option>';for(var k=1;k<=31;k++)dias+='<option'+(String(d.dia)===String(k)?' selected':'')+'>'+k+'</option>';
+    var ms=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'],mo='<option value="">mês</option>'+ms.map(function(m,j){return '<option value="'+(j+1)+'"'+(String(d.mes)===String(j+1)?' selected':'')+'>'+m+'</option>';}).join('');
+    var sel='border:1.5px solid #cfd8e3;border-radius:10px;padding:11px;font-size:15px;background:#fff';
+    h+=pfConhQ('Aniversário','(opcional)')+'<div style="display:flex;gap:8px"><select onchange="window._pfCh.d.dia=this.value" style="'+sel+';flex:1">'+dias+'</select><select onchange="window._pfCh.d.mes=this.value" style="'+sel+';flex:2">'+mo+'</select></div>';}
+  else if(p==='tipo'){h+=pfConhQ('Sua empresa…','toque em uma')+'<div style="display:grid;grid-template-columns:1fr 1fr;gap:9px">'+PF_CONH_TIPOS.map(function(t,j){var on=d.tipo===t[0];
+      return '<div onclick="pfConhTipo(\''+t[0]+'\')" style="cursor:pointer;border:1.5px solid '+(on?'#27AE60':'#cfd8e3')+';background:'+(on?'#EAF7EF':'#fff')+';border-radius:12px;padding:14px 8px;text-align:center;font-size:14px;line-height:1.3;'+(j===4?'grid-column:1/3;':'')+(on?'font-weight:700':'')+'"><div style="font-size:28px">'+t[1]+'</div>'+t[2]+'</div>';}).join('')+'</div>';}
+  else if(p==='neg'){var t=d.tipo||S.pre.tipo,ja=S.ja;
+    if(t==='conc'&&!ja.conc){var cm=(typeof PF_CONC_MARCAS!=='undefined'?PF_CONC_MARCAS:['CASE','CATERPILLAR','JOHN DEERE','NEW HOLLAND','MASSEY FERGUSON','VALTRA','KOMATSU','VOLVO']).slice(0,12).map(function(m){return String(m.nome||m);});
+      h+=pfConhQ('Concessionária de qual marca?','toque em quantas quiser')+cm.map(function(m){return pfConhChip(d.conc.indexOf(m)>=0,pfConhE(m),"pfConhTog('conc',"+JSON.stringify(m).replace(/"/g,'&quot;')+")");}).join('')+/* v115.3038 - A pedido do Vitor: distribuidor de várias marcas — campo pra outras (vírgula separa) */'<input placeholder="+ outras (separe por vírgula)" value="'+pfConhE(d.concOutra||'')+'" oninput="window._pfCh.d.concOutra=this.value" style="border:1.5px dashed #cfd8e3;border-radius:18px;padding:9px 13px;font-size:14px;width:210px">';}
+    if(t==='servico'&&!ja.repara)h+=pfConhQ('O que vocês mais consertam?','toque em quantos quiser')+PF_CONH_REPARA.map(function(m){return pfConhChip(d.repara.indexOf(m)>=0,m,"pfConhTog('repara','"+m+"')");}).join('');
+    if((t==='consumo'||t==='rental')){
+      if(!ja.setor)h+=pfConhQ('Qual o setor?')+PF_CONH_SETORES.map(function(s){return pfConhChip(d.setor===s[0],s[0],"pfConhSet('setor','"+s[0]+"')");}).join('')+
+        '<input placeholder="Outro…" value="'+pfConhE(d.setorOutro)+'" oninput="window._pfCh.d.setorOutro=this.value" style="border:1.5px dashed #cfd8e3;border-radius:18px;padding:9px 13px;font-size:14px;width:120px">';
+      if(!ja.frota){h+=pfConhQ('Quais máquinas ou componentes vocês têm?','(opcional)')+
+        '<textarea oninput="window._pfCh.d.maqs=this.value" rows="3" placeholder="Um por linha. Ex.:\nCAT 416F retroescavadeira (3)\nGerador Cummins C150D6 · motor 6BT5.9\nTransmissão ZF 6WG · eixo Dana 176" style="width:100%;box-sizing:border-box;border:1.5px solid #cfd8e3;border-radius:10px;padding:11px;font-size:14.5px;font-family:inherit">'+pfConhE(d.maqs)+'</textarea>'+
+        '<div style="font-size:12px;color:#7a5a10;background:#FEF5E7;border:1px solid #F5CBA7;border-radius:9px;padding:8px 10px;margin-top:6px">📷 Se preferir, mande uma foto da lista ou planilha da frota pelo WhatsApp — a gente lê.</div>';}}
+    if(t==='revenda'||t==='conc'||t==='servico'){
+      /* v115.2918 - A pedido do Vitor: as marcas abrem LOGO EMBAIXO da linha que o cliente tocou (antes vinham num bloco separado lá embaixo) */
+      var mkOk=(t==='revenda'||t==='servico')&&!ja.marcas;
+      var mkHtml=function(l){var mk=PF_CONH_MARCAS[l]||[];if(!mk.length)return '';var sel=d.marcas[l]||[];
+        return '<div style="font-size:12px;font-weight:700;color:#5a6b7d;margin:8px 0 6px">Marcas que mais '+(t==='revenda'?'vende ou consome':'atende')+' <span style="font-weight:500">(toque na ordem: a 1ª é a que mais usa)</span></div>'+mk.map(function(m){var o=sel.indexOf(m);
+          return pfConhChip(o>=0,pfConhE(m),"pfConhMarca('"+l+"',"+JSON.stringify(m).replace(/"/g,'&quot;')+")",o>=0?'<b style="background:#F5B041;color:#1a2b3c;border-radius:9px;padding:0 6px;font-size:11px">'+(o+1)+'</b>':'');}).join('')+
+          '<input placeholder="+ outras (vírgula)" value="'+pfConhE(d.outraM[l]||'')+'" oninput="window._pfCh.d.outraM[\''+l+'\']=this.value" style="border:1.5px dashed #cfd8e3;border-radius:18px;padding:9px 13px;font-size:14px;width:150px">';};
+      if(!ja.linhas){h+=pfConhQ('Com quais linhas vocês trabalham?','toque em quantas quiser');
+        PF_CONH_LINHAS.forEach(function(l){var on=d.linhas.indexOf(l[0])>=0;h+='<div>'+pfConhChip(on,l[2],"pfConhTog('linhas','"+l[0]+"')",l[1]+' ');
+          if(on){var dentro='';
+            if(l[0]==='amarela')dentro+='<div style="font-size:12px;font-weight:700;color:#5a6b7d;margin:4px 0 6px">Qual?</div>'+['Construção','Mineração'].map(function(x){return pfConhChip(d.sub.indexOf(x)>=0,x,"pfConhTog('sub','"+x+"')");}).join('');
+            if(mkOk)dentro+=mkHtml(l[0]);
+            if(dentro)h+='<div style="margin:0 0 10px 12px;padding:2px 0 2px 10px;border-left:3px solid #F5B041">'+dentro+'</div>';}
+          h+='</div>';});
+        h+='<input placeholder="＋ Outra…" value="'+pfConhE(d.outra)+'" oninput="window._pfCh.d.outra=this.value" style="border:1.5px dashed #cfd8e3;border-radius:18px;padding:9px 13px;font-size:14px;width:130px">';}
+      else if(mkOk&&d.linhas.length){h+=pfConhQ('Marcas que mais consome ou comercializa');d.linhas.forEach(function(l){var ln=PF_CONH_LINHAS.find(function(x){return x[0]===l;});h+='<div style="font-size:12px;font-weight:800;color:#5a6b7d;margin:10px 0 0">'+(ln?ln[1]+' '+ln[2].toUpperCase():l)+'</div>'+mkHtml(l);});}
+      if(t==='revenda'&&!ja.estoque)h+=pfConhQ('Como vocês trabalham?')+[['estoque','Tenho estoque'],['casada','Compro conforme o pedido'],['os2','Os dois']].map(function(o){return pfConhChip(d.estoque===o[0],o[1],"pfConhSet('estoque','"+o[0]+"')");}).join('');
+      if(t==='revenda'&&!ja.oficina)h+=pfConhQ('Têm oficina também?')+[['sim','Sim'],['nao','Não']].map(function(o){return pfConhChip(d.oficina===o[0],o[1],"pfConhSet('oficina','"+o[0]+"')");}).join('');}}
+  if(ult&&!S.ja.como)h+=pfConhQ('Como conheceu a Triex?','(opcional)')+PF_CONH_COMO.map(function(o){return pfConhChip(d.como===o,o,"pfConhSet('como',"+JSON.stringify(o).replace(/"/g,'&quot;')+")");}).join('')+'<input placeholder="Outro…" value="'+pfConhE(d.comoOutro)+'" oninput="window._pfCh.d.comoOutro=this.value" style="border:1.5px dashed #cfd8e3;border-radius:18px;padding:9px 13px;font-size:14px;width:130px">';
+  if(ult)h+=pfConhQ('Quer contar mais alguma coisa?','(opcional)')+'<textarea oninput="window._pfCh.d.obs=this.value" rows="2" placeholder="Ex.: trabalhamos mais com Dana…" style="width:100%;box-sizing:border-box;border:1.5px solid #cfd8e3;border-radius:10px;padding:11px;font-size:14.5px;font-family:inherit">'+pfConhE(d.obs)+'</textarea>';
+  h+='<div id="pfChMsg" style="color:#C0392B;font-size:13px;min-height:16px;margin-top:10px"></div>';
+  if(p!=='tipo')h+='<button onclick="'+(ult?'pfConhEnviarForm()':'pfConhProx()')+'" style="width:100%;margin-top:6px;background:#27AE60;color:#fff;border:0;border-radius:12px;padding:15px;font-size:16px;font-weight:800;cursor:pointer">'+(ult?'✔ Enviar':'Continuar ›')+'</button>';
+  if(i>0)h+='<div onclick="window._pfCh.i--;pfConhDesenhar()" style="text-align:center;color:#1F4E79;font-size:13.5px;font-weight:700;margin-top:12px;cursor:pointer">‹ Voltar</div>';
+  R.innerHTML=h+'</div>';try{document.getElementById('pfFormClienteOverlay').scrollTop=0;}catch(e){}}
+function pfConhSet(k,v){var d=window._pfCh.d;d[k]=d[k]===v?'':v;pfConhDesenhar();}
+function pfConhTog(k,v){var a=window._pfCh.d[k],i=a.indexOf(v);if(i>=0)a.splice(i,1);else a.push(v);pfConhDesenhar();}
+function pfConhMarca(l,m){var o=window._pfCh.d.marcas;o[l]=o[l]||[];var i=o[l].indexOf(m);if(i>=0)o[l].splice(i,1);else o[l].push(m);pfConhDesenhar();}
+function pfConhTipo(t){var S=window._pfCh;S.d.tipo=t;S.i++;pfConhDesenhar();}
+function pfConhProx(){var S=window._pfCh,P=pfConhPassos(S),p=P[S.i],m=document.getElementById('pfChMsg');
+  if(p==='voce'&&!String(S.d.nome).trim()){if(m)m.textContent='Escreva o seu nome 🙂';return;}S.i++;pfConhDesenhar();}
+async function pfConhEnviarForm(){var S=window._pfCh,m=document.getElementById('pfChMsg');if(!String(S.d.nome).trim()){S.i=0;pfConhDesenhar();var m2=document.getElementById('pfChMsg');if(m2)m2.textContent='Escreva o seu nome 🙂';return;}
+  var p=S.pay||{},d=JSON.parse(JSON.stringify(S.d));if(!d.tipo)d.tipo=S.pre.tipo||'';
+  var _spl=function(v){return String(v||'').split(/\s*[,;\/]\s*|\s+e\s+/i).map(function(x){return x.trim();}).filter(Boolean);};/* v115.3038 - várias marcas no "outras" */Object.keys(d.outraM).forEach(function(l){_spl(d.outraM[l]).forEach(function(v){d.marcas[l]=d.marcas[l]||[];if(d.marcas[l].indexOf(v)<0)d.marcas[l].push(v);});});delete d.outraM;_spl(d.concOutra).forEach(function(v){if(d.conc.indexOf(v)<0)d.conc.push(v);});delete d.concOutra;
+  var btn=document.querySelector('#pfChRaiz button');if(btn){btn.disabled=true;btn.textContent='Enviando…';}
+  if(S.prev){document.getElementById('pfChRaiz').innerHTML=pfConhObrigadoHtml()+'<div style="text-align:center;font-size:12px;color:#8a9ab0">(teste — nada foi gravado)</div>';return;}
+  try{var r=await fetch(SB_URL+'/rest/v1/formulario_submissoes',{method:'POST',headers:{'Content-Type':'application/json','apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Prefer':'return=minimal'},
+      body:JSON.stringify({atalho_id:'conhecer',atalho_nome:'Conhecer você melhor',link_codigo:p.codigo,dados:{tipo:'conhecer',d:d},arquivos:[]})});
+    if(!r.ok)throw new Error('status '+r.status);document.getElementById('pfChRaiz').innerHTML=pfConhObrigadoHtml();
+  }catch(e){if(btn){btn.disabled=false;btn.textContent='✔ Enviar';}if(m)m.textContent='Não consegui enviar agora ('+e.message+') — confere a internet e tenta de novo.';}}
+function pfConhObrigadoHtml(){return '<div style="text-align:center;padding:70px 24px"><div style="font-size:60px">🙌</div><div style="font-size:20px;font-weight:800;margin-top:10px">Obrigado!</div><div style="font-size:14px;color:#607080;margin-top:8px">Agora a gente consegue te atender ainda melhor.</div></div>';}
+function pfFInvalido(){var c=document.getElementById('pfFCarr');if(c)c.innerHTML='<div style="text-align:center;padding:24px"><div style="font-size:36px;margin-bottom:10px">🔗</div><div style="font-weight:700">Link inválido ou expirado</div><div style="font-size:13px;color:#607080;margin-top:4px;font-weight:400">Pede um link novo pra quem te mandou.</div></div>';}
+(async function(){var cod=new URLSearchParams(location.search).get('f');if(!cod){pfFInvalido();return;}
+  var to=new Promise(function(r){setTimeout(function(){r('__to');},20000);});
+  var p=await Promise.race([pfFormClienteBuscarPorCodigo(cod),to]);
+  if(p==='__to'){var c=document.getElementById('pfFCarr');if(c)c.innerHTML='<div style="text-align:center;padding:24px">A internet está lenta.<br><a href="" style="color:#1F4E79;font-weight:700">Tentar de novo</a></div>';return;}
+  if(!p){pfFInvalido();return;}
+  if(p.tipo==='conhecer'){var c2=document.getElementById('pfFCarr');if(c2)c2.remove();pfConhFormRender(p);return;}
+  location.replace('index.html?f='+encodeURIComponent(cod)+'&full=1');})();
+</script></body></html>

@@ -1990,6 +1990,7 @@
     var r = await msg({ t: 'acao', acao: 'pesqDec', arg: { id: id, i: i, dec: dec || '', k: svK, emp: svPqEmp() } });
     if (r && r.ok === false && r.msg) { var el = SV && SV.querySelector('.sv-pqres'); if (el) el.insertAdjacentHTML('afterbegin', '<div style="color:#b03a2e;margin:6px 0">' + esc(r.msg) + '</div>'); return; }
     svPqRender(r);
+    if (r && r.info) { if (r.info.forca && r.info.tipoCli) svTipo = ''; svAplicarCad(r.info); } // 13.9 - o que foi gravado já aparece marcado no card
   }
   async function svSalvar(b, criar, comLink) {
     var c = contatoAt; if (!c) return; var nomeFull = svMontar(); if (!nomeFull) { flash(b, 'Escreva o nome'); return; }

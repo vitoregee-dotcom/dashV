@@ -3775,3 +3775,6 @@
 - v115.3052 + extensão **13.8** ("como vc está pesquisando se é distribuidor de alguma linha ou marca?" → "1 e 2"): o 🔎 Pesquisar o cliente na internet (`pfPqIA`) agora procura o "Distribuidor de" pelo lado das FÁBRICAS
   (pesquisas "<nome> distribuidor autorizado" + páginas onde comprar/rede de distribuidores das marcas de peças e de máquinas; vender a marca ≠ autorizado), até 10 pesquisas (era 6), e a IA devolve `distribProcurou`.
   Sem distribuidor achado = `rec.distribNada` ("não achei em nenhuma fonte — procurei: …"), linha cinza sem botão no PF (`pfPqRecHtml`) e no 👤 Salvar contato da extensão (`svPqRender`).
+- v115.3053 + extensão **13.9** BUG (print do 👤 Salvar contato da Niagara: "mas o que tá gravado não preencheu aqui nesse card?"): o TIPO aprovado na 🔎 pesquisa vinha da IA como texto longo ("revenda (distribuidora…)")
+  e o `pfExtTipoAplicar` não casava — não ia pro cadastro. `pfPqTipoChave` tira a chave (revenda/conc/servico/consumo/rental pela 1ª palavra ou pelo texto); `pfPqTipoReparar` (no `pfExtPesqCli`) grava os já aprovados
+  em cadastro sem tipo. O pesqDec devolve `info` (`pfExtSvInfo` do cadastro) e o card do Salvar contato marca na hora tipo/grupos/marcas/distribuidor gravados (`svAplicarCad`).

@@ -82010,6 +82010,15 @@ function pfPqLoad(){return pfPqLoadAll().filter(function(x){return x&&!x.del;});
 function pfPqSave(arr){pfSafeSetItem(PF_PQ_KEY,JSON.stringify(arr));try{if(typeof pfSyncPush==='function')pfSyncPush([PF_PQ_KEY]);}catch(e){}}
 function pfPqGravarRec(rec){rec.tsMod=Date.now();var a=pfPqLoadAll(),i=a.findIndex(function(x){return x&&x.id===rec.id;});if(i>=0)a[i]=rec;else a.push(rec);pfPqSave(a);return rec;}
 function pfPqDoCli(k,nome){var nn=pfBuscaAN(nome||'');return pfPqLoad().filter(function(x){return (k&&x.k===k)||(!x.k&&nn&&pfBuscaAN(x.nome||'')===nn);}).sort(function(a,b){return (b.em||0)-(a.em||0);});}
+/* v115.3053 - A pedido do Vitor ("o que tá gravado não preencheu aqui nesse card?"): tipo da pesquisa vira a chave do PF pela 1ª palavra que bate */
+function pfPqTipoChave(v){var n=pfBuscaN(Array.isArray(v)?v.join(' '):String(v||'')),t=n.replace(/\(.*$/,'');
+  var r=[[/^\s*CONC/,'conc'],[/^\s*RENTAL|^\s*LOCA/,'rental'],[/^\s*(REVEND|REVENDA|DISTRIBU|AUTOPE|COMERC)/,'revenda'],[/^\s*(SERVIC|OFICINA|RETIFIC)/,'servico'],[/^\s*(CONSUM|CLIENTE FINAL|FROTA)/,'consumo']];
+  for(var i=0;i<r.length;i++)if(r[i][0].test(t))return r[i][1];
+  if(/CONCESSION/.test(n))return 'conc';if(/RENTAL|LOCACAO|LOCADORA/.test(n))return 'rental';if(/REVEND|DISTRIBUI|AUTOPECA/.test(n))return 'revenda';if(/OFICINA|RETIFICA|SERVICO/.test(n))return 'servico';if(/CONSUM|CONSTRUT|TRANSPORTAD|USINA|MINERA|FROTA/.test(n))return 'consumo';
+  return String(v||'').toLowerCase().trim();}
+/* v115.3053 - tipo aprovado antes da correção (não tinha ido pro cadastro): vai agora, só se o cadastro está sem tipo */
+function pfPqTipoReparar(k){var cad=pfPqCadDe(k);if(!cad||String(cad.tipo||'').trim())return;var it=null;pfPqLoadAll().forEach(function(x){if(x&&x.k===k)(x.itens||[]).forEach(function(y){if(y.campo==='tipo'&&y.dec==='ok')it=y;});});
+  if(!it)return;var cl=cadLoad(CLIE_KEY)||[],c2=cl.find(function(c){return c===cad||(c&&c.id&&c.id===cad.id);})||cad;if(pfExtTipoAplicar(c2,pfPqTipoChave(it.valor))){c2.tsMod=Date.now();cadSave(CLIE_KEY,cl);window._pfExtCliCache=null;try{pfSyncPush([CLIE_KEY]);}catch(e){}}}
 function pfPqCadDe(k){if(!k)return null;var cl=cadLoad(CLIE_KEY)||[];return cl.find(function(c){return c&&!c.del&&('c:'+String(c.codigo||c.razao||'').toUpperCase())===k;})||null;}
 function pfPqValTxt(it){var v=it.valor;if(Array.isArray(v))v=v.join(', ');v=String(v==null?'':v);
   if(it.campo==='tipo')return PF_PQ_TIPOS[v]||v;
@@ -82025,7 +82034,7 @@ async function pfPqIA(info){
     '- tipo: um de revenda (revende peças), consumo (usa nas próprias máquinas/frota: construtora, usina, transportadora, mineradora), servico (oficina/retífica que presta serviço), conc (concessionária de marca de máquina/caminhão), rental (locação de máquinas)\n'+
     '- linhas: chaves entre amarela (máquinas de construção/terraplenagem), agricola, rodoviario (caminhões/ônibus/cardan), energia (geradores), maritimo, portuario, retifica\n'+
     '- marcas: marcas de peças/máquinas que ela vende ou trabalha\n- distrib: marcas das quais ela é distribuidora/revenda AUTORIZADA oficial\n- conc: marca(s) das quais é concessionária\n'+
-    /* v115.3052 - A pedido do Vitor ("como vc está pesquisando se é distribuidor?" → "1 e 2"): quem diz que a empresa é distribuidora quase sempre é a FÁBRICA. */
+    /* v115.3053 - A pedido do Vitor ("como vc está pesquisando se é distribuidor?" → "1 e 2"): quem diz que a empresa é distribuidora quase sempre é a FÁBRICA. */
     '\nPRA DESCOBRIR distrib E conc, NÃO fique só no site da empresa: procure pelo lado das FÁBRICAS. Faça pelo menos 2 pesquisas como "<nome da empresa> distribuidor autorizado", "<nome> revenda autorizada <cidade>" e '+
     'abra as páginas "onde comprar / rede de distribuidores / revendas autorizadas / dealer locator" das marcas mais prováveis pra linha dela — peças: DANA, SPICER, CARRARO, ALLISON, PERKINS, CUMMINS, FPT, ZF, FLEETGUARD, DONALDSON, MAHLE, TECFIL, SKF, NSK, TIMKEN; '+
     'máquinas (concessionária): JOHN DEERE, CASE, NEW HOLLAND, MASSEY FERGUSON, VALTRA, CATERPILLAR, KOMATSU, JCB, VOLVO. Só conta se a página da fábrica (ou da empresa) disser que é autorizada/oficial — "vende peças da marca X" vai em marcas, não em distrib.\n'+
@@ -82051,7 +82060,7 @@ async function pfPqIA(info){
   if(!j)throw new Error('A IA não devolveu o resultado no formato certo.');
   var vis={};fontes=fontes.filter(function(f){if(vis[f.url])return false;vis[f.url]=1;return true;}).slice(0,12);
   var _its=(j.itens||[]).filter(function(x){return x&&PF_PQ_CAMPOS[x.campo]&&x.valor!=null&&String(x.valor).trim()!=='';});
-  /* v115.3052 - 2) não achou distribuidor = fica dito (com onde procurou), sem botão de gravar */
+  /* v115.3053 - 2) não achou distribuidor = fica dito (com onde procurou), sem botão de gravar */
   var dNada=_its.some(function(x){return x.campo==='distrib';})?'':('não achei em nenhuma fonte'+(j.distribProcurou?' — procurei: '+String(j.distribProcurou).slice(0,160):''));
   return {distribNada:dNada,achou:j.achou!==false,resumo:String(j.resumo||''),itens:(j.itens||[]).filter(function(x){return x&&PF_PQ_CAMPOS[x.campo]&&x.valor!=null&&String(x.valor).trim()!=='';}),fontes:fontes};}
 // a.k (cliente do PF, opcional) · a.emp / a.nomeWa / a.cnpj (cliente que ainda não está no PF)
@@ -82065,7 +82074,7 @@ async function pfPqPesquisar(a){a=a||{};var cad=pfPqCadDe(a.k),info={razao:(cad&
 // aplica no cadastro (✔) — só no que dá pra gravar; nunca apaga o que já tem
 function pfPqAplicarItem(cad,it){var v=it.valor,ag=Date.now(),eu=(typeof pfVR2MeuEmail==='function'&&pfVR2MeuEmail())||'';cad.conhecer=cad.conhecer||{};
   var cc=function(id,val){cad.conhecer[id]={v:val,em:ag,por:eu,de:'pesquisa'};};
-  if(it.campo==='tipo'){pfExtTipoAplicar(cad,String(v).toLowerCase().trim());}
+  if(it.campo==='tipo'){pfExtTipoAplicar(cad,pfPqTipoChave(v));} /* v115.3053 - a IA escreve "revenda (distribuidora…)"; antes não casava e o tipo não ia pro cadastro */
   else if(it.campo==='linhas'){var gs=cad.grupos&&cad.grupos.length?cad.grupos.slice():(cad.grupo?[cad.grupo]:[]);pfPqLista(v).forEach(function(x){var k=String(x).toLowerCase();var g=pfGrupoInfo(k)||PF_GRUPOS.find(function(y){return pfBuscaAN(y.label)===pfBuscaAN(x);});var kk=g?g.k:(typeof pfGrupoNovo==='function'?pfGrupoNovo(x):'');if(kk&&gs.indexOf(kk)<0)gs.push(kk);});cad.grupos=gs;if(gs[0])cad.grupo=gs[0];}
   else if(it.campo==='marcas'){var ant=cad.conhecer.revMarcas&&cad.conhecer.revMarcas.v?String(cad.conhecer.revMarcas.v).split(/\s*·\s*/):[];cc('revMarcas',pfPqUniao(ant,pfPqLista(v)).join(' · '));}
   else if(it.campo==='distrib'){cad.distribMarcas=pfPqUniao(cad.distribMarcas||[],pfPqLista(v));}
@@ -82123,6 +82132,7 @@ function pfPqFichaHtml(c,card,hh){var l=pfPqDoCli(c.k,c.razao||c.nome),stK=JSON.
   return h+'<div style="margin-top:8px"><button class="pfBtn pfBtnClaro" style="font-size:12px" onclick="pfPqAbrir('+stK+','+stN+')">'+(u?'Ver a pesquisa ›':'🔎 Pesquisar na internet')+'</button></div></div>';}
 // extensão: acao pesqCli {k,emp,nomeWa,cnpj,novo} → devolve as pesquisas do cliente (e pesquisa se novo) · acao pesqDec {id,i,dec,k}
 async function pfExtPesqCli(a){a=a||{};var r=null;if(a.novo)r=await pfPqPesquisar({k:a.k,emp:a.emp,nomeWa:a.nomeWa,cnpj:a.cnpj,de:'whats'});
+  try{pfPqTipoReparar(a.k);}catch(e){}
   var l=pfPqDoCli(a.k,a.emp||(r&&r.rec&&r.rec.nome)||'');if(r&&r.rec&&!l.some(function(x){return x.id===r.rec.id;}))l.unshift(r.rec);
   return {ok:!(r&&r.ok===false&&!r.rec),msg:r&&r.msg||'',lista:l.slice(0,3).map(function(x){return {id:x.id,em:x.em,por:x.por,erro:x.erro||'',resumo:x.resumo||'',resumoDec:x.resumoDec||'',achou:x.achou!==false,temK:!!x.k,distribNada:x.distribNada||'',
     itens:(x.itens||[]).map(function(it){var c=PF_PQ_CAMPOS[it.campo]||['•',it.campo];return {i:it.i,ic:c[0],rot:c[1],val:pfPqValTxt(it),fonte:it.fonte,certeza:it.certeza,dec:it.dec||''};})};})};}
@@ -82600,7 +82610,7 @@ function pfExtAcao(acao,arg){
   if(acao==='cotar')return pfExtCotar(arg||{});
   if(acao==='cotarIA')return pfExtCotarIA(arg||{}); // v115.2627 - 🧠 pedido solto
   if(acao==='pesqCli')return pfExtPesqCli(arg||{}); // v115.3039 - 🔎 pesquisar o cliente na internet
-  if(acao==='pesqDec'){var _a=arg||{},_r=pfPqDecidir(_a.id,_a.i,_a.dec,_a.k);if(_r&&_r.ok===false)return _r;return pfExtPesqCli({k:_a.k||(_r.rec&&_r.rec.k),emp:_a.emp});}
+  if(acao==='pesqDec'){var _a=arg||{},_r=pfPqDecidir(_a.id,_a.i,_a.dec,_a.k);if(_r&&_r.ok===false)return _r;var _kk=_a.k||(_r.rec&&_r.rec.k);return pfExtPesqCli({k:_kk,emp:_a.emp}).then(function(R){try{if(_a.dec==='ok'){var _cd=pfPqCadDe(_kk);if(_cd){R.info=pfExtSvInfo(_cd);R.info.forca=1;}}}catch(e){}return R;});} /* v115.3053 - o card do Salvar contato já marca o que foi gravado */
   if(acao==='resumir')return pfExtResumir(arg||{}); // v115.2627 - 📝 resumo pra ficha
   if(acao==='fornRespondeu')return pfFornRespAviso(arg||{}); // v115.2722
   if(acao==='respForn'){setTimeout(function(){pfExtRespForn(arg||{}).catch(function(e){console.warn('respForn',e);});},50);return {ok:true};} // v115.2627
@@ -84032,7 +84042,7 @@ function pfExtBaixarZip(){
 function pfExtBaixarZipSimples(){var a=document.createElement('a');a.href=PF_EXT_ZIP;a.download='partsflow-whatsapp.zip';document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},200);}
 // v115.2601 - A pedido do Vitor ("tá atualizada a extensão?" — estava na 1.5 com a 1.9 publicada): versão mais nova = a do manifest.
 // Subiu a "version" do extensao-whatsapp/manifest.json → subir aqui também.
-var PF_EXT_VER_NOVA='13.8'; /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
+var PF_EXT_VER_NOVA='13.9'; /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
  var _pfExtVerAnt='4.75'; // v115.2760 - manifest 4.75 (quem mandou a última mensagem) · // v115.2757 - manifest 4.74 (ler PDF da conversa) · v115.2756 - manifest 4.73 (mensagem só com código conta como pedido) · // v115.2745 - manifest 4.71 · v115.2739 - manifest 4.67 (📦 Pedido a emitir + card de ajustes no PF)
 function pfExtVerMenor(a,b){a=String(a||'0').split('.').map(Number);b=String(b||'0').split('.').map(Number);for(var i=0;i<Math.max(a.length,b.length);i++){var x=a[i]||0,y=b[i]||0;if(x!==y)return x<y;}return false;}
 function pfExtInstalarAbrir(){

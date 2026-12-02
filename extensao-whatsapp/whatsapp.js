@@ -331,8 +331,11 @@
   // 8.4 - A pedido do Vitor ("Luva 41007 / Ponteira 4 53 61" — pq não reconheceu os itens pra cotar?): código Spicer com espaços (4 53 61 = 4-53-61)
   // conta como código, e o nome da peça (luva, ponteira, cruzeta…) junto do código já é pedido.
   function juntaCod(t) { return String(t || '').replace(/(^|\s)(2|3|4|6|6\.5|8|90|140|170|250)\s+(\d{1,2})\s+(\d{1,5}[A-Za-z]{0,3})(?=$|[\s,;.])/g, '$1$2-$3-$4').replace(/(^|\s)(\d)\s+(\d{2,5}[Xx][A-Za-z]{0,2})(?=$|[\s,;.])/g, '$1$2-$3'); }
-  var PECA_RE = /\b(luvas?|ponteiras?|pontuvas?|cruzetas?|garfos?|flanges?|terminal|terminais|mancais?|mancal|coifas?|retentor(es)?|rolamentos?|filtros?|juntas?|an[ée]is|anel|bronzinas?|kit|jogo|eixos?|engrenagens?|pinh[ãa]o|coroa|semi.?eixo|bomba|bico|turbina)\b/i;
+  var PECA_RE = /\b(luvas?|ponteiras?|pontuvas?|cruzetas?|garfos?|flanges?|terminal|terminais|mancais?|mancal|coifas?|retentor(es)?|rolamentos?|filtros?|juntas?|an[ée]is|anel|bronzinas?|kit|jogo|eixos?|engrenagens?|pinh[ãa]o|coroa|semi.?eixo|bomba|bico|turbina|cornetas?|mangueiras?|buchas?|pinos?|parafusos?|porcas?|arruelas?|v[áa]lvulas?|sensor(es)?|correias?|tampas?)\b/i;
   function ehCodTk(tk) { tk = String(tk || ''); if (/^\d{1,2}[\/.:]\d{2}/.test(tk)) return false; var d = tk.replace(/\D/g, '').length; return d >= 4 || /^[A-Za-z]{1,4}[-.]?\d{3}[A-Za-z0-9]*$/.test(tk); }
+  // 15.0 - A pedido do Vitor ("pq não reconheceu como cotação?" — "BOM DIA / 01 CORNETA - 148937A1"): linha com UM código e uma QUANTIDADE solta
+  // (1–3 dígitos: "01 CORNETA - X", "X 02", "X - 3 pçs") é pedido, mesmo sem "cota/preço" e com o nome da peça fora da lista.
+  function linhaQtdCod(t) { return String(t || '').split(/\n+/).some(function (l) { var tks = l.match(COD_RE) || []; if (!tks.some(ehCodTk)) return false; var r = l.replace(/[A-Za-z0-9]*\d{4,}[A-Za-z0-9]*/g, ' '); return /(^|[\s\-=x×(])0*\d{1,3}\s*(p[çc]s?|un\w*|x)?\.?(?=[\s\-)]|$)/i.test(r) && !/\d{1,2}[\/:]\d{2}/.test(l); }); }
   function soCodigo(t) {
     t = String(t || '').split(/\n+/).map(function (l) { return l.trim().replace(/^0*\d{1,4}(?:\s+[-=:]|\s*[x×])\s*(?=\S{4,})/i, '').replace(/(?:\s+[-=:]|\s*[x×])\s*0*\d{1,4}\s*(p[çc]s?|un\w*)?\.?$/i, ''); }).join(' '); // 13.4 - "2 - 1760705503" (quantidade - código) é só código
     var w = String(t || '').trim().split(/[\s,;]+/).filter(Boolean); if (!w.length || w.length > 3) return false;
@@ -340,7 +343,7 @@
   }
   function pareceCotacao(ms) {
     var cli = ms.filter(function (m) { return !m.eu; }).slice(-15).map(function (m) { return { eu: m.eu, t: juntaCod(m.t) }; }), n = 0, pede = false;
-    cli.forEach(function (m) { if (PECA_RE.test(m.t)) pede = true; if (soCodigo(m.t)) { pede = true; n += Math.max(1, (m.t.match(COD_RE) || []).length); return; } (m.t.match(COD_RE) || []).forEach(function (tk) { if (ehCodTk(tk)) n++; }); if (/\b(cot|or[cç]|pre[cç]o|valor|quanto|tem\b|disponi|saldo|envi[ae]|mand[ae]|separ[ae]|fatur[ae]|despach[ae]|reserv[ae]|pedido|quero|preciso|levo)/i.test(m.t)) pede = true; });
+    cli.forEach(function (m) { if (PECA_RE.test(m.t) || linhaQtdCod(m.t)) pede = true; if (soCodigo(m.t)) { pede = true; n += Math.max(1, (m.t.match(COD_RE) || []).length); return; } (m.t.match(COD_RE) || []).forEach(function (tk) { if (ehCodTk(tk)) n++; }); if (/\b(cot|or[cç]|pre[cç]o|valor|quanto|tem\b|disponi|saldo|envi[ae]|mand[ae]|separ[ae]|fatur[ae]|despach[ae]|reserv[ae]|pedido|quero|preciso|levo)/i.test(m.t)) pede = true; });
     return n >= 2 || (n >= 1 && pede) ? n : 0;
   }
 
@@ -3706,7 +3709,7 @@
   function spContaCods(t) {
     t = juntaCod(t);
     var n = 0, vis = {}; (String(t || '').match(COD_RE) || []).forEach(function (tk) { var u = tk.toUpperCase(); if (ehCodTk(tk) && !vis[u]) { vis[u] = 1; n++; } }); // 6.3 - o mesmo código 2x conta 1
-    var pede = /\b(cot|or[cç]|pre[cç]o|valor|quanto|tem\b|disponi|saldo|envi[ae]|mand[ae]|separ[ae]|fatur[ae]|despach[ae]|reserv[ae]|pedido|quero|preciso|levo)/i.test(t) || PECA_RE.test(t) || soCodigo(t);
+    var pede = /\b(cot|or[cç]|pre[cç]o|valor|quanto|tem\b|disponi|saldo|envi[ae]|mand[ae]|separ[ae]|fatur[ae]|despach[ae]|reserv[ae]|pedido|quero|preciso|levo)/i.test(t) || PECA_RE.test(t) || soCodigo(t) || linhaQtdCod(t);
     if (soCodigo(t) && !n) n = 1;
     return n >= 2 || (n >= 1 && pede) ? n : 0;
   }

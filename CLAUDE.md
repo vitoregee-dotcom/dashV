@@ -3825,3 +3825,5 @@
 - v115.3068 + extensão **14.3** BUG (print do botão direito numa FOTO → 📋 Copiar pro JBoss: "Mensagem sem texto" — "Só lê texto?"): a foto do balão não era achada (`fotoMelhor` só olhava `<img src=blob:>`)
   e a extensão mandava o texto vazio pro PF. Agora `fotoMelhor` também pega foto desenhada como fundo (`background-image: url(blob:…)`) e, com a mensagem SEM texto (`txtUtil`), o 📋 Copiar pro JBoss e o
   📝 Mandar pro Leitor baixam a mídia pelo ⚙️ motor (`midiaDaMsg`: pelo id da mensagem; sem id, a última foto/PDF da conversa — motor `midia` com `ultima:true`) e leem a foto/PDF. Sem motor = aviso claro.
+- v115.3069 ("mandei para o leitor… só abriu o PF na principal" — print com o PF ainda na v115.3061): a mensagem chegou ao PF sem texto e sem foto (PF e extensão antigos) e o `pfExtLeitor` só devolvia
+  erro com o PF já na frente. Agora mostra o aviso na tela (`pfChToast`) pedindo pra atualizar a extensão (14.3, que baixa a foto pelo motor) e dar F5 no WhatsApp.

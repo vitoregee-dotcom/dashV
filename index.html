@@ -2071,7 +2071,7 @@ button { min-height:36px; }
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3074</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3075</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2233,7 +2233,7 @@ button { min-height:36px; }
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3074</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3075</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -82169,7 +82169,7 @@ function pfConhObrigadoHtml(){return '<div style="text-align:center;padding:70px
 // ── chegada: grava no cadastro ──
 function pfConhReceber(s,L){var d=((s.dados||{}).d)||{};var cl=[];try{cl=cadLoad(CLIE_KEY)||[];}catch(e){return false;}
   var i=cl.findIndex(function(x){return x&&!x.del&&(x.id===L.cliente_ref||(x.razao&&x.razao===L.cliente_nome));});if(i<0)return false;
-  var cd=Object.assign({},cl[i]),cc=Object.assign({},cd.conhecer||{}),agora=Date.now(),por='cliente (link)',res=[];
+  var cd=Object.assign({},cl[i]),cc=Object.assign({},cd.conhecer||{}),agora=Date.parse(s.criado_em||'')||Date.now(),por='cliente (link)',res=[];
   var put=function(id,v){if(v==null||v===''||(Array.isArray(v)&&!v.length))return;cc[id]={v:v,em:agora,por:por};};
   var nome=String(d.nome||'').trim();
   if(nome){cd.contatos=(cd.contatos||[]).slice();var nU=nome.toUpperCase(),ja=cd.contatos.find(function(o){return o&&String(o.nome||'').trim().toUpperCase()===nU;});
@@ -82201,20 +82201,30 @@ function pfConhReceber(s,L){var d=((s.dados||{}).d)||{};var cl=[];try{cl=cadLoad
       for(var n=0;n<q;n++)fl.push({cod:'',marca:marca,modelo:modelo,equip:'',tipo:tipo,ano:'',serie:'',de:'link'});});
     cd.frotaLista=fl;var fr=Object.assign({},cd.frota||{});fl.forEach(function(x){if(x.tipo)fr[x.tipo]=fl.filter(function(y){return y.tipo===x.tipo;}).length;});cd.frota=fr;
     put('frota','ok');res.push('🚜 Frota: '+linhasM.join(' · '));}
-  cd.conhecer=cc;cd.tsMod=agora;cl[i]=cd;cadSave(CLIE_KEY,cl);try{pfSyncPush([CLIE_KEY]);}catch(e){}try{window._pfExtCliCache=null;window._pcCache=null;}catch(e){}
+  /* v115.3075 - A pedido do Vitor ("quando o cliente preencher o link quero que fique salvo quando foi preenchido" + "registro de tudo que eu perguntar no futuro"):
+     cada resposta do link fica guardada INTEIRA no cadastro (data/hora em que o cliente enviou, quem, o que respondeu e o resumo) — nunca apaga as antigas. */
+  try{var hist=(Array.isArray(cd.conhecerRespostas)?cd.conhecerRespostas:[]).slice();if(!hist.some(function(r){return r&&r.sid===s.id;})){hist.push({sid:s.id,link:s.link_codigo||'',em:agora,nome:nome,funcao:d.funcao||'',d:d,res:res.slice(),obs:d.obs||''});}
+    hist.sort(function(x,y){return (x.em||0)-(y.em||0);});cd.conhecerRespostas=hist;cd.conhecerRespEm=agora;}catch(e){}
+  cd.conhecer=cc;cd.tsMod=Date.now();cl[i]=cd;cadSave(CLIE_KEY,cl);try{pfSyncPush([CLIE_KEY]);}catch(e){}try{window._pfExtCliCache=null;window._pcCache=null;}catch(e){}
   var k='';try{k=pfCrmChaveDe(cd.razao,cd);}catch(e){}
-  try{pfCrmAdd({k:k,tipo:'nota',texto:'📨 O cliente respondeu o "conhecer você melhor":\n'+res.join('\n')+(d.obs?'\n💬 '+d.obs:''),origem:'conhecer'});}catch(e){}
+  try{pfCrmAdd({k:k,tipo:'nota',ts:agora,texto:'📨 O cliente respondeu o "conhecer você melhor" em '+new Date(agora).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+':\n'+res.join('\n')+(d.obs?'\n💬 '+d.obs:''),origem:'conhecer'});}catch(e){}
   return {cli:cd.razao||cd.fantasia||'',res:res,obs:d.obs||''};}
 
-function pfCcFichaHtml(c,card,hh){var R=pfCcFalta(c,[]);if(!R.tot)return '';var stK=JSON.stringify(c.k).replace(/"/g,'&quot;');
+function pfConhHistHtml(cad){var H=(cad&&Array.isArray(cad.conhecerRespostas))?cad.conhecerRespostas:[];if(!H.length)return '';
+  var f=function(t){return new Date(t).toLocaleString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});};
+  var h='<div style="margin-top:10px;padding-top:9px;border-top:1px dashed #e3e8ef"><div style="font-size:12px;font-weight:800;color:#1e6b3c">📨 Respondeu o link '+H.length+'x · última em '+f(H[H.length-1].em)+'</div>';
+  H.slice().reverse().forEach(function(r,j){h+='<details style="margin-top:5px;font-size:12px"'+(j===0?' open':'')+'><summary style="cursor:pointer;color:#33465e;font-weight:700">'+f(r.em)+(r.nome?' · '+pfEscHtml(r.nome)+(r.funcao?' ('+pfEscHtml(r.funcao)+')':''):'')+'</summary>'+
+    '<div style="background:#f5f7fa;border-radius:8px;padding:6px 9px;margin-top:4px;color:#33465e;line-height:1.5">'+((r.res||[]).map(function(x){return pfEscHtml(x);}).join('<br>')||'—')+(r.obs?'<br>💬 '+pfEscHtml(r.obs):'')+'</div></details>';});
+  return h+'</div>';}
+function pfCcFichaHtml(c,card,hh){var R=pfCcFalta(c,[]);var _hist='';try{_hist=pfConhHistHtml((c&&c.cad)||{});}catch(e){}if(!R.tot)return _hist?'<div style="'+card+'">'+hh('🧭 Conhecer o cliente','#1F4E79')+_hist+'</div>':'';var stK=JSON.stringify(c.k).replace(/"/g,'&quot;');
   var h='<div style="'+card+'">'+hh('🧭 Conhecer o cliente','#1F4E79')+'<div style="display:flex;align-items:center;gap:8px;font-size:12px;color:#607080"><div style="flex:1;height:6px;border-radius:3px;background:#e3e8ef"><b style="display:block;height:6px;border-radius:3px;width:'+R.pct+'%;background:#1e8a4c"></b></div>'+R.pct+'% preenchido</div>';
-  if(!R.lista.length)return h+'<div style="font-size:12px;color:#1e6b3c;margin-top:6px">✔ Já sabemos tudo o que importa dele.</div>'+pfConhBotoesHtml()+'</div>';
+  if(!R.lista.length)return h+'<div style="font-size:12px;color:#1e6b3c;margin-top:6px">✔ Já sabemos tudo o que importa dele.</div>'+_hist+pfConhBotoesHtml()+'</div>';
   R.lista.slice(0,4).forEach(function(q){h+='<div style="margin-top:9px;font-size:12.5px"><b>'+q.ic+' '+pfEscHtml(q.t)+'</b><div style="margin-top:4px">';
     if(q.texto||q.frota)h+='<input placeholder="'+(q.frota?'marca e modelo, ex.: CASE W20E':'escreva aqui')+'" onkeydown="if(event.key===\'Enter\'){pfCcFichaResp('+stK+',\''+q.id+'\',this.value)}" style="border:1px solid #cfd8e3;border-radius:7px;padding:4px 8px;font-size:12px;width:200px"> <span style="font-size:11px;color:#8a9ab0">Enter grava</span>';
     q.op.forEach(function(o){var sug=q.sug.indexOf(o[0])>=0;h+='<span onclick="pfCcFichaResp('+stK+',\''+q.id+'\','+JSON.stringify(o[0]).replace(/"/g,'&quot;')+')" style="cursor:pointer;display:inline-block;border:1px '+(sug?'dashed #1F4E79':'solid #cfd8e3')+';color:'+(sug?'#1F4E79':'#33465e')+';border-radius:12px;padding:2px 9px;margin:2px 3px 2px 0;font-size:12px;font-weight:600;background:#fff">'+pfEscHtml(o[1])+(sug?' · sugestão':'')+'</span>';});
     h+='</div>'+(q.porque?'<div style="font-size:11px;color:#8a9ab0">porque: '+pfEscHtml(q.porque)+'</div>':'')+'</div>';});
   if(R.lista.length>4)h+='<div style="font-size:11.5px;color:#8a9ab0;margin-top:6px">e mais '+(R.lista.length-4)+': '+R.lista.slice(4).map(function(q){return q.t;}).join(' · ')+'</div>';
-  return h+pfConhBotoesHtml()+'</div>';}
+  return h+_hist+pfConhBotoesHtml()+'</div>';}
 function pfCcFichaResp(k,id,v){if(v==null||v==='')return;var r=pfCcResponder({k:k,id:id,v:v});if(r&&r.ok===false){pfAlert(r.msg||'Não deu pra gravar');return;}try{pfCrmAbrir(k);}catch(e){}}
 // v115.3039 - A pedido do Vitor ("O PF não consegue pesquisar o cliente não? pra ver o perfil dele, as marcas que trabalha, que distribui" →
 //   "coloca na extensão tbm um botão pra eu pesquisar, depois aprovar ou não na entidade, e mesmo que eu não quiser salvar, quero que fique salvo em algum lugar"):

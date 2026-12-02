@@ -3793,9 +3793,10 @@
     if (!liga && SP && SP.style.display !== 'none') spFechar();
   }
   function spEl() { if (!SP) { SP = document.createElement('div'); SP.id = 'pfwa-sp'; document.body.appendChild(SP); SP.addEventListener('click', spClique); } return SP; }
-  function spFechar() { if (SP) SP.style.display = 'none'; spMsg = null; spR = null; }
+  function spFechar() { if (SP) { SP.style.display = 'none'; SP._movido = false; } spMsg = null; spR = null; }
   function spPos() {
     if (!SP || !spMsg || SP.style.display === 'none') return;
+    if (SP._movido) return; // 15.6 - arrastado pelo Vitor: fica onde ele soltou até fechar
     if (spMsg._sa) { var rr = spMsg._rr || { right: 420, top: 120 }, hh = SP.offsetHeight || 160; SP.style.left = Math.min(window.innerWidth - 310, rr.right + 8) + 'px'; SP.style.top = Math.max(10, Math.min(window.innerHeight - hh - 10, rr.top)) + 'px'; return; } // 11.7 - ao lado da conversa na lista
     if (!document.body.contains(spMsg)) { spFechar(); return; }
     var r = spMsg.getBoundingClientRect(), w = 300, h = SP.offsetHeight || 160;
@@ -3805,7 +3806,7 @@
   }
   var spQuer = '';
   async function spAbrir(s) {
-    spEl(); spMsg = s; spR = null;
+    spEl(); SP._movido = false; spMsg = s; spR = null;
     SP.style.display = 'block'; SP.innerHTML = '<div class="sp-cab"><b>📄 ' + s._n + ' código' + (s._n > 1 ? 's' : '') + ' neste pedido</b><span class="sp-x" data-sp="x" title="Fechar (Esc)">✕</span></div><div class="sp-b"><button data-sp="jboss" class="sp-jb" title="Lê pelas regras do Leitor de Peças e copia no modelo do JBoss — é só colar no JBoss">📋 Copiar pro JBoss</button></div><div class="sp-b"><button data-sp="criar">📄 Criar cotação no PF</button><button data-sp="min" class="sp-min" title="Cria a cotação no PF e deixa ela minimizada lá (não troca de tela)">⬇ Criar minimizada</button></div><div class="sp-nada">Lendo ' + s._n + ' código' + (s._n > 1 ? 's' : '') + ' no PF… (pedido grande pode levar uns segundos)</div>';
     spPos(); spQuer = ''; // 9.9 - A pedido do Vitor ("cadê as outras opções?"): os botões aparecem já enquanto lê; clicou antes de terminar = faz quando terminar
     spArgs = { k: s._sa ? s._k : (resp && resp.k), contato: s._sa ? '' : (resp && resp.contato), msgs: s._t.split('\n').map(function (x) { return { t: x, eu: false }; }) };
@@ -5332,7 +5333,7 @@
     nome = String(nome || '').trim(); if (!nome) { cmToast('Clique com o botão direito em cima da conversa na lista'); return; }
     var st = sitCache[nome] || {}, pt = svPartes(nome);
     var s = { _sa: 1, _nome: nome, _k: st.k || '', _pessoa: pt.length >= 2 ? svNomeBase(nome) : '', _t: '', _n: 0, _h: 'sa|' + nome, _rr: row ? row.getBoundingClientRect() : null };
-    spEl(); spMsg = s; spR = null; spQuer = '';
+    spEl(); SP._movido = false; spMsg = s; spR = null; spQuer = '';
     SP.style.display = 'block'; SP.innerHTML = '<div class="sp-cab"><b>📄 ' + esc(nome) + '<br><small style="font-weight:400">sem abrir a conversa</small></b><span class="sp-x" data-sp="x" title="Fechar (Esc)">✕</span></div><div class="sp-nada">⏳ Lendo as mensagens…</div>'; spPos();
     var txt = '', med = null;
     if (!motorOk) await motorChecar();
@@ -5673,6 +5674,14 @@
     var r = AB.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top; e.preventDefault();
     AB.style.transform = 'none'; AB.style.left = r.left + 'px'; AB.style.top = r.top + 'px';
     function mv(ev) { var L = Math.max(0, Math.min(window.innerWidth - 80, ev.clientX - dx)), T = Math.max(0, Math.min(window.innerHeight - 40, ev.clientY - dy)); AB.style.left = L + 'px'; AB.style.top = T + 'px'; }
+    function up() { document.removeEventListener('pointermove', mv, true); document.removeEventListener('pointerup', up, true); }
+    document.addEventListener('pointermove', mv, true); document.addEventListener('pointerup', up, true);
+  }, true);
+  // 15.6 - A pedido do Vitor ("não tô conseguindo mover essa janelinha"): a janelinha do selo 📄 se arrasta pela faixa escura de cima
+  document.addEventListener('pointerdown', function (e) {
+    var cab = e.target.closest && e.target.closest('#pfwa-sp .sp-cab'); if (!cab || e.target.closest('[data-sp]') || e.button !== 0) return;
+    var r = SP.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top; e.preventDefault(); SP._movido = true;
+    function mv(ev) { SP.style.left = Math.max(0, Math.min(window.innerWidth - 80, ev.clientX - dx)) + 'px'; SP.style.top = Math.max(0, Math.min(window.innerHeight - 40, ev.clientY - dy)) + 'px'; }
     function up() { document.removeEventListener('pointermove', mv, true); document.removeEventListener('pointerup', up, true); }
     document.addEventListener('pointermove', mv, true); document.addEventListener('pointerup', up, true);
   }, true);

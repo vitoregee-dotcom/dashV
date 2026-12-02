@@ -196,6 +196,10 @@ function cmCriar() {
       mk({ id: 'img_plaqp', parentId: 'pf', title: '🔎 Ler a plaqueta e ver as peças', contexts: ['image'] }); // 13.1
       mk({ id: 'img_plaq', parentId: 'pf', title: '🏷️ Mandar a plaqueta pra Máquinas', contexts: ['image'] }); // 4.91
       mk({ id: 'img_pc', parentId: 'pf', title: '💲 Cotação do concorrente (ler com IA)', contexts: ['image'] }); // 4.93
+      // 15.2 - A pedido do Vitor ("aparece funções diferentes do que qnd não tô com a imagem aberta"): com a foto aberta, as mesmas do menu da mensagem
+      mk({ id: 'img_mapanim', parentId: 'pf', title: '🗂️ Mandar pro mapa os que não são imediato', contexts: ['image'] });
+      mk({ id: 'img_avise', parentId: 'pf', title: '🔔 Avise-me os que não são imediato', contexts: ['image'] });
+      mk({ id: 'img_leitor', parentId: 'pf', title: '📝 Mandar pro Leitor de Peças', contexts: ['image'] });
       mk({ id: 'msg_pc', parentId: 'pf', title: '💲 Preço do concorrente', contexts: ['page', 'link'] }); // 4.93
       mk({ id: 'msg_lemb', parentId: 'pf', title: '⏰ Criar lembrete', contexts: ['page', 'link'] });
       mk({ id: 'msg_rr', parentId: 'pf', title: '💾 Salvar como resposta rápida', contexts: ['page', 'link'] });

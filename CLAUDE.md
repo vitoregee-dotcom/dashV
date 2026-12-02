@@ -3839,3 +3839,7 @@
   guardada INTEIRA no cadastro, sem apagar as antigas — `cad.conhecerRespostas` [{sid (id da submissão, não repete),link,em = criado_em da submissão (hora que o CLIENTE enviou),nome,funcao,d = TODAS as respostas cruas,res,obs}]
   + `cad.conhecerRespEm`; a nota no CRM leva a mesma data/hora. Ficha do CRM → 🧭 Conhecer o cliente mostra "📨 Respondeu o link Nx · última em …" com cada resposta aberta por data (`pfConhHistHtml`).
   Pergunta nova no link entra sozinha no `d` guardado. A resposta original também continua na tabela `formulario_submissoes`.
+- v115.3076 + extensão **15.1** ("como eu corrijo aqui se ver q está errado a leitura mesmo?" + "mas deixa o esquema de salvar a regra tbm" — aba Cotação do painel do WhatsApp com "4N9213 não achei"):
+  o código de cada peça virou clicável (`.pfwa-codedit` ✏️ → `codEditar(i)`: pergunta o código certo e a quantidade → acao `cotar` com `itensDiretos` só desse código → a linha troca; o que o cliente
+  escreveu fica em `codCli`) e, achado, pergunta "Salvar como regra?" → acao `jbCorrigir` (`pfLpJbCorrigir` → `lp_exemplos_v1`, as correções do Leitor de Peças). `pfExtCotar` aplica essas correções
+  (`lpCorrecoesIdx`) nos códigos lidos da conversa — da próxima vez o mesmo código já entra certo (selo 📄, painel, Leitor). Captura `docs/referencias/whatsapp-menu/feito-corrigir-codigo.png`.

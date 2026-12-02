@@ -885,6 +885,7 @@
     if (ac === 'svUsar') { svUsar(arg); return; }
     if (ac === 'svGrupo') { svGrupoSet(arg); return; } // 4.7
     if (ac === 'svTipo') { svTipoSet(arg); return; } // 4.24
+    if (ac === 'svTipoPrin') { var _ti = svTipos.indexOf(arg); if (_ti > 0) { svTipos.splice(_ti, 1); svTipos.unshift(arg); svTipo = arg; var _r = SV && SV.querySelector('.sv-tp'); if (_r) _r.innerHTML = svTipoRowHtml(); } return; } // 15.8
     if (ac === 'svGueri') { svGueri = !svGueri; var _gr = SV && SV.querySelector('.sv-gueri [data-acao="svGueri"]'); if (_gr) _gr.classList.toggle('on', svGueri); return; } // 4.37 - selo Gueri
     if (ac === 'svFatSp') { svFatSp = !svFatSp; var _fs = SV && SV.querySelector('.sv-gueri [data-acao="svFatSp"]'); if (_fs) _fs.classList.toggle('on', svFatSp); return; } // 4.39 - selo Faturar por SP
     if (ac === 'svMarca') { svMarcaSet(arg); return; } // 4.26 - marca da concessionária
@@ -1838,8 +1839,11 @@
   }
   function svIntSugHtml() { if (svIntim) return ''; var g = svIntSug(); if (!g) return ''; var l = SV_INT.find(function (x) { return x[0] === g.n; });
     return '<div class="sv-intsug">💡 Sugestão: <b>' + esc(l[1]) + '</b> — vocês usam ' + esc(g.p) + ' <span class="sv-lk" data-acao="svInt" data-arg="' + g.n + '">usar</span></div>'; }
-  var SV_TIPOS = [['revenda', '🏪 Revenda'], ['consumo', '👤 Consumidor'], ['conc', '🏛 Concessionária'], ['servico', '🔧 Serviço / oficina'], ['rental', '🔑 Rental']], svTipo = '', svGueri = false, svFatSp = false;
-  function svTipoRowHtml() { return SV_TIPOS.map(function (t) { return '<span class="sv-g' + (svTipo === t[0] ? ' on' : '') + '" data-acao="svTipo" data-arg="' + t[0] + '" style="--c:#1F4E79">' + esc(t[1]) + '</span>'; }).join(''); }
+  var SV_TIPOS = [['revenda', '🏪 Revenda'], ['consumo', '👤 Consumidor'], ['conc', '🏛 Concessionária'], ['servico', '🔧 Serviço / oficina'], ['rental', '🔑 Rental']], svTipo = '', svTipos = [], svGueri = false, svFatSp = false;
+  /* 15.8 - A pedido do Vitor ("não tô conseguindo colocar mais de 1 tipo, ex.: revenda e serviços"): marca vários; o 1º = principal (vale pro preço/imposto), ★ troca o principal */
+  function svTem(t) { return svTipos.indexOf(t) >= 0; }
+  function svTipoRowHtml() { return SV_TIPOS.map(function (t) { var on = svTem(t[0]), pr = on && svTipos[0] === t[0];
+    return '<span class="sv-g' + (on ? ' on' : '') + '" data-acao="svTipo" data-arg="' + t[0] + '" style="--c:#1F4E79">' + esc(t[1]) + (pr && svTipos.length > 1 ? ' <b class="sv-prin" title="principal — vale pro preço e imposto">principal</b>' : (on && svTipos.length > 1 ? ' <b class="sv-prin2" data-acao="svTipoPrin" data-arg="' + t[0] + '" title="tornar o principal (vale pro preço e imposto)">★</b>' : '')) + '</span>'; }).join(''); }
   // 4.26 - A pedido do Vitor ("se eu colocar concessionária, quero colocar a Marca. exemplo esse é Massey"): marca da concessionária (vai pro cad.concMarcas do PF). Pode mais de uma.
   var SV_MARCAS = ['Massey Ferguson', 'John Deere', 'Valtra', 'Case IH', 'New Holland', 'Case', 'Caterpillar', 'JCB', 'Komatsu', 'Hyundai', 'Volvo CE', 'XCMG', 'Agrale', 'Yanmar'], svConcMarcas = [];
   function svMarcaRowHtml() {
@@ -1848,10 +1852,10 @@
     return lista.map(function (m) { return '<span class="sv-g' + (svConcMarcas.indexOf(m) >= 0 ? ' on' : '') + '" data-acao="svMarca" data-arg="' + esc(m) + '" style="--c:#1F4E79">' + esc(m) + '</span>'; }).join('') +
       '<span class="sv-g sv-gnovo" data-acao="svMarcaNova" title="Outra marca">➕ marca</span>';
   }
-  function svMarcaRender() { var r = SV && SV.querySelector('.sv-marca'); if (r) r.innerHTML = (svTipo === 'conc' ? ('<div class="sv-gl">MARCA DA CONCESSIONÁRIA <span style="font-weight:600;text-transform:none">(de máquina — pode escolher mais de uma)</span></div><div class="sv-gr">' + svMarcaRowHtml() + '</div>' + svMarcaCampoHtml('conc')) : '') + svDistribHtml(); }
+  function svMarcaRender() { var r = SV && SV.querySelector('.sv-marca'); if (r) r.innerHTML = (svTem('conc') ? ('<div class="sv-gl">MARCA DA CONCESSIONÁRIA <span style="font-weight:600;text-transform:none">(de máquina — pode escolher mais de uma)</span></div><div class="sv-gr">' + svMarcaRowHtml() + '</div>' + svMarcaCampoHtml('conc')) : '') + svDistribHtml(); }
   // 13.0 - A pedido do Vitor ("coloquei concessionária e não consigo escolher as marcas que ele distribui?"): DISTRIBUIDOR DE = marcas de PEÇAS (revenda e concessionária)
   var SV_DISTRIB = ['Spicer', 'Dana', 'Carraro', 'ZF', 'Perkins', 'Cummins', 'MWM', 'Fleetguard', 'Mann', 'Tecfil', 'Wega', 'Donaldson', 'Albarus', 'Eaton', 'Meritor', 'SKF', 'Timken'], svDistrib = [], svDistMexeu = false;
-  function svDistribHtml() { if (svTipo !== 'revenda' && svTipo !== 'conc') return '';
+  function svDistribHtml() { if (!svTem('revenda') && !svTem('conc')) return '';
     var lista = SV_DISTRIB.slice(), up = svDistrib.map(function (m) { return m.toUpperCase(); });
     svDistrib.forEach(function (m) { if (!lista.some(function (x) { return x.toUpperCase() === m.toUpperCase(); })) lista.push(m); });
     return '<div class="sv-gl">DISTRIBUIDOR DE <span style="font-weight:600;text-transform:none">(marcas de peças que ele distribui — pode escolher várias)</span></div><div class="sv-gr">' +
@@ -1870,7 +1874,7 @@
     if (tipo === 'dist') svDistMexeu = true; svMarcaCampo = ''; svMarcaRender(); }
   function svMarcaCampoAbrir(t) { svMarcaCampo = svMarcaCampo === t ? '' : t; svMarcasPfCarregar(); svMarcaRender(); var i = SV && SV.querySelector('.sv-mnova'); if (i) { i.focus(); i.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); svMarcaOk(); } }; } }
   function svMarcaNova() { svMarcaCampoAbrir('conc'); }
-  function svTipoSet(t) { svTipo = svTipo === t ? '' : t; var r = SV && SV.querySelector('.sv-tp'); if (r) r.innerHTML = svTipoRowHtml(); svMarcaRender(); }
+  function svTipoSet(t) { var i = svTipos.indexOf(t); if (i >= 0) svTipos.splice(i, 1); else svTipos.push(t); svTipo = svTipos[0] || ''; var r = SV && SV.querySelector('.sv-tp'); if (r) r.innerHTML = svTipoRowHtml(); svMarcaRender(); }
   // 4.55 - BUG (Vitor: "desmarquei, salvei, mas ainda continua aqui"): desmarcar TODOS os grupos mandava lista vazia e o PF ignorava. Agora avisa que você mexeu.
   var svGrpMexeu = false;
   function svGrupoSet(g) { svGrpMexeu = true; var i = svGrupos.indexOf(g); if (i >= 0) svGrupos.splice(i, 1); else svGrupos.push(g); svGruposRender(); }
@@ -1948,7 +1952,7 @@
     svFornId = ''; svFornTipos = []; svFornLinhas = []; svSugF = []; // 4.60
     svModo = (resp && resp.tipo === 'fornecedor') ? 'forn' : (resp && resp.tipo === 'colega') ? 'colega' : 'cliente'; // 4.60 · 4.91 colega - vendas cadastra cliente (padrão); se a conversa já é fornecedor, começa em fornecedor
     var r = resp && resp.achou && resp.tipo === 'cliente' ? resp : null;
-    svTipo = (r && r.tipoCli) || ''; // 4.24 - já vem com o tipo do cadastro
+    svTipo = (r && r.tipoCli) || ''; svTipos = (r && r.tiposCli && r.tiposCli.length) ? r.tiposCli.slice() : (svTipo ? [svTipo] : []); // 4.24 · 15.8 vários - já vem com o tipo do cadastro
     svGueri = !!(r && r.gueri); // 4.37 / v115.2695 - selo Gueri (NF baixa) já vem marcado se o cadastro tiver
     svFatSp = !!(r && r.fatSp); // 4.39 / v115.2697 - selo Faturar por SP
     svConcMarcas = (r && r.concMarcas && r.concMarcas.length) ? r.concMarcas.slice() : []; svDistrib = (r && r.distrib && r.distrib.length) ? r.distrib.slice() : []; svDistMexeu = false; // 13.0 // 4.26 - marcas da concessionária já cadastradas
@@ -1978,7 +1982,7 @@
       '<div class="sv-fchips sv-so-forn">' + (svModo === 'forn' ? svFornChipsHtml() : '') + '</div>' +
       // ── cliente: tipo, intimidade, marca, grupo, gueri/fat.sp ──
       '<div class="sv-so-cli">' +
-      '<div class="sv-gl">TIPO DO CLIENTE</div><div class="sv-gr sv-tp">' + svTipoRowHtml() + '</div>' + // 4.24
+      '<div class="sv-gl">TIPO DO CLIENTE <span style="font-weight:600;text-transform:none">(pode marcar mais de um · o 1º vale pro preço)</span></div><div class="sv-gr sv-tp">' + svTipoRowHtml() + '</div>' + // 4.24
       (function () { var jj = c ? autoJeitoDe(c.nome) : null, ap = (jj && jj.apelido) || ((resp && resp.salvo && resp.salvo.apelido) || ''), sug = jeitoApSug(jj, c ? c.nome : ''); // 5.4 - 🪞
         return '<label>COMO VOCÊ CHAMA ELE <span style="font-weight:600;text-transform:none;color:#8a9ab0">(apelido nas mensagens automáticas — vazio = 1º nome)</span><input class="sv-apel" value="' + esc(ap) + '" placeholder="Ex.: Lói, meu velho, chefe"></label>' +
           (sug ? '<div class="sv-intsug sv-apsug">💡 Você costuma chamar ele de <b>' + esc(sug) + '</b> <span class="sv-lk" data-acao="svApel" data-arg="' + esc(sug) + '">usar</span></div>' : '') + jeitoResumoHtml(jj); })() +
@@ -2021,7 +2025,7 @@
     if (f) return f[0]; var id = 'g_' + g.toLowerCase().replace(/[^a-z0-9]+/g, '_'); SV_GRUPOS_EXTRA.push([id, g, '#607080']); try { chrome.storage.local.set({ svGruposExtra: SV_GRUPOS_EXTRA }); } catch (e) { } return id; }
   function svAplicarCad(inf) { if (!inf) return;
     (inf.grupos || []).forEach(function (g) { var id = svGrupoIdDoNome(g); if (id && svGrupos.indexOf(id) < 0) svGrupos.push(id); });
-    if (inf.tipoCli && !svTipo) svTipo = inf.tipoCli;
+    if (inf.tipoCli && !svTipo) { svTipo = inf.tipoCli; svTipos = (inf.tiposCli && inf.tiposCli.length) ? inf.tiposCli.slice() : [svTipo]; }
     if (inf.gueri) { svGueri = true; var _gr = SV && SV.querySelector('.sv-gueri [data-acao="svGueri"]'); if (_gr) _gr.classList.add('on'); } // 4.37 - Gueri do cadastro já marcado
     if (inf.fatSp) { svFatSp = true; var _fs = SV && SV.querySelector('.sv-gueri [data-acao="svFatSp"]'); if (_fs) _fs.classList.add('on'); } // 4.39 - Fat. SP do cadastro
     (inf.concMarcas || []).forEach(function (m) { if (svConcMarcas.indexOf(m) < 0) svConcMarcas.push(m); }); (inf.distrib || []).forEach(function (m) { if (!svDistrib.some(function (x) { return x.toUpperCase() === String(m).toUpperCase(); })) svDistrib.push(m); });
@@ -2070,7 +2074,7 @@
     var r = await msg({ t: 'acao', acao: 'pesqDec', arg: { id: id, i: i, dec: dec || '', k: svK, emp: svPqEmp() } });
     if (r && r.ok === false && r.msg) { var el = SV && SV.querySelector('.sv-pqres'); if (el) el.insertAdjacentHTML('afterbegin', '<div style="color:#b03a2e;margin:6px 0">' + esc(r.msg) + '</div>'); return; }
     svPqRender(r);
-    if (r && r.info) { if (r.info.forca && r.info.tipoCli) svTipo = ''; svAplicarCad(r.info); } // 13.9 - o que foi gravado já aparece marcado no card
+    if (r && r.info) { if (r.info.forca && r.info.tipoCli) { svTipo = ''; svTipos = []; } svAplicarCad(r.info); } // 13.9 - o que foi gravado já aparece marcado no card
   }
   async function svSalvar(b, criar, comLink) {
     var c = contatoAt; if (!c) return; var nomeFull = svMontar(); if (!nomeFull) { flash(b, 'Escreva o nome'); return; }
@@ -2082,7 +2086,7 @@
     var cn = v('sv-cnpj').replace(/\D/g, ''); if (cn && cn.length !== 14 && cn.length !== 11) { flash(b, 'CNPJ incompleto'); b.disabled = false; b.textContent = txt; return; }
     if (cn) b.textContent = 'Buscando o CNPJ…';
     var _gs = svGrupos.map(function (id) { var g = svGruposTodos().find(function (x) { return x[0] === id; }); return g && /^g_/.test(id) ? g[1] : id; }).filter(Boolean); // 4.15 - grupo base = chave; grupo criado = o nome
-    var r = await msg({ t: 'acao', acao: 'salvarContato', arg: { tel: c.tel, nomeWa: c.nome, nome: nomeFull, pessoa: v('sv-nome'), cargo: v('sv-cargo'), k: svK, cod: v('sv-cod'), emp: v('sv-emp'), cnpj: cn, criar: !!criar, grupo: _gs[0] || '', grupos: _gs, gruposMexeu: svGrpMexeu, tipoCli: svTipo, concMarcas: svTipo === 'conc' ? svConcMarcas : [], distrib: svDistrib, distribMexeu: svDistMexeu, gueri: svGueri, fatSp: svFatSp, intim: svIntim, apelido: (SV.querySelector('.sv-apel') ? v('sv-apel').trim() : undefined) } }); // 4.26 - marca da concessionária · 4.37 Gueri · 4.39 Fat. SP
+    var r = await msg({ t: 'acao', acao: 'salvarContato', arg: { tel: c.tel, nomeWa: c.nome, nome: nomeFull, pessoa: v('sv-nome'), cargo: v('sv-cargo'), k: svK, cod: v('sv-cod'), emp: v('sv-emp'), cnpj: cn, criar: !!criar, grupo: _gs[0] || '', grupos: _gs, gruposMexeu: svGrpMexeu, tipoCli: svTipo, tiposCli: svTipos.slice(), concMarcas: svTem('conc') ? svConcMarcas : [], distrib: svDistrib, distribMexeu: svDistMexeu, gueri: svGueri, fatSp: svFatSp, intim: svIntim, apelido: (SV.querySelector('.sv-apel') ? v('sv-apel').trim() : undefined) } }); // 4.26 - marca da concessionária · 4.37 Gueri · 4.39 Fat. SP
     b.disabled = false; b.textContent = txt;
     var st = SV.querySelector('.sv-st');
     if (r && r.ok) {
@@ -6175,6 +6179,11 @@
   }
   function fxHtml() {
     var c2 = !!CFG.faixaC2, partes = [];
+    /* 15.8 - A pedido do Vitor ("o botão de salvar… mais intuitivo de baixo do nome"): o 👤 salvar abre a faixa, logo embaixo do nome (verde = salvar, azul = já está no PF) */
+    if (CFG.salvar && contatoAt && !contatoAt.grupo) {
+      var ok = resp && resp.achou && resp.tipo !== 'colega', col = resp && resp.tipo === 'colega';
+      partes.push(['CONTATO', fxChip('sv', col ? '👔' : '👤', '', ok ? 'no PF' : col ? 'colega' : 'salvar', 'fxsv' + (ok || col ? ' ok' : ''), ok ? 'Contato já ligado no PF — clique pra conferir ou mudar' : 'Salvar este contato no PF', ok ? '✔' : '+')]);
+    }
     var R = (!rsOculto[ultimo] && rsDados()) || null;
     if (R && R.etq && R.etq.length) {
       var sit = R.etq.map(function (x) { var m0 = String(x.t || ''), mm = m0.match(/^([^A-Za-zÀ-ú0-9]+)\s*(.*)$/), ic = mm && mm[1].trim() ? mm[1].trim() : (x.c === 'v' ? '✔' : '⏱'), m = mm && mm[1].trim() ? mm[2] : m0;
@@ -6195,16 +6204,11 @@
     if (nVf) { nf += nVf; fz += fxChip('an', '📌', 'i-gn', nVf + ' verificar', '', nVf + ' "vou verificar" — clique pra ver', nVf); }
     if (pend) { nf++; fz += fxChip('pend', '⏳', 'i-ye', 'pendência', '', 'Pendência com esse contato' + (typeof pend === 'string' ? ': ' + pend : '') + ' — botão direito na conversa → ✔ Resolvi', 1); }
     if (fz) partes.push(['PRA FAZER (' + nf + ')', fz]);
-    var ac = '';
-    if (typeof ccAtivo === 'function' && ccAtivo()) ac += fxChip('cc', '🧭', '', CC.lista.length + ' perguntas', 'dark', 'Conhecer o cliente: falta saber ' + CC.lista.length + ' coisa(s) — clique pra responder', CC.lista.length);
-    if (CFG.salvar && contatoAt && !contatoAt.grupo) {
-      var ok = resp && resp.achou && resp.tipo !== 'colega', col = resp && resp.tipo === 'colega';
-      ac += fxChip('sv', col ? '👔' : '👤', '', ok ? 'contato' : col ? 'colega' : 'salvar', 'dark' + (ok ? ' svok' : ''), ok ? 'Contato já ligado no PF — clique pra conferir ou mudar' : 'Salvar este contato no PF', ok ? '✔' : '+');
-    }
+    if (typeof ccAtivo === 'function' && ccAtivo()) partes.push(['PERGUNTAS', fxChip('cc', '🧭', '', CC.lista.length + ' perguntas', 'dark', 'Conhecer o cliente: falta saber ' + CC.lista.length + ' coisa(s) — clique pra responder', CC.lista.length)]);
     var h = '';
     partes.forEach(function (p) { h += c2 ? '<span class="fxg">' + p[1] + '</span>' : '<span class="fxg"><span class="fxt">' + p[0] + '</span><span class="fxr">' + p[1] + '</span></span>'; });
-    h += '<span class="fxg fxac">' + (c2 ? '' : '<span class="fxt">&nbsp;</span>') + '<span class="fxr">' + ac +
-      '<span class="fxc fxmodo" data-fx="modo" title="' + (c2 ? 'Mostrar com os nomes (C3)' : 'Deixar só os ícones (C2)') + '">' + (c2 ? '☰' : '▤') + '</span></span></span>';
+    /* 15.8 - o botão de trocar C3/C2 diz o que faz (antes só ▤/☰, parecia não mudar quando só tinha o salvar) */
+    h += '<span class="fxg fxac">' + (c2 ? '' : '<span class="fxt">&nbsp;</span>') + '<span class="fxr"><span class="fxc fxmodo" data-fx="modo" title="' + (c2 ? 'Mostrar com os nomes (C3)' : 'Deixar só os ícones (C2)') + '">' + (c2 ? '☰ com nomes' : '▤ só ícones') + '</span></span></span>';
     return h;
   }
   function fxVigiar() {

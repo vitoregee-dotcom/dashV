@@ -718,6 +718,7 @@
       ['🖱️', 'Botão direito', 'Clique com o botão direito no WhatsApp → 🧩 PartsFlow. Em código selecionado: Ver no PF, Pôr na cotação de hoje, Cotar só esse. Numa mensagem: Cotar, Lembrete, Salvar como resposta rápida, Anotar na ficha (e Lançar no mapa, se for fornecedor). Numa foto: Ler com IA e cotar. Numa conversa da lista: Abrir ficha, Trocar grupo/tipo, Grau de intimidade, liga/desliga a mensagem automática.'],
       ['💲', 'Preço do concorrente', 'Cliente falou "tenho por 2.200 na Odapel"? Botão direito na mensagem → 💲 Preço do concorrente: o PF abre já com o concorrente, o preço, o cliente e as peças da última cotação dele — você confere e grava. Se ele mandou a cotação do concorrente (foto ou PDF), botão direito nela → 💲 Cotação do concorrente: a IA lê as peças e os preços. Depois aparece na cotação (⚔️ com a margem que sobraria se cobrir) e no Alt+B.'],
       ['🔗', 'Monta com', 'Selecione o código (ou clique com o botão direito na mensagem) → PartsFlow → 🔗 Monta com: aparecem as peças que montam com ele, por tipo e com o código Spicer na frente. Marque as que quer, escolha a marca e a quantidade e mande pra cotação de hoje, pra conversa (você confere e envia) ou copie. Também no botão "🔗 Marcar peças do Monta com" do Alt+B.'],
+      ['📏', 'Medida do retentor', 'No Alt+B, se a peça é retentor aparece a medida (eixo × alojamento × altura). "🔎 Outros com essa medida" mostra os retentores de outros fabricantes com a mesma medida — do catálogo de retentores e do estoque, até os que não estão convertidos —, com saldo. Marque e mande pra cotação ou grave como conversão da peça.'],
       ['🔎', 'Alt+B', 'Selecione o código na mensagem (pode ser a frase inteira — o PF puxa só os códigos) e aperte Alt+B: aparece o cartão com descrição, marcas, saldo, preço desse cliente, 🔗 Monta com e o botão do catálogo dos Componentes Cardan. Sem nada selecionado, abre uma caixinha pra digitar o código.'],
       ['📦', 'Anotei pra emitir / verificar', 'Quando o cliente pede ("pode faturar") ou você promete ("mando hoje", "vou verificar"), o PF anota sozinho um lembrete. Aparece um seloinho 📦/📌 na mensagem e um número ao lado do nome da conversa; clique pra ver ou desfazer. O lembrete vai pras Pendências e pro ☀️ Meu dia.'],
       ['➕', 'Pôr na cotação de hoje', 'Entra na cotação desse cliente que está aberta no PF ou que foi aberta HOJE; se não tiver, cria uma nova.'],
@@ -5572,8 +5573,34 @@
     }
     el.innerHTML = AB_CAB + '<div class="ab-car">Procurando no PF…</div>';
     var r = await msg({ t: 'acao', acao: 'altb', arg: { texto: texto, k: resp && resp.k } });
-    abR = r; abPinta(texto);
+    abR = r; abTx = texto; abPinta(texto);
   }
+  var abTx = '', RM = null;
+  // 15.3 - A pedido do Vitor ("um retentor… ver a medida e procurar também por medida, pro caso de ter de outro fabricante que não esteja convertido"):
+  // 📏 medida do retentor no Alt+B + "🔎 Outros com essa medida" (catálogo de retentores + estoque pela descrição), marcar → cotação / conversão.
+  function retMed(m) { var f = function (n) { return n == null ? '—' : String(Math.round(n * 100) / 100).replace('.', ','); }; return f(m.e) + ' × ' + f(m.a) + ' × ' + f(m.h); }
+  async function rmAbrir(i, tol) {
+    var x = abR && abR.itens && abR.itens[i]; if (!x) return; var el = abEl();
+    if (!RM || RM.i !== i) RM = { i: i, tol: 0.5, sel: {} }; if (tol != null) { RM.tol = tol; RM.sel = {}; }
+    el.innerHTML = AB_CAB + '<div class="ab-car">Procurando retentores ' + esc(retMed(x.ret)) + '…</div>';
+    var r = await msg({ t: 'acao', acao: 'retMedida', arg: { cod: x.cod, desc: x.desc || '', tol: RM.tol } });
+    RM.r = r; rmPinta();
+  }
+  function rmPinta() {
+    var el = abEl(), x = abR.itens[RM.i], r = RM.r || {};
+    if (!r.ok) { el.innerHTML = AB_CAB + '<div class="ab-car">' + esc(r.msg || 'O PF não respondeu.') + '</div><div class="ab-bts"><button data-ab="rmvolta">‹ Voltar</button></div>'; return; }
+    var L = r.itens || [], f = function (n) { return n == null ? '—' : String(Math.round(n * 100) / 100).replace('.', ','); };
+    el.innerHTML = AB_CAB + '<div class="ab-corpo"><div class="ab-it"><div class="ab-cod"><b>🔎 Retentores ' + esc(retMed(r.med)) + '</b></div><div class="ab-desc">Mesma medida do ' + esc(x.cod) + ' · catálogo + estoque (até os não convertidos)</div>' +
+      '<div class="rm-tol">Tolerância: ' + [0, 0.5, 1, 2].map(function (t) { return '<span data-ab="rmtol" data-t="' + t + '" class="' + (RM.tol === t ? 'on' : '') + '">' + (t ? '±' + f(t) : 'exata') + '</span>'; }).join('') + '</div>' +
+      (L.length ? L.map(function (y, k) {
+        var tg = (!y.est && y.saldo == null) ? '<i class="c">não temos</i>' : (y.saldo > 0 ? '<i class="s">saldo ' + esc(f(y.saldo)) + '</i>' : '<i class="z">sem saldo</i>');
+        return '<label class="rm-l"><input type="checkbox" data-rmk="' + k + '"' + (RM.sel[k] ? ' checked' : '') + '><span class="rm-t"><b data-ab="par" data-c="' + esc(y.cod) + '" title="Ver esse código">' + esc(y.cod) + '</b> · ' + esc(y.marca || '—') +
+          '<small>' + esc(retMed(y)) + (y.tipo ? ' · ' + esc(y.tipo) : '') + ' · ' + (y.de === 'cat' ? 'catálogo' : 'descrição do estoque') + '</small></span>' + tg + '</label>'; }).join('')
+        : '<div class="ab-nada">Nenhum outro com essa medida. Aumente a tolerância.</div>') +
+      '</div></div><div class="ab-bts"><button data-ab="rmvolta">‹ Voltar</button><button data-ab="rmconv" title="Os marcados viram conversão da ficha do ' + esc(x.cod) + '">🔁 Gravar como conversão</button><button class="v" data-ab="rmcot">➕ Pôr na cotação</button></div>';
+    el.querySelectorAll('[data-rmk]').forEach(function (c) { c.onchange = function () { RM.sel[c.getAttribute('data-rmk')] = c.checked; }; });
+  }
+  function rmMarcados() { var L = (RM && RM.r && RM.r.itens) || []; return L.filter(function (y, k) { return RM.sel[k]; }); }
   function abPinta(texto) {
     var el = abEl(), r = abR;
     if (!r || r.erro) { el.innerHTML = AB_CAB + '<div class="ab-car">' + (r && r.erro === 'semPF' ? 'Abra o PartsFlow numa aba deste Chrome.' : 'O PF não respondeu. Dê F5 na aba do PartsFlow.') + '</div>'; return; }
@@ -5596,6 +5623,10 @@
         (tem ? x.marcas.map(function (m) { return '<div class="ab-mar ' + (m.saldo > 0 ? 'ok' : 'zero') + '"><span>' + esc(m.marca || '—') + '</span><span>' + (m.saldo > 0 ? 'saldo ' + esc(m.saldo) : 'sem saldo') + '</span><b>' + (m.preco ? reais(m.preco) : '') + '</b></div>'; }).join('')
           : '<div class="ab-nada">' + (x.cc ? 'Não está no estoque — está no catálogo dos Componentes Cardan.' : (x.parec && x.parec.length ? 'Nenhum código igual — achei estes parecidos:' : 'Não achei no PF.')) + '</div>');
       if (!tem && x.parec && x.parec.length) h += x.parec.map(function (p) { return '<div class="ab-mc" data-ab="par" data-c="' + esc(p.cod) + '" title="Ver esse código"><b>' + esc(p.cod) + '</b><span>' + esc([p.marca, p.desc, p.de].filter(Boolean).join(' · ')) + '</span><i class="s">ver ›</i></div>'; }).join('');
+      if (x.ret) h += '<div class="ab-ret"><div class="ab-pct">📏 Medida do retentor <small>(' + (x.ret.de === 'cat' ? 'catálogo' + (x.ret.marca ? ' ' + esc(x.ret.marca) : '') : 'pela descrição') + ')</small></div>' +
+        '<div class="ab-rmx"><div><span>EIXO</span><b>' + esc(retMed(x.ret).split(' × ')[0]) + '</b></div><div><span>ALOJAMENTO</span><b>' + esc(retMed(x.ret).split(' × ')[1]) + '</b></div><div><span>ALTURA</span><b>' + esc(retMed(x.ret).split(' × ')[2]) + '</b></div></div>' +
+        (x.ret.tipo || x.ret.mat ? '<div class="ab-desc">' + esc([x.ret.tipo, x.ret.mat].filter(Boolean).join(' · ')) + '</div>' : '') +
+        '<div class="ab-bts"><button class="v" data-ab="retmm" data-i="' + i + '">🔎 Outros com essa medida (' + esc(x.ret.n || 0) + ')</button></div></div>'; // 15.3
       // 12.1 - A pedido do Vitor ("coloca o ícone do preço dos concorrentes também"): preços do concorrente guardados no PF
       if (x.pc && x.pc.length) h += '<div class="ab-pc"><div class="ab-pct">⚔️ Preço do concorrente (' + esc(x.nPc) + ')<span data-ab="pcver" data-c="' + esc(x.cod) + '">ver todos ›</span></div>' + x.pc.map(function (p) {
         var nos = (x.marcas || []).find(function (m) { return m.preco > 0; }), dif = nos && p.preco ? Math.round((p.preco / nos.preco - 1) * 100) : null;
@@ -5628,6 +5659,12 @@
     if (a === 'pcver') { msg({ t: 'acao', acao: 'pcVer', focar: true, arg: { cod: c } }); return; } // 12.1
     if (a === 'pcnovo') { AB.style.display = 'none'; pcMandar({ texto: c }); return; } // 12.1
     if (a === 'mcsel') { AB.style.display = 'none'; mcAbrir(c); return; } // 4.92
+    if (a === 'retmm') { RM = null; rmAbrir(+el.getAttribute('data-i')); return; } // 15.3
+    if (a === 'rmtol') { rmAbrir(RM.i, +el.getAttribute('data-t')); return; }
+    if (a === 'rmvolta') { abPinta(abTx); return; }
+    if (a === 'rmcot') { var Lc = rmMarcados(); if (!Lc.length) { el.textContent = 'Marque primeiro'; return; } cotHoje('', Lc.map(function (y) { return { cod: y.cod, qtd: 1, marca: y.marca || '' }; })); el.textContent = '✔ Mandei pro PF'; return; }
+    if (a === 'rmconv') { var Lv = rmMarcados(), xb = abR.itens[RM.i]; if (!Lv.length) { el.textContent = 'Marque primeiro'; return; } el.textContent = 'Gravando…';
+      msg({ t: 'acao', acao: 'retConv', arg: { cod: xb.cod, refs: Lv } }).then(function (rr) { el.textContent = rr && rr.ok ? (rr.n ? '✔ ' + rr.n + ' conversão(ões) gravada(s)' : 'Já eram conversões') : '⚠ ' + ((rr && rr.msg) || 'Não deu'); }); return; }
   }
   setTimeout(function () { try { autoStatusPill(); } catch (e) { } }, 2500);
   // 13.0 - A pedido do Vitor ("quero poder arrastar essa janela"): o Alt+B se arrasta pela faixa escura de cima (fica onde você soltou até fechar)

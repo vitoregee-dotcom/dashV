@@ -3809,3 +3809,6 @@
   `config.css` (cartões `.au-sec` cantos 14 + sombra leve + título com faixa cinza clarinha e linha embaixo, campos cinza clarinho, hora estreita, item do menu escolhido = verde clarinho) e `whatsapp.css`
   (vale no ⚙️ do painel também): `.pfwa-cfgb` branco com borda (`.verde` = ação principal verde #1e8a4c), chips escolhidos (`.au-modos/.au-est span.on`) verde clarinho (eram azul/laranja), interruptor ligado verde, `.au-bt` branco.
   Simulador ganhou mock do `dispInfo`. Captura `docs/referencias/extensao-padrao/feito-config.png`.
+- v115.3065 ("um campo para eu digitar a quantidade de clientes que aparece o nome, além de exibir todos ou não"): ao lado do "🏷️ nomes de todos" da Órbita, campo "nomes de [N] clientes"
+  (`pfOrbNomesN`/`pfOrbNomesNSet`, por usuário em `pfOrbPrefs_v1.nomesN`, vazio = padrão dos maiores): no `pfOrbNomesAplicar` os N que mais compraram em 12 meses DENTRO do filtro ganham nome
+  (sem esconder nome encavalado no 2D); "nomes de todos" ligado manda (campo fica desligado). Vale no 2D e 3D. Captura `docs/referencias/orbita-planetas/feito-nomes-quantos.png`.

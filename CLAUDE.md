@@ -3835,3 +3835,7 @@
   scripts de CDN no head) só pra mostrar o formulário. Agora o começo do `<head>` manda `?f=` pra **`f.html`** (página leve, ~26 KB: busca o link, desenha o 📨 Conhecer e envia); outros tipos de
   link (garantia, pesquisa, cadastro) voltam pro `index.html?f=…&full=1`. `f.html` é GERADO do index por `scripts/gerar_f.py` (copia SB_URL/SB_KEY, `pfFormClienteBuscarPorCodigo` e do
   `PF_CONH_FUNCOES` ao `pfConhObrigadoHtml`) — **mexeu no formulário Conhecer no index → rodar `python3 scripts/gerar_f.py`**. Sem resposta em 20 s = "A internet está lenta · Tentar de novo".
+- v115.3075 ("quando o cliente preencher o link quero que fique salvo quando foi preenchido" + "registro de tudo que eu perguntar no futuro… não quero que falte dado"): cada resposta do link 📨 Conhecer fica
+  guardada INTEIRA no cadastro, sem apagar as antigas — `cad.conhecerRespostas` [{sid (id da submissão, não repete),link,em = criado_em da submissão (hora que o CLIENTE enviou),nome,funcao,d = TODAS as respostas cruas,res,obs}]
+  + `cad.conhecerRespEm`; a nota no CRM leva a mesma data/hora. Ficha do CRM → 🧭 Conhecer o cliente mostra "📨 Respondeu o link Nx · última em …" com cada resposta aberta por data (`pfConhHistHtml`).
+  Pergunta nova no link entra sozinha no `d` guardado. A resposta original também continua na tabela `formulario_submissoes`.

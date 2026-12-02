@@ -3798,3 +3798,6 @@
 - v115.3061 ("pq uns aparecem nome e outros não?" → opções 2 e 3): pílula "🏷️ nomes de todos" no grupo OUTROS do cabeçalho da Órbita (`pfOrbNomesSet`, por usuário em `pfOrbPrefs_v1.nomes`) e,
   mesmo desligada, filtro que deixa até `PF_ORB_NOMES_ATE`=30 clientes = nome de todos (`pfOrbNomesAplicar`, no 2D e no 3D depois da escolha normal); nesses casos o 2D não esconde nome encavalado (`window._pfOrbNomesTudo`).
   Captura `docs/referencias/orbita-planetas/feito-nomes-todos.png`.
+- v115.3062 + extensão **14.1** BUG (print do 👤 Salvar contato do "Fabio - Equip - 8333": "não entende que o número que estava antes é o código do JBoss… quando digito o código do jboss, ele já não localiza e preenche o restante"):
+  `svPartes` ignora pedaço só de número (2–8 dígitos) — era lido como EMPRESA; `svCodBase` também pega "… - 8333" no fim (além do "(8333)"). Ao abrir sem cliente ligado, o código do nome já procura (`svBuscar(cod)`);
+  código digitado/achado que é o Código JBoss de UM cliente só (`porCod` + `codJb` igual) liga direto (`svUsar(0)`: empresa curta, tipo, grupos). A Equip (000104) tem o Código JBoss 8333 no banco.

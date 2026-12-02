@@ -1757,13 +1757,13 @@
     if (SV && svAberto) { var tp = Math.round(r.bottom + 14); SV.style.left = Math.max(8, Math.min(window.innerWidth - 360, r.left)) + 'px'; SV.style.top = tp + 'px'; SV.style.maxHeight = Math.max(200, window.innerHeight - tp - 12) + 'px'; }
   }
   // 2.9 - "P - Adailton - Cardan Brasil (1427) Cardan": a pessoa é o 1º pedaço com 3+ letras e a empresa é o ÚLTIMO pedaço (antes ia "Adailton - Cardan Brasil Cardan")
-  function svPartes(n) { return String(n || '').replace(/\s*\(\s*\d+\s*\)\s*/g, ' ').trim().split(/\s+[-–—]\s+/).map(function (s) { return s.trim(); }).filter(Boolean); }
+  function svPartes(n) { return String(n || '').replace(/\s*\(\s*\d+\s*\)\s*/g, ' ').trim().split(/\s+[-–—]\s+/).map(function (s) { return s.trim(); }).filter(function (s) { return s && !/^\d{2,8}$/.test(s); }); } // 14.1 - pedaço só de número ("Fabio - Equip - 8333") é o Código JBoss, não a empresa
   function svNomeBase(n) { n = String(n || '').trim(); if (/^[+\d\s()\-]{8,}$/.test(n)) return ''; var p = svPartes(n); if (p.length > 2) { var q = p.slice(0, -1).filter(function (s) { return s.replace(/[^A-Za-zÀ-ú]/g, '').length >= 3; }); if (q.length) return q[0]; } return p[0] || ''; }
   // 4.52 - A pedido do Vitor ("quando eu fizer uma cotação pelo whats, quero que puxe o nome do comprador e coloque na cotação"): só quando o nome da
   // conversa tem pessoa + empresa ("Tiago - Maximus Cardans (12662)"); nome sozinho não vira comprador.
   function pessoaComprador() { var n = (contatoAt && contatoAt.nome) || ''; return svPartes(n).length >= 2 ? svNomeBase(n) : ''; }
   function svEmpBase(n) { var p = svPartes(n); return p.length > 1 ? p[p.length - 1] : ''; }
-  function svCodBase(n) { var m = String(n || '').match(/\(\s*(\d{2,8})\s*\)/); return m ? m[1] : ''; }
+  function svCodBase(n) { var m = String(n || '').match(/\(\s*(\d{2,8})\s*\)/) || String(n || '').match(/\s[-–—]\s*(\d{2,8})\s*$/); return m ? m[1] : ''; } // 14.1 - também "… - 8333" no fim
   // 4.7 - A pedido do Vitor ("coloca pra eu escolher o grupo do cliente, já pra vir com o grupo pro cadastro, ex. linha amarela")
   var SV_GRUPOS = [['amarela', 'Linha Amarela', '#E6B800'], ['agricola', 'Linha Agrícola', '#27AE60'], ['energia', 'Energia', '#1a1a1a'], ['rodoviario', 'Rodoviário', '#C0392B'], ['maritimo', 'Marítimo', '#7B3FC4'], ['portuario', 'Portuário', '#2E86DE'], ['retifica', 'Retífica', '#E67E22']];
   // 4.15 - A pedido do Vitor ("preciso poder selecionar mais de um grupo e até criar outro"): multi-seleção + criar grupo (guardado neste navegador).
@@ -1953,11 +1953,12 @@
       '<div class="sv-bts"><button class="sv-ok" data-acao="svSalvar">💾 Salvar no PF</button><button class="sv-wa" data-acao="svWa" title="Só renomeia/salva o contato no WhatsApp (e no celular) — nada vai pro PF">📱 Só no WhatsApp</button></div>' +
       '<div class="sv-st"></div>';
     SV.style.display = 'block'; svAberto = true; svPos(); svPrev(); svMarcaRender(); svPqCarregar(false); // 4.26 - mostra a marca se já vier Concessionária
+    if (!svK && cod && svModo !== 'forn' && svModo !== 'colega') setTimeout(function () { svBuscar(cod); }, 50); // 14.1 - o código JBoss do nome já procura o cliente
     ['sv-nome', 'sv-emp', 'sv-cod'].forEach(function (k) { var i = SV.querySelector('.' + k); if (i) i.oninput = function () { svPrev(); if (k === 'sv-emp' || (k === 'sv-cod' && !svK)) { if (k === 'sv-emp') { svK = ''; svFornId = ''; SV.querySelector('.sv-k').innerHTML = ''; } clearTimeout(svT); svT = setTimeout(function () { svBuscar(i.value); }, 250); } }; });
     var cnI = SV.querySelector('.sv-cnpj'); if (cnI) cnI.oninput = function () { var d = cnI.value.replace(/\D/g, '').slice(0, 14); cnI.value = d.length === 14 ? d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5') : d; };
     var f = SV.querySelector(nome ? '.sv-emp' : '.sv-nome'); if (f) f.focus();
   }
-  async function svBuscar(q) {
+  async function svBuscar(q, auto) {
     var box = SV.querySelector('.sv-sug'); if (!box) return;
     if (String(q || '').trim().length < 3 && !/^\d{2,}$/.test(String(q || '').trim())) { box.innerHTML = ''; return; }
     if (svModo === 'forn') { // 4.60 - procura fornecedor existente (evita duplicar)
@@ -1968,6 +1969,7 @@
     }
     var r = await msg({ t: 'acao', acao: 'clientesSugerir', arg: { q: q } });
     svSug = (r && r.l) || [];
+    if (/^\d{2,8}$/.test(String(q || '').trim()) && svSug.length === 1 && svSug[0].porCod && String(svSug[0].codJb || '').replace(/\D/g, '').replace(/^0+/, '') === String(q).trim().replace(/^0+/, '')) { svUsar(0); return; } // 14.1 - Código JBoss de 1 cliente só = já liga e preenche
     box.innerHTML = svSug.map(function (s, i) { return '<div class="sv-it" data-acao="svUsar" data-arg="' + i + '"><b>' + esc(s.razao) + '</b><small>' + esc([s.codigo ? 'cód. ' + s.codigo : '', s.cidade].filter(Boolean).join(' · ')) + '</small></div>'; }).join('');
   }
   // 4.27 - A pedido do Vitor ("não puxou as etiquetas que já tinha de outro contato… o certo seria já vir preenchido"): ao ligar numa empresa do PF,

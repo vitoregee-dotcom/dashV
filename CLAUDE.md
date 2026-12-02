@@ -3793,3 +3793,5 @@
 - v115.3059 ("Quero com máxima qualidade… vamos esquecer a transparência. E vamos considerar mais o tamanho dos planetas"; capturas `docs/referencias/orbita-planetas/feito-hd-*.png`): imagens do kit refeitas em 512 px (sol 640),
   2D com `imageSmoothingQuality='high'`, 3D com textura 512 + mipmap/anisotropia; `pfOrbImpOpac` = 1 sempre (ninguém fica transparente por comprar pouco nem pelo 🌫️ do botão direito; o filtro continua apagando quem está fora);
   sem o brilho colorido em volta dos planetas do kit; `pfOrbTamValor` = 5 + (valor/maior)^0,6 × 31 (era 4 + ^0,7 × 17) — cliente grande bem maior que o pequeno.
+- v115.3060 BUG (iPad, 3D com Linha Amarela filtrada: "pq esses clientes aparecem nome? eles nem são linha amarela"): os nomes (`x.rotulo`, maiores clientes/alerta) eram escolhidos entre TODOS os clientes, sem olhar o filtro.
+  Agora no 2D (`pfOrbIniciar` + `querRot`) e no 3D (`pfOrb3DMontar` + divs dos nomes) só ganha nome quem passa no `pfOrbPassa(x, _pfOrbFiltro)` — os 10/14 maiores DENTRO do filtro. Captura `docs/referencias/orbita-planetas/feito-nome-filtro.png`.

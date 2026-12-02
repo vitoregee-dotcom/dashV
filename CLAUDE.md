@@ -35,6 +35,9 @@
   gigante colorido, emoji solto no lugar de ícone, texto saindo do card, cores misturadas, alturas diferentes na mesma linha, tela que só funciona larga.
   ANTES de publicar: tirar captura (Playwright) e conferir alinhamento, tamanho e se está igual às telas vizinhas — se ficou "amador", arrumar antes de mandar.
   Mexeu numa tela antiga que está fora do padrão = aproveitar e trazer pro padrão (avisando o que mudou).
+- **⭐ PRINCÍPIO "MAIS USADOS PRIMEIRO"** (Vitor, 02/12/2026: "e se a primeira aba fosse os mais utilizados e fosse mudando de acordo com o uso. Guarde esse princípio"): todo menu/lista de
+  ações com muitas opções (PF e extensão) abre numa aba/bloco "⭐ Mais usados" que se ordena sozinho pelos cliques DAQUELE usuário (últimos 30 dias); as outras abas/grupos ficam FIXAS
+  (a função sempre no mesmo lugar). Sem uso ainda = lista padrão. Contador de uso por usuário (não compartilhado). 1º lugar: menu do botão direito do WhatsApp (abas, prévia aprovada).
 - **✅ PADRÃO DO SISTEMA — conferir ANTES de criar qualquer tela/janela/botão** (pedido do Vitor, 07/10/2026: "tudo que for
   criado ser padrão com o sistema"). Copiar de uma janela que já existe (ex.: `ccNovoItem`, `pfFreteModalRender`) e conferir:
   - **Fechar**: ✕ = `pfXGlossyHtml(22..24)` (quadrado vermelho) num `<button>` sem fundo — nunca "✕"/"×" em texto.

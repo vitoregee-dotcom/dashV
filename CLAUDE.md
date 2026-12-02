@@ -3815,3 +3815,10 @@
 - v115.3066 ("MARCAR PONTO 12:00 / 13:00… deixar exibindo só um e uma opção pra exibir os outros"): no painel da tela inicial, lembretes com o MESMO texto e a mesma repetição
   viram 1 linha = o próximo horário de hoje (`pfLembAgrupar`) + "+N horários ▾" → `pfLembAgrTog` abre os outros embaixo ("mesmo lembrete", só nesta tela). Cada um continua tocando no horário dele e o ✕ apaga só aquele.
   Capturas `docs/referencias/lembretes-agrupar/`.
+- v115.3067 **🪐 Órbita em ABAS** (prévia `docs/referencias/orbita-blocos/` opção D → "acho que é isso ai. monta la"; capturas `feito-tempo.png`/`feito-vis.png`): o cabeçalho da Órbita
+  virou linha de cima (título, ⓘ quem aparece, busca, ✕ Fechar quando ampliada, ❓ Como ler a órbita) + abas `PF_ORB_ABAS` (⏱️ Período sem compra · 💬 WhatsApp · 🎯 Destaques · 🎨 Linha ·
+  🏷️ Nomes · 👁 Visualização · 🔍 Mais filtros · 📊 Resumo) em `pfOrbAbasHtml(lista,cont,nWa,pg,_orbOc,leg)`; aba aberta = `pfOrbAba()`/`pfOrbAbaSet` (localStorage `pf_orb_aba`; clicar na aberta fecha),
+  bolinha verde com o nº de filtros ligados naquela aba. Cada opção = cartão `pfOrbTile(on,título,qtd,explicação,onclick,cor)` em grade `pfOrbTiles` (verde + ✔ = ligado); Linha com a descrição
+  `PF_ORB_LINHA_DESC`; Visualização junta modo 2D/3D, visual (N/A/B/C), cor linha/situação, rastro 30/90/sem, tela cheia, enfeites, 👁 esconder (só o Vitor); Mais filtros = selects com nome
+  (vendedor, tipo, grupo, revenda/conc., destacar) + ↺ Zerar + ⚙️ regras; Resumo = cartões dos números + "Abrir o resumo completo" (`pfOrbResumoPainelHtml`). Saíram do cabeçalho: as pílulas,
+  o 🔍 Filtros (popover), a faixa do resumo e a legenda de linhas embaixo (`pfOrbLinhaLegHtml`/`pfOrbResumoFaixaHtml` sem uso aqui). Opção nova da Órbita → cartão na aba certa.

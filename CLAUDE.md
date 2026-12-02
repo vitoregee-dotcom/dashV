@@ -3795,3 +3795,6 @@
   sem o brilho colorido em volta dos planetas do kit; `pfOrbTamValor` = 5 + (valor/maior)^0,6 × 31 (era 4 + ^0,7 × 17) — cliente grande bem maior que o pequeno.
 - v115.3060 BUG (iPad, 3D com Linha Amarela filtrada: "pq esses clientes aparecem nome? eles nem são linha amarela"): os nomes (`x.rotulo`, maiores clientes/alerta) eram escolhidos entre TODOS os clientes, sem olhar o filtro.
   Agora no 2D (`pfOrbIniciar` + `querRot`) e no 3D (`pfOrb3DMontar` + divs dos nomes) só ganha nome quem passa no `pfOrbPassa(x, _pfOrbFiltro)` — os 10/14 maiores DENTRO do filtro. Captura `docs/referencias/orbita-planetas/feito-nome-filtro.png`.
+- v115.3061 ("pq uns aparecem nome e outros não?" → opções 2 e 3): pílula "🏷️ nomes de todos" no grupo OUTROS do cabeçalho da Órbita (`pfOrbNomesSet`, por usuário em `pfOrbPrefs_v1.nomes`) e,
+  mesmo desligada, filtro que deixa até `PF_ORB_NOMES_ATE`=30 clientes = nome de todos (`pfOrbNomesAplicar`, no 2D e no 3D depois da escolha normal); nesses casos o 2D não esconde nome encavalado (`window._pfOrbNomesTudo`).
+  Captura `docs/referencias/orbita-planetas/feito-nomes-todos.png`.

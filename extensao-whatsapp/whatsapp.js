@@ -1179,7 +1179,21 @@
     try { var ims = b ? b.querySelectorAll('img') : []; for (var k = 0; k < ims.length; k++) { var s = ims[k].getAttribute('src') || ''; if (!/^blob:|^data:image/.test(s)) continue;
       var lw = ims[k].naturalWidth || ims[k].width || 0, lh = ims[k].naturalHeight || ims[k].height || 0; if (lw < 120) continue;
       var eb = /^blob:/.test(s), a = lw * (lh || lw); if ((eb && !blob) || ((eb === blob) && a > area)) { melhor = s; area = a; blob = eb; } } } catch (e) { }
+    // 14.3 - foto que o WhatsApp desenha como fundo (background-image: url(blob:…)) também conta
+    if (!melhor) { try { var bgs = b ? b.querySelectorAll('[style*="blob:"]') : []; for (var q = 0; q < bgs.length; q++) { var mm = String(bgs[q].getAttribute('style') || '').match(/url\(["']?(blob:[^"')]+)/); if (mm && bgs[q].offsetWidth >= 120) { melhor = mm[1]; break; } } } catch (e) { } }
     return melhor;
+  }
+  // 14.3 - A pedido do Vitor ("Só lê texto?" — Copiar pro JBoss numa FOTO dava "Mensagem sem texto"): mensagem sem texto = baixa a mídia pelo ⚙️ motor
+  // (pelo id da mensagem; sem id, a última foto/PDF da conversa) e devolve {img} ou {pdf,nome,mime}.
+  function txtUtil(b) { return cmTxt(b).replace(/\s*\d{1,2}:\d{2}\s*$/, '').replace(/[\s\u200e\u200f]+/g, ' ').trim(); }
+  async function midiaDaMsg(b) {
+    try { if (!motorOk) await motorChecar(); if (!motorOk) return null;
+      var id = msgIdDe(b), md = id ? await motor('midia', { id: id }, 60000) : null;
+      if (!md || md.erro || !md.data) md = await motor('midia', { ultima: true }, 60000);
+      if (!md || md.erro || !md.data) return null;
+      if (/^data:image/.test(md.data)) return { img: md.data };
+      return { pdf: md.data, nome: md.nome || 'arquivo.pdf', mime: md.mime || '' };
+    } catch (e) { return null; }
   }
   function msgIdDe(b) { try { var el = b && (b.closest('[data-id]') || b.querySelector('[data-id]')); var id = el ? el.getAttribute('data-id') || '' : ''; return /^(true|false)_.+@.+_[A-Za-z0-9]+$/.test(id) ? id : ''; } catch (e) { return ''; } }
   // 8.2 - A pedido do Vitor (foto do caderno no Leitor saiu toda inventada): sem o motor a extensão pegava a MINIATURA da conversa. Agora, com a foto
@@ -4937,12 +4951,15 @@
         if (!_mj || _mj.erro || !_mj.data) { jbPinta('<div style="color:#C0392B">Não consegui baixar o PDF' + (_mj && _mj.erro ? ' (' + esc(_mj.erro) + ')' : '') + '</div>', ''); return; }
         jbLer({ pdf: _mj.data, nome: _mj.nome || (_jDoc !== '?' ? _jDoc : 'pedido.pdf'), mime: _mj.mime || '' }); return; }
       if (!A.b) { cmToast('Clique com o botão direito em cima da mensagem'); return; }
+      if (!txtUtil(A.b)) { jbPinta('<div style="color:#556;padding:14px 0;text-align:center">Baixando a foto/arquivo da mensagem…</div>', ''); var _jm = await midiaDaMsg(A.b);
+        if (_jm) { jbLer(_jm); return; } jbPinta('<div style="color:#C0392B;padding:10px 0">Essa mensagem não tem texto e não consegui baixar a foto/arquivo. Ligue o ⚙️ motor (Configurações → Contatos) ou abra a foto e clique com o botão direito nela.</div>', ''); return; }
       jbLer({ texto: cmTxt(A.b) }); return; }
     if (id === 'sel_leitor' || id === 'msg_leitor') { // 7.4 - A pedido do Vitor ("mandei para o leitor. mas não foi" — foto do caderno): mensagem com FOTO manda a foto (o Leitor lê com IA)
       var _lImg = '';
       if (id === 'msg_leitor') { _lImg = fotoMelhor(A.b) || (!A.b && fotoDoVisualizador(600) ? 'viz' : ''); }
       if (_lImg) cmToast('📝 Mandando a foto pro Leitor de Peças…');
       var _lDu = _lImg ? await fotoDados(A.b, _lImg === 'viz' ? '' : _lImg) : '';
+      if (!_lDu && id === 'msg_leitor' && A.b && !txtUtil(A.b)) { var _lm = await midiaDaMsg(A.b); if (_lm && _lm.img) _lDu = _lm.img; } // 14.3
       // 8.1 - A pedido do Vitor (lista do caderno lida toda errada): sem o motor a extensão só pega a MINIATURA da conversa (borrada) e a IA inventa os códigos — avisa.
       if (_lDu) { try { var _tm = await new Promise(function (ok) { var im = new Image(); im.onload = function () { ok(Math.max(im.naturalWidth, im.naturalHeight)); }; im.onerror = function () { ok(0); }; im.src = _lDu; });
         if (_tm && _tm < 800) { cmToast('⚠ Só consegui a MINIATURA da foto (' + _tm + ' px) — a leitura pode sair errada. Ligue o ⚙️ motor (Configurações → Contatos) ou abra a foto e mande o print pelo 📋 Colar print do Leitor.'); await dormir(2500); } } catch (e) { } }

@@ -3822,3 +3822,6 @@
   `PF_ORB_LINHA_DESC`; Visualização junta modo 2D/3D, visual (N/A/B/C), cor linha/situação, rastro 30/90/sem, tela cheia, enfeites, 👁 esconder (só o Vitor); Mais filtros = selects com nome
   (vendedor, tipo, grupo, revenda/conc., destacar) + ↺ Zerar + ⚙️ regras; Resumo = cartões dos números + "Abrir o resumo completo" (`pfOrbResumoPainelHtml`). Saíram do cabeçalho: as pílulas,
   o 🔍 Filtros (popover), a faixa do resumo e a legenda de linhas embaixo (`pfOrbLinhaLegHtml`/`pfOrbResumoFaixaHtml` sem uso aqui). Opção nova da Órbita → cartão na aba certa.
+- v115.3068 + extensão **14.3** BUG (print do botão direito numa FOTO → 📋 Copiar pro JBoss: "Mensagem sem texto" — "Só lê texto?"): a foto do balão não era achada (`fotoMelhor` só olhava `<img src=blob:>`)
+  e a extensão mandava o texto vazio pro PF. Agora `fotoMelhor` também pega foto desenhada como fundo (`background-image: url(blob:…)`) e, com a mensagem SEM texto (`txtUtil`), o 📋 Copiar pro JBoss e o
+  📝 Mandar pro Leitor baixam a mídia pelo ⚙️ motor (`midiaDaMsg`: pelo id da mensagem; sem id, a última foto/PDF da conversa — motor `midia` com `ultima:true`) e leem a foto/PDF. Sem motor = aviso claro.

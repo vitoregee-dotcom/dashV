@@ -2071,7 +2071,7 @@ button { min-height:36px; }
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3078</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3079</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2233,7 +2233,7 @@ button { min-height:36px; }
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3078</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3079</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -80739,7 +80739,7 @@ function pfExtMapaCotHoje(c){if(!c)return null;var cs=[];try{cs=JSON.parse(pfSaf
 function pfExtMapaPrep(a){a=a||{};var c=null;try{c=a.k?pfExtClienteCad(a.k):null;}catch(e){}
   var its=(a.itens||[]).filter(function(o){return o&&o.cod&&!(o.achou&&+o.saldo>0);}).map(function(o){var desc=o.desc||'',marca=o.marcaPed&&o.marcaOk===false?o.marcaPed:(o.marca||o.marcaPed||'');
     var t='';try{t=pfMapaTipoItem({desc:desc,marca:marca});}catch(e){}
-    return {ref:String(o.cod).toUpperCase(),refCliente:String(o.codCli||o.cod).toUpperCase(),desc:desc,marca:marca,qtd:Math.max(1,+o.qtd||1),tipo:t,st:o.achou?'sem saldo':'sem cadastro'};});
+    return {ref:String(o.cod).toUpperCase(),refCliente:String(o.codCli||o.cod).toUpperCase(),desc:desc,marca:marca,qtd:Math.max(1,+o.qtd||1),tipo:t,st:o.st||(o.achou?'sem saldo':'sem cadastro')};});
   var tipos={},marcas={};its.forEach(function(i){if(i.tipo)tipos[i.tipo]=1;if(i.marca)marcas[pfBuscaAN(i.marca)]=1;});
   var F=pfExtMapaForns().map(function(f){var nome=f.fantasia||f.razao||f.nome||'',ds=pfMapaEnvDestinos(f),por='';
     var ts=pfFornTipos(f).filter(function(t){return tipos[t];});if(ts.length)por='trabalha com '+ts.join(', ').toLowerCase();
@@ -81948,6 +81948,23 @@ function pfExtAviseMe(a){
 /* v115.3014 - A pedido do Vitor (print do botão direito na foto da cotação da Triex mandada pro cliente: "quero botão direito, para avisar enviar para o avise-me.
    os que não estiverem como imediato"): lê a cotação do JBoss (foto/PDF) com a IA (PF_JB_PROMPT, coluna Prazo) e põe no 🔔 Avise-me os itens que NÃO estão IMEDIATO
    (NÃO IM., dias…). Código = coluna de código ou o começo da descrição ("9968077 - PARAFUSO"); "SEM CADASTRO" fica de fora. */
+// v115.3079 - A pedido do Vitor (foto da cotação da Triex: "queria os itens q não têm para já mandar para os fornecedores. itens q não estão como imediato"):
+// a mesma leitura do Avise-me (coluna Prazo) devolve as peças que NÃO estão IMEDIATO pra janela 🗂️ Mandar pro mapa da extensão.
+async function pfExtMapaDoc(a){try{a=a||{};if(!a.img)return {ok:false,msg:'não consegui pegar o arquivo'};
+  var bl=await (await fetch(a.img)).blob(),_pdf=/pdf/i.test(a.mime||bl.type||'')||/\.pdf$/i.test(a.nome||'');
+  var f=_pdf?new File([bl],(/\.pdf$/i.test(a.nome||'')?a.nome:'cotacao.pdf'),{type:'application/pdf'}):new File([bl],'print.'+(((bl.type||'').split('/')[1])||'png'),{type:bl.type||'image/png'});
+  var tx=await _anthropicReadDoc(f,PF_JB_PROMPT+' Se o código vier no começo da descrição ("9968077 - PARAFUSO"), ponha ele em "codigo" e o resto em "descricao". "prazo" = o texto da coluna Prazo exatamente (IMEDIATO, IMEDIATO*, NÃO IM., 5 DIAS…).','cotação da Triex (mapa)');
+  var m=String(tx||'').match(/\{[\s\S]*\}/);if(!m)return {ok:false,msg:'Não consegui ler a cotação'};
+  var d=JSON.parse(m[0].replace(/,\s*([}\]])/g,'$1')),its=[],imed=0;
+  (d.itens||[]).forEach(function(x){var cod=String(x.codigo||'').trim(),desc=String(x.descricao||'').trim();
+    if(!cod){var mm=desc.match(/^\s*([A-Z0-9][A-Z0-9.\-\/]{2,})\s*-\s*(.*)$/i);if(mm){cod=mm[1];desc=mm[2];}}
+    cod=cod.toUpperCase();var mar=String(x.marca||'').trim();if(!cod||/^\d{1,2}$/.test(cod))return;
+    if(/IMEDIAT/i.test(String(x.prazo||''))){imed++;return;}
+    its.push({cod:cod,qtd:Math.max(1,Math.round(pfJbNum(x.qtd)||1)),desc:desc,marca:/SEM\s*CADASTRO/i.test(mar)?'':mar,achou:false,st:String(x.prazo||'não imediato').toLowerCase()});});
+  if(!its.length)return {ok:false,msg:imed?'Todos os itens estão IMEDIATO — nada pra mandar pros fornecedores':'Não achei itens na cotação'};
+  if(!a.k&&d.codCliente)try{var _k=pfExtAcharK('('+d.codCliente+') '+(d.cliente||''));if(_k)a.k=_k;}catch(e){}
+  return {ok:true,itens:its,imed:imed,num:String(d.numero||''),k:a.k||''};
+}catch(e){return {ok:false,msg:e&&e.message||String(e)};}}
 async function pfExtAviseMeDoc(a){try{a=a||{};if(!a.img)return {ok:false,msg:'não consegui pegar o arquivo'};
   var bl=await (await fetch(a.img)).blob(),_pdf=/pdf/i.test(a.mime||bl.type||'')||/\.pdf$/i.test(a.nome||'');
   var f=_pdf?new File([bl],(/\.pdf$/i.test(a.nome||'')?a.nome:'cotacao.pdf'),{type:'application/pdf'}):new File([bl],'print.'+(((bl.type||'').split('/')[1])||'png'),{type:bl.type||'image/png'});
@@ -82811,7 +82828,7 @@ function pfCrmCfgTestar(){var t=(document.getElementById('pfCrmTesteTxt')||{}).v
     :'<div style="color:#8a9ab0;margin-top:4px">→ nada vai pro CRM com essa frase.</div>';}
 function pfExtAcao(acao,arg){
   if(acao==='jbossLer')return pfLpLerSemTela(arg||{}); // v115.2994 - 📋 Copiar pro JBoss
-  if(acao==='aviseMeDoc')return pfExtAviseMeDoc(arg||{}); /* v115.3014 */
+  if(acao==='aviseMeDoc')return pfExtAviseMeDoc(arg||{}); if(acao==='mapaDoc')return pfExtMapaDoc(arg||{}); /* v115.3079 */ /* v115.3014 */
   if(acao==='jbCorrigir')return pfLpJbCorrigir(arg||{}); /* v115.3014 */
   if(acao==='verificarResp')return pfExtVerificarResp(arg||{}); // v115.2991 - conclusão do 📌
   if(acao==='aprender')return pfAprGravar(arg||{}); // v115.2990 - 🧠 aprender com você
@@ -84292,7 +84309,7 @@ function pfExtBaixarZip(){
 function pfExtBaixarZipSimples(){var a=document.createElement('a');a.href=PF_EXT_ZIP;a.download='partsflow-whatsapp.zip';document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},200);}
 // v115.2601 - A pedido do Vitor ("tá atualizada a extensão?" — estava na 1.5 com a 1.9 publicada): versão mais nova = a do manifest.
 // Subiu a "version" do extensao-whatsapp/manifest.json → subir aqui também.
-var PF_EXT_VER_NOVA='15.1'; /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
+var PF_EXT_VER_NOVA='15.2'; /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
  var _pfExtVerAnt='4.75'; // v115.2760 - manifest 4.75 (quem mandou a última mensagem) · // v115.2757 - manifest 4.74 (ler PDF da conversa) · v115.2756 - manifest 4.73 (mensagem só com código conta como pedido) · // v115.2745 - manifest 4.71 · v115.2739 - manifest 4.67 (📦 Pedido a emitir + card de ajustes no PF)
 function pfExtVerMenor(a,b){a=String(a||'0').split('.').map(Number);b=String(b||'0').split('.').map(Number);for(var i=0;i<Math.max(a.length,b.length);i++){var x=a[i]||0,y=b[i]||0;if(x!==y)return x<y;}return false;}
 function pfExtInstalarAbrir(){

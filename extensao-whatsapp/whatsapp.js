@@ -3954,7 +3954,7 @@
     if (!r || r.erro) return;
     var sem = mqSemSaldo(r.itens); if (!sem.length) { cmToast('Todas as peças têm saldo — nada pra mandar pro mapa'); return; }
     mqEl(); MQ.style.display = 'flex'; MQ.innerHTML = '<div class="mp-jan"><div class="mp-cab"><b>🗂️ Novo mapa</b><span class="mp-x" data-mp="x">✕</span></div><div class="mp-corpo"><div class="mp-nada">Montando no PF…</div></div></div>';
-    var p = await msg({ t: 'acao', acao: 'mapaPrep', arg: { k: resp && resp.k, contato: resp && resp.contato, itens: sem } });
+    var p = await msg({ t: 'acao', acao: 'mapaPrep', arg: { k: (r.k || (resp && resp.k)), contato: resp && resp.contato, itens: sem } }); /* 15.2 */
     if (!p || p.erro || !p.ok) { MQ.querySelector('.mp-corpo').innerHTML = '<div class="mp-nada">' + (p && p.erro === 'pfF5' ? 'Dê F5 na aba do PartsFlow.' : 'Abra o PartsFlow numa aba deste Chrome (ou atualize ele).') + '</div>'; return; }
     mqS = { fase: 'conf', p: p, pedido: itensPF(r.itens), its: p.itens.map(function (i) { return Object.assign({ on: true }, i); }), F: p.forns.map(function (f) { return Object.assign({ on: !!f.sel, ver: false, saud: 'auto' }, f); }), mais: false, busca: '', res: null };
     mqPinta();
@@ -4977,6 +4977,10 @@
       if (!txtUtil(A.b)) { jbPinta('<div style="color:#556;padding:14px 0;text-align:center">Baixando a foto/arquivo da mensagem…</div>', ''); var _jm = await midiaDaMsg(A.b);
         if (_jm) { jbLer(_jm); return; } jbPinta('<div style="color:#C0392B;padding:10px 0">Essa mensagem não tem texto e não consegui baixar a foto/arquivo. Ligue o ⚙️ motor (Configurações → Contatos) ou abra a foto e clique com o botão direito nela.</div>', ''); return; }
       jbLer({ texto: cmTxt(A.b) }); return; }
+    if (id === 'img_leitor') { // 15.2 - foto aberta → Leitor de Peças
+      var _liD = await fotoDados(A.b, src || ''); if (!_liD) { cmToast('Não consegui pegar a foto — tente de novo'); return; }
+      cmToast('📝 Mandando a foto pro Leitor de Peças…');
+      var rli = await msg({ t: 'acao', acao: 'leitor', focar: true, arg: { texto: '', img: _liD } }); cmToast(rli && rli.ok ? '📝 Mandei pro Leitor de Peças do PF' : naoDeu()); return; }
     if (id === 'sel_leitor' || id === 'msg_leitor') { // 7.4 - A pedido do Vitor ("mandei para o leitor. mas não foi" — foto do caderno): mensagem com FOTO manda a foto (o Leitor lê com IA)
       var _lImg = '';
       if (id === 'msg_leitor') { _lImg = fotoMelhor(A.b) || (!A.b && fotoDoVisualizador(600) ? 'viz' : ''); }
@@ -5063,6 +5067,21 @@
       var novA = (rA.itens || []).filter(function (x) { return !x.ja; }), jaA = (rA.itens || []).filter(function (x) { return x.ja; });
       audToast('🔔 Avise-me' + (rA.num ? ' (cot. ' + rA.num + ')' : '') + ': ' + (novA.length ? novA.map(function (x) { return x.cod; }).join(', ') : 'nada novo') + (jaA.length ? ' · ' + jaA.length + ' já estava' : '') + (rA.imed ? ' · ' + rA.imed + ' imediato ficaram fora' : '') + (rA.cliente ? ' — ' + rA.cliente : ''));
       return;
+    }
+    // 15.2 - A pedido do Vitor (foto da cotação da Triex: "queria os itens q não têm para já mandar para os fornecedores. itens q não estão como imediato"):
+    // foto/PDF da cotação → o PF lê a coluna Prazo e abre a janela 🗂️ Mandar pro mapa só com as peças que não estão IMEDIATO.
+    if (id === 'img_mapanim' || id === 'doc_mapanim') {
+      var dM = null;
+      if (id === 'doc_mapanim') { if (!motorOk) await motorChecar(); if (!motorOk) { cmToast('Pra ler o PDF daqui o ⚙️ motor precisa estar ligado (recarregue o WhatsApp, F5).'); return; }
+        cmToast('🗂️ Pegando o PDF…'); var mdM = await motor('midia', { nome: src || '' }, 60000); if (!mdM || mdM.erro || !mdM.data) { cmToast('Não consegui baixar o PDF'); return; } dM = { img: mdM.data, nome: mdM.nome, mime: mdM.mime }; }
+      else { if (!src) { var imM = A.b && A.b.querySelector('img'); src = imM ? imM.getAttribute('src') : ''; }
+        var duM = await fotoDados(A.b, src || ''); if (!duM) { cmToast('Não consegui pegar a foto — abra a foto no WhatsApp e tente de novo'); return; } dM = { img: duM }; }
+      dM.k = resp && resp.k;
+      audToast('🗂️ Lendo a cotação — separando o que não é imediato…');
+      var rM = await msg({ t: 'acao', acao: 'mapaDoc', arg: dM });
+      if (!rM || rM.erro) { audToast(naoDeu()); return; } if (!rM.ok) { audToast(rM.msg || 'Não deu'); return; }
+      audToast('🗂️ ' + rM.itens.length + ' peça' + (rM.itens.length > 1 ? 's' : '') + ' não imediato' + (rM.imed ? ' · ' + rM.imed + ' imediato ficaram fora' : '') + ' — escolha os fornecedores');
+      mqAbrir({ itens: rM.itens, k: rM.k }); return;
     }
     if (id === 'img_pc') { // 4.93 - foto da cotação do concorrente que o cliente mandou
       if (!src) { var imP = A.b && A.b.querySelector('img'); src = imP ? imP.getAttribute('src') : ''; } if (!src) { cmToast('Clique com o botão direito em cima da foto'); return; }
@@ -5178,7 +5197,7 @@
     }, n ? 60 : 30);
   }
   var WM_ICO = { msg_conh: 'nota', msg_cotar: 'cot', msg_pedm: 'ped', img_ia: 'cot', doc_ia: 'cot', img_iamin: 'min', doc_iamin: 'min', img_ped: 'ped', doc_ped: 'ped', img_plaq: 'plaq', img_plaqp: 'plaq', msg_mc: 'mc', msg_pc: 'pc', img_pc: 'pc', doc_pc: 'pc',
-    msg_leitor: 'leitor', msg_jb: 'leitor', msg_qk: 'curta', msg_avise: 'avise', img_avise: 'avise', doc_avise: 'avise', msg_nota: 'nota', msg_lemb: 'lemb', cv_mat: 'mat', msg_rr: 'prontas', msg_mapa: 'mapa',
+    msg_leitor: 'leitor', msg_jb: 'leitor', msg_qk: 'curta', msg_avise: 'avise', img_avise: 'avise', doc_avise: 'avise', img_mapanim: 'mapa', doc_mapanim: 'mapa', msg_nota: 'nota', msg_lemb: 'lemb', cv_mat: 'mat', msg_rr: 'prontas', msg_mapa: 'mapa',
     __sub: 'pf', cv_ver: 'cot', cv_grupo: 'ficha', cv_pend: 'pend', cv_pendok: 'ok', cv_ped: 'ped', cv_pedok: 'ok', cv_ficha: 'ficha', cv_nunca: 'nunca' }; // 7.1
   function wmItemHtml(x) { var k = WM_ICO[x[0]], t = esc(String(x[1]).replace(/ \(PF\)$/, ''));
     if (!k || ICO_EST === 'emoji') return t;
@@ -5215,6 +5234,7 @@
     // 4.86 - A pedido do Vitor ("cadê o sem cadastro"): cada resposta curta direto no menu (NEGATIVO / SEM CADASTRO / ZEROU…), sem abrir a janelinha
     qkPal.forEach(function (w) { itens.push(['msg_qk', '🏷️ ' + w, w]); });
     if (imgSrc) itens.push(['img_avise', '🔔 Avise-me os que não são imediato (PF)', imgSrc]); else if (docNome) itens.push(['doc_avise', '🔔 Avise-me os que não são imediato (PF)', docNome === '?' ? '' : docNome]); /* 11.5 */
+    if (imgSrc) itens.push(['img_mapanim', '🗂️ Mandar pro mapa os que não são imediato (PF)', imgSrc]); else if (docNome && !ehPlanilhaNome(docNome)) itens.push(['doc_mapanim', '🗂️ Mandar pro mapa os que não são imediato (PF)', docNome === '?' ? '' : docNome]); /* 15.2 */
     itens.push(['msg_avise', '🔔 Avise-me (PF)']);
     if (resp && resp.k) { itens.push(['msg_nota', '📝 Anotar na ficha (PF)']); itens.push(['msg_lemb', '⏰ Lembrete (PF)']); itens.push(['cv_mat', '📎 O que já mandei pra ele (PF)']); itens.push(['msg_conh', '📨 Mandar o link "Conhecer você" (PF)']); }
     itens.push(['msg_rr', '⚡ Salvar como resposta rápida (PF)']);
@@ -5253,7 +5273,7 @@
     if (/^(img_iamin|doc_iamin|img_ped|doc_ped|msg_jb|msg_leitor|msg_mc)$/.test(id)) return 0;
     if (/^(msg_qk|msg_rr)$/.test(id)) return 1;
     if (/^(msg_avise|img_avise|doc_avise|msg_nota|msg_lemb|msg_conh|cv_ficha|cv_mat|cv_grupo)$/.test(id)) return 2;
-    if (/^(msg_pc|img_pc|doc_pc|msg_mapa|img_plaq|img_plaqp)$/.test(id)) return 3;
+    if (/^(msg_pc|img_pc|doc_pc|msg_mapa|img_plaq|img_plaqp|img_mapanim|doc_mapanim)$/.test(id)) return 3;
     if (/^(cv_pend|cv_pendok|cv_ped|cv_pedok)$/.test(id)) return 4;
     if (/^cv_nunca$/.test(id)) return 6;
     return 7;

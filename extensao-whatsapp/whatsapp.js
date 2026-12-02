@@ -332,14 +332,14 @@
   // conta como código, e o nome da peça (luva, ponteira, cruzeta…) junto do código já é pedido.
   function juntaCod(t) { return String(t || '').replace(/(^|\s)(2|3|4|6|6\.5|8|90|140|170|250)\s+(\d{1,2})\s+(\d{1,5}[A-Za-z]{0,3})(?=$|[\s,;.])/g, '$1$2-$3-$4').replace(/(^|\s)(\d)\s+(\d{2,5}[Xx][A-Za-z]{0,2})(?=$|[\s,;.])/g, '$1$2-$3'); }
   var PECA_RE = /\b(luvas?|ponteiras?|pontuvas?|cruzetas?|garfos?|flanges?|terminal|terminais|mancais?|mancal|coifas?|retentor(es)?|rolamentos?|filtros?|juntas?|an[ée]is|anel|bronzinas?|kit|jogo|eixos?|engrenagens?|pinh[ãa]o|coroa|semi.?eixo|bomba|bico|turbina|cornetas?|mangueiras?|buchas?|pinos?|parafusos?|porcas?|arruelas?|v[áa]lvulas?|sensor(es)?|correias?|tampas?)\b/i;
-  function ehCodTk(tk) { tk = String(tk || ''); if (/^\d{1,2}[\/.:]\d{2}/.test(tk)) return false; var d = tk.replace(/\D/g, '').length; return d >= 4 || /^[A-Za-z]{1,4}[-.]?\d{3}[A-Za-z0-9]*$/.test(tk); }
+  function ehCodTk(tk) { tk = String(tk || ''); if (/^\d{1,2}[\/.:]\d{2}/.test(tk)) return false; var d = tk.replace(/\D/g, '').length; return d >= 4 || /^SPL-?\d{2,3}/i.test(tk) || /^[A-Za-z]{1,4}[-.]?\d{3}[A-Za-z0-9]*$/.test(tk); } // 15.4 - A pedido do Vitor ("pq não entendeu que era uma cotação?" — "SPL55X" sozinho): cruzeta SPL com 2–3 números é código
   // 15.0 - A pedido do Vitor ("pq não reconheceu como cotação?" — "BOM DIA / 01 CORNETA - 148937A1"): linha com UM código e uma QUANTIDADE solta
   // (1–3 dígitos: "01 CORNETA - X", "X 02", "X - 3 pçs") é pedido, mesmo sem "cota/preço" e com o nome da peça fora da lista.
   function linhaQtdCod(t) { return String(t || '').split(/\n+/).some(function (l) { var tks = l.match(COD_RE) || []; if (!tks.some(ehCodTk)) return false; var r = l.replace(/[A-Za-z0-9]*\d{4,}[A-Za-z0-9]*/g, ' '); return /(^|[\s\-=x×(])0*\d{1,3}\s*(p[çc]s?|un\w*|x)?\.?(?=[\s\-)]|$)/i.test(r) && !/\d{1,2}[\/:]\d{2}/.test(l); }); }
   function soCodigo(t) {
     t = String(t || '').split(/\n+/).map(function (l) { return l.trim().replace(/^0*\d{1,4}(?:\s+[-=:]|\s*[x×])\s*(?=\S{4,})/i, '').replace(/(?:\s+[-=:]|\s*[x×])\s*0*\d{1,4}\s*(p[çc]s?|un\w*)?\.?$/i, ''); }).join(' '); // 13.4 - "2 - 1760705503" (quantidade - código) é só código
     var w = String(t || '').trim().split(/[\s,;]+/).filter(Boolean); if (!w.length || w.length > 3) return false;
-    return w.every(function (x) { x = x.replace(/[.:!?]+$/, ''); var d = x.replace(/\D/g, ''); return d.length >= 3 && x.length <= 20 && (/[A-Za-z]/.test(x) ? /\d/.test(x) : d.length >= 5) && !/^\d{1,2}[\/.:]\d{2}/.test(x); });
+    return w.every(function (x) { x = x.replace(/[.:!?]+$/, ''); var d = x.replace(/\D/g, ''); return (d.length >= 3 || /^SPL-?\d{2}/i.test(x)) && x.length <= 20 && (/[A-Za-z]/.test(x) ? /\d/.test(x) : d.length >= 5) && !/^\d{1,2}[\/.:]\d{2}/.test(x); });
   }
   function pareceCotacao(ms) {
     var cli = ms.filter(function (m) { return !m.eu; }).slice(-15).map(function (m) { return { eu: m.eu, t: juntaCod(m.t) }; }), n = 0, pede = false;

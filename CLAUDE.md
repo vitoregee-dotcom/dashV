@@ -3812,3 +3812,6 @@
 - v115.3065 ("um campo para eu digitar a quantidade de clientes que aparece o nome, além de exibir todos ou não"): ao lado do "🏷️ nomes de todos" da Órbita, campo "nomes de [N] clientes"
   (`pfOrbNomesN`/`pfOrbNomesNSet`, por usuário em `pfOrbPrefs_v1.nomesN`, vazio = padrão dos maiores): no `pfOrbNomesAplicar` os N que mais compraram em 12 meses DENTRO do filtro ganham nome
   (sem esconder nome encavalado no 2D); "nomes de todos" ligado manda (campo fica desligado). Vale no 2D e 3D. Captura `docs/referencias/orbita-planetas/feito-nomes-quantos.png`.
+- v115.3066 ("MARCAR PONTO 12:00 / 13:00… deixar exibindo só um e uma opção pra exibir os outros"): no painel da tela inicial, lembretes com o MESMO texto e a mesma repetição
+  viram 1 linha = o próximo horário de hoje (`pfLembAgrupar`) + "+N horários ▾" → `pfLembAgrTog` abre os outros embaixo ("mesmo lembrete", só nesta tela). Cada um continua tocando no horário dele e o ✕ apaga só aquele.
+  Capturas `docs/referencias/lembretes-agrupar/`.

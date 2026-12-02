@@ -3805,3 +3805,7 @@
   o "Outra…" da função tem `data-pf-minusc` (a maiusculização global não mexe). `PF_CONH_FUNCOES` +3. Função digitada fora da lista → `pfConhFuncAnotar` (no `pfConhReceber`) → pendência em
   **`pfConhFuncoes_v1`** {extras,nao,pend,ts} (3 listas da sync + rótulo) → janela pro vitoregee `pfConhFuncPerguntar` (20 s depois de abrir e a cada 90 s): ✔ Salvar como opção (→ extras) / Não salvar / Depois (1 h).
   Os salvos vão no prefill `fx` dos links NOVOS (a página pública não lê a sync). Captura `docs/referencias/cliente-preenche/feito-funcoes.png`.
+- v115.3064 + extensão **14.2** (print das ⚙️ Configurações › Status automático: "aqui está tudo com a cara nova já?" — não estava): página de Configurações no padrão do card do Alt+B —
+  `config.css` (cartões `.au-sec` cantos 14 + sombra leve + título com faixa cinza clarinha e linha embaixo, campos cinza clarinho, hora estreita, item do menu escolhido = verde clarinho) e `whatsapp.css`
+  (vale no ⚙️ do painel também): `.pfwa-cfgb` branco com borda (`.verde` = ação principal verde #1e8a4c), chips escolhidos (`.au-modos/.au-est span.on`) verde clarinho (eram azul/laranja), interruptor ligado verde, `.au-bt` branco.
+  Simulador ganhou mock do `dispInfo`. Captura `docs/referencias/extensao-padrao/feito-config.png`.

@@ -3801,3 +3801,7 @@
 - v115.3062 + extensão **14.1** BUG (print do 👤 Salvar contato do "Fabio - Equip - 8333": "não entende que o número que estava antes é o código do JBoss… quando digito o código do jboss, ele já não localiza e preenche o restante"):
   `svPartes` ignora pedaço só de número (2–8 dígitos) — era lido como EMPRESA; `svCodBase` também pega "… - 8333" no fim (além do "(8333)"). Ao abrir sem cliente ligado, o código do nome já procura (`svBuscar(cod)`);
   código digitado/achado que é o Código JBoss de UM cliente só (`porCod` + `codJb` igual) liga direto (`svUsar(0)`: empresa curta, tipo, grupos). A Equip (000104) tem o Código JBoss 8333 no banco.
+- v115.3063 (link 📨 Conhecer você, print da FOMAGRO: "a função digitada está saindo maiúscula… inclua Supv. de Manutenção, Assistente, Secretário(a)… se o cliente informar outra, me perguntar se já deixa salvo como opção"):
+  o "Outra…" da função tem `data-pf-minusc` (a maiusculização global não mexe). `PF_CONH_FUNCOES` +3. Função digitada fora da lista → `pfConhFuncAnotar` (no `pfConhReceber`) → pendência em
+  **`pfConhFuncoes_v1`** {extras,nao,pend,ts} (3 listas da sync + rótulo) → janela pro vitoregee `pfConhFuncPerguntar` (20 s depois de abrir e a cada 90 s): ✔ Salvar como opção (→ extras) / Não salvar / Depois (1 h).
+  Os salvos vão no prefill `fx` dos links NOVOS (a página pública não lê a sync). Captura `docs/referencias/cliente-preenche/feito-funcoes.png`.

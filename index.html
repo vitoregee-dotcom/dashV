@@ -2071,7 +2071,7 @@ button { min-height:36px; }
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3079</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3080</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2233,7 +2233,7 @@ button { min-height:36px; }
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3079</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3080</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -80248,7 +80248,13 @@ function pfExtResumoCli(c,N){
   N=N||{};var D=86400000,agora=Date.now(),P=null;try{P=pfPerfilDe(c);}catch(e){}
   var R={nivel:0,linhas:[],etq:[]},dd=function(ts){var d=Math.floor((agora-ts)/D);return d<=0?'hoje':d===1?'ontem':'há '+d+' dias';};
   var ct=null;try{ct=pfContatoRecente(c.k);}catch(e){}
-  R.linhas.push({ic:'💬',t:'Último contato',v:ct?dd(ct.ts)+(ct.como&&ct.como!=='WhatsApp'?' · '+ct.como:''):'—',cor:ct&&(agora-ct.ts)<15*D?'v':''});
+  /* v115.3080 - A pedido do Vitor ("como que o último contato é hoje? … falei com ele ontem"): a mensagem que ele mandou HOJE é a conversa aberta — não conta. Mostra a conversa ANTERIOR (dias do WhatsApp pfWhatsDias_v1 + ficha do CRM, antes de hoje). */
+  var h0d=new Date();h0d.setHours(0,0,0,0);var h0=h0d.getTime(),ant=0,antComo='',hojeCli=false;
+  try{(pfWdIdx().por[c.k]||[]).forEach(function(x){var t=pfWdDiaTs(x.dia);if(t>=h0){if(x.cli)hojeCli=true;return;}if(t>ant){ant=t;antComo='WhatsApp';}});}catch(e){}
+  try{pfCrmLoad().forEach(function(e){if(!e||e.k!==c.k||!/^(whats|ligacao|email|nota|oferta)$/.test(e.tipo||''))return;var t=+e.ts||new Date(e.data||0).getTime()||0;if(t<h0&&t>ant){ant=t;antComo=e.tipo==='whats'?'WhatsApp':e.tipo==='ligacao'?'contato registrado':e.tipo==='email'?'e-mail':e.tipo==='oferta'?'oferta':'anotação';}});}catch(e){}
+  if(!ant&&ct&&ct.ts<h0){ant=ct.ts;antComo=ct.como;}
+  var vCt=ant?dd(ant)+(antComo&&antComo!=='WhatsApp'?' · '+antComo:''):(ct&&ct.ts>=h0?'primeira conversa registrada':'—');
+  R.linhas.push({ic:'💬',t:'Conversa anterior',v:vCt+(hojeCli||(ct&&ct.ts>=h0)?' · hoje ele chamou':''),cor:ant&&(agora-ant)<15*D?'v':'',title:'Não conta a conversa de hoje'});
   var dias=P&&P.dias!=null?P.dias:(N.ult?N.dias:null),gap=P&&P.gap?P.gap:null;
   if(dias==null){R.linhas.push({ic:'🛒',t:'Última compra',v:'nunca comprou',cor:''});}
   else{

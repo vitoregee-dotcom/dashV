@@ -629,7 +629,7 @@
   var ajuda = false;
   // 3.4 - ⚙️ Configurações (A pedido do Vitor: "coloca botão de eu ligar ou desligar essas configurações. igual no Watidy"):
   // cada função da extensão liga/desliga aqui; guardado por navegador (chrome.storage.local 'cfg'). Menu e aviso de cotação usam as chaves que já existiam.
-  var config = false, CFG = { frota: true, mat: true, bots: true, etq: true, salvar: true, ofertas: true, ja: true, verif: true, audio: true, audioBotoes: false, resumoSempre: false, sug: true, waEtqOff: true, rrselo: true, mp: true, apr: true };
+  var config = false, CFG = { frota: true, mat: true, bots: true, etq: true, salvar: true, ofertas: true, ja: true, verif: true, audio: true, audioBotoes: false, resumoSempre: false, sug: true, waEtqOff: true, rrselo: true, mp: true, apr: true, faixa: true, faixaC2: false };
   var CFG_LISTA = [
     ['resumo', '📋', 'Resumo do cliente', 'Etiqueta ao lado do nome quando o cliente preocupa (sumido, atrasado, perfil fora do normal, título vencido) e o cartão do resumo na aba Cliente. Clique na etiqueta = o resumo.'],
     ['resumoSempre', '✔', 'Etiqueta do resumo sempre', 'Mostra a etiqueta também quando está tudo normal (✔ em dia). Vem desligado.'],
@@ -643,6 +643,7 @@
     ['rrselo', '⚡', 'Resposta rápida no balão', 'Quando o cliente pergunta algo que você tem como resposta rápida (endereço, PIX, horário…), aparece o ⚡ no balão. Clique = ver a resposta e enviar.'],
     ['rfselo', '📥', 'Resposta do fornecedor no balão', 'Quando o fornecedor responde um mapa, aparece "📥 lançar no mapa" no balão dele e o PF avisa na barra de notificações. Clique = o PF lê o preço e o prazo e mostra pra você conferir.'],
     ['barra', '⚡', 'Respostas rápidas com "/"', 'Digitar / no começo da caixa de texto abre as respostas rápidas (o botão ⚡ continua funcionando).'],
+    ['faixa', '📋', 'Faixa do PF embaixo do nome', 'Situação, crédito, o que tem pra fazer e as ações do cliente numa faixa fininha logo embaixo do nome da conversa (o botão do fim troca entre com nomes e só ícones). Desligada = os selos soltos ao lado do nome.'],
     ['salvar', '👤', 'Botão Salvar contato', 'O botão verde ao lado do nome da conversa.'],
     ['ofertas', '💡', 'Guardar ofertas e respostas', 'Quando você oferece algo, o cartão pra salvar a oferta e a resposta do cliente no CRM.'],
     ['ja', '⚠️', '"Você já ofereceu" enquanto digita', 'Aviso em cima da caixa de texto quando você vai oferecer algo que já ofereceu.'],
@@ -691,6 +692,9 @@
     pinta();
   }
   var AJUDA = [
+    ['Novo (15.7)', [
+      ['📋', 'Faixa do PF embaixo do nome', 'Logo embaixo do nome da conversa: SITUAÇÃO (ex.: 14 dias sem comprar), 💰 CRÉDITO que ele tem pra abater, PRA FAZER (📦 a emitir, 📨 mandar, 📌 verificar, ⏳ pendência) e as ações (🧭 perguntas, 👤 salvar). Clique em cada parte = abre. O botão do fim troca pra só ícones (passe o mouse pra ver o nome).']
+    ]],
     ['Novo (13.7)', [
       ['📋', 'Resumo do cliente', 'Ao lado do nome da conversa aparece uma etiqueta quando o cliente preocupa (🔴 sumido, 🟠 atrasado, 🧠 perfil fora do normal, título vencido). Clique nela = o resumo: último contato, última compra, de quanto em quanto tempo ele compra, situação, perfil e cotações dos últimos 90 dias. O mesmo resumo fica no topo da aba Cliente.']
     ]],
@@ -1593,7 +1597,7 @@
   }
   // 1.9 - BUG (Vitor: foto aberta em tela cheia ficava com o aviso e o botão "PF" por cima): se alguma coisa do WhatsApp cobre a conversa
   // (foto, vídeo, documento, janela), esconde os avisos e os botões da extensão até fechar.
-  var MEUS = '#pfwa-sm,#pfwa-rsb,#pfwa-rsp,#pfwa-ccb,#pfwa-ccn,#pfwa-ccp,#pfwa-sp,.pfwa-selo,.pfwa-rfselo,#pfwa-rr2,.pfwa-rrselo,#pfwa,#pfwa-bots,#pfwa-aviso,#pfwa-of,#pfwa-ja,#pfwa-st,#pfwa-vf,#pfwa-pe,.pfwa-anselo,#pfwa-ancnt,#pfwa-anpop,#pfwa-menu,#pfwa-rail,#pfwa-svb,#pfwa-sv';
+  var MEUS = '#pfwa-sm,#pfwa-rsb,#pfwa-rsp,#pfwa-ccb,#pfwa-ccn,#pfwa-ccp,#pfwa-sp,.pfwa-selo,.pfwa-rfselo,#pfwa-rr2,.pfwa-rrselo,#pfwa,#pfwa-bots,#pfwa-aviso,#pfwa-of,#pfwa-ja,#pfwa-st,#pfwa-vf,#pfwa-pe,.pfwa-anselo,#pfwa-ancnt,#pfwa-anpop,#pfwa-menu,#pfwa-rail,#pfwa-svb,#pfwa-sv,#pfwa-fx';
   // 2.8 - BUG (Vitor: documento/PDF aberto no WhatsApp ainda ficava com o aviso e o "PF" por cima): o visualizador do WhatsApp nem sempre
   // aparece no elementsFromPoint (partes com pointer-events:none). Agora também conta janela aberta (dialog/aria-modal) e imagem/vídeo/canvas
   // GRANDE fora da conversa e da lista (foto, documento, vídeo em tela cheia).
@@ -1744,6 +1748,7 @@
     return R;
   }
   function pfwaCabLayout() {
+    if (document.documentElement.classList.contains('pfwa-fxon')) return; /* 15.7 - a faixa do PF mostra os selos */
     var els = [SVB, RSB, ANCNT, CCB].filter(function (e) { return e && e.style.display !== 'none'; });
     if (!els.length) return; var nome = nomeEl(); if (!nome) return;
     var r = nome.getBoundingClientRect(); if (!r.width) return;
@@ -2875,7 +2880,7 @@
     if (!ANPOP) {
       ANPOP = document.createElement('div'); ANPOP.id = 'pfwa-anpop'; document.body.appendChild(ANPOP);
       ANPOP.addEventListener('click', function (ev) { var a = ev.target.closest('[data-anacao]'); if (!a) return; ev.preventDefault(); ev.stopPropagation(); anTirar(a.getAttribute('data-anid'), a.getAttribute('data-anacao') === 'desf'); });
-      document.addEventListener('mousedown', function (ev) { if (ANPOP && ANPOP.style.display !== 'none' && !ANPOP.contains(ev.target) && !(ev.target.closest && ev.target.closest('.pfwa-anselo,#pfwa-ancnt'))) anPopFechar(); }, true);
+      document.addEventListener('mousedown', function (ev) { if (ANPOP && ANPOP.style.display !== 'none' && !ANPOP.contains(ev.target) && !(ev.target.closest && ev.target.closest('.pfwa-anselo,#pfwa-ancnt,#pfwa-fx'))) anPopFechar(); }, true);
     }
     if (anPopDe === ancora && ANPOP.style.display !== 'none') { anPopFechar(); return; }
     anPopDe = ancora;
@@ -2965,7 +2970,7 @@
     return h + '</div></div>';
   }
   function rsFechar() { if (RSP) RSP.style.display = 'none'; }
-  function rsAbrir() {
+  function rsAbrir(anc) {
     var R = rsDados(); if (!R) return;
     if (!RSP) {
       RSP = document.createElement('div'); RSP.id = 'pfwa-rsp'; document.body.appendChild(RSP);
@@ -2973,12 +2978,12 @@
         var a = ev.target.closest('[data-rs]'); if (!a) return; ev.preventDefault(); ev.stopPropagation();
         if (a.getAttribute('data-rs') === 'esconder') { rsOculto[ultimo] = 1; rsFechar(); rsVigiar(); }
       });
-      document.addEventListener('mousedown', function (ev) { if (RSP && RSP.style.display !== 'none' && !RSP.contains(ev.target) && !(ev.target.closest && ev.target.closest('#pfwa-rsb'))) rsFechar(); }, true);
+      document.addEventListener('mousedown', function (ev) { if (RSP && RSP.style.display !== 'none' && !RSP.contains(ev.target) && !(ev.target.closest && ev.target.closest('#pfwa-rsb,#pfwa-fx'))) rsFechar(); }, true);
       document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && RSP && RSP.style.display !== 'none') { ev.stopPropagation(); rsFechar(); } }, true);
     }
     if (RSP.style.display === 'block') { rsFechar(); return; }
     RSP.innerHTML = rsCardHtml(R, false); RSP.style.display = 'block';
-    var br = RSB.getBoundingClientRect(), w = RSP.offsetWidth || 340, lf = Math.max(8, Math.min(br.left, window.innerWidth - w - 8));
+    var br = (anc || RSB).getBoundingClientRect(), w = RSP.offsetWidth || 340, lf = Math.max(8, Math.min(br.left, window.innerWidth - w - 8));
     RSP.style.left = Math.round(lf) + 'px'; RSP.style.top = Math.round(br.bottom + 8) + 'px';
   }
   setInterval(function () { try { if (!vivo()) return; rsVigiar(); } catch (e) { } }, 1500);
@@ -3033,7 +3038,7 @@
         if (CCN.innerHTML !== hh) CCN.innerHTML = hh;
         CCN.setAttribute('data-k', k); CCN.style.display = 'block';
         /* 10.5 - A pedido do Vitor ("esse aviso. melhor colocar lá em cima"): a dica fica logo embaixo do cabeçalho, presa no selo 🧭 (não em cima da caixa de digitar) */
-        var hd = document.querySelector('#main header'), hr = hd && hd.getBoundingClientRect(), br = CCB.getBoundingClientRect(), w0 = CCN.offsetWidth;
+        var hd = document.querySelector('#main header'), hr = hd && hd.getBoundingClientRect(), br = (document.querySelector('#pfwa-fx [data-fx="cc"]') || CCB).getBoundingClientRect(), w0 = CCN.offsetWidth;
         var lf = br.width ? br.left + br.width / 2 - w0 / 2 : mr.left + mr.width / 2 - w0 / 2; lf = Math.max(mr.left + 8, Math.min(lf, mr.right - w0 - 8));
         CCN.style.left = Math.round(lf) + 'px'; CCN.style.top = Math.round(Math.max(hr ? hr.bottom : mr.top, br.width ? br.bottom : 0) + 6) + 'px';
       } else if (CCP && CCP.style.display !== 'none') CCN.style.display = 'none';
@@ -3045,7 +3050,7 @@
       CCP = document.createElement('div'); CCP.id = 'pfwa-ccp'; document.body.appendChild(CCP);
       CCP.addEventListener('click', ccClique);
       CCP.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.matches('input')) { ev.preventDefault(); ccResp(ev.target.value); } ev.stopPropagation(); }, true);
-      document.addEventListener('mousedown', function (ev) { if (CCP && CCP.style.display !== 'none' && !CCP.contains(ev.target) && !(ev.target.closest && ev.target.closest('#pfwa-ccb,#pfwa-ccn,#pfwa .pfwa-ccbl'))) ccFechar(); }, true);
+      document.addEventListener('mousedown', function (ev) { if (CCP && CCP.style.display !== 'none' && !CCP.contains(ev.target) && !(ev.target.closest && ev.target.closest('#pfwa-ccb,#pfwa-ccn,#pfwa .pfwa-ccbl,#pfwa-fx'))) ccFechar(); }, true);
     }
     if (!CC || !CC.lista.length) return;
     if (CCP.style.display !== 'none' && CCP._de === ancora) { ccFechar(); return; }
@@ -6156,6 +6161,78 @@
         (ult.length ? '<div class="pfwa-bloco"><div class="pfwa-bt">Últimos comandos</div>' + ult.map(function (u) { return '<div class="pfwa-it"><b>' + esc(u.cmd) + '</b> <small>' + esc(new Date(u.ts).toLocaleString('pt-BR').slice(0, 17)) + (u.ok ? ' · respondido' : ' · vai responder quando você parar de mexer') + '</small><br><small>' + esc(u.txt.split('\n')[0]) + '</small></div>'; }).join('') + '</div>' : '') : '') +
       '</div>';
   }
+  // 15.7 - A pedido do Vitor (prévia selos/previa3 → "vamos deixar a C3, com opção de deixar C2, meio que só os ícones" + "coloca um ícone caso ele tenha crédito"):
+  // os selos que ficavam soltos no cabeçalho da conversa (👤+, 📋 resumo, 📦📨📌, 🧭) viram UMA faixa fininha logo embaixo do cabeçalho, sempre no mesmo lugar:
+  // SITUAÇÃO (resumo) · CRÉDITO (💰 saldo do cliente) · PRA FAZER (emitir/mandar/verificar/pendência) · ações (🧭 perguntas, 👤 salvar).
+  // C3 = com título e nome em cada parte · C2 = só ícone + número (o nome aparece ao passar o mouse). Troca no botão do fim da faixa (guardado no navegador).
+  // Desligar a faixa (⚙️ Configurações) = volta os selos soltos de antes.
+  var FX = null, fxSig = '';
+  function fxLigada() { return CFG.faixa !== false; }
+  function fxChip(ac, ic, icCls, txt, cls, tit, n) {
+    var c2 = !!CFG.faixaC2;
+    return '<span class="fxc ' + (cls || '') + '" data-fx="' + ac + '" title="' + esc(tit || txt) + '"><span class="fxi ' + (icCls || '') + '">' + ic + '</span>' +
+      (c2 ? (n != null ? '<b>' + esc(String(n)) + '</b>' : '') : '<b>' + esc(txt) + '</b>') + '</span>';
+  }
+  function fxHtml() {
+    var c2 = !!CFG.faixaC2, partes = [];
+    var R = (!rsOculto[ultimo] && rsDados()) || null;
+    if (R && R.etq && R.etq.length) {
+      var sit = R.etq.map(function (x) { var m0 = String(x.t || ''), mm = m0.match(/^([^A-Za-zÀ-ú0-9]+)\s*(.*)$/), ic = mm && mm[1].trim() ? mm[1].trim() : (x.c === 'v' ? '✔' : '⏱'), m = mm && mm[1].trim() ? mm[2] : m0;
+        var cl = x.c === 'r' ? 'ruim' : x.c === 'l' ? 'warn' : 'good';
+        return fxChip('sit', ic, cl === 'ruim' ? 'i-rd' : cl === 'warn' ? 'i-or' : 'i-gn', m, cl, (x.title || m0) + ' — clique pro resumo do cliente', c2 ? (m.match(/\d+/) || [''])[0] + (/dia/.test(m) ? 'd' : '') : null); }).join('');
+      partes.push(['SITUAÇÃO', sit]);
+    }
+    var cred = resp && resp.achou && resp.tipo === 'cliente' ? Number(resp.credito) || 0 : 0;
+    if (cred > 0) {
+      var v = 'R$ ' + cred.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      partes.push(['CRÉDITO', '<span class="fxc fxcred" data-fx="cred" title="Crédito pra abater nos próximos pedidos — clique pra ver o extrato ou usar">💰 <b>' + v + '</b></span>']);
+    }
+    var L = AN[ultimo] || [], nPe = L.filter(function (x) { return x.tipo === 'pe'; }).length, nPr = L.filter(function (x) { return x.tipo === 'pr'; }).length, nVf = L.length - nPe - nPr;
+    var st = (contatoAt && sitCache[contatoAt.nome]) || {}, pend = st.pend;
+    var fz = '', nf = 0;
+    if (nPe) { nf += nPe; fz += fxChip('an', '📦', 'i-or', nPe + ' a emitir', '', nPe + ' pedido(s) a emitir — clique pra ver ou desfazer', nPe); }
+    if (nPr) { nf += nPr; fz += fxChip('an', '📨', 'i-bl', nPr + ' mandar', '', nPr + ' coisa(s) pra mandar pro cliente — clique pra ver', nPr); }
+    if (nVf) { nf += nVf; fz += fxChip('an', '📌', 'i-gn', nVf + ' verificar', '', nVf + ' "vou verificar" — clique pra ver', nVf); }
+    if (pend) { nf++; fz += fxChip('pend', '⏳', 'i-ye', 'pendência', '', 'Pendência com esse contato' + (typeof pend === 'string' ? ': ' + pend : '') + ' — botão direito na conversa → ✔ Resolvi', 1); }
+    if (fz) partes.push(['PRA FAZER (' + nf + ')', fz]);
+    var ac = '';
+    if (typeof ccAtivo === 'function' && ccAtivo()) ac += fxChip('cc', '🧭', '', CC.lista.length + ' perguntas', 'dark', 'Conhecer o cliente: falta saber ' + CC.lista.length + ' coisa(s) — clique pra responder', CC.lista.length);
+    if (CFG.salvar && contatoAt && !contatoAt.grupo) {
+      var ok = resp && resp.achou && resp.tipo !== 'colega', col = resp && resp.tipo === 'colega';
+      ac += fxChip('sv', col ? '👔' : '👤', '', ok ? 'contato' : col ? 'colega' : 'salvar', 'dark' + (ok ? ' svok' : ''), ok ? 'Contato já ligado no PF — clique pra conferir ou mudar' : 'Salvar este contato no PF', ok ? '✔' : '+');
+    }
+    var h = '';
+    partes.forEach(function (p) { h += c2 ? '<span class="fxg">' + p[1] + '</span>' : '<span class="fxg"><span class="fxt">' + p[0] + '</span><span class="fxr">' + p[1] + '</span></span>'; });
+    h += '<span class="fxg fxac">' + (c2 ? '' : '<span class="fxt">&nbsp;</span>') + '<span class="fxr">' + ac +
+      '<span class="fxc fxmodo" data-fx="modo" title="' + (c2 ? 'Mostrar com os nomes (C3)' : 'Deixar só os ícones (C2)') + '">' + (c2 ? '☰' : '▤') + '</span></span></span>';
+    return h;
+  }
+  function fxVigiar() {
+    var de = document.documentElement, hd = document.querySelector('#main header');
+    var mostra = fxLigada() && hd && contatoAt && !contatoAt.grupo && !de.classList.contains('pfwa-coberto');
+    if (!mostra) { if (FX && FX.parentNode) FX.parentNode.removeChild(FX); de.classList.remove('pfwa-fxon'); return; }
+    if (!FX) {
+      FX = document.createElement('div'); FX.id = 'pfwa-fx';
+      FX.addEventListener('click', fxClique);
+      ['pointerdown', 'mousedown'].forEach(function (e) { FX.addEventListener(e, function (ev) { ev.stopPropagation(); }); });
+    }
+    if (FX.parentNode !== hd.parentNode || FX.previousSibling !== hd) hd.parentNode.insertBefore(FX, hd.nextSibling);
+    FX.classList.toggle('c2', !!CFG.faixaC2);
+    var h = fxHtml(); if (h !== fxSig) { FX.innerHTML = h; fxSig = h; }
+    de.classList.add('pfwa-fxon');
+  }
+  function fxClique(ev) {
+    var a = ev.target.closest('[data-fx]'); if (!a) return; ev.preventDefault(); ev.stopPropagation();
+    var w = a.getAttribute('data-fx');
+    if (w === 'modo') { CFG.faixaC2 = !CFG.faixaC2; chrome.storage.local.set({ cfg: CFG }); fxSig = ''; fxVigiar(); return; }
+    if (w === 'sit') { rsAbrir(a); return; }
+    if (w === 'cred') { if (resp && resp.k) msg({ t: 'acao', acao: 'credito', arg: resp.k, focar: true }); return; }
+    if (w === 'an') { var L = AN[ultimo] || []; if (L.length) anPopAbrir(L, a); return; }
+    if (w === 'pend') { var st = (contatoAt && sitCache[contatoAt.nome]) || {}; try { cmToast('⏳ ' + (typeof st.pend === 'string' ? st.pend : 'Pendência com esse contato') + ' — pra tirar: botão direito na conversa → ✔ Resolvi'); } catch (e) { } return; }
+    if (w === 'cc') { ccAbrir(a); return; }
+    if (w === 'sv') { svAbrir(); return; }
+  }
+  setInterval(function () { try { if (!vivo()) return; fxVigiar(); } catch (e) { } }, 1000);
   processarEnvio();
   setInterval(function () { vigiar().catch(function (e) { console.warn('PF', e); }); try { carregarSituacoes(); badgesRender(); aplicarFiltro(); } catch (e) { } }, 1500);
   window.addEventListener('resize', posicionar);

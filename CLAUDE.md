@@ -3790,3 +3790,6 @@
   amarela amarelo/amarelo_anel · agrícola verde/verde_anel · energia preto · rodoviário vermelho/vermelho_anel · marítimo roxo · portuário azul/azul_anel · retífica laranja/laranja_anel; cor fora da tabela = a mais parecida,
   cinza = rochoso (`pfOrbPlCorSet`). `x.top` = versão com anel (sem versão = anel desenhado `pfOrbSaturno2D`/anel 3D); 2 linhas = planeta da 1ª + luazinha da 2ª, amarela+agrícola = verde_amarelo (`pfOrbPlEsc`/`pfOrbPlDesenhar`).
   3D: textura com a esfera em 2/3 do raio e sprite 1,5x (`_img`). Sol = `sol.png` (`pfOrbSol2D`, vale no 3D). Sobraram no kit e NÃO entraram: verde_cratera, vermelho_cratera. Cor nova de linha → linha no PF_ORB_PL_SET.
+- v115.3059 ("Quero com máxima qualidade… vamos esquecer a transparência. E vamos considerar mais o tamanho dos planetas"; capturas `docs/referencias/orbita-planetas/feito-hd-*.png`): imagens do kit refeitas em 512 px (sol 640),
+  2D com `imageSmoothingQuality='high'`, 3D com textura 512 + mipmap/anisotropia; `pfOrbImpOpac` = 1 sempre (ninguém fica transparente por comprar pouco nem pelo 🌫️ do botão direito; o filtro continua apagando quem está fora);
+  sem o brilho colorido em volta dos planetas do kit; `pfOrbTamValor` = 5 + (valor/maior)^0,6 × 31 (era 4 + ^0,7 × 17) — cliente grande bem maior que o pequeno.

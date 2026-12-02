@@ -54,6 +54,10 @@
       if (a.id) { try { var bi = await W().chat.downloadMedia(a.id); if (bi) { var di = await new Promise(function (ok) { var fr = new FileReader(); fr.onload = function () { ok(fr.result); }; fr.onerror = function () { ok(null); }; fr.readAsDataURL(bi); }); if (di) return { data: di, mime: bi.type || '', nome: '' }; } } catch (x) { } return { erro: 'naoBaixou' }; } // 7.7 - foto original pelo id da mensagem
       var ch = W().chat.getActiveChat(); if (!ch) return { erro: 'semConversa' };
       var l = await W().chat.getMessages(ser(ch.id), { count: 80 }), nm = String(a.nome || '').toLowerCase().trim();
+      if (a.ultima) { var mu = (l || []).filter(function (x) { return /document|image/.test(x.type || ''); }).pop(); if (!mu) return { erro: 'naoAchou' }; // 14.3 - última foto/PDF da conversa
+        var bu = await W().chat.downloadMedia(ser(mu.id)); if (!bu) return { erro: 'naoBaixou' };
+        var du = await new Promise(function (ok) { var fr = new FileReader(); fr.onload = function () { ok(fr.result); }; fr.onerror = function () { ok(null); }; fr.readAsDataURL(bu); });
+        return du ? { data: du, mime: mu.mimetype || bu.type || '', nome: mu.filename || '' } : { erro: 'naoBaixou' }; }
       var docs = (l || []).filter(function (m) { return /document|image/.test(m.type || ''); }), m = null;
       if (nm) m = docs.slice().reverse().find(function (x) { var f = String(x.filename || x.caption || '').toLowerCase().trim(); return f && (f.indexOf(nm) >= 0 || nm.indexOf(f) >= 0); });
       if (!m) m = docs.filter(function (x) { return x.type === 'document'; }).pop();

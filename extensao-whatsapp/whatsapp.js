@@ -5332,6 +5332,9 @@
       t.style.cssText = 'cursor:pointer;padding:5px 7px;border-radius:8px;font-size:12px;font-weight:' + (on ? '700' : '500') + ';white-space:nowrap;' + (on ? 'background:rgba(30,138,76,.16);color:inherit' : 'opacity:.7');
       t.addEventListener('mousedown', function (ev) { ev.preventDefault(); ev.stopPropagation(); }, true);
       t.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); wmAba = a[0]; wsLista = null; wmSubAbrir(li, lista, its); });
+      // 16.0 - A pedido do Vitor ("teria que abrir as abinhas só colocando o cursor em cima né?"): passar o mouse na aba já troca (espera 120 ms pra não trocar de passagem)
+      var _hv = null; t.addEventListener('mouseenter', function () { if (a[0] === wmAba) return; _hv = setTimeout(function () { wmAba = a[0]; wsLista = null; wmSubAbrir(li, lista, its); }, 120); });
+      t.addEventListener('mouseleave', function () { if (_hv) { clearTimeout(_hv); _hv = null; } });
       _barra.appendChild(t); });
     WS.appendChild(_barra);
     if (wmAba === 'mais') { var _dc = document.createElement('div'); _dc.textContent = _semUso ? 'Ainda sem uso — ordena sozinho pelos seus cliques' : 'Os que você mais usou nos últimos 30 dias'; _dc.style.cssText = 'padding:2px 16px 4px;font-size:11px;opacity:.55'; WS.appendChild(_dc);

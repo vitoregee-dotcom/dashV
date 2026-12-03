@@ -2071,7 +2071,7 @@ button { min-height:36px; }
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3123</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3124</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2233,7 +2233,7 @@ button { min-height:36px; }
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3123</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3124</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -93482,6 +93482,60 @@ function ccPontFiltroHtml(){
   return '<select onchange="_ccFiltro.tipoPont=this.value;ccExecutarBusca();" title="Fixa = tem rosca na ponta · Deslizante = corre dentro da luva" style="font-size:12px;padding:6px 8px;border:1.5px solid #1F4E79;border-radius:6px;font-weight:700;color:#1F4E79">'+
     op('','Tipo: todas')+op('fixa','🔩 Fixa ('+n.fixa+')')+op('deslizante','↔️ Deslizante ('+n.deslizante+')')+op('sem','❔ Sem tipo ('+n.sem+')')+'</select>';
 }
+// v115.3124 - A pedido do Vitor ("as ponteiras… filtro de com pescoço e para rolamento… os caras pedem ponta pelo diâmetro de 40mm,
+// mas preciso saber e lembrar de perguntar se é para rolamento ou não"): ENCAIXE da ponteira = 'pescoco' (pescoço fino entre o flange e as
+// estrias) ou 'rolamento' (degraus/assento de rolamento central). Ordem: marcado à mão (it.encPonteira) > descrição (ROLAMENTO/MANCAL ×
+// PESCOÇO) > desenho do catálogo Spicer de medidas (tabela "a" = pescoço, "b"/"c" = degraus pro rolamento). Vale pro grupo (ccPontChave).
+var CC_PONT_ENC={pescoco:'🦒 Com pescoço',rolamento:'⚙️ Para rolamento'};
+var PF_CC_PONT_ENC_SPICER={"2-40-1221":"pescoco","2-40-1521":"pescoco","2-40-2271":"pescoco","2-40-2431":"pescoco","2-40-2911":"pescoco","3-40-1571":"pescoco","3-40-1901":"pescoco","40-1408":"pescoco","40-1445":"pescoco","40-1490":"pescoco","40-1560":"pescoco","40-1722":"pescoco","40-1723":"pescoco","40-1727":"pescoco","4-40-761":"pescoco","4-40-921":"pescoco","5-40-1051":"pescoco","5-40-1191":"pescoco","6.5-40-191":"pescoco","6.5-40-201":"pescoco","6-40-621":"pescoco","8-40-101":"pescoco","90-40-11":"pescoco","2-53-501":"rolamento","3-53-1361":"rolamento","3-53-1371":"rolamento","3-53-451":"rolamento","4-53-61":"rolamento","53-1433":"rolamento","53-1443":"rolamento","53-1615":"rolamento","2-53-1131":"rolamento","3-53-2331":"rolamento","3-53-2341":"rolamento","3-53-2401":"rolamento"};
+function ccPontEncSpicer(cod){cod=String(cod||'').toUpperCase().replace(/\s+/g,'');if(!cod)return null;return PF_CC_PONT_ENC_SPICER[cod]||PF_CC_PONT_ENC_SPICER[cod.replace(/S$/,'')]||null;}
+function ccPontEncMapa(){
+  var c=window._ccPontEncCache;if(c&&(Date.now()-c.t)<3000)return c.m;
+  var lista=(ccLoad().ponteiras||[]),m={};
+  lista.forEach(function(it){var k=ccPontChave(it),t=null;
+    if(it.encPonteira==='pescoco'||it.encPonteira==='rolamento')t={t:it.encPonteira,o:'manual',p:3};
+    else{var d=ccPontNorm([it.descSemTipo,it.descricao,it.descricaoCatalogo,it.obs,(it.especificacoes||[]).map(function(e){return (e.nome||'')+' '+(e.valor||'');}).join(' ')].join(' '));
+      if(/ROLAMENTO|MANCAL/.test(d))t={t:'rolamento',o:'descrição',p:2};else if(/PESCO/.test(d))t={t:'pescoco',o:'descrição',p:2};}
+    if(t&&(!m[k]||t.p>m[k].p))m[k]=t;});
+  lista.forEach(function(it){var k=ccPontChave(it);if(m[k]&&m[k].p>=1)return;
+    [k,it.codigo,it.substitui,it.similar].some(function(cod){var t=ccPontEncSpicer(cod);if(t){m[k]={t:t,o:'desenho do catálogo Spicer',p:1};return true;}return false;});});
+  window._ccPontEncCache={t:Date.now(),m:m};return m;
+}
+function ccPontEncDe(rec){return ccPontEncMapa()[ccPontChave(rec)]||null;}
+function ccPontEncFiltroHtml(){
+  var m=ccPontEncMapa(),lista=(ccLoad().ponteiras||[]),vist={},n={pescoco:0,rolamento:0,sem:0};
+  lista.forEach(function(it){var k=ccPontChave(it);if(vist[k])return;vist[k]=1;var t=m[k];n[t?t.t:'sem']++;});
+  var at=_ccFiltro.encPont||'';
+  var op=function(v,l){return '<option value="'+v+'"'+(at===v?' selected':'')+'>'+l+'</option>';};
+  return '<select onchange="_ccFiltro.encPont=this.value;ccExecutarBusca();" title="Com pescoço = parte fina entre o flange e as estrias · Para rolamento = degraus onde assenta o rolamento (mancal)" style="font-size:12px;padding:6px 8px;border:1.5px solid #1F4E79;border-radius:6px;font-weight:700;color:#1F4E79">'+
+    op('','Encaixe: todos')+op('pescoco','🦒 Com pescoço ('+n.pescoco+')')+op('rolamento','⚙️ Para rolamento ('+n.rolamento+')')+op('sem','❔ Não sei ('+n.sem+')')+'</select>';
+}
+function ccPontEncBadgeHtml(rec){
+  var t=ccPontEncDe(rec),adm=ccDesenhoEhAdmin();
+  var cod=pfEscJs(rec.codigo||''),lin=pfEscJs(rec.linha||'');
+  var estilo='font-size:10px;font-weight:800;border-radius:10px;padding:2px 9px;text-transform:none;'+(adm?'cursor:pointer;':'');
+  var clique=adm?' onclick="event.stopPropagation();ccPontEncEscolher(this,\''+cod+'\',\''+lin+'\')"':'';
+  if(!t)return '<span'+clique+' title="Encaixe não identificado'+(adm?' — clique pra marcar':'')+'" style="'+estilo+'background:#FFF3CD;color:#8a5a00;border:1px dashed #D9B84A">❔ Pescoço ou rolamento?</span>';
+  return '<span'+clique+' title="Encaixe: '+t.o+(adm?' — clique pra trocar':'')+'" style="'+estilo+'background:#F3EDFB;color:#5B2C83">'+CC_PONT_ENC[t.t]+(t.o==='manual'||t.o==='descrição'?'':' <span style="font-weight:600;opacity:.7">(pelo desenho Spicer)</span>')+'</span>';
+}
+function ccPontEncEscolher(el,codigo,linha){
+  var old=document.getElementById('ccPontMenu');if(old)old.remove();
+  var r=el.getBoundingClientRect(),m=document.createElement('div');m.id='ccPontMenu';
+  m.style.cssText='position:fixed;left:'+r.left+'px;top:'+(r.bottom+4)+'px;z-index:100000;background:#fff;border:1px solid #d5dce5;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:4px;font-size:12.5px;text-transform:none';
+  var it=function(v,l){return '<div onclick="ccPontEncDefinir(\''+pfEscJs(codigo)+'\',\''+pfEscJs(linha)+'\',\''+v+'\')" style="padding:7px 12px;cursor:pointer;border-radius:6px" onmouseover="this.style.background=\'#F0F4F8\'" onmouseout="this.style.background=\'\'">'+l+'</div>';};
+  m.innerHTML=it('pescoco','🦒 Com pescoço')+it('rolamento','⚙️ Para rolamento (assento de mancal)')+it('','Tirar o que marquei');
+  document.body.appendChild(m);
+  setTimeout(function(){document.addEventListener('click',function f(e){if(!m.contains(e.target)){m.remove();document.removeEventListener('click',f);}});},0);
+}
+function ccPontEncDefinir(codigo,linha,tipo){
+  var mm=document.getElementById('ccPontMenu');if(mm)mm.remove();
+  var data=ccLoad(),lista=data.ponteiras||[];
+  var base=lista.find(function(r){return r.codigo===codigo&&(r.linha||'')===linha;});if(!base)return;
+  var k=ccPontChave(base),agora=Date.now();
+  lista.forEach(function(r){if(ccPontChave(r)!==k)return;if(tipo)r.encPonteira=tipo;else delete r.encPonteira;r.ts=agora;r.tsMod=agora;});
+  ccSave(data);if(typeof pfSyncPush==='function')try{pfSyncPush([CC_KEY]);}catch(e){}
+  window._ccPontEncCache=null;ccRender();
+}
 function ccPontBadgeHtml(rec){
   var t=ccPontTipoDe(rec),adm=ccDesenhoEhAdmin();
   var cod=pfEscJs(rec.codigo||''),lin=pfEscJs(rec.linha||'');
@@ -93570,7 +93624,7 @@ function ccBuscaHtml(familia){
       '<input id="ccBuscaMontaComInput" placeholder="Ex: código da cruzeta, garfo, terminal... acha as peças que montam com ele" value="'+pfEscHtml(_ccBuscaMontaComTexto||'')+'" oninput="ccBuscaMontaComDebounced(this.value)" style="width:100%;font-size:12px;padding:6px 8px;border:1px solid var(--pf-border);border-radius:6px">'+
       '<div id="ccResultadosMontaCom" style="margin-top:8px"></div>'+
     '</div>'+
-    '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px">'+(familia==='ponteiras'?ccPontFiltroHtml():'')+camposHtml+extraHtml+ // v115.2138 - tipo da ponteira primeiro
+    '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px">'+(familia==='ponteiras'?ccPontFiltroHtml()+ccPontEncFiltroHtml():'')+camposHtml+extraHtml+ // v115.2138 - tipo da ponteira primeiro
       '<input placeholder="Veículo aplicado" value="'+pfEscHtml(_ccFiltro.veiculos||'')+'" oninput="ccBuscaFiltroDebounced(\'veiculos\',this.value)" style="font-size:12px;padding:6px 8px;border:1px solid var(--pf-border);border-radius:6px">'+
       '<select onchange="_ccFiltro.linha=this.value;ccExecutarBusca();" style="font-size:12px;padding:6px 8px;border:1px solid var(--pf-border);border-radius:6px">'+
         '<option value=""'+(!_ccFiltro.linha?' selected':'')+'>Linha: todas</option>'+
@@ -94050,6 +94104,10 @@ function ccExecutarBuscaReal(){
       var _tp=ccPontTipoDe(rec);
       if(_ccFiltro.tipoPont==='sem'?!!_tp:(!_tp||_tp.t!==_ccFiltro.tipoPont)) ok=false;
     }
+    if(ok && _ccFamiliaAtual==='ponteiras' && _ccFiltro.encPont){ /* v115.3124 - pescoço × rolamento */
+      var _te=ccPontEncDe(rec);
+      if(_ccFiltro.encPont==='sem'?!!_te:(!_te||_te.t!==_ccFiltro.encPont)) ok=false;
+    }
     return ok?{rec:rec, desvio:desvioTotal, matchDireto:matchDireto}:null;
   }).filter(Boolean).sort(function(a,b){return a.desvio-b.desvio;});
   // v115.1041 - A pedido do Vitor: a mesma peça física catalogada em
@@ -94344,7 +94402,7 @@ function ccExecutarBuscaReal(){
         ccBgCopiarHtml((equivalenteRec&&!ccEhLinhaSpicer(rec.linha))?equivalenteRec:rec.codigo)+ // v115.2658 - A pedido do Vitor: 📋 copiar o código (sem espaço) pra colar no JBoss
         '<span style="font-size:13px;font-weight:600;color:#334155">— '+pfEscHtml(rec.descricao||rec.tipo||CC_NOME_SINGULAR[_ccFamiliaAtual]||'')+'</span>'+
         (destacar?'<span style="background:#D97757;color:#fff;font-size:9px;font-weight:700;padding:2px 8px;border-radius:10px;text-transform:none">✓ encontrado</span>':'')+
-        (_ccFamiliaAtual==='ponteiras'?ccPontBadgeHtml(rec):'')+ // v115.2138 - fixa / deslizante
+        (_ccFamiliaAtual==='ponteiras'?ccPontBadgeHtml(rec)+ccPontEncBadgeHtml(rec):'')+ // v115.2138 - fixa / deslizante (+ v115.3124 encaixe)
       '</div>'+
       equivHtml+
       cruzetaHtml+
@@ -94375,7 +94433,7 @@ function ccExecutarBuscaReal(){
       '</div>'+
       '</div>';
   }).join('');
-  elR.insertAdjacentHTML('afterbegin','<div style="font-size:11.5px;color:var(--pf-text-muted);margin:0 0 8px">'+_ccTotPecas+' peça(s)'+(_ccTotCad!==_ccTotPecas?' · '+_ccTotCad+' cadastros (a mesma peça em Stahl/LNG/REI/Spicer vira 1 card)':'')+(_ccTotPecas>_ccLim?' · mostrando '+_ccLim:'')+'</div>');
+  elR.insertAdjacentHTML('afterbegin',(_ccFamiliaAtual==='ponteiras'&&!_ccFiltro.encPont?'<div style="font-size:12px;font-weight:700;color:#8a5a00;background:#FFF8E1;border:1px solid #F0D58A;border-radius:8px;padding:7px 10px;margin:0 0 8px">💬 Pergunte ao cliente: a ponteira é <b>com pescoço</b> ou <b>para rolamento</b> (com mancal)? Depois escolha no filtro “Encaixe”.</div>':'')+'<div style="font-size:11.5px;color:var(--pf-text-muted);margin:0 0 8px">'+_ccTotPecas+' peça(s)'+(_ccTotCad!==_ccTotPecas?' · '+_ccTotCad+' cadastros (a mesma peça em Stahl/LNG/REI/Spicer vira 1 card)':'')+(_ccTotPecas>_ccLim?' · mostrando '+_ccLim:'')+'</div>');
   if(_ccTotPecas>_ccLim)elR.insertAdjacentHTML('beforeend','<div style="text-align:center;margin:12px 0"><button class="pfBtn pfBtnClaro" style="color:var(--pf-fx-marca,#1F4E79)" onclick="window._ccLimiteCards=(window._ccLimiteCards||60)+60;ccExecutarBusca()">Mostrar mais (faltam '+(_ccTotPecas-_ccLim)+')</button> <button class="pfBtn pfBtnClaro" style="color:var(--pf-fx-marca,#1F4E79)" onclick="window._ccLimiteCards=100000;ccExecutarBusca()">Mostrar todas</button></div>');
 }
 function ccToggleDetalhesItem(id,el){

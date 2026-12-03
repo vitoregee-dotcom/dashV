@@ -942,7 +942,7 @@
     if (ac === 'rgVer' || ac === 'rgAdd' || ac === 'rgDel') { cotRgFazer(ac === 'rgVer' ? '' : ac === 'rgAdd' ? 'add' : 'del', +arg); return; } // 13.5
     if (ac === 'b-saldo') { var sel = String(window.getSelection() || '').trim(); irAba('pecas'); if (sel && sel.length < 30) { var i = P.querySelector('.pfwa-saldo-in'); if (i) i.value = sel; buscarSaldo(sel); } else setTimeout(function () { var i = P.querySelector('.pfwa-saldo-in'); if (i) i.focus(); }, 50); return; }
     if (ac === 'b-ficha') { if (resp && resp.k) msg({ t: 'acao', acao: 'ficha', arg: resp.k, focar: true }); else irAba('cli'); return; }
-    if (ac === 'b-assist') { if (resp && resp.k && resp.tipo === 'cliente') { if (!aberto && typeof abrirPainel === 'function') abrirPainel(); rgAbrir(); } else irAba('cli'); return; } // 16.1 - abre as regras aqui no painel
+    if (ac === 'b-assist') { if (resp && resp.k && resp.tipo === 'cliente') { rgAbrir(); } else irAba('cli'); return; } // 16.1 - abre as regras aqui no painel
     if (ac === 'b-lemb') { irAba('cli'); setTimeout(function () { var i = P.querySelector('.pfwa-lemb-d'); if (i) i.focus(); }, 50); return; }
     // 4.19 - A pedido do Vitor ("o botão de descrever o áudio deve servir só pra ligar ou desligar a opção"): 🎤 liga/desliga o "📝 Descrever" embaixo de cada áudio.
     if (ac === 'b-audio') { CFG.audio = CFG.audio === false; chrome.storage.local.set({ cfg: CFG }); try { audVigiar(true); posicionar(); } catch (e) { } audToast(CFG.audio ? '🎤 Descrever áudios LIGADO — clique em "📝 Descrever este áudio" embaixo de cada áudio' : '🎤 Descrever áudios desligado'); return; }
@@ -1436,8 +1436,8 @@
     pintaCorpo();
   }
   function rgAbrir() {
-    if (aba !== 'cli') irAba('cli');
-    RG.ab = true; rgCarregar();
+    if (resp && resp.k && RG.k !== resp.k) RG = { k: resp.k, ab: false, car: false, lista: null, gerais: [], pode: true, pend: null, msg: '', ida: false };
+    aba = 'cli'; ajuda = false; config = false; abrirPainel(); RG.ab = true; pinta(); rgCarregar(); // 16.2 - com o painel fechado só marcava aberto e não desenhava
     setTimeout(function () { var b = P && P.querySelector('#pfwa-rgb'); if (b) b.scrollIntoView({ block: 'center', behavior: 'smooth' }); var t = P && P.querySelector('.pfwa-rgin'); if (t) t.focus(); }, 250);
   }
   async function rgAcao(ac, arg) {

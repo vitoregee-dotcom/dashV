@@ -2071,7 +2071,7 @@ button { min-height:36px; }
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3107</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3108</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2233,7 +2233,7 @@ button { min-height:36px; }
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3107</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3108</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -76650,20 +76650,7 @@ async function pfVendasIAEnviar(){
   if(!apiKey){pfVR2BolhaConfirmar(pensando,{tipo:'livre',texto:texto,textoOriginal:texto},'Sem chave da IA aqui (Ferramentas → Minhas Chaves), então vai como anotação:');return;}
   var esc=window._vr2Escopo||'geral';
   try{
-    var prompt2='Você transforma um pedido de vendedor em UMA regra estruturada de cotação de peças, pro sistema PartsFlow. '+
-      'A regra vale '+(esc==='cliente'?'só para um cliente específico':'para todos os clientes')+'. "Ficha" = mesma peça em marcas diferentes. '+
-      'Responda APENAS JSON, sem markdown, num destes formatos (marcas e códigos SEMPRE em MAIÚSCULAS; "item" é opcional, só se ele citar um código de peça):\n'+
-      '{"tipo":"bloquear_marca","marcas":["X"],"item":"COD"} -- não cotar / não subir a marca X.\n'+
-      '{"tipo":"liberar_marca","marcas":["X"]} -- pode cotar X (exceção a um bloqueio geral).\n'+
-      '{"tipo":"so_se_faltar","marca":"X","seFaltar":["Y"],"item":"COD"} -- só subir X se não tiver Y (com saldo).\n'+
-      '{"tipo":"preferir_marca","marcas":["X","Y"],"item":"COD"} -- se tiver saldo de X sobe só X (senão Y...).\n'+
-      '{"tipo":"menor_preco","marcas":[],"item":"COD"} -- cotar só a mais barata / "sempre o mais barato" (marcas vazio = entre todas; ou entre as marcas citadas).\n'+
-      '{"tipo":"marca_unica","item":"COD","marca":"X"} -- para o código COD, subir só a marca X.\n'+
-      '{"tipo":"margem","valor":NUMERO} -- margem (%) a usar nas cotações.\n'+
-      '{"tipo":"so_com_saldo","item":"COD"} -- não cotar / não subir peça SEM SALDO (zerada ou negativa); só o que tem estoque.\n'+
-      '{"tipo":"livre","texto":"..."} -- QUALQUER outra coisa (peculiaridade do cliente, condição, prazo, observação): resuma o pedido numa frase curta e clara.\n'+
-      'Nunca responda erro: se não encaixar nos tipos de marca/margem, use "livre".\n\n'+
-      'Pedido do vendedor: "'+texto+'"';
+    var prompt2=pfVR2PromptIA(texto,esc);
     var resp=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',
       headers:pfAnthropicHeaders(apiKey),
       body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:300,messages:[{role:'user',content:prompt2}]})});
@@ -76686,6 +76673,56 @@ async function pfVendasIAEnviar(){
     pfVR2BolhaConfirmar(pensando,{tipo:'livre',texto:texto,textoOriginal:texto},'Não consegui falar com a IA ('+pfEscHtml(e.message)+'). Salvar como anotação?');
   }
 }
+function pfVR2PromptIA(texto,esc){ /* v115.3108 - o mesmo pedido à IA do chat do Assistente, agora usado também pela extensão */
+  return 'Você transforma um pedido de vendedor em UMA regra estruturada de cotação de peças, pro sistema PartsFlow. '+
+      'A regra vale '+(esc==='cliente'?'só para um cliente específico':'para todos os clientes')+'. "Ficha" = mesma peça em marcas diferentes. '+
+      'Responda APENAS JSON, sem markdown, num destes formatos (marcas e códigos SEMPRE em MAIÚSCULAS; "item" é opcional, só se ele citar um código de peça):\n'+
+      '{"tipo":"bloquear_marca","marcas":["X"],"item":"COD"} -- não cotar / não subir a marca X.\n'+
+      '{"tipo":"liberar_marca","marcas":["X"]} -- pode cotar X (exceção a um bloqueio geral).\n'+
+      '{"tipo":"so_se_faltar","marca":"X","seFaltar":["Y"],"item":"COD"} -- só subir X se não tiver Y (com saldo).\n'+
+      '{"tipo":"preferir_marca","marcas":["X","Y"],"item":"COD"} -- se tiver saldo de X sobe só X (senão Y...).\n'+
+      '{"tipo":"menor_preco","marcas":[],"item":"COD"} -- cotar só a mais barata / "sempre o mais barato" (marcas vazio = entre todas; ou entre as marcas citadas).\n'+
+      '{"tipo":"marca_unica","item":"COD","marca":"X"} -- para o código COD, subir só a marca X.\n'+
+      '{"tipo":"margem","valor":NUMERO} -- margem (%) a usar nas cotações.\n'+
+      '{"tipo":"so_com_saldo","item":"COD"} -- não cotar / não subir peça SEM SALDO (zerada ou negativa); só o que tem estoque.\n'+
+      '{"tipo":"livre","texto":"..."} -- QUALQUER outra coisa (peculiaridade do cliente, condição, prazo, observação): resuma o pedido numa frase curta e clara.\n'+
+      'Nunca responda erro: se não encaixar nos tipos de marca/margem, use "livre".\n\n'+
+      'Pedido do vendedor: "'+texto+'"';
+}
+/* v115.3108 - A pedido do Vitor ("clickei no assistente e não abriu nada" + "não dá para resolver isso aqui na extensão já?" + "incluir regra para o cliente"):
+   as regras do Assistente de Vendas DESTE cliente ficam no painel do WhatsApp — ver, incluir (escreve como fala, o PF entende igual ao chat do Assistente),
+   ligar/desligar e excluir, sem abrir o PF. Mesmas permissões do Assistente (pfVR2PodeCliente). */
+function pfExtRgCli(k){var c=null;try{c=(pcMontarDados()||[]).find(function(x){return x.k===k;});}catch(e){}return c?pfExtCliObj(c):null;}
+function pfExtRegrasCli(a){a=a||{};var cli=pfExtRgCli(a.k);if(!cli)return {erro:'cli',msg:'Cliente não achado no PF'};
+  if(!cli.codigo&&!pfVR2SoDig(cli.cnpj))return {erro:'cad',msg:'Esse cliente não tem código nem CNPJ no cadastro — a regra precisa de um dos dois.'};
+  var l=pfVR2Ativas().filter(function(r){return pfVR2RegraDoCliente(r,cli);}).map(function(r){return {id:r.id,on:r.ativo!==false,t:pfExtTxt(pfVR2Descricao(r)),orig:r.textoOriginal||'',por:r.criadoPorNome||'',em:r.criadoEm||0};});
+  var g=pfVR2Ativas().filter(function(r){return r.escopo==='geral'&&r.ativo!==false;}).map(function(r){return pfExtTxt(pfVR2Descricao(r));});
+  return {ok:true,lista:l,gerais:g,pode:pfVR2PodeCliente(cli),cli:cli.fantasia||cli.razao||''};}
+async function pfExtRegraEntender(a){a=a||{};var texto=String(a.texto||'').trim();if(!texto)return {erro:'vazio'};
+  var r=null,T=texto.toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+  if(pfVR2PareceMaisBarato(texto)&&!/\b[A-Z0-9]{2,}\b/.test(T.replace(/\b(MAIS|BARAT[OA]S?|COTAR|SEMPRE|MENOR|PRECO|CUSTO|VALOR|SUBIR|SO|APENAS|O|A|OS|AS|DE|DA|DO|NA|NO|ITEM|ITENS|PECA|PECAS|MARCA|ENTRE|TODAS|QUE|TIVER|COM|SALDO)\b/g,'')))r={tipo:'menor_preco',marcas:[]};
+  else if(pfVR2PareceSoComSaldo(texto)){var mi=texto.match(/\b([A-Z0-9]*\d[A-Z0-9\-\.\/]{2,})\b/);r={tipo:'so_com_saldo',item:mi?mi[1].toUpperCase():undefined};}
+  else{var key=localStorage.getItem('anthropic_key')||'';
+    if(!key)r={tipo:'livre',texto:texto};
+    else{try{var resp=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:pfAnthropicHeaders(key),body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:300,messages:[{role:'user',content:pfVR2PromptIA(texto,'cliente')}]})});
+      var data=await resp.json(),raw=(data.content||[]).map(function(b){return b.text||'';}).join('').replace(/```json|```/g,'').trim(),m=raw.match(/\{[\s\S]*\}/);r=JSON.parse(m?m[0]:raw);}catch(e){r=null;}
+      if(!r||!PF_VR2_TIPOS[r.tipo])r={tipo:'livre',texto:texto};}}
+  return {ok:true,regra:r,t:pfExtTxt(pfVR2Descricao(r))};}
+function pfExtRegraSalvar(a){a=a||{};var cli=pfExtRgCli(a.k);if(!cli)return {erro:'cli',msg:'Cliente não achado no PF'};var r=a.regra;if(!r||!PF_VR2_TIPOS[r.tipo])return {erro:'regra'};
+  if(a.livre)r={tipo:'livre',texto:a.texto||''};
+  var se=window._vr2Escopo,sc=window._vr2Cliente,ok=false;
+  window._vr2Escopo='cliente';window._vr2Cliente={codigo:cli.codigo,cnpj:cli.cnpj,razao:cli.razao,fantasia:cli.fantasia};
+  var sa=window.pfAlert,msgErr='';window.pfAlert=function(m){msgErr=String(m||'');};
+  try{ok=pfVR2SalvarNova(r,a.texto||'');}finally{window.pfAlert=sa;window._vr2Escopo=se;window._vr2Cliente=sc;}
+  if(!ok)return {erro:'nao',msg:msgErr||'Não deu pra salvar'};
+  try{pfVendasIARenderLista();}catch(e){}
+  return pfExtRegrasCli(a);}
+function pfExtRegraMexer(a){a=a||{};var r=pfVR2Load().find(function(x){return x&&x.id===a.id;});if(!r)return {erro:'nao'};
+  if(!pfVR2PodeEditarRegra(r))return {erro:'nao',msg:'Sem permissão nessa regra'};
+  if(a.op==='del')r.excluida=true;else r.ativo=r.ativo===false;
+  pfVR2Gravar(r);try{pfVendasIARenderLista();}catch(e){}
+  if(typeof vendasRefresh==='function'&&window._venda&&document.getElementById('vendasCodInput'))try{vendasRefresh();}catch(e){}
+  return pfExtRegrasCli(a);}
 function pfVendasIAConfirmar(btn){
   var bolha=btn.closest('div[data-regra]');
   if(!bolha||!bolha.dataset.regra)return;
@@ -83066,6 +83103,10 @@ function pfExtAcao(acao,arg){
   if(acao==='crmDesfazer')return pfCrmWaDesfazer(arg&&arg.ch||arg);
   if(acao==='crmVarrer')return pfCrmVarrer(arg||{});
   if(acao==='crmCfg')return pfCrmCfg();
+  if(acao==='regrasCli')return pfExtRegrasCli(arg||{}); /* v115.3108 - 🤖 regras do cliente no WhatsApp */
+  if(acao==='regraEntender')return pfExtRegraEntender(arg||{});
+  if(acao==='regraSalvar')return pfExtRegraSalvar(arg||{});
+  if(acao==='regraMexer')return pfExtRegraMexer(arg||{});
   if(acao==='assistente')return pfAssistente(arg||{}); // v115.2987 - 🤖 assistente do WhatsApp
   if(acao==='grupoNovo'){var _k=pfGrupoNovo(arg&&arg.nome||arg);var _g=_k&&pfGrupoInfo(_k);return _g?{k:_g.k,label:_g.label,cor:_g.cor}:null;} // v115.2830 - ➕ grupo da extensão vale pro PF todo
   if(acao==='gruposPF')return {lista:pfGruposExtraExt()};
@@ -84556,7 +84597,7 @@ function pfExtBaixarZip(){
 function pfExtBaixarZipSimples(){var a=document.createElement('a');a.href=PF_EXT_ZIP;a.download='partsflow-whatsapp.zip';document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},200);}
 // v115.2601 - A pedido do Vitor ("tá atualizada a extensão?" — estava na 1.5 com a 1.9 publicada): versão mais nova = a do manifest.
 // Subiu a "version" do extensao-whatsapp/manifest.json → subir aqui também.
-var PF_EXT_VER_NOVA='16.0'; /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
+var PF_EXT_VER_NOVA='16.1'; /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
  var _pfExtVerAnt='4.75'; // v115.2760 - manifest 4.75 (quem mandou a última mensagem) · // v115.2757 - manifest 4.74 (ler PDF da conversa) · v115.2756 - manifest 4.73 (mensagem só com código conta como pedido) · // v115.2745 - manifest 4.71 · v115.2739 - manifest 4.67 (📦 Pedido a emitir + card de ajustes no PF)
 function pfExtVerMenor(a,b){a=String(a||'0').split('.').map(Number);b=String(b||'0').split('.').map(Number);for(var i=0;i<Math.max(a.length,b.length);i++){var x=a[i]||0,y=b[i]||0;if(x!==y)return x<y;}return false;}
 function pfExtInstalarAbrir(){

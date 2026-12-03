@@ -3929,3 +3929,4 @@
 - ANOTADO (03/12/2026, NÃO feito — Vitor: "acho que dá pra tirar esse item… na msg já aparece a paradinha laranja… deixa aí para quando formos mudar algo"): tirar o botão 📄 (com a bolinha laranja do nº de códigos) da coluna do PF no WhatsApp,
   já que o selo 📄 laranja aparece no balão da mensagem. Fazer junto da próxima mudança na coluna da extensão.
 - v115.3109 ("pq com um único item está mandando oferecer óleo?" — cotação com 1 engrenagem planetária em 2 marcas, 💡 Ofereça também óleo de eixo "100%"): o `pfOfertaCalcular` só oferece com 2+ peças DIFERENTES do conjunto (`PF_OFERTA_MIN_PECAS`=2; mesmo código/código do cliente em 2 marcas conta 1).
+- v115.3110 ("será q a partir de 10 peças?"): o mínimo de peças diferentes do 💡 Ofereça também virou campo em cada regra ("e no mínimo N peças diferentes", `r.minPecas`, padrão `PF_OFERTA_MIN_PECAS`=10) na tela de regras; texto do ❓ Como funciona atualizado.

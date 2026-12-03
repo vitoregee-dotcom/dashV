@@ -854,6 +854,7 @@
     if (ac === 'mpConv' || ac === 'mpVer' || ac === 'mpEmitido' || ac === 'mpEmitirSim' || ac === 'mpCobrar' || ac === 'mpAvisar' || ac === 'mpTirar' || ac === 'mpNaoEra') { mpAcao(ac, arg); return; } // 4.95
     if (ac === 'mpNeMot') { mpNeMot(arg); return; } if (ac === 'mpNeOk') { mpNeOk(); return; } // 11.6
     if (ac === 'mpLimpar') { mpLimparPop(b); return; } if (ac === 'mpLimparA' || ac === 'mpLimparT') { mpLimpar(ac === 'mpLimparT' ? 'todos' : 'antigos'); return; } // 5.0
+    if (/^rg(Tog|Desc|Ent|Ok|Livre|On|Del)$/.test(ac)) { rgAcao(ac, arg); return; } // 16.1
     if (ac === 'aba') { ajuda = false; config = false; ftMenuAb = false; irAba(arg); return; }
     if (ac === 'ftMenu') { ftMenuAb = !ftMenuAb; ftPinta(''); return; } // 14.0
     if (ac === 'respTog') { var _rt = P.querySelector('.pfwa-resp'); if (_rt && cot) cot.resposta = _rt.value; respAb = !respAb; pintaCorpo(); if (respAb) { var _r2 = P.querySelector('.pfwa-resp'); if (_r2) _r2.focus(); } return; } // 14.0
@@ -941,7 +942,7 @@
     if (ac === 'rgVer' || ac === 'rgAdd' || ac === 'rgDel') { cotRgFazer(ac === 'rgVer' ? '' : ac === 'rgAdd' ? 'add' : 'del', +arg); return; } // 13.5
     if (ac === 'b-saldo') { var sel = String(window.getSelection() || '').trim(); irAba('pecas'); if (sel && sel.length < 30) { var i = P.querySelector('.pfwa-saldo-in'); if (i) i.value = sel; buscarSaldo(sel); } else setTimeout(function () { var i = P.querySelector('.pfwa-saldo-in'); if (i) i.focus(); }, 50); return; }
     if (ac === 'b-ficha') { if (resp && resp.k) msg({ t: 'acao', acao: 'ficha', arg: resp.k, focar: true }); else irAba('cli'); return; }
-    if (ac === 'b-assist') { if (resp && resp.k) msg({ t: 'acao', acao: 'assistente', arg: resp.k, focar: true }); else irAba('cli'); return; } // 2.3
+    if (ac === 'b-assist') { if (resp && resp.k && resp.tipo === 'cliente') { if (!aberto && typeof abrirPainel === 'function') abrirPainel(); rgAbrir(); } else irAba('cli'); return; } // 16.1 - abre as regras aqui no painel
     if (ac === 'b-lemb') { irAba('cli'); setTimeout(function () { var i = P.querySelector('.pfwa-lemb-d'); if (i) i.focus(); }, 50); return; }
     // 4.19 - A pedido do Vitor ("o botão de descrever o áudio deve servir só pra ligar ou desligar a opção"): 🎤 liga/desliga o "📝 Descrever" embaixo de cada áudio.
     if (ac === 'b-audio') { CFG.audio = CFG.audio === false; chrome.storage.local.set({ cfg: CFG }); try { audVigiar(true); posicionar(); } catch (e) { } audToast(CFG.audio ? '🎤 Descrever áudios LIGADO — clique em "📝 Descrever este áudio" embaixo de cada áudio' : '🎤 Descrever áudios desligado'); return; }
@@ -1396,13 +1397,80 @@
     if (r.etqs && r.etqs.length) h += '<div class="pfwa-etqs">' + r.etqs.map(function (e) { return '<span style="background:' + esc(e.bg || '#eef2f7') + ';color:' + esc(e.cor || '#33404f') + '">' + esc(e.t) + '</span>'; }).join('') + '</div>';
     return h;
   }
+  // 16.1 - A pedido do Vitor ("clickei no assistente e não abriu nada" + "não dá para resolver isso aqui na extensão já?" + "incluir regra para o cliente"):
+  // as regras do Assistente de Vendas DESTE cliente ficam aqui no painel: ver, incluir (escreve como fala — o PF entende igual ao chat do Assistente),
+  // ligar/desligar e excluir, sem precisar abrir o PF.
+  var RG = { k: '', ab: false, car: false, lista: null, gerais: [], pode: true, pend: null, msg: '', ida: false };
+  function rgHtml(r) {
+    if (!r || r.tipo !== 'cliente' || !r.k) return '';
+    if (RG.k !== r.k) { RG = { k: r.k, ab: RG.ab && RG.k === '' , car: false, lista: null, gerais: [], pode: true, pend: null, msg: '', ida: false }; }
+    var n = RG.lista ? RG.lista.length : (r.nRegras || 0);
+    var h = '<div class="pfwa-bloco pfwa-rg" id="pfwa-rgb"><div class="pfwa-bt">🤖 Regras do Assistente pra este cliente' + (n ? ' (' + n + ')' : '') + '<span class="pfwa-btl" data-acao="rgTog">' + (RG.ab ? 'fechar ▴' : (n ? 'ver / incluir ›' : '+ incluir regra')) + '</span></div>';
+    if (!RG.ab) return h + '</div>';
+    if (RG.car && !RG.lista) return h + '<div class="pfwa-nada">Lendo no PF…</div></div>';
+    if (RG.msg) h += '<div class="pfwa-nada" style="color:#b42318">' + esc(RG.msg) + '</div>';
+    (RG.lista || []).forEach(function (x) {
+      h += '<div class="pfwa-rgl' + (x.on ? '' : ' off') + '"><span class="pfwa-rgdot' + (x.on ? ' on' : '') + '"' + (RG.pode ? ' data-acao="rgOn" data-arg="' + esc(x.id) + '" title="' + (x.on ? 'Desligar' : 'Ligar') + '"' : '') + '></span>' +
+        '<div style="flex:1;min-width:0">' + esc(x.t) + (x.orig ? '<div class="pfwa-rgo">“' + esc(x.orig) + '”' + (x.por ? ' · ' + esc(x.por) : '') + '</div>' : '') + '</div>' +
+        (RG.pode ? '<span class="pfwa-rgx" data-acao="rgDel" data-arg="' + esc(x.id) + '" title="Excluir">✕</span>' : '') + '</div>';
+    });
+    if (RG.lista && !RG.lista.length) h += '<div class="pfwa-nada">Nenhuma regra só deste cliente ainda.</div>';
+    if (RG.gerais && RG.gerais.length) h += '<div class="pfwa-rgo" style="margin:4px 0 6px">Valem também as gerais: ' + esc(RG.gerais.slice(0, 4).join(' · ')) + (RG.gerais.length > 4 ? ' …' : '') + '</div>';
+    if (!RG.pode) return h + '<div class="pfwa-nada">Esse cliente não está no seu nome — só ver.</div></div>';
+    if (RG.pend) {
+      h += '<div class="pfwa-rgp">Entendi assim:<b>' + esc(RG.pend.t) + '</b><div class="pfwa-rgo">Vale só pra este cliente.</div>' +
+        '<div style="display:flex;gap:6px;margin-top:7px;flex-wrap:wrap"><button class="pfwa-btn verde" data-acao="rgOk">✔ Salvar</button>' +
+        (RG.pend.regra && RG.pend.regra.tipo !== 'livre' ? '<button class="pfwa-btn" data-acao="rgLivre">Salvar como anotação</button>' : '') +
+        '<button class="pfwa-btn" data-acao="rgDesc">Descartar</button></div></div>';
+    } else {
+      h += '<textarea class="pfwa-rgin" rows="2" placeholder="Ex.: cotar só Spicer e Albarus · não cotar TX · só com saldo · margem 18"></textarea>' +
+        '<div style="display:flex;gap:6px;margin-top:6px"><button class="pfwa-btn verde" data-acao="rgEnt"' + (RG.ida ? ' disabled' : '') + '>' + (RG.ida ? 'Entendendo…' : '🤖 Incluir regra') + '</button></div>';
+    }
+    return h + '</div>';
+  }
+  async function rgCarregar() {
+    if (!RG.k) return; RG.car = true; pintaCorpo();
+    var R = await msg({ t: 'acao', acao: 'regrasCli', arg: { k: RG.k } }); RG.car = false;
+    if (R && R.ok) { RG.lista = R.lista || []; RG.gerais = R.gerais || []; RG.pode = R.pode !== false; RG.msg = ''; }
+    else { RG.lista = []; RG.msg = (R && R.msg) || naoDeu(); }
+    pintaCorpo();
+  }
+  function rgAbrir() {
+    if (aba !== 'cli') irAba('cli');
+    RG.ab = true; rgCarregar();
+    setTimeout(function () { var b = P && P.querySelector('#pfwa-rgb'); if (b) b.scrollIntoView({ block: 'center', behavior: 'smooth' }); var t = P && P.querySelector('.pfwa-rgin'); if (t) t.focus(); }, 250);
+  }
+  async function rgAcao(ac, arg) {
+    if (ac === 'rgTog') { if (RG.ab) { RG.ab = false; pintaCorpo(); } else rgAbrir(); return; }
+    if (ac === 'rgDesc') { RG.pend = null; pintaCorpo(); return; }
+    if (ac === 'rgEnt') {
+      var ta = P.querySelector('.pfwa-rgin'), tx = ta ? ta.value.trim() : ''; if (!tx) { if (ta) ta.focus(); return; }
+      RG.ida = true; RG.txt = tx; pintaCorpo();
+      var R = await msg({ t: 'acao', acao: 'regraEntender', arg: { k: RG.k, texto: tx } }); RG.ida = false;
+      if (R && R.ok) RG.pend = { regra: R.regra, t: R.t, texto: tx }; else RG.msg = (R && R.msg) || naoDeu();
+      pintaCorpo(); return;
+    }
+    if (ac === 'rgOk' || ac === 'rgLivre') {
+      if (!RG.pend) return; var p = RG.pend;
+      var R2 = await msg({ t: 'acao', acao: 'regraSalvar', arg: { k: RG.k, regra: p.regra, texto: p.texto, livre: ac === 'rgLivre' } });
+      if (R2 && R2.ok) { RG.pend = null; RG.lista = R2.lista || []; RG.gerais = R2.gerais || []; RG.msg = ''; try { if (resp) resp.nRegras = RG.lista.length; } catch (e) { } }
+      else RG.msg = (R2 && R2.msg) || naoDeu();
+      pintaCorpo(); return;
+    }
+    if (ac === 'rgOn' || ac === 'rgDel') {
+      if (ac === 'rgDel' && !confirm('Excluir esta regra?')) return;
+      var R3 = await msg({ t: 'acao', acao: 'regraMexer', arg: { k: RG.k, id: arg, op: ac === 'rgDel' ? 'del' : 'tog' } });
+      if (R3 && R3.ok) { RG.lista = R3.lista || []; RG.gerais = R3.gerais || []; RG.msg = ''; } else RG.msg = (R3 && R3.msg) || naoDeu();
+      pintaCorpo(); return;
+    }
+  }
   // 2.3 - 🤖 avisos do cliente (anotações, regras do Assistente, inativo, vencido…) — iguais à caixa de avisos da cotação no PF
   function avisosHtml(r, curto) {
     if (!r || !r.achou || r.tipo !== 'cliente') return '';
     var av = r.avisos || [], COR = { v: '#B3231C', a: '#9A6B00', z: '#1F4E79' };
     var temV = av.some(function (a) { return a.cor === 'v'; });
     if (curto) { if (!av.length) return ''; return '<div class="pfwa-avc' + (temV ? ' v' : '') + '" data-acao="aba" data-arg="cli">⚠ ' + av.length + ' aviso' + (av.length > 1 ? 's' : '') + ' deste cliente' + (r.nRegras ? ' · 🤖 ' + r.nRegras + ' regra' + (r.nRegras > 1 ? 's' : '') : '') + ' — ver</div>'; }
-    var h = '<div class="pfwa-bloco pfwa-av' + (temV ? ' v' : '') + '"><div class="pfwa-bt">' + (av.length ? '⚠ ' + av.length + ' aviso' + (av.length > 1 ? 's' : '') : '✔ Nenhum aviso') + '<span class="pfwa-btl" data-acao="assistente" data-arg="' + esc(r.k || '') + '">' + (r.nRegras ? 'regras do Assistente ›' : 'criar regra ›') + '</span></div>'; // 14.0
+    var h = '<div class="pfwa-bloco pfwa-av' + (temV ? ' v' : '') + '"><div class="pfwa-bt">' + (av.length ? '⚠ ' + av.length + ' aviso' + (av.length > 1 ? 's' : '') : '✔ Nenhum aviso') + '<span class="pfwa-btl" data-acao="rgTog">' + (r.nRegras ? 'regras do Assistente ›' : '+ incluir regra ›') + '</span></div>'; // 14.0
     av.forEach(function (a) { h += '<div class="pfwa-avl"><span style="color:' + (COR[a.cor] || COR.z) + '">' + esc(a.ic) + '</span><div>' + esc(a.t) + '</div></div>'; });
     h += '</div>';
     return h;
@@ -1518,6 +1586,7 @@
     }
     if (r.tipo === 'cliente' && CFG.resumo !== false && r.resumo) h += rsCardHtml(r.resumo, true); // 13.7 - 📋 resumo do cliente
     h += avisosHtml(r, false); // 2.3 - avisos do cliente (os mesmos da cotação)
+    if (r.tipo === 'cliente') h += rgHtml(r); // 16.1 - 🤖 regras do cliente aqui
     if (r.tipo === 'cliente') h += crmFichaHtml(r); // 9.3 - 📒 Foi pra ficha
     if (r.tipo === 'cliente' && CFG.cc !== false) h += ccBlocoHtml(); // 4.97 - 🧭 conhecer o cliente
     if (r.tipo === 'cliente' && CFG.sug !== false) h += sugHtml(r); // 4.20 - 💡 pra oferecer

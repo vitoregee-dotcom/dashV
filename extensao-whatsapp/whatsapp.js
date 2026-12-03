@@ -893,6 +893,7 @@
     if (ac === 'svDist') { svDistSet(arg); return; } // 13.0
     if (ac === 'svMarcaOk') { svMarcaOk(); return; } // 13.0
     if (ac === 'svDistNova') { svDistNova(); return; } // 13.0
+    if (ac === 'svEsp') { svEspSet(arg); return; } if (ac === 'svEspNova') { svMarcaCampoAbrir('esp'); return; } // 16.5
     if (ac === 'svMarcaNova') { svMarcaNova(); return; } // 4.26
     if (ac === 'svGrupoNovo') { svGrupoNovo(); return; } // 4.15
     if (ac === 'svSalvar') { svSalvar(b); return; }
@@ -1921,7 +1922,16 @@
     return lista.map(function (m) { return '<span class="sv-g' + (svConcMarcas.indexOf(m) >= 0 ? ' on' : '') + '" data-acao="svMarca" data-arg="' + esc(m) + '" style="--c:#1F4E79">' + esc(m) + '</span>'; }).join('') +
       '<span class="sv-g sv-gnovo" data-acao="svMarcaNova" title="Outra marca">➕ marca</span>';
   }
-  function svMarcaRender() { var r = SV && SV.querySelector('.sv-marca'); if (r) r.innerHTML = (svTem('conc') ? ('<div class="sv-gl">MARCA DA CONCESSIONÁRIA <span style="font-weight:600;text-transform:none">(de máquina — pode escolher mais de uma)</span></div><div class="sv-gr">' + svMarcaRowHtml() + '</div>' + svMarcaCampoHtml('conc')) : '') + svDistribHtml(); }
+  function svMarcaRender() { var r = SV && SV.querySelector('.sv-marca'); if (r) r.innerHTML = (svTem('conc') ? ('<div class="sv-gl">MARCA DA CONCESSIONÁRIA <span style="font-weight:600;text-transform:none">(de máquina — pode escolher mais de uma)</span></div><div class="sv-gr">' + svMarcaRowHtml() + '</div>' + svMarcaCampoHtml('conc')) : '') + svEspecHtml() + svDistribHtml(); }
+  // 16.5 - A pedido do Vitor ("colocar linha para algumas revendas q são específicas… mexe com Volvo, mas não é concessionária"): ESPECIALIZADA EM (marca de máquina/veículo)
+  var SV_ESPEC = ['Volvo', 'Scania', 'Mercedes-Benz', 'Volkswagen', 'Ford', 'Iveco', 'DAF', 'Agrale'], svEspec = [], svEspMexeu = false;
+  function svEspecHtml() { if (!svTem('revenda')) return '';
+    var lista = SV_ESPEC.concat(SV_MARCAS.filter(function (m) { return SV_ESPEC.indexOf(m) < 0; })), up = svEspec.map(function (m) { return m.toUpperCase(); });
+    svEspec.forEach(function (m) { if (!lista.some(function (x) { return x.toUpperCase() === m.toUpperCase(); })) lista.push(m); });
+    return '<div class="sv-gl">ESPECIALIZADA EM <span style="font-weight:600;text-transform:none">(marca de máquina/veículo que ele mais atende — não é concessionária)</span></div><div class="sv-gr">' +
+      lista.map(function (m) { return '<span class="sv-g' + (up.indexOf(m.toUpperCase()) >= 0 ? ' on' : '') + '" data-acao="svEsp" data-arg="' + esc(m) + '" style="--c:#8E44AD">' + esc(m) + '</span>'; }).join('') +
+      '<span class="sv-g sv-gnovo" data-acao="svEspNova" title="Outra marca (pode separar por vírgula)">➕ marca</span></div>' + svMarcaCampoHtml('esp'); }
+  function svEspSet(m) { svEspMexeu = true; var i = svEspec.findIndex(function (x) { return x.toUpperCase() === m.toUpperCase(); }); if (i >= 0) svEspec.splice(i, 1); else svEspec.push(m); svMarcaRender(); }
   // 13.0 - A pedido do Vitor ("coloquei concessionária e não consigo escolher as marcas que ele distribui?"): DISTRIBUIDOR DE = marcas de PEÇAS (revenda e concessionária)
   var SV_DISTRIB = ['Spicer', 'Dana', 'Carraro', 'ZF', 'Perkins', 'Cummins', 'MWM', 'Fleetguard', 'Mann', 'Tecfil', 'Wega', 'Donaldson', 'Albarus', 'Eaton', 'Meritor', 'SKF', 'Timken'], svDistrib = [], svDistMexeu = false;
   function svDistribHtml() { if (!svTem('revenda') && !svTem('conc')) return '';
@@ -1938,9 +1948,9 @@
   function svMarcasPfCarregar() { if (SV_MARCAS_PF.length) return; msg({ t: 'acao', acao: 'marcasLista' }).then(function (r) { if (r && r.l && r.l.length) { SV_MARCAS_PF = r.l; var dl = document.getElementById('pfwa-sv-marcas'); if (dl) dl.innerHTML = SV_MARCAS_PF.map(function (m) { return '<option value="' + esc(m) + '">'; }).join(''); } }); }
   function svMarcaCampoHtml(tipo) { if (svMarcaCampo !== tipo) return ''; return '<div class="sv-gr" style="gap:6px;margin-top:4px"><input class="sv-mnova" data-tipo="' + tipo + '" list="pfwa-sv-marcas" placeholder="Digite: aparecem as marcas do PF" autocomplete="off" style="flex:1;min-width:160px"><datalist id="pfwa-sv-marcas">' + SV_MARCAS_PF.map(function (m) { return '<option value="' + esc(m) + '">'; }).join('') + '</datalist><span class="sv-g on" data-acao="svMarcaOk" style="--c:#25a35a">✔ pôr</span></div>'; }
   function svMarcaPfNome(v) { v = String(v || '').trim(); var n = v.toUpperCase().replace(/[^A-Z0-9]/g, ''); var f = SV_MARCAS_PF.find(function (m) { return m.toUpperCase().replace(/[^A-Z0-9]/g, '') === n; }); return f || v; }
-  function svMarcaOk() { var i = SV && SV.querySelector('.sv-mnova'); if (!i) return; var tipo = i.getAttribute('data-tipo'), lista = tipo === 'dist' ? svDistrib : svConcMarcas;
+  function svMarcaOk() { var i = SV && SV.querySelector('.sv-mnova'); if (!i) return; var tipo = i.getAttribute('data-tipo'), lista = tipo === 'dist' ? svDistrib : tipo === 'esp' ? svEspec : svConcMarcas;
     String(i.value || '').split(/\s*[,;\/]\s*/).forEach(function (m) { m = svMarcaPfNome(m); if (m && !lista.some(function (x) { return x.toUpperCase() === m.toUpperCase(); })) lista.push(m); });
-    if (tipo === 'dist') svDistMexeu = true; svMarcaCampo = ''; svMarcaRender(); }
+    if (tipo === 'dist') svDistMexeu = true; if (tipo === 'esp') svEspMexeu = true; svMarcaCampo = ''; svMarcaRender(); }
   function svMarcaCampoAbrir(t) { svMarcaCampo = svMarcaCampo === t ? '' : t; svMarcasPfCarregar(); svMarcaRender(); var i = SV && SV.querySelector('.sv-mnova'); if (i) { i.focus(); i.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); svMarcaOk(); } }; } }
   function svMarcaNova() { svMarcaCampoAbrir('conc'); }
   function svTipoSet(t) { var i = svTipos.indexOf(t); if (i >= 0) svTipos.splice(i, 1); else svTipos.push(t); svTipo = svTipos[0] || ''; var r = SV && SV.querySelector('.sv-tp'); if (r) r.innerHTML = svTipoRowHtml(); svMarcaRender(); }
@@ -2024,7 +2034,7 @@
     svTipo = (r && r.tipoCli) || ''; svTipos = (r && r.tiposCli && r.tiposCli.length) ? r.tiposCli.slice() : (svTipo ? [svTipo] : []); // 4.24 · 15.8 vários - já vem com o tipo do cadastro
     svGueri = !!(r && r.gueri); // 4.37 / v115.2695 - selo Gueri (NF baixa) já vem marcado se o cadastro tiver
     svFatSp = !!(r && r.fatSp); // 4.39 / v115.2697 - selo Faturar por SP
-    svConcMarcas = (r && r.concMarcas && r.concMarcas.length) ? r.concMarcas.slice() : []; svDistrib = (r && r.distrib && r.distrib.length) ? r.distrib.slice() : []; svDistMexeu = false; // 13.0 // 4.26 - marcas da concessionária já cadastradas
+    svConcMarcas = (r && r.concMarcas && r.concMarcas.length) ? r.concMarcas.slice() : []; svDistrib = (r && r.distrib && r.distrib.length) ? r.distrib.slice() : []; svDistMexeu = false; svEspec = (r && r.espec && r.espec.length) ? r.espec.slice() : []; svEspMexeu = false; // 13.0 // 4.26 - marcas da concessionária já cadastradas
     svK = r ? r.k : ''; svSug = []; svIntim = (resp && resp.intim) || ''; // 4.47
     var _rg = (r && r.grupos) || (resp && !resp.achou && resp.grupos) || null; /* 4.57 - contato com grupo (ex.: Triex) */ if (_rg) _rg.forEach(function (g) { var id = svGrupoIdDoNome(g); if (id && svGrupos.indexOf(id) < 0) svGrupos.push(id); }); // 4.27 - grupos do cadastro já marcados
     // 12.2 - A pedido do Vitor ("salvei o contato aqui. mas não ficou certo. não veio o código JBoss, nem nome, nem nada"): reabre com o que foi
@@ -2097,7 +2107,7 @@
     if (inf.tipoCli && !svTipo) { svTipo = inf.tipoCli; svTipos = (inf.tiposCli && inf.tiposCli.length) ? inf.tiposCli.slice() : [svTipo]; }
     if (inf.gueri) { svGueri = true; var _gr = SV && SV.querySelector('.sv-gueri [data-acao="svGueri"]'); if (_gr) _gr.classList.add('on'); } // 4.37 - Gueri do cadastro já marcado
     if (inf.fatSp) { svFatSp = true; var _fs = SV && SV.querySelector('.sv-gueri [data-acao="svFatSp"]'); if (_fs) _fs.classList.add('on'); } // 4.39 - Fat. SP do cadastro
-    (inf.concMarcas || []).forEach(function (m) { if (svConcMarcas.indexOf(m) < 0) svConcMarcas.push(m); }); (inf.distrib || []).forEach(function (m) { if (!svDistrib.some(function (x) { return x.toUpperCase() === String(m).toUpperCase(); })) svDistrib.push(m); });
+    (inf.concMarcas || []).forEach(function (m) { if (svConcMarcas.indexOf(m) < 0) svConcMarcas.push(m); }); (inf.espec || []).forEach(function (m) { if (!svEspec.some(function (x) { return x.toUpperCase() === String(m).toUpperCase(); })) svEspec.push(m); }); (inf.distrib || []).forEach(function (m) { if (!svDistrib.some(function (x) { return x.toUpperCase() === String(m).toUpperCase(); })) svDistrib.push(m); });
     svGruposRender(); var r = SV && SV.querySelector('.sv-tp'); if (r) r.innerHTML = svTipoRowHtml(); try { svMarcaRender(); } catch (e) { } }
   function svUsar(i) {
     var s = svSug[+i]; if (!s) return; svK = s.k; svAplicarCad(s);
@@ -2155,7 +2165,7 @@
     var cn = v('sv-cnpj').replace(/\D/g, ''); if (cn && cn.length !== 14 && cn.length !== 11) { flash(b, 'CNPJ incompleto'); b.disabled = false; b.textContent = txt; return; }
     if (cn) b.textContent = 'Buscando o CNPJ…';
     var _gs = svGrupos.map(function (id) { var g = svGruposTodos().find(function (x) { return x[0] === id; }); return g && /^g_/.test(id) ? g[1] : id; }).filter(Boolean); // 4.15 - grupo base = chave; grupo criado = o nome
-    var r = await msg({ t: 'acao', acao: 'salvarContato', arg: { tel: c.tel, nomeWa: c.nome, nome: nomeFull, pessoa: v('sv-nome'), cargo: v('sv-cargo'), k: svK, cod: v('sv-cod'), emp: v('sv-emp'), cnpj: cn, criar: !!criar, grupo: _gs[0] || '', grupos: _gs, gruposMexeu: svGrpMexeu, tipoCli: svTipo, tiposCli: svTipos.slice(), concMarcas: svTem('conc') ? svConcMarcas : [], distrib: svDistrib, distribMexeu: svDistMexeu, gueri: svGueri, fatSp: svFatSp, intim: svIntim, apelido: (SV.querySelector('.sv-apel') ? v('sv-apel').trim() : undefined) } }); // 4.26 - marca da concessionária · 4.37 Gueri · 4.39 Fat. SP
+    var r = await msg({ t: 'acao', acao: 'salvarContato', arg: { tel: c.tel, nomeWa: c.nome, nome: nomeFull, pessoa: v('sv-nome'), cargo: v('sv-cargo'), k: svK, cod: v('sv-cod'), emp: v('sv-emp'), cnpj: cn, criar: !!criar, grupo: _gs[0] || '', grupos: _gs, gruposMexeu: svGrpMexeu, tipoCli: svTipo, tiposCli: svTipos.slice(), concMarcas: svTem('conc') ? svConcMarcas : [], distrib: svDistrib, distribMexeu: svDistMexeu, espec: svTem('revenda') ? svEspec : [], especMexeu: svEspMexeu, gueri: svGueri, fatSp: svFatSp, intim: svIntim, apelido: (SV.querySelector('.sv-apel') ? v('sv-apel').trim() : undefined) } }); // 4.26 - marca da concessionária · 4.37 Gueri · 4.39 Fat. SP
     b.disabled = false; b.textContent = txt;
     var st = SV.querySelector('.sv-st');
     if (r && r.ok) {

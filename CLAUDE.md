@@ -3894,3 +3894,8 @@
   símbolos só valem sozinhos onde a tabela não diz nada; kit conferido/corrigido pelo Vitor fica como ele deixou) + o corpo do próprio kit sem código (`pfCatKitCorpoNome`: "Kit Tromba trave SX" = TROMBA DA TRAVE
   LADO ESQUERDO). `pfCatEnvKits` aceita 2+ kits na coluna separados por / , ;. Pedido à IA dos símbolos mais rígido + regra no `PF_CAT_REGRAS_FAB.CARRARO`. Catálogos já gravados: `pfCatKits3093Migrar` (1x por navegador, 32 s).
   Os outros desenhos do 28.43M (Redução final, Cubo de roda) foram lidos pela IA só pelos símbolos e parecem errados — precisam do 🧰 Conferir os kits.
+- v115.3094 **🌐 tradução pelo italiano + ✏️ Arrumar só o que precisa** (Vitor: "sempre precisa traduzir né? pra definirmos a descrição padrão daquela peça, e nas similares que outros fabricantes chamam por outro nome" → "opa, por favor"):
+  `pfCatEnvTraduzItem(x)` (usado no `pfCatEnvDesc` e `pfCatEnvDescCatalogo`): traduz o inglês como antes; sobrou palavra em inglês (`pfCatTemIngles`, `PF_CAT_EN_RE` — sem KIT/SENSOR/FLANGE, que são português também) e tem
+  italiano na linha = `pfCatItTraduz(descIt)` pelo `PF_CAT_IT_DIC` (frase mais longa primeiro; "Kit Tromba trave SX" = KIT TROMBA DA TRAVE LADO ESQUERDO). Termo italiano novo → linha no PF_CAT_IT_DIC.
+  ✏️ Arrumar descrições: abre em "⚠ Só o que precisa" (`pfCatArrPrecisa` = ainda em inglês, sem 📘 nome padrão ou mexida; `pfCatArrSo`) × Todas; catálogo já gravado com descrição em inglês já vem traduzido pelo
+  italiano (linha amarela "🌐 traduzido do italiano", `r.trad`, CJ mantido) — é só conferir e Gravar. Etiqueta vermelha "🌐 ainda em inglês" na linha.

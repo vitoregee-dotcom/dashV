@@ -5733,7 +5733,7 @@
           : ((x.cc || tem) ? '<div class="ab-fnova" data-ab="fotocolar" data-i="' + i + '" title="Copie a foto e aperte Ctrl+V com o mouse aqui">📷 Sem foto — <b>colar</b> (Ctrl+V) ou <u data-ab="fotoarq" data-i="' + i + '">escolher arquivo</u></div>' : '')) + // 16.3
 
         (tem ? x.marcas.map(function (m) { return '<div class="ab-mar ' + (m.saldo > 0 ? 'ok' : 'zero') + '"><span>' + esc(m.marca || '—') + '</span><span>' + (m.saldo > 0 ? 'saldo ' + esc(m.saldo) : 'sem saldo') + '</span><b>' + (m.preco ? reais(m.preco) : '') + '</b></div>'; }).join('')
-          : '<div class="ab-nada">' + (x.cc ? 'Não está no estoque — está no catálogo dos Componentes Cardan.' : (x.parec && x.parec.length ? 'Nenhum código igual — achei estes parecidos:' : 'Não achei no PF.')) + '</div>');
+          : '<div class="ab-nada">' + (x.cc ? 'Não está no estoque — está no catálogo dos Componentes Cardan. <u data-ab="ligar" data-i="' + i + '" style="cursor:pointer;color:#1e6b33;font-weight:600">🔗 Ligar a um código do estoque</u>' : (x.parec && x.parec.length ? 'Nenhum código igual — achei estes parecidos:' : 'Não achei no PF.')) + '</div>');
       if (!tem && x.parec && x.parec.length) h += x.parec.map(function (p) { return '<div class="ab-mc" data-ab="par" data-c="' + esc(p.cod) + '" title="Ver esse código"><b>' + esc(p.cod) + '</b><span>' + esc([p.marca, p.desc, p.de].filter(Boolean).join(' · ')) + '</span><i class="s">ver ›</i></div>'; }).join('');
       if (x.ret) h += '<div class="ab-ret"><div class="ab-pct">📏 Medida do retentor <small>(' + (x.ret.de === 'cat' ? 'catálogo' + (x.ret.marca ? ' ' + esc(x.ret.marca) : '') : 'pela descrição') + ')</small></div>' +
         '<div class="ab-rmx"><div><span>EIXO</span><b>' + esc(retMed(x.ret).split(' × ')[0]) + '</b></div><div><span>ALOJAMENTO</span><b>' + esc(retMed(x.ret).split(' × ')[1]) + '</b></div><div><span>ALTURA</span><b>' + esc(retMed(x.ret).split(' × ')[2]) + '</b></div></div>' +
@@ -5782,6 +5782,10 @@
     if (a === 'x') { AB.style.display = 'none'; return; }
     if (a === 'foto') { var xf = abR && abR.itens && abR.itens[+el.getAttribute('data-i')]; if (xf) fvAbrir(xf.fotos || [], +el.getAttribute('data-k') || 0, xf.cod); return; }
     if (a === 'fotoarq') { abFotoArq(+el.getAttribute('data-i')); return; } // 16.3
+    if (a === 'ligar') { var xl = abR && abR.itens && abR.itens[+el.getAttribute('data-i')]; if (!xl || !xl.cc) return; // 16.4 - liga a peça do catálogo ao código do estoque
+      var cl = prompt('Qual o código no ESTOQUE dessa peça? (ex.: o Spicer 210121CR)', ''); if (!cl) return;
+      msg({ t: 'acao', acao: 'altbLigar', arg: { ccFam: xl.cc.fam, ccCod: xl.cc.cod, cod: cl } }).then(function (r) {
+        if (r && r.ok) { cmToast('🔗 Ligado: ' + xl.cc.cod + ' = ' + r.marca + ' ' + r.cod); abAbrir(abTx); } else cmToast('⚠ ' + ((r && r.msg) || 'Não deu')); }); return; }
     if (a === 'fotocolar') { abFotoDoClipboard(+el.getAttribute('data-i')); return; }
     if (a === 'buscar') { var i = AB.querySelector('.ab-in'); abAbrir(i ? i.value.trim() : ''); return; }
     if (a === 'copiar') { try { navigator.clipboard.writeText(c.replace(/\s+/g, '')); el.textContent = '✓'; setTimeout(function () { el.textContent = '📋'; }, 1500); } catch (er) { } return; }

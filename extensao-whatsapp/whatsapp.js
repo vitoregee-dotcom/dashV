@@ -5668,7 +5668,7 @@
   }
   // 🔎 Alt+B: cartão da peça dentro do WhatsApp
   var AB = null, abR = null;
-  function abEl() { if (!AB) { AB = document.createElement('div'); AB.id = 'pfwa-ab'; document.body.appendChild(AB); AB.addEventListener('click', abClique); } return AB; }
+  function abEl() { if (!AB) { AB = document.createElement('div'); AB.id = 'pfwa-ab'; document.body.appendChild(AB); AB.addEventListener('click', abClique); AB.addEventListener('mouseenter', function () { abHover = true; }); AB.addEventListener('mouseleave', function () { abHover = false; }); } return AB; }
   document.addEventListener('keydown', function (e) {
     if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyB') { e.preventDefault(); e.stopPropagation(); abAbrir(String(window.getSelection() || '').trim()); return; }
     if (e.key === 'Escape' && AB && AB.style.display === 'block') { AB.style.display = 'none'; e.stopPropagation(); }
@@ -5728,7 +5728,10 @@
         (x.codCli ? ' <small>(achado por ' + esc(x.codCli) + ')</small>' : '') + '</div>' +
         (x.desc ? '<div class="ab-desc">' + esc(x.desc) + '</div>' : '') +
         // 13.0 - A pedido do Vitor ("se tiver foto o item, quero poder ampliá-la para mandar para o cliente")
-        ((x.fotos && x.fotos.length) ? '<div class="ab-fotos">' + x.fotos.map(function (u, k) { return '<img src="' + esc(u) + '" data-ab="foto" data-i="' + i + '" data-k="' + k + '" title="Ampliar">'; }).join('') + '</div>' : '') +
+        ((x.fotos && x.fotos.length) ? '<div class="ab-fotos">' + x.fotos.map(function (u, k) { return '<img src="' + esc(u) + '" data-ab="foto" data-i="' + i + '" data-k="' + k + '" title="Ampliar">'; }).join('') +
+          ((x.cc || tem) ? '<div class="ab-fmais" data-ab="fotocolar" data-i="' + i + '" title="Pôr mais uma foto (Ctrl+V com o mouse aqui, ou clique)">📷<b>+</b></div>' : '') + '</div>'
+          : ((x.cc || tem) ? '<div class="ab-fnova" data-ab="fotocolar" data-i="' + i + '" title="Copie a foto e aperte Ctrl+V com o mouse aqui">📷 Sem foto — <b>colar</b> (Ctrl+V) ou <u data-ab="fotoarq" data-i="' + i + '">escolher arquivo</u></div>' : '')) + // 16.3
+
         (tem ? x.marcas.map(function (m) { return '<div class="ab-mar ' + (m.saldo > 0 ? 'ok' : 'zero') + '"><span>' + esc(m.marca || '—') + '</span><span>' + (m.saldo > 0 ? 'saldo ' + esc(m.saldo) : 'sem saldo') + '</span><b>' + (m.preco ? reais(m.preco) : '') + '</b></div>'; }).join('')
           : '<div class="ab-nada">' + (x.cc ? 'Não está no estoque — está no catálogo dos Componentes Cardan.' : (x.parec && x.parec.length ? 'Nenhum código igual — achei estes parecidos:' : 'Não achei no PF.')) + '</div>');
       if (!tem && x.parec && x.parec.length) h += x.parec.map(function (p) { return '<div class="ab-mc" data-ab="par" data-c="' + esc(p.cod) + '" title="Ver esse código"><b>' + esc(p.cod) + '</b><span>' + esc([p.marca, p.desc, p.de].filter(Boolean).join(' · ')) + '</span><i class="s">ver ›</i></div>'; }).join('');
@@ -5750,11 +5753,36 @@
       return h;
     }).join('') + '</div>';
   }
+  // 16.3 - A pedido do Vitor ("quero poder colar a foto aqui tbm, caso não tenha… igual lá no PF"): foto da peça pelo Alt+B — Ctrl+V com o mouse em cima do
+  // card, clique (lê a área de transferência) ou arquivo. O PF grava no Componentes Cardan (grupo da peça, Spicer primeiro) ou na ficha do produto.
+  var abHover = false;
+  function abFotoI() { var b = AB && AB.querySelector('.ab-fnova,.ab-fmais'); return b ? +b.getAttribute('data-i') : -1; }
+  function abFotoEnviar(i, du) {
+    var x = abR && abR.itens && abR.itens[i]; if (!x || !du) return;
+    var b = AB.querySelector('[data-ab="fotocolar"][data-i="' + i + '"]'); if (b) b.innerHTML = '⏳ Guardando a foto…';
+    msg({ t: 'acao', acao: 'altbFoto', arg: { cod: x.cod, ccFam: x.cc ? x.cc.fam : '', ccCod: x.cc ? x.cc.cod : '', img: du } }).then(function (r) {
+      if (r && r.ok) { x.fotos = (x.fotos || []).concat([du]); abPinta(abTx); cmToast('📷 Foto guardada no PF' + (r.onde ? ' — ' + r.onde : '')); }
+      else { if (b) b.innerHTML = '⚠ ' + esc((r && r.msg) || 'Não deu'); }
+    });
+  }
+  function abBlobDu(bl, cb) { var r = new FileReader(); r.onload = function () { cb(r.result); }; r.readAsDataURL(bl); }
+  async function abFotoDoClipboard(i) {
+    try { var its = await navigator.clipboard.read(); for (var k = 0; k < its.length; k++) { var t = its[k].types.find(function (y) { return /^image\//.test(y); }); if (t) { abBlobDu(await its[k].getType(t), function (du) { abFotoEnviar(i, du); }); return; } } } catch (e) { }
+    abFotoArq(i);
+  }
+  function abFotoArq(i) { var f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.onchange = function () { if (f.files && f.files[0]) abBlobDu(f.files[0], function (du) { abFotoEnviar(i, du); }); }; f.click(); }
+  document.addEventListener('paste', function (e) {
+    if (!AB || AB.style.display === 'none' || !abHover) return; var i = abFotoI(); if (i < 0) return;
+    var it = Array.prototype.find.call((e.clipboardData && e.clipboardData.items) || [], function (y) { return /^image\//.test(y.type); }); if (!it) return;
+    e.preventDefault(); e.stopPropagation(); abBlobDu(it.getAsFile(), function (du) { abFotoEnviar(i, du); });
+  }, true);
   function abClique(e) {
     var el = e.target.closest('[data-ab]'); if (!el) return; e.preventDefault(); e.stopPropagation();
     var a = el.getAttribute('data-ab'), c = el.getAttribute('data-c') || '';
     if (a === 'x') { AB.style.display = 'none'; return; }
     if (a === 'foto') { var xf = abR && abR.itens && abR.itens[+el.getAttribute('data-i')]; if (xf) fvAbrir(xf.fotos || [], +el.getAttribute('data-k') || 0, xf.cod); return; }
+    if (a === 'fotoarq') { abFotoArq(+el.getAttribute('data-i')); return; } // 16.3
+    if (a === 'fotocolar') { abFotoDoClipboard(+el.getAttribute('data-i')); return; }
     if (a === 'buscar') { var i = AB.querySelector('.ab-in'); abAbrir(i ? i.value.trim() : ''); return; }
     if (a === 'copiar') { try { navigator.clipboard.writeText(c.replace(/\s+/g, '')); el.textContent = '✓'; setTimeout(function () { el.textContent = '📋'; }, 1500); } catch (er) { } return; }
     if (a === 'cot') { var x = abR && abR.itens && abR.itens[+el.getAttribute('data-i')]; if (!x) return; var m0 = (x.marcas || []).find(function (m) { return m.saldo > 0; }) || (x.marcas || [])[0];

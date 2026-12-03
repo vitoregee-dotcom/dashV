@@ -2071,7 +2071,7 @@ button { min-height:36px; }
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3090</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3091</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2233,7 +2233,7 @@ button { min-height:36px; }
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3090</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3091</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -57385,6 +57385,20 @@ function vendasCabEstiloSet(e){try{var _o={};try{_o=JSON.parse(localStorage.getI
 // Desligado, cada item com informação mostra só um "ⓘ N" discreto (mouse em cima = lista; clique = liga de novo). Escolha POR USUÁRIO: pfCotCabPrefs_v1.info.
 // v115.2896 - A pedido do Vitor ("quero que a coluna fique da largura que o usuário deixou, mesmo quando atualizar a página ou sair"): larguras e ordem das
 // colunas da lista de Cotações também vão pro pfCotCabPrefs_v1 (lstW/lstOrd) — POR USUÁRIO e sincronizado (o Sair limpa o localStorage).
+/* v115.3091 BUG ("tô ajustando a largura das colunas, mas não está ficando gravado" — lista de Cotações): as larguras moravam no localStorage do navegador e
+   no pfCotCabPrefs_v1.lstW, mas só se lia o do servidor quando o do navegador estava VAZIO e a lista era desenhada ANTES da sincronização chegar — o que valia
+   era a cópia velha (ou nenhuma). Agora vale a MAIS NOVA das duas (_ts), a gravação vai pras duas (mesmo se o localStorage estiver cheio fica em memória) e,
+   se a sincronização trouxer larguras novas com a lista aberta, o cabeçalho é refeito sozinho (a cada 2 s confere). Soma mínima conta a coluna ▶ e AÇÕES. */
+function pfLstWidthsLer(){var a=null,b=null;try{a=JSON.parse(localStorage.getItem('vendas_cols_widths')||'null');}catch(e){}
+  try{var cp=JSON.parse(localStorage.getItem(PF_COT_CAB_KEY)||'{}')||{};b=cp.lstW||null;if(b&&!b._ts)b._ts=0;}catch(e){}
+  var m=window._pfLstWMem||null;var l=[a,b,m].filter(function(x){return x&&typeof x==='object';});if(!l.length)return null;
+  l.sort(function(x,y){return (+y._ts||0)-(+x._ts||0);});return Object.assign({},l[0]);}
+function pfLstWidthsSig(o){try{return JSON.stringify(Object.keys(o||{}).filter(function(k){return k!=='_ts';}).sort().map(function(k){return k+':'+o[k];}));}catch(e){return '';}}
+function pfLstWidthsGravar(ws){ws._todas=1;ws._ts=Date.now();window._pfLstWMem=Object.assign({},ws);window._pfLstWSig=pfLstWidthsSig(ws);
+  try{localStorage.setItem('vendas_cols_widths',JSON.stringify(ws));}catch(e){try{pfSafeSetItem('vendas_cols_widths',JSON.stringify(ws));}catch(e2){}}
+  try{pfLstPrefGravar('lstW',ws);}catch(e){}}
+setInterval(function(){try{if(!window._pfLstHdrRefazer||!document.getElementById('vendasListaTable'))return;if(document.querySelector('#vendasListaTable th[data-lcol]')&&window._pfLstArrastando)return;
+  var w=pfLstWidthsLer();if(!w)return;var sg=pfLstWidthsSig(w);if(sg!==window._pfLstWSig){window._pfLstHdrRefazer();}}catch(e){}},2000);
 function pfLstPrefGravar(campo,val){try{var o={};try{o=JSON.parse(localStorage.getItem(PF_COT_CAB_KEY)||'{}')||{};}catch(x2){}o[campo]=val;o.ts=Date.now();localStorage.setItem(PF_COT_CAB_KEY,JSON.stringify(o));if(typeof pfSyncPush==='function')pfSyncPush([PF_COT_CAB_KEY]);}catch(x){}}
 function vendasInfoOn(){try{var o=JSON.parse(localStorage.getItem(PF_COT_CAB_KEY)||'null');if(o&&o.info===false)return false;}catch(e){}return true;}
 function vendasInfoSet(on){try{var o={};try{o=JSON.parse(localStorage.getItem(PF_COT_CAB_KEY)||'{}')||{};}catch(x2){}o.info=!!on;o.ts=Date.now();localStorage.setItem(PF_COT_CAB_KEY,JSON.stringify(o));if(typeof pfSyncPush==='function')pfSyncPush([PF_COT_CAB_KEY]);}catch(x){}
@@ -77679,7 +77693,8 @@ function vendasRenderLista(el){
     var COLS_DEFAULT=['num','fantasia','cidade','uf','contato','transp','vendedor','itens','pctSaldo','vliq','vbru','dcot','dped'];
     var COLS_LABELS={num:'#',fantasia:'🏢 NOME FANTASIA',cidade:'📍 CIDADE',uf:'UF',contato:'📞 CONTATO',transp:'🚚 TRANSP.',vendedor:'👤 VENDEDOR',itens:'ITENS',pctSaldo:'% SALDO',vliq:'VL. LÍQ.',vbru:'VL. BRUTO',dcot:'DT. COT.',dped:'DT. PED.'};
     var COLS_WIDTHS={num:'32px',fantasia:'',cidade:'100px',uf:'44px',contato:'80px',transp:'80px',vendedor:'80px',itens:'44px',pctSaldo:'70px',vliq:'85px',vbru:'85px',dcot:'70px',dped:'70px'};
-    try{var sw=localStorage.getItem('vendas_cols_widths');if(!sw){var _cp=JSON.parse(localStorage.getItem(PF_COT_CAB_KEY)||'{}')||{};if(_cp.lstW){sw=JSON.stringify(_cp.lstW);localStorage.setItem('vendas_cols_widths',sw);}if(_cp.lstOrd&&!localStorage.getItem('vendas_cols_order_v2'))localStorage.setItem('vendas_cols_order_v2',JSON.stringify(_cp.lstOrd));}if(sw)Object.assign(COLS_WIDTHS,JSON.parse(sw));}catch(e){} /* v115.2896 - larguras/ordem voltam do pfCotCabPrefs_v1 (por usuário, sincronizado) depois do Sair */
+    try{var _lw=pfLstWidthsLer();if(_lw)Object.assign(COLS_WIDTHS,_lw);}catch(e){} /* v115.3091 */
+    try{var _cp=JSON.parse(localStorage.getItem(PF_COT_CAB_KEY)||'{}')||{};if(_cp.lstOrd&&!localStorage.getItem('vendas_cols_order_v2'))localStorage.setItem('vendas_cols_order_v2',JSON.stringify(_cp.lstOrd));}catch(e){} /* v115.2896 ordem volta do pfCotCabPrefs_v1 */
     try{var saved=localStorage.getItem('vendas_cols_order_v2');if(saved){COLS_DEFAULT=JSON.parse(saved);if(COLS_DEFAULT.indexOf('vendedor')<0)COLS_DEFAULT.push('vendedor');}}catch(e){}
     window._vendasCols=COLS_DEFAULT;
     // v115.1472 - A pedido do Vitor: ordem padrão vira "maior pro menor"
@@ -77778,7 +77793,7 @@ function vendasRenderLista(el){
           _ths.forEach(function(x,k){x.style.width=_larg[k]+'px';});
           var _somaIni=_larg.reduce(function(a,b){return a+b;},0);
           tbl.style.tableLayout='fixed';tbl.style.width=_somaIni+'px';tbl.style.minWidth='100%';
-          var startX=e.clientX,startW=th.offsetWidth,newW=startW;
+          var startX=e.clientX,startW=th.offsetWidth,newW=startW;window._pfLstArrastando=1;
           function onMove(e2){
             newW=Math.max(40,startW+(e2.clientX-startX));
             th.style.width=newW+'px';
@@ -77786,8 +77801,8 @@ function vendasRenderLista(el){
             COLS_WIDTHS[col]=newW+'px';
           }
           function onUp(){
-            document.removeEventListener('mousemove',onMove);document.removeEventListener('mouseup',onUp);th.draggable=true;
-            try{var ws=JSON.parse(localStorage.getItem('vendas_cols_widths')||'{}');[].forEach.call(tr.querySelectorAll('th[data-lcol]'),function(x){ws[x.getAttribute('data-lcol')]=x.offsetWidth+'px';});ws[col]=newW+'px';ws._todas=1;pfSafeSetItem('vendas_cols_widths',JSON.stringify(ws));pfLstPrefGravar('lstW',ws);}catch(ex){} // grava só ao soltar (antes gravava a cada pixel)
+            document.removeEventListener('mousemove',onMove);document.removeEventListener('mouseup',onUp);th.draggable=true;window._pfLstArrastando=0;
+            try{var ws=pfLstWidthsLer()||{};[].forEach.call(tr.querySelectorAll('th[data-lcol]'),function(x){if(x.offsetWidth>0)ws[x.getAttribute('data-lcol')]=x.offsetWidth+'px';});ws[col]=newW+'px';pfLstWidthsGravar(ws);}catch(ex){} // grava só ao soltar (antes gravava a cada pixel)
           }
           document.addEventListener('mousemove',onMove);document.addEventListener('mouseup',onUp);
         };
@@ -77801,12 +77816,12 @@ function vendasRenderLista(el){
       /* v115.2900 BUG ("ainda não está salvando a largura da coluna que eu ajusto"): só a coluna arrastada era guardada e, na volta, a tabela (100%, layout
          automático) espalhava a sobra por TODAS — a coluna # voltava larga. Agora o arrastar guarda a largura de TODAS (_todas) e, com elas guardadas, a tabela
          usa layout fixo com essas larguras; só a NOME FANTASIA estica pra ocupar a sobra. */
-      try{var _sw=JSON.parse(localStorage.getItem('vendas_cols_widths')||'{}');if(_sw&&_sw._todas){var _soma=28;
+      try{var _sw=pfLstWidthsLer()||{};window._pfLstWSig=pfLstWidthsSig(_sw);if(_sw&&_sw._todas){var _soma=48+95;
         [].forEach.call(tr.querySelectorAll('th[data-lcol]'),function(x){var c=x.getAttribute('data-lcol'),w=parseInt(_sw[c],10)||80;_soma+=w;x.style.width=c==='fantasia'?'':w+'px';x.style.minWidth=w+'px';});
         tbl.style.tableLayout='fixed';tbl.style.width='100%';tbl.style.minWidth=_soma+'px';}}catch(e){}
       thead.appendChild(tr);
     }
-    tbl.appendChild(thead);
+    tbl.appendChild(thead);window._pfLstHdrRefazer=function(){try{if(document.body.contains(tbl)){buildHeader();}}catch(e){}}; /* v115.3091 */
     var tbody=document.createElement('tbody');tbody.id='vendasListaTbody';tbl.appendChild(tbody);
     // v115.1881 - A pedido do Vitor (Gemini apontou): o contador "N
     // cotações encontradas" (v115.1868) morava numa faixa própria, sem

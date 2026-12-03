@@ -3942,3 +3942,5 @@
   diz REFERÊNCIA 210121CR): o PF não tinha a ligação entre as duas. `pfCcSpicerDe` agora também usa qualquer código citado na peça do Cardan (equivalente/conversão de qualquer marca) que existe no ESTOQUE como
   SPICER/DANA/ALBARUS. E na peça do catálogo sem estoque o Alt+B da extensão mostra "🔗 Ligar a um código do estoque" → acao `altbLigar` → `pfExtAltBLigar`: o código vira `equivalentesExtra` da peça (marca do
   estoque, tsMod, ccSave + pfSyncPush) → buscar um ou outro mostra a mesma coisa (estoque, catálogo e foto).
+- v115.3120 BUG ("mas é diferente LR-50 p LR-50A"): buscando LR50 o Alt+B (PF e extensão) e o Monta com abriam direto a LR-50A porque o `pfAltbAchados` também acha o que COMEÇA com
+  o digitado (nv 1) e 1 resultado só abria sozinho. Agora só abre direto quando o código é IGUAL (nv 2, só letras+números); "começa com" vira lista de parecidos pra escolher.

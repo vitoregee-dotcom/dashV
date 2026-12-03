@@ -2071,7 +2071,7 @@ button { min-height:36px; }
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3097</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3098</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2233,7 +2233,7 @@ button { min-height:36px; }
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3097</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3098</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -106049,6 +106049,7 @@ function pfCatSimbLerPagina(page){
       var g=grupos.find(function(g){return Math.abs(g.cy-s.cy)<5&&s.cx-g.x1<14;});
       if(g){g.it.push(s);g.x1=Math.max(g.x1,s.cx+s.sz/2);}else grupos.push({cy:s.cy,x0:s.cx-s.sz/2,x1:s.cx+s.sz/2,it:[s]});});
     var kits={};legs.forEach(function(l){kits[l.pos+'|'+l.tab]={simbolo:l.s.f,pos:l.pos,tab:l.tab,nums:[],sem:0,det:1};});
+    var cl=[]; /* v115.3098 - por grupinho: quais kits ele marca e se tem número */
     grupos.forEach(function(g){
       var n=nums.filter(function(t){return Math.abs(t.cy-g.cy)<7&&((t.x+t.w<=g.x0+3&&g.x0-(t.x+t.w)<22)||(t.x>=g.x1-3&&t.x-g.x1<22));})
         .sort(function(a,b){return Math.min(Math.abs(a.x+a.w-g.x0),Math.abs(a.x-g.x1))-Math.min(Math.abs(b.x+b.w-g.x0),Math.abs(b.x-g.x1));})[0];
@@ -106056,7 +106057,15 @@ function pfCatSimbLerPagina(page){
       g.it.forEach(function(s){
         var l=legs.filter(function(l){return l.s.f===s.f&&Math.abs(l.s.sz-s.sz)<=Math.max(1.2,0.3*l.s.sz);})[0];if(!l)return;
         var kk=l.pos+'|'+l.tab;if(vistos[kk])return;vistos[kk]=1;var K=kits[kk];if(n){if(K.nums.indexOf(n.s)<0)K.nums.push(n.s);}else K.sem++;});
+      cl.push({ks:Object.keys(vistos),n:!!n});
     });
+    /* v115.3098 - A pedido do Vitor ("pq no item 13 ele não diz que vai o item 3? que são mais 3 peças"): kit dentro de kit — se TODO grupinho com o
+       símbolo do kit A também tem o símbolo do kit B (e B tem mais), o kit A inteiro vem dentro do B: o nº do A entra no B e as peças sem código do A
+       não contam de novo no B. Só kit desta página (legenda sem "tav"). */
+    Object.keys(kits).forEach(function(ka){var A=kits[ka];if(A.tab)return;var ca=cl.filter(function(c){return c.ks.indexOf(ka)>=0;});if(!ca.length)return;
+      Object.keys(kits).forEach(function(kb){if(kb===ka)return;var B=kits[kb];var cb=cl.filter(function(c){return c.ks.indexOf(kb)>=0;});
+        if(cb.length<=ca.length||!ca.every(function(c){return c.ks.indexOf(kb)>=0;}))return;
+        if(B.nums.indexOf(A.pos)<0)B.nums.push(A.pos);B.sem=Math.max(0,B.sem-ca.filter(function(c){return !c.n;}).length);B.inclKit=(B.inclKit||[]).concat([A.pos]);});});
     return {legs:legs.map(function(l){return {f:l.s.f,pos:l.pos,tab:l.tab,txt:l.txt};}),kits:Object.keys(kits).map(function(k){return kits[k];})};
   });
 }
@@ -106093,7 +106102,7 @@ async function pfCatSimbKitsCatalogo(id,pdf,st){
     if(ks===null){R.semLeg.push(g.id);continue;}
     R.feitos++;R.kits+=ks.length;
     pfCatEnvMarcaGrupoSalvar(id,g.id,function(gg){gg.kitsSimb=pfCatSimbJuntar(gg.kitsSimb,ks);gg.kitsSimbEm=Date.now();gg.kitsSimbDet=Date.now();});}
-  var o=pfCatEnvLoad();if(o.por[id]){o.por[id].kitsDetV=3095;pfCatEnvSalvar(o);}
+  var o=pfCatEnvLoad();if(o.por[id]){o.por[id].kitsDetV=3098;pfCatEnvSalvar(o);}
   try{pfCatKitsSimbRecalc(id);}catch(e){}
   return R;
 }
@@ -106689,7 +106698,7 @@ function pfCatKits3093Migrar(){try{if(localStorage.getItem('pf_catkit_3093'))ret
 setTimeout(pfCatKits3093Migrar,32000);
 // v115.3095 - catálogos que tiveram os kits lidos pela IA: relê os símbolos direto do PDF (1x por catálogo, só no navegador de quem sobe catálogo)
 async function pfCatKitsDetMigrar(){try{if(typeof pfCatPodeSubir==='function'&&!pfCatPodeSubir())return;var o=pfCatEnvLoad();
-  var ids=Object.keys(o.por||{}).filter(function(id){var c=o.por[id];return c&&!c.del&&c.pdfPath&&!c.kitsDetV&&(c.grupos||[]).some(function(g){return g.kitsSimbEm;});});
+  var ids=Object.keys(o.por||{}).filter(function(id){var c=o.por[id];return c&&!c.del&&c.pdfPath&&(c.kitsDetV||0)<3098&&(c.grupos||[]).some(function(g){return g.kitsSimbEm;});}); /* v115.3098 - relê com o kit dentro de kit */
   for(var i=0;i<ids.length;i++){try{await pfCatSimbKitsCatalogo(ids[i],null,null);}catch(e){console.warn('kitsDet',ids[i],e);}}}catch(e){}}
 setTimeout(pfCatKitsDetMigrar,45000);
 // v115.3096 - refaz os kits (outra tab não soma em kit da coluna Kit + qtd por kit + 064115/064116 confirmados) — 1x por navegador
@@ -109628,7 +109637,8 @@ function pfAltbAchadosHtml(l,cod){
       (r.marca?' <span style="font-size:11px;font-weight:700;color:#607080">'+pfEscHtml(r.marca)+'</span>':'')+'</div><div style="font-size:12px;color:#607080;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+pfEscHtml([r.desc,r.de].filter(Boolean).join(' · '))+'</div></div>'+
       '<span style="font-size:12px;font-weight:700;color:#1F4E79;white-space:nowrap">abrir ›</span></div>';}).join('')+'</div>';
 }
-function pfAltbMaqHtml(termo){var T=maqAN(termo);if(T.length<2)return '';var I=maqIndice();
+function pfAltbMaqHtml(termo){var ch='';try{ch=pfAltbCatHtml(termo);}catch(e){}return ch+pfAltbMaqHtmlReal(termo);} /* v115.3098 - catálogos em cima */
+function pfAltbMaqHtmlReal(termo){var T=maqAN(termo);if(T.length<2)return '';var I=maqIndice();
   var maqs=I.lista.filter(function(x){var n=maqAN(x.nome),m=maqAN(x.modelo);if(n.indexOf(T)>=0||m.indexOf(T)>=0)return true;return (x.series||[]).some(function(s){return maqAN(s)===T;});});
   maqs.sort(function(a,b){var A=maqAN(a.modelo),B=maqAN(b.modelo),pa=A===T?0:A.indexOf(T)===0?1:2,pb=B===T?0:B.indexOf(T)===0?1:2;return pa-pb||A.length-B.length||a.nome.localeCompare(b.nome);});
   var nMaq=maqs.length;maqs=maqs.slice(0,8);
@@ -111827,6 +111837,18 @@ function pfCatDaSerie(marca,modelo,serie){
     if(pt>bp){bp=pt;best=k;}});
   return best;
 }
+// v115.3098 - A pedido do Vitor ("com Alt+B quero que reconheça série de catálogo também"): o Alt+B acha os catálogos do 📖 pela REF./PN, série ou
+// modelo (só letras+números: 176/413, 17697000413, 143812, 26.28) e mostra em cima das máquinas — "abrir ›" = o catálogo (pfCatAbrirDe).
+function pfAltbCatHtml(termo){var T=pfBuscaAN(termo||'');if(T.length<3)return '';var o=pfCatEnvLoad(),L=[];
+  Object.keys(o.por||{}).forEach(function(id){var c=o.por[id];if(!c||c.del)return;var R=pfBuscaAN(c.ref||''),M=pfBuscaAN(pfCatModeloLimpo(c.modelo)||'');
+    var p=R===T?0:(M===T?1:(R&&T.length>=4&&R.indexOf(T)>=0?2:(M&&M.indexOf(T)===0?3:9)));if(p<9)L.push({c:c,p:p});});
+  if(!L.length)return '';L.sort(function(a,b){return a.p-b.p||(b.c.em||0)-(a.c.em||0);});
+  var dt=function(t){if(!t)return '';var d=new Date(t),z=function(n){return ('0'+n).slice(-2);};return z(d.getDate())+'/'+z(d.getMonth()+1)+'/'+d.getFullYear();};
+  return '<div style="font-size:10.5px;font-weight:800;color:#7a8594;letter-spacing:.4px;margin:4px 0 5px">📖 CATÁLOGOS ('+L.length+')</div>'+L.slice(0,8).map(function(z){var c=z.c,np=(c.grupos||[]).reduce(function(s,g){return s+(g.itens||[]).length;},0);
+    return '<div onclick="pfCatAbrirDe(\''+c.id+'\')" style="cursor:pointer;display:flex;align-items:center;gap:8px;padding:7px 9px;margin-bottom:5px;background:#f6f8fa;border:1px solid #e2e6ec;border-radius:10px">'+
+      '<div style="flex:1;min-width:0"><b style="color:#1F4E79">'+pfEscHtml(pfCatTituloLimpo(c.titulo)||'Catálogo')+'</b> <span style="font-size:10.5px;font-weight:800;background:#e6f0fb;color:#1F4E79;border-radius:5px;padding:0 6px">'+pfEscHtml(c.marca||'')+'</span>'+
+      '<div style="font-size:11.5px;color:#556;margin-top:2px">REF./PN <b style="font-family:Consolas,monospace;color:#1a2332">'+pfEscHtml(c.ref||'—')+'</b> · '+(c.grupos||[]).length+' desenhos · '+np+' peças'+(c.em?' · subido '+dt(c.em):'')+'</div></div>'+
+      '<span style="color:#1e8a4c;font-weight:800;font-size:12px;white-space:nowrap">abrir ›</span></div>';}).join('');}
 function pfCatAbrirDe(id){
   try{pfItemCardFechar();}catch(e){}
   var t='Catálogos de peças',ic='<span style="font-size:40px">📖</span>';

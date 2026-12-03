@@ -3899,3 +3899,14 @@
   italiano na linha = `pfCatItTraduz(descIt)` pelo `PF_CAT_IT_DIC` (frase mais longa primeiro; "Kit Tromba trave SX" = KIT TROMBA DA TRAVE LADO ESQUERDO). Termo italiano novo → linha no PF_CAT_IT_DIC.
   ✏️ Arrumar descrições: abre em "⚠ Só o que precisa" (`pfCatArrPrecisa` = ainda em inglês, sem 📘 nome padrão ou mexida; `pfCatArrSo`) × Todas; catálogo já gravado com descrição em inglês já vem traduzido pelo
   italiano (linha amarela "🌐 traduzido do italiano", `r.trad`, CJ mantido) — é só conferir e Gravar. Etiqueta vermelha "🌐 ainda em inglês" na linha.
+- v115.3095 **🧰 kits lidos direto do PDF + o que o Vitor corrige fica aprendido** (Vitor: "não quero conferir manual, quero ver se você entendeu e se fará certo das próximas vezes" + "a cada leitura, a cada
+  ajuste e calibração, fique melhor" + "não quero no próximo ter que ficar fazendo a mesma coisa"): os símbolos dos kits da Carraro (● ■ ▲ ▽ ✸ e o asterisco, que é TEXTO) são desenhos do próprio PDF — a IA
+  olhando a imagem errava (064115 com 12 peças). `pfCatSimbLerPagina(page)` (pdf.js 3.11 `getOperatorList`: CTM, constructPath com bbox de todas as coordenadas, fill escuro 2,5–12,5 pt; forma C círculo / T3 quadrado /
+  T5–T6 triângulo / T13 estrela / S* asterisco) acha a LEGENDA ("1=●", "● = 3", "■ = pos. 20 tav 1": símbolo perto do "=") e põe cada grupinho de símbolos do desenho no número da MESMA LINHA (até 22 pt); grupinho sem número
+  = peça sem código; mesmo símbolo 2x no grupo conta 1. `pfCatSimbKitsGrupo` → g.kitsSimb com `det:1` (página com texto e sem legenda = [] e a leitura antiga da IA sai; página sem texto/escaneada = null → IA).
+  Nomes das peças sem código: os da IA se a contagem bate, senão o corpo do kit (`pfCatKitCorpoNome`) ou "N PEÇAS SEM CÓDIGO (VER DESENHO)". `pfCatSimbKitsCatalogo(id,pdf)` lê todos (roda no
+  `pfCatEnvObsLer` antes da IA — catálogo novo já sai com os kits do PDF), botão **📄 Reler os kits do PDF** na barra do desenho (`pfCatKitsDetReler`, abre a lista de todos os kits) e migração 1x
+  `pfCatKitsDetMigrar` (catálogos com kits da IA, `kitsDetV`, só quem sobe catálogo, 45 s). Kit lido do PDF não fica "falta conferir" (📄 lido do PDF). **🧠 Aprendizado**: kit que o Vitor corrigiu ou conferiu
+  vai pra **`pfCatKitAprende_v1`** {por:{código do kit só letras+números:{cods,sem,cat,ref,por,em,n}}} (3 listas da sync) e, no `pfCatKitsSimbRecalc`, o mesmo código de kit em qualquer catálogo/releitura usa o
+  aprendido (antes da coluna Kit e dos símbolos). Achado no 28.43M: a página do Cubo de Roda (tab 7) diz "● = pos. 1 tav 1" e "■ = pos. 20 tav 1" — pelo catálogo o 064115/064116 também levam o retentor, o o-ring e os
+  itens 8 e 9 do cubo (+ 2 anéis sem número).

@@ -5269,7 +5269,7 @@
         li.addEventListener('mousedown', function (ev) { ev.stopPropagation(); }, true);
         li.addEventListener('click', abreSub, true); lista.appendChild(li); return;
       }
-      var vai = function (ev) { ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
+      var vai = function (ev) { ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation(); wmUsoAdd(x[0]);
         try { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true })); } catch (e) { }
         try { var ap = lista.closest('[role="application"]') || lista; if (document.body.contains(ap)) ap.style.display = 'none'; } catch (e) { }
         cmExec(x[0], '', x[2] || '').catch(function (e) { console.warn('PF menu', e); }); };
@@ -5289,6 +5289,16 @@
     if (/^cv_nunca$/.test(id)) return 6;
     return 7;
   }
+  // 15.9 - ⭐ Mais usados (princípio "mais usados primeiro", prévia aprovada 02/12): conta os cliques DESTE usuário nas opções do menu (30 dias, neste navegador)
+  var WM_USO = {}; try { chrome.storage.local.get(['wmUso'], function (r) { WM_USO = (r && r.wmUso) || {}; }); } catch (e) { }
+  function wmUsoAdd(id) { if (!id || id === '__sub') return; var k = id === 'msg_qk' ? id : id.replace(/^(img|doc)_/, 'msg_'), ag = Date.now(), lim = ag - 30 * 864e5;
+    var l = (WM_USO[k] || []).filter(function (t) { return t > lim; }); l.push(ag); WM_USO[k] = l.slice(-200);
+    Object.keys(WM_USO).forEach(function (z) { WM_USO[z] = (WM_USO[z] || []).filter(function (t) { return t > lim; }); if (!WM_USO[z].length) delete WM_USO[z]; });
+    try { chrome.storage.local.set({ wmUso: WM_USO }); } catch (e) { } }
+  function wmUsoN(id) { var k = id === 'msg_qk' ? id : String(id).replace(/^(img|doc)_/, 'msg_'), lim = Date.now() - 30 * 864e5; return (WM_USO[k] || []).filter(function (t) { return t > lim; }).length; }
+  var WM_ABAS = [['mais', '⭐ Mais usados'], ['cot', 'Cotação'], ['resp', 'Responder'], ['cli', 'Cliente'], ['outros', 'Mais']];
+  function wmAbaDe(g) { return g === 0 ? 'cot' : g === 1 ? 'resp' : (g === 2 || g === 4 || g === 5 || g === 6) ? 'cli' : 'outros'; }
+  var wmAba = 'mais';
   // 6.7 - submenu "🧩 PartsFlow ›" do menu da mensagem (abre ao lado do menu do WhatsApp; fecha no Esc, clicando fora ou quando o menu some)
   var WS = null, wsLista = null;
   function wmSubFechar() { if (WS) WS.style.display = 'none'; wsLista = null; }
@@ -5308,15 +5318,32 @@
     WS.style.background = bg; WS.style.color = cor; WS.innerHTML = '';
     // 11.7 - A pedido do Vitor ("conferir todas as opções do botão direito… não ficar janela muito grande… de maneira organizada"):
     // o submenu vem separado por assunto (título pequeno) e as respostas curtas (NEGATIVO, SEM CADASTRO…) viram botõezinhos numa linha só.
-    var _g = its.map(function (x, i) { return { x: x, g: wmGrupo(x[0]), i: i }; }).sort(function (a, b) { return a.g - b.g || a.i - b.i; }), _ult = -1, _chips = null, _box = WS, _2c = its.length > 9;
-    WS.style.columnCount = _2c ? '2' : ''; WS.style.columnGap = _2c ? '0' : ''; WS.style.minWidth = _2c ? '520px' : '240px'; // muitos itens = 2 colunas (a janela fica baixa)
-    var _vai = function (x) { wmSubFechar();
+    var _g = its.map(function (x, i) { return { x: x, g: wmGrupo(x[0]), i: i }; }).sort(function (a, b) { return a.g - b.g || a.i - b.i; }), _ult = -1, _chips = null, _box = WS;
+    // 15.9 - ABAS: ⭐ Mais usados (os 6 que você mais usou em 30 dias, com o nº de cliques; sem uso = os primeiros da lista) + Cotação / Responder / Cliente / Mais (fixas)
+    WS.style.columnCount = ''; WS.style.minWidth = '340px'; WS.style.maxWidth = '420px';
+    var _abaG = function (o) { return wmAbaDe(o.g); };
+    var _usados = _g.filter(function (o) { return wmUsoN(o.x[0]) > 0; }).sort(function (a, b) { return wmUsoN(b.x[0]) - wmUsoN(a.x[0]) || a.g - b.g || a.i - b.i; });
+    var _vistoQk = false; _usados = _usados.filter(function (o) { if (o.x[0] !== 'msg_qk') return true; if (_vistoQk) return false; _vistoQk = true; return true; }).slice(0, 6);
+    var _semUso = !_usados.length; _g.forEach(function (o) { if (_usados.length < 6 && o.x[0] !== 'msg_qk' && _usados.indexOf(o) < 0) _usados.push(o); }); // completa com os da lista padrão
+    var _abas = WM_ABAS.filter(function (a) { return a[0] === 'mais' || _g.some(function (o) { return _abaG(o) === a[0]; }); });
+    if (!_abas.some(function (a) { return a[0] === wmAba; })) wmAba = 'mais';
+    var _barra = document.createElement('div'); _barra.style.cssText = 'display:flex;gap:2px;padding:2px 8px 6px;border-bottom:1px solid rgba(127,127,127,.22);margin-bottom:4px;flex-wrap:nowrap';
+    _abas.forEach(function (a) { var t = document.createElement('span'); t.textContent = a[1]; var on = a[0] === wmAba;
+      t.style.cssText = 'cursor:pointer;padding:5px 7px;border-radius:8px;font-size:12px;font-weight:' + (on ? '700' : '500') + ';white-space:nowrap;' + (on ? 'background:rgba(30,138,76,.16);color:inherit' : 'opacity:.7');
+      t.addEventListener('mousedown', function (ev) { ev.preventDefault(); ev.stopPropagation(); }, true);
+      t.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); wmAba = a[0]; wsLista = null; wmSubAbrir(li, lista, its); });
+      _barra.appendChild(t); });
+    WS.appendChild(_barra);
+    if (wmAba === 'mais') { var _dc = document.createElement('div'); _dc.textContent = _semUso ? 'Ainda sem uso — ordena sozinho pelos seus cliques' : 'Os que você mais usou nos últimos 30 dias'; _dc.style.cssText = 'padding:2px 16px 4px;font-size:11px;opacity:.55'; WS.appendChild(_dc);
+      _g = _usados.map(function (o) { return { x: o.x, g: -1, i: o.i, n: _semUso ? 0 : wmUsoN(o.x[0]) }; }); }
+    else _g = _g.filter(function (o) { return _abaG(o) === wmAba; });
+    var _vai = function (x) { wmSubFechar(); wmUsoAdd(x[0]);
       try { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true })); } catch (e) { }
       try { var ap = lista.closest('[role="application"]') || lista; if (document.body.contains(ap)) ap.style.display = 'none'; } catch (e) { }
       cmExec(x[0], '', x[2] || '').catch(function (e) { console.warn('PF menu', e); }); };
     _g.forEach(function (o) {
       var x = o.x;
-      if (o.g !== _ult) { _ult = o.g; _chips = null; _box = document.createElement('div'); _box.style.cssText = 'break-inside:avoid;padding:2px 0 6px'; WS.appendChild(_box); var hd = document.createElement('div'); hd.textContent = WM_GRP_NOME[o.g] || ''; hd.style.cssText = 'padding:6px 16px 3px;font-size:10.5px;font-weight:700;letter-spacing:.06em;opacity:.55;text-transform:uppercase;white-space:nowrap'; _box.appendChild(hd); }
+      if (o.g !== _ult) { _ult = o.g; _chips = null; _box = document.createElement('div'); if (o.g < 0) { _box.style.cssText = 'padding:0 0 4px'; WS.appendChild(_box); } else { _box.style.cssText = 'break-inside:avoid;padding:2px 0 6px'; WS.appendChild(_box); var hd = document.createElement('div'); hd.textContent = WM_GRP_NOME[o.g] || ''; hd.style.cssText = 'padding:6px 16px 3px;font-size:10.5px;font-weight:700;letter-spacing:.06em;opacity:.55;text-transform:uppercase;white-space:nowrap'; _box.appendChild(hd); } }
       if (x[0] === 'msg_qk') {
         if (!_chips) { _chips = document.createElement('div'); _chips.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;padding:4px 16px 6px'; _box.appendChild(_chips); }
         var c = document.createElement('span'); c.textContent = x[2] || x[1]; c.title = 'Escreve "CÓDIGO - ' + (x[2] || '') + '" pra cada código da mensagem';
@@ -5324,7 +5351,7 @@
         c.addEventListener('mouseenter', function () { c.style.background = 'rgba(127,127,127,.16)'; }); c.addEventListener('mouseleave', function () { c.style.background = ''; });
         c.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); _vai(x); }); _chips.appendChild(c); return;
       }
-      var d = document.createElement('div'); d.innerHTML = wmItemHtml(x); d.style.cssText = 'padding:7px 16px;font-size:14px;white-space:nowrap;cursor:pointer';
+      var d = document.createElement('div'); d.innerHTML = '<span style="flex:1">' + wmItemHtml(x) + '</span>' + (o.n ? '<span style="margin-left:12px;font-size:11px;opacity:.5">' + o.n + 'x</span>' : ''); d.style.cssText = 'display:flex;align-items:center;padding:7px 16px;font-size:14px;white-space:nowrap;cursor:pointer';
       d.addEventListener('mouseenter', function () { d.style.background = 'rgba(127,127,127,.14)'; });
       d.addEventListener('mouseleave', function () { d.style.background = ''; });
       d.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); _vai(x); });

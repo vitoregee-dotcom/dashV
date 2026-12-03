@@ -3926,3 +3926,5 @@
   o bloco **🤖 Regras do Assistente pra este cliente** (`rgHtml`/`rgAbrir`/`rgAcao`, estado `RG`): lista as regras do cliente (bolinha liga/desliga, ✕ exclui), as gerais que também valem, e "🤖 Incluir regra" (escreve como fala → acao `regraEntender` →
   `pfExtRegraEntender`: mesmas regras do chat do Assistente — mais barato/só com saldo sem IA, o resto pela IA com `pfVR2PromptIA`, que virou função — → "Entendi assim" → ✔ Salvar / Salvar como anotação → acao `regraSalvar` → `pfExtRegraSalvar` = `pfVR2SalvarNova` com escopo do cliente).
   Acoes `regrasCli`/`regraMexer`. Mesmas permissões do Assistente (`pfVR2PodeCliente`). Cliente sem código e sem CNPJ não guarda regra (avisa). Captura `docs/referencias/whatsapp-menu/feito-regras-cliente.png`.
+- ANOTADO (03/12/2026, NÃO feito — Vitor: "acho que dá pra tirar esse item… na msg já aparece a paradinha laranja… deixa aí para quando formos mudar algo"): tirar o botão 📄 (com a bolinha laranja do nº de códigos) da coluna do PF no WhatsApp,
+  já que o selo 📄 laranja aparece no balão da mensagem. Fazer junto da próxima mudança na coluna da extensão.

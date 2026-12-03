@@ -3870,3 +3870,14 @@
   Situação, Crédito, Pra fazer, PERGUNTAS (🧭); o botão de trocar virou texto "▤ só ícones" / "☰ com nomes" (com só o salvar na faixa a troca não aparecia). 2) **Tipo do cliente com mais de um**: 👤 Salvar contato marca vários
   (`svTipos`, `svTem`; 1º = principal com etiqueta, ★ = tornar principal `svTipoPrin`) → `tiposCli` → `pfExtTiposCliAplicar` (principal = `cad.tipo` de sempre, vale pro preço/imposto; `cad.tiposCli` = [principal, outros]);
   cadastro do cliente ganhou "Também é" (`cadTiposXHtml`/`cadTiposXColetar`); `pfExtSvInfo`/`pfExtCardCliente` devolvem `tiposCli`; etiqueta da lista soma os outros ("🏪 Revenda + 🔧 Serviço", `PF_TIPOCLI_ROT`).
+- v115.3090 **🧰 Kits pelos símbolos do catálogo + 🧰 Conferir os kits** (catálogo Carraro 28.43M ref 143812, Tab 8: o cliente comprou o 066570 + avulsas e quis devolver → "isso não pode acontecer nunca no PF" +
+  "ensinar o PF a ler o padrão dos catálogos, cada fabricante coloca de uma maneira" + "vamos pelo catálogo, que é o oficial do fabricante" + "deixa uma tela pra você me perguntar se está certo o que entendeu dos kits"):
+  na Carraro o kit muitas vezes NÃO está na coluna Kit — está nos SÍMBOLOS do desenho (vetor, não é texto no PDF) com legenda ("● = 3", "✸ = 13", "1=●", "■ = pos. 20 tav 1"). A leitura das observações
+  (`pfCatEnvObsIA`) também devolve `kits:[{simbolo,pos,tab,nums,semNumero}]` (`pfCatKitsSimbNorm`) → `g.kitsSimb` → `pfCatKitsSimbRecalc(id)`: kit x ganha `kitInclui` (+ `kitSimbInc` pra desfazer), `kitCods` [{codigo,desc,qtd}]
+  (também de outra tabela), `kitSemCod` (peças sem código, nome padrão `PF_CAT_SEMCOD_NOMES`: pino com esfera na ponta do semieixo = **PINO GUIA**), `kitSimb`, descrição com **JG** na frente (`pfJgDesc`, antiga em `descAntesJg`);
+  peça y ganha `kitPai` (+ `kitSimbPai`) e `kitDeCods`. **Regras de leitura por fabricante** `PF_CAT_REGRAS_FAB` (CARRARO por enquanto; `pfCatRegrasFabTexto` vai junto no pedido à IA pela `c.marca`) — padrão novo de fabricante → linha aqui.
+  Tela do catálogo: barra `pfCatKitsSimbBarHtml` embaixo do desenho (🧰 Ler os kits pelos símbolos deste desenho / os N que faltam = `pfCatEnvObsLer(...,{soKits:true})`, não mexe nas observações) e **🧰 Conferir os kits**
+  (`pfCatKitsConfAbrir`, janela `pfCatKitJan`: desenho com as peças circuladas, chips clicáveis tira/põe, peças sem código ✕/+, ✔ Está certo `k.conf` / ✖ Não é kit `k.nao`; abre sozinha depois de ler). Kit conferido/corrigido (`conf`/`ed`/`nao`)
+  não é trocado na releitura. `vendasKitInfo` agora vê kitCods/kitDeCods/kitSemCod, peça em 2 kits e kit do cadastro que contém a peça (`C.dentroProd`). **Aviso de kit + avulsas na cotação PRONTO mas DESLIGADO** (`PF_KIT_DUP_COT=false`,
+  `pfKitDupCot`/`pfKitDupBoxHtml`/`pfKitDupEtq`/`pfKitDupPedido` no `pvCriarPedido`) até o Vitor definir como aparece pro vendedor e pro cliente (prévia `scratchpad/kitcad/previa.png`).
+

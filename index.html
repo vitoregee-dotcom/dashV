@@ -2071,7 +2071,7 @@ button { min-height:36px; }
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3106</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3107</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2233,7 +2233,7 @@ button { min-height:36px; }
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3106</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3107</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -78042,7 +78042,44 @@ var PF_JB_PROMPT='Esta é uma cotação de venda de autopeças emitida por um ER
   '{"numero":"","data":"dd/mm/aaaa","codCliente":"","cliente":"","cnpj":"","contato":"","telefone":"","vendedor":"","frete":"","condicao":"","difal":0,"total":0,'+
   '"itens":[{"codigo":"","descricao":"","marca":"","qtd":1,"preco":0,"ncm":"","prazo":""}]}\n'+
   'Regras: "codCliente" é o número que vem antes do nome do cliente (ex.: "13737 - DELTA..." → "13737"). "preco" é o valor UNITÁRIO de venda em número (ponto decimal). '+
-  '"codigo" é o código da peça SÓ se estiver escrito numa coluna de código; se a peça vier só com descrição, deixe "codigo" vazio. Mantenha a ordem dos itens. Números sem R$ e sem ponto de milhar.';
+  '"codigo" é o código da peça SÓ se estiver escrito numa coluna de código; se a peça vier só com descrição, deixe "codigo" vazio. Mantenha a ordem dos itens. Números sem R$ e sem ponto de milhar. '+
+  /* v115.3107 - A pedido do Vitor ("isso é um motor… não um rolamento" — a IA inventou ROLAMENTO CPN/F.CTAR SKF DV2994 pra um MOTOR NEF4 FPT): nada de inventar */
+  'A cotação da Triex tem as colunas Item | Qtde | Descrição | Marca | NCM | Prazo | Unitário | Total | IPI | ICMS | S.T. — ela NÃO tem coluna de código. '+
+  'Copie a Descrição, a Marca, o NCM e o Prazo LETRA POR LETRA como estão escritos. PROIBIDO inventar ou completar: se não der pra ler um campo, deixe "" e ponha "duvida":true no item. '+
+  'Acrescente no JSON "temColunaCodigo": true só se existir uma coluna chamada Código/Cód.';
+/* v115.3107 - confere a leitura da IA: prazo com data velha, NCM que não bate com o tipo de peça, código sem coluna de código → relê só os itens */
+var PF_JB_NCM_TIPO=[[/\bROLAMENT/,['8482']],[/\bMOTOR\b/,['8407','8408','8501']],[/\bFILTRO\b|\bELEMENTO\b/,['8421']],[/\bRETENTOR\b|\bO.?RING\b|\bANEL DE VEDA/,['4016','8484']],[/\bCRUZETA\b|\bCARDAN\b/,['8483','8708']]];
+function pfJbItemSuspeito(x,d){
+  var desc=String(x.descricao||'').toUpperCase(),ncm=String(x.ncm||'').replace(/\D/g,''),mot=[];
+  if(ncm.length>=4)PF_JB_NCM_TIPO.forEach(function(r){if(r[0].test(desc)&&!r[1].some(function(p){return ncm.indexOf(p)===0;}))mot.push('o NCM '+x.ncm+' não é de '+desc.split(/\s+/)[0].toLowerCase());});
+  var dm=String(x.prazo||'').match(/(\d{2})\/(\d{2})\/(\d{4})/),de=String(d&&d.data||'').match(/(\d{2})\/(\d{2})\/(\d{4})/);
+  if(dm&&de){var t1=new Date(+dm[3],+dm[2]-1,+dm[1]).getTime(),t2=new Date(+de[3],+de[2]-1,+de[1]).getTime();if(t2-t1>30*86400000)mot.push('o prazo '+dm[0]+' é antes da data da cotação');}
+  if(x.codigo&&d&&d.temColunaCodigo===false&&desc.indexOf(String(x.codigo).toUpperCase())<0)mot.push('código '+x.codigo+' sem coluna de código no documento');
+  if(x.duvida)mot.push('a IA não conseguiu ler tudo');
+  return mot;
+}
+async function pfJbConferirLeitura(S){
+  if(!S||!S.dados)return;var d=S.dados,its=d.itens||[];
+  its.forEach(function(x){if(x.codigo&&d.temColunaCodigo===false&&String(x.descricao||'').toUpperCase().indexOf(String(x.codigo).toUpperCase())<0)x.codigo='';});
+  var susp=its.some(function(x){return pfJbItemSuspeito(x,d).length;});
+  if(susp&&S.arq&&!S._relido){S._relido=1;
+    pfJbStatus((typeof pfRoboHtml==='function'?pfRoboHtml('notebook',20,'vertical-align:middle;margin-right:4px'):'')+'A leitura parece estranha — lendo os itens de novo…','#b7791f');
+    try{var pr='Leia SÓ a tabela de itens desta cotação da Triex (colunas Item | Qtde | Descrição | Marca | NCM | Prazo | Unitário | Total). Copie cada campo LETRA POR LETRA, exatamente como está; '+
+      'não invente nada, não use conhecimento de peças, não troque palavras. Campo ilegível = "" e "duvida":true. Responda SÓ um JSON: {"itens":[{"descricao":"","marca":"","qtd":1,"preco":0,"ncm":"","prazo":"","duvida":false}]} — '+
+      'preco = Unitário em número (ponto decimal, sem ponto de milhar).';
+      var tx=await _anthropicReadDoc(S.arq,pr,'Cotação do JBoss (conferência)'),m=String(tx||'').match(/\{[\s\S]*\}/);
+      if(m){var r=JSON.parse(m[0].replace(/,\s*([}\]])/g,'$1'));
+        if(r&&Array.isArray(r.itens)&&r.itens.length){d.itens=r.itens.map(function(z,i){var o=its[i]||{};var n={codigo:'',descricao:z.descricao||'',marca:z.marca||'',qtd:z.qtd||o.qtd||1,preco:pfJbNum(z.preco)||pfJbNum(o.preco),ncm:z.ncm||'',prazo:z.prazo||'',duvida:!!z.duvida};
+          if(String(o.descricao||'').toUpperCase()!==String(n.descricao||'').toUpperCase())n.relido=String(o.descricao||'');return n;});}}
+    }catch(e){console.warn('pfJbConferirLeitura',e);}}
+  (d.itens||[]).forEach(function(x){var mt=pfJbItemSuspeito(x,d);x._susp=mt;});
+  S.itens=(d.itens||[]).map(function(x){var o=pfJbPrepItem(x);o.susp=x._susp||[];o.relido=x.relido||'';return o;});
+  var n=S.itens.filter(function(x){return x.susp.length;}).length;
+  pfJbStatus(n?'⚠ <b>Confira '+n+' item(ns)</b> — a IA pode ter lido errado (dá pra corrigir a descrição abaixo)':(S._relido?'✔ Lido de novo e conferido — confira abaixo':'✔ Lido — confira abaixo'),n?'#b7791f':'#1b7a3d');
+  pfJbRender();
+}
+function pfJbDescSet(i,v){var x=window._pfJb&&window._pfJb.itens[i];if(!x)return;x.desc=String(v||'').toUpperCase().trim();x.susp=[];}
+function pfJbMarcaSet(i,v){var x=window._pfJb&&window._pfJb.itens[i];if(!x)return;x.marca=String(v||'').toUpperCase().trim();}
 function pfJbNum(v){if(typeof v==='number')return v;var s=String(v||'').replace(/[^\d,.-]/g,'');if(s.indexOf(',')>=0)s=s.replace(/\./g,'').replace(',','.');var n=parseFloat(s);return isNaN(n)?0:n;}
 function pfJbFmt(n){return (+n||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});}
 function pfJbAbrir(k){
@@ -78079,6 +78116,7 @@ async function pfJbArquivo(file){
     S.itens=(d.itens||[]).map(pfJbPrepItem);
     pfJbStatus('✔ <b>'+pfEscHtml(file.name||'arquivo')+'</b> lido — confira abaixo','#1b7a3d');
     pfJbRender();
+    await pfJbConferirLeitura(S); /* v115.3107 */
   }catch(e){console.warn('pfJbArquivo',e);pfJbStatus('✖ '+pfEscHtml(e&&e.message||String(e)),'#C0392B');}
 }
 function pfJbAN(s){return String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');}
@@ -78162,8 +78200,10 @@ function pfJbRender(){
       '<label style="display:block;font-size:11.5px;cursor:pointer;margin-top:2px"><input type="radio" name="pfJbI'+i+'" '+(!x.esc?'checked':'')+' onchange="window._pfJb.itens['+i+'].esc=\'\'"> '+(x.cod?'manter '+pfEscHtml(x.cod)+' · '+pfEscHtml(x.marca||'')+' (sem ficha)':'deixar sem código')+'</label>'+
       (x.cod?'<label style="display:block;font-size:11.5px;cursor:pointer;margin-top:3px;color:#1F4E79;font-weight:700"><input type="checkbox" '+(x.criar!==false?'checked':'')+' onchange="window._pfJb.itens['+i+'].criar=this.checked"> 📝 Criar ficha no PF (se ficar com '+pfEscHtml(x.cod)+')</label>':'');}
     else cod='<span style="color:#b7791f;font-weight:700">⚠ sem código</span>'+(x.cod?'<div style="font-size:11px;color:#7a8aa0">'+pfEscHtml(x.cod)+' não está no estoque</div>':'');
-    return '<tr><td style="padding:7px 6px;border-bottom:1px solid #eef1f5">'+(i+1)+'</td><td style="padding:7px 6px;border-bottom:1px solid #eef1f5"><b>'+pfEscHtml(x.desc||x.cod)+'</b>'+(x.ncm||x.prazo?'<div style="font-size:11px;color:#7a8aa0">'+(x.ncm?'NCM '+pfEscHtml(x.ncm):'')+(x.prazo?' · prazo '+pfEscHtml(x.prazo):'')+'</div>':'')+'</td>'+
-      '<td style="padding:7px 6px;border-bottom:1px solid #eef1f5">'+x.qtd+'</td><td style="padding:7px 6px;border-bottom:1px solid #eef1f5">'+pfEscHtml(x.marca)+'</td><td style="padding:7px 6px;border-bottom:1px solid #eef1f5">'+cod+'</td>'+
+    return '<tr><td style="padding:7px 6px;border-bottom:1px solid #eef1f5">'+(i+1)+'</td><td style="padding:7px 6px;border-bottom:1px solid #eef1f5">'+(x.susp&&x.susp.length?'<div style="font-size:11px;color:#C0392B;font-weight:700;margin-bottom:3px">⚠ conferir: '+pfEscHtml(x.susp.join(' · '))+'</div>':'')+
+      '<input value="'+pfEscHtml(x.desc||'')+'" placeholder="descrição" onchange="pfJbDescSet('+i+',this.value)" style="width:100%;box-sizing:border-box;font-weight:700;font-size:12.5px;border:1px solid '+(x.susp&&x.susp.length?'#e3a33b':'#d6dee8')+';border-radius:6px;padding:4px 6px;background:'+(x.susp&&x.susp.length?'#FFF6E5':'#f8fafc')+'">'+
+      (x.relido?'<div style="font-size:10.5px;color:#7a8aa0">1ª leitura dizia: '+pfEscHtml(x.relido)+'</div>':'')+(x.ncm||x.prazo?'<div style="font-size:11px;color:#7a8aa0">'+(x.ncm?'NCM '+pfEscHtml(x.ncm):'')+(x.prazo?' · prazo '+pfEscHtml(x.prazo):'')+'</div>':'')+'</td>'+
+      '<td style="padding:7px 6px;border-bottom:1px solid #eef1f5">'+x.qtd+'</td><td style="padding:7px 6px;border-bottom:1px solid #eef1f5"><input value="'+pfEscHtml(x.marca||'')+'" onchange="pfJbMarcaSet('+i+',this.value)" style="width:78px;font-size:12.5px;border:1px solid #d6dee8;border-radius:6px;padding:4px 6px;background:#f8fafc"></td><td style="padding:7px 6px;border-bottom:1px solid #eef1f5">'+cod+'</td>'+
       '<td style="padding:7px 6px;border-bottom:1px solid #eef1f5;text-align:right"><b>'+pfJbFmt(x.preco)+'</b></td></tr>';}).join('');
   box.innerHTML=
     '<div style="display:flex;gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:260px">'+lab('Cliente')+'<div style="'+cx+'">'+cliHtml+'</div></div>'+
@@ -81290,7 +81330,9 @@ function pfExtCotHoje(a){a=a||{};pfExtCompradorGuardar(a);pfExtCompradorAgendar(
 // v115.2708 - 🤖 Ler com IA e cotar (botão direito numa foto/print do WhatsApp): a IA transcreve o pedido e o PF lê igual a uma mensagem
 function pfExtJbAbrir(){var P=window._pfExtJbPend;if(!P||Date.now()-P.em>30*60000)return {ok:false};window._pfExtJbPend=null; // v115.2787
   pfJbAbrir(P.k);var S=window._pfJb;S.arq=P.file;S.dados=P.dados;S.cli=pfJbAcharCliente(P.dados,P.k);S.itens=(P.dados.itens||[]).map(pfJbPrepItem);
-  pfJbStatus('✔ Cotação '+pfEscHtml(P.dados.numero||'')+' da Triex lida no WhatsApp — confira abaixo','#1b7a3d');pfJbRender();return {ok:true};}
+  pfJbStatus('✔ Cotação '+pfEscHtml(P.dados.numero||'')+' da Triex lida no WhatsApp — confira abaixo','#1b7a3d');pfJbRender();
+  try{pfJbConferirLeitura(S);}catch(e){} /* v115.3107 - confere a leitura (e relê os itens se estiver estranha) */
+  return {ok:true};}
 // v115.2807 - A pedido do Vitor ("botão direito na imagem, quero poder enviar a plaqueta para o PF, para Máquinas, e irmos alimentando"):
 // a foto vai pro 📋 Aplicação pelo print (IA lê marca/modelo/série/ano/componentes) → conferência → grava em 🚜 Máquinas + a foto como plaqueta da ficha.
 // v115.3006 - A pedido do Vitor ("site da CNH… pegar as fotos dos itens q tem lá… para irmos jogando no PF e ir alimentando"): a extensão põe o botão

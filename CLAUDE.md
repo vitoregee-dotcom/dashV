@@ -3889,3 +3889,8 @@
   ✕/+, ✔ Está certo grava `k.conf`). PDF/WhatsApp: `vendasItemInfoAuto` começa com `pfCjInfoTxt` ("Composto por: …" só descrição + "Não acompanha: …" / "Também acompanha o CJ X"); ▾ do PDF: 🧩 Mostrar códigos (`v.pdfCjCod`, código
   na LINHA do cliente `pfCjLinhaCli`: escolhida > conversão Carraro > conversão do nosso código que bate com o código do cliente > `vendasLinhaCliente`; `pfCjCodNaLinha` pelo `pfConvItemLista`; sem código nessa linha = só descrição),
   🔤 Linha dos códigos (`v.pdfCjLinha`), 🖼 Anexar o desenho dos CJ (`v.pdfCjDes` → `pfCjAnexosHtml`, uma página por CJ; html2canvas com useCORS). Os 3 vão na cotação salva.
+- v115.3093 BUG ("pq vc entendeu que 064115 é formado por todos esses itens? olhando a figura vejo que é composto por apenas 5" — Carraro 28.43M ref 143812, Carcaça do Eixo): a IA leu os símbolos
+  ● e ■ e marcou peças a mais (5, 6, 7, 8, 13, 21, 22 no 064115; 10 no 064116). Agora, quando a COLUNA KIT da tabela cita o kit ("064115 / 064116"), ela manda no `pfCatKitsSimbRecalc` (texto oficial; os
+  símbolos só valem sozinhos onde a tabela não diz nada; kit conferido/corrigido pelo Vitor fica como ele deixou) + o corpo do próprio kit sem código (`pfCatKitCorpoNome`: "Kit Tromba trave SX" = TROMBA DA TRAVE
+  LADO ESQUERDO). `pfCatEnvKits` aceita 2+ kits na coluna separados por / , ;. Pedido à IA dos símbolos mais rígido + regra no `PF_CAT_REGRAS_FAB.CARRARO`. Catálogos já gravados: `pfCatKits3093Migrar` (1x por navegador, 32 s).
+  Os outros desenhos do 28.43M (Redução final, Cubo de roda) foram lidos pela IA só pelos símbolos e parecem errados — precisam do 🧰 Conferir os kits.

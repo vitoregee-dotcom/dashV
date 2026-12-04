@@ -6385,8 +6385,10 @@
   }
   function fxVigiar() {
     var de = document.documentElement, hd = document.querySelector('#main header');
-    var mostra = fxLigada() && hd && contatoAt && !contatoAt.grupo && !de.classList.contains('pfwa-coberto');
+    var mostra = fxLigada() && hd && contatoAt && !contatoAt.grupo;
     if (!mostra) { if (FX && FX.parentNode) FX.parentNode.removeChild(FX); de.classList.remove('pfwa-fxon'); return; }
+    // 16.9 - BUG (Vitor: "a barrinha embaixo do nome sobe e desce e some a janela de anexar"): com algo por cima (menu de anexar) a faixa era TIRADA da tela,
+    // a conversa subia, o menu fechava e a faixa voltava (vai e volta). Agora ela fica no lugar, só invisível — nada se mexe.
     if (!FX) {
       FX = document.createElement('div'); FX.id = 'pfwa-fx';
       FX.addEventListener('click', fxClique);
@@ -6394,6 +6396,7 @@
     }
     if (FX.parentNode !== hd.parentNode || FX.previousSibling !== hd) hd.parentNode.insertBefore(FX, hd.nextSibling);
     FX.classList.toggle('c2', !!CFG.faixaC2);
+    FX.style.visibility = de.classList.contains('pfwa-coberto') ? 'hidden' : '';
     var h = fxHtml(); if (h !== fxSig) { FX.innerHTML = h; fxSig = h; }
     de.classList.add('pfwa-fxon');
   }

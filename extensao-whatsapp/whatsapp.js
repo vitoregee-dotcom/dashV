@@ -5207,6 +5207,18 @@
       var rP = await msg({ t: 'acao', acao: 'pedLer', focar: true, arg: dP });
       cmToast(rP && rP.ok ? '🧾 Abri no PF — lendo o pedido de compra' : naoDeu()); return;
     }
+    // 17.4 - A pedido do Vitor ("mandei o print de uma cotação… esse preço deve ja ficar registrado" + "botão direito na imagem dela, ja lanço esses preços facilmente?"):
+    // foto/PDF da cotação do FORNECEDOR → o PF lê, você confere e grava no 💰 Preços dos fornecedores (não é preço de concorrente).
+    if (id === 'img_fp' || id === 'doc_fp') {
+      var dF = null;
+      if (id === 'doc_fp') { if (!motorOk) await motorChecar(); if (!motorOk) { cmToast('Pra ler o PDF daqui o ⚙️ motor precisa estar ligado (recarregue o WhatsApp, F5).'); return; }
+        cmToast('💰 Pegando o PDF…'); var mdF = await motor('midia', { nome: src || '' }, 60000); if (!mdF || mdF.erro || !mdF.data) { cmToast('Não consegui baixar o PDF' + (mdF && mdF.erro ? ' (' + mdF.erro + ')' : '')); return; } dF = { img: mdF.data, nome: mdF.nome, mime: mdF.mime }; }
+      else { if (!src) { var imF = A.b && A.b.querySelector('img'); src = imF ? imF.getAttribute('src') : ''; } if (!src) { cmToast('Clique com o botão direito em cima da foto'); return; }
+        var duF = await fotoDados(A.b, src); if (!duF) { cmToast('Não consegui pegar a foto — abra a foto no WhatsApp e tente de novo'); return; } dF = { img: duF }; }
+      dF.forn = resp && resp.tipo === 'fornecedor' ? (resp.titulo || '') : '';
+      var rF = await msg({ t: 'acao', acao: 'precoFornLer', focar: true, arg: dF });
+      cmToast(rF && rF.ok ? '💰 Abri no PF — lendo a cotação do fornecedor' : naoDeu()); return;
+    }
     var _iaMin = false; if (id === 'doc_iamin' || id === 'img_iamin') { _iaMin = true; id = id.replace('min', ''); } // 5.6 - A pedido do Vitor ("opção de criar minimizado tbm. às vezes atrapalha já abrir direto na tela")
     if (id === 'doc_ia') {
       if (!motorOk) await motorChecar();
@@ -5367,7 +5379,7 @@
       var lista = it.parentElement; if (!lista || lista.querySelector('.pfwa-wm')) return; wmPor(lista, it);
     }, n ? 60 : 30);
   }
-  var WM_ICO = { msg_conh: 'nota', msg_cotar: 'cot', msg_pedm: 'ped', img_ia: 'cot', doc_ia: 'cot', img_iamin: 'min', doc_iamin: 'min', img_ped: 'ped', doc_ped: 'ped', img_plaq: 'plaq', img_plaqp: 'plaq', msg_mc: 'mc', msg_pc: 'pc', img_pc: 'pc', doc_pc: 'pc',
+  var WM_ICO = { msg_conh: 'nota', msg_cotar: 'cot', msg_pedm: 'ped', img_ia: 'cot', doc_ia: 'cot', img_iamin: 'min', doc_iamin: 'min', img_ped: 'ped', doc_ped: 'ped', img_fp: 'mapa', doc_fp: 'mapa', img_plaq: 'plaq', img_plaqp: 'plaq', msg_mc: 'mc', msg_pc: 'pc', img_pc: 'pc', doc_pc: 'pc',
     msg_leitor: 'leitor', msg_jb: 'leitor', msg_qk: 'curta', msg_avise: 'avise', img_avise: 'avise', doc_avise: 'avise', img_mapanim: 'mapa', doc_mapanim: 'mapa', msg_nota: 'nota', msg_lemb: 'lemb', cv_mat: 'mat', msg_rr: 'prontas', msg_mapa: 'mapa',
     __sub: 'pf', cv_ver: 'cot', cv_grupo: 'ficha', cv_pend: 'pend', cv_pendok: 'ok', cv_ped: 'ped', cv_pedok: 'ok', cv_ficha: 'ficha', cv_nunca: 'nunca' }; // 7.1
   function wmItemHtml(x) { var k = WM_ICO[x[0]], t = esc(String(x[1]).replace(/ \(PF\)$/, ''));
@@ -5384,12 +5396,14 @@
     try { imgSrc = fotoMelhor((cmAlvo || {}).b); } catch (e) { }
     if (imgSrc) itens.push(['img_iamin', '⬇ Ler a foto e criar a cotação minimizada (PF)', imgSrc]); // 5.6
     if (imgSrc) itens.push(['img_ped', '🧾 Ler como pedido de compra (PF)', imgSrc]); // 8.0
+    if (imgSrc) itens.push(['img_fp', '💰 Lançar preço do fornecedor (PF)', imgSrc]); // 17.4
     if (imgSrc) itens.push(['img_plaqp', '🔎 Ler a plaqueta e ver as peças (PF)', imgSrc]); // 13.1
     if (imgSrc) itens.push(['img_plaq', '🏷️ Mandar a plaqueta pra Máquinas (PF)', imgSrc]); // 4.91
     // 4.74 - A pedido do Vitor ("não consegui mandar o PDF pra já ler e fazer a cotação no PF"): mensagem com PDF = ler o PDF com IA e cotar
     var docNome = '';
     try { var tb = String((cmAlvo && cmAlvo.b && cmAlvo.b.innerText) || ''), md = tb.match(DOC_RE); if (md) docNome = md[1].trim(); else if (/\bPDF\b\s*[•·]/.test(tb)) docNome = '?'; } catch (e) { }
     if (docNome) itens.push(['doc_ped', '🧾 Ler como pedido de compra (PF)', docNome === '?' ? '' : docNome]); // 8.0
+    if (docNome) itens.push(['doc_fp', '💰 Lançar preço do fornecedor (PF)', docNome === '?' ? '' : docNome]); // 17.4
     if (docNome) itens.push(['doc_iamin', '⬇ Ler o PDF e criar a cotação minimizada (PF)', docNome === '?' ? '' : docNome]); // 5.6
     // 7.9 - A pedido do Vitor ("esse cotar no pf faz exatamente o que?" → "pode ser"): mensagem com foto/PDF = o próprio 📄 Cotar no PF lê o arquivo com IA
     // (o item separado "Ler a foto/PDF com IA e cotar" saiu); só texto = lê os códigos sem IA, como antes.
@@ -5444,7 +5458,7 @@
     if (/^(img_iamin|doc_iamin|img_ped|doc_ped|msg_jb|msg_leitor|msg_mc)$/.test(id)) return 0;
     if (/^(msg_qk|msg_rr)$/.test(id)) return 1;
     if (/^(msg_avise|img_avise|doc_avise|msg_nota|msg_lemb|msg_conh|cv_ficha|cv_mat|cv_grupo)$/.test(id)) return 2;
-    if (/^(msg_pc|img_pc|doc_pc|msg_mapa|img_plaq|img_plaqp|img_mapanim|doc_mapanim)$/.test(id)) return 3;
+    if (/^(img_fp|doc_fp|msg_pc|img_pc|doc_pc|msg_mapa|img_plaq|img_plaqp|img_mapanim|doc_mapanim)$/.test(id)) return 3;
     if (/^(cv_pend|cv_pendok|cv_ped|cv_pedok)$/.test(id)) return 4;
     if (/^cv_nunca$/.test(id)) return 6;
     return 7;
@@ -5836,6 +5850,9 @@
       if (x.pc && x.pc.length) h += '<div class="ab-pc"><div class="ab-pct">⚔️ Preço do concorrente (' + esc(x.nPc) + ')<span data-ab="pcver" data-c="' + esc(x.cod) + '">ver todos ›</span></div>' + x.pc.map(function (p) {
         var nos = (x.marcas || []).find(function (m) { return m.preco > 0; }), dif = nos && p.preco ? Math.round((p.preco / nos.preco - 1) * 100) : null;
         return '<div class="ab-pcl" title="' + esc(p.conc + (p.cliente ? ' · passado por ' + p.cliente : '')) + '"><span><b>' + esc(String(p.curto).slice(0, 14)) + '</b>' + (p.marca ? ' · ' + esc(p.marca) : '') + ' <i>' + esc(p.data) + (p.dias ? ' (' + esc(p.dias) + ')' : '') + '</i></span><b>' + reais(p.preco) + (dif != null ? ' <small class="' + (dif < 0 ? 'm' : 'p') + '">' + (dif > 0 ? '+' : '') + dif + '%</small>' : '') + '</b></div>'; }).join('') + '</div>';
+      // 17.4 - A pedido do Vitor ("no alt+b, um botão pra eu saber as cotações dos fornecedores… quem foram os últimos que nos cotou")
+      if (x.fp && x.fp.n) h += '<div class="ab-fp"><div class="ab-fpt">💰 Preço dos fornecedores (' + esc(x.fp.n) + ')<span data-ab="fpver" data-c="' + esc(x.cod) + '">ver todos ›</span></div>' + x.fp.l.map(function (p) {
+        return '<div class="ab-pcl" title="' + esc((p.de === 'solic' ? 'solicitação' : p.de === 'whats' ? 'WhatsApp' : 'mapa') + (p.quem ? ' · cotou: ' + p.quem : '')) + '"><span><b>' + esc(String(p.forn).slice(0, 16)) + '</b>' + (p.marca ? ' · ' + esc(p.marca) : '') + ' <i>' + esc(p.data) + '</i></span><b>' + reais(p.preco) + '</b></div>'; }).join('') + '</div>';
       if (x.cc) h += '<div class="ab-cc">🔩 Componentes Cardan · ' + esc(x.cc.fam) + (x.cc.cod && x.cc.cod !== x.cod ? ' · ' + esc(x.cc.cod) : '') + '</div>';
       if (x.mc && x.mc.length) h += '<div class="ab-mct">🔗 Monta com (' + esc(x.nMc) + ')</div>' + x.mc.map(function (m) {
         return '<div class="ab-mc" data-ab="mc" data-f="' + esc(m.famK) + '" data-c="' + esc(m.cod) + '" title="' + esc((m.porque ? 'Por quê: ' + m.porque + ' · ' : '') + 'abrir no catálogo') + '"><b>' + esc(m.cod) + '</b><span>' + esc(m.fam) + (m.outros && m.outros.length ? ' · também ' + esc(m.outros.join(', ')) : '') + '</span>' +
@@ -5890,6 +5907,7 @@
     if (a === 'maq') { msg({ t: 'acao', acao: 'altbMaq', focar: true, arg: { chave: c } }); return; }
     if (a === 'serie') { msg({ t: 'acao', acao: 'altbSerie', focar: true, arg: { gk: c } }); return; }
     if (a === 'par') { abAbrir(c); return; }
+    if (a === 'fpver') { msg({ t: 'acao', acao: 'fpVer', focar: true, arg: { cod: c } }); return; } // 17.4
     if (a === 'pcver') { msg({ t: 'acao', acao: 'pcVer', focar: true, arg: { cod: c } }); return; } // 12.1
     if (a === 'pcnovo') { AB.style.display = 'none'; pcMandar({ texto: c }); return; } // 12.1
     if (a === 'mcsel') { AB.style.display = 'none'; mcAbrir(c); return; } // 4.92

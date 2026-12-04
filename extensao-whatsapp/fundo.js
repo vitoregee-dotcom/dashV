@@ -192,6 +192,7 @@ function cmCriar() {
       mk({ id: 'img_ia', parentId: 'pf', title: '🤖 Ler com IA e cotar', contexts: ['image'] });
       mk({ id: 'img_iamin', parentId: 'pf', title: '⬇ Ler com IA e criar a cotação minimizada', contexts: ['image'] }); // 5.6
       mk({ id: 'img_ped', parentId: 'pf', title: '🧾 Ler como pedido de compra', contexts: ['image'] }); // 8.0
+      mk({ id: 'img_fp', parentId: 'pf', title: '💰 Lançar preço do fornecedor', contexts: ['image'] }); // 17.4
       mk({ id: 'img_mapa', parentId: 'pf', title: '📥 Lançar no mapa (resposta do fornecedor)', contexts: ['image'] });
       mk({ id: 'img_plaqp', parentId: 'pf', title: '🔎 Ler a plaqueta e ver as peças', contexts: ['image'] }); // 13.1
       mk({ id: 'img_plaq', parentId: 'pf', title: '🏷️ Mandar a plaqueta pra Máquinas', contexts: ['image'] }); // 4.91

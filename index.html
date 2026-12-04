@@ -2071,7 +2071,7 @@ button { min-height:36px; }
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3126</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3127</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2233,7 +2233,7 @@ button { min-height:36px; }
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3126</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3127</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -28406,8 +28406,7 @@ function lpApplyRuleCase(cod){
   if(/^\d{10}$/.test(cod)) return cod.slice(0,3)+'.'+cod.slice(3,5)+'.'+cod.slice(5,8)+'.'+cod.slice(8,10);
 
   // Standard: Letter(s) + 1-5 digits → pad to 6 (A17908 → A017908, D77016 → D077016)
-  var m=cod.match(/^([A-Z]+)(\d{1,5})$/);
-  if(m){var nums=m[2];while(nums.length<6)nums='0'+nums;return m[1]+nums;}
+  if(/^[A-Z]+\d{1,5}$/.test(cod))return pfCodZeroPad(cod,/^([A-Z]+)(\d{1,5})$/); /* v115.3127 */
 
   return cod;
 }
@@ -56079,8 +56078,7 @@ function vendasAdicionarItem(){
   var cod=pfCodOrdinal(codEl.value||'').trim().toUpperCase(); /* v115.2881 */
   if(!cod)return;
   var qtd=parseInt((qtdEl||{}).value)||1;
-  var m=cod.match(/^([A-Z])(\d{1,5})$/);
-  if(m){var n=m[2];while(n.length<6)n='0'+n;cod=m[1]+n;}
+  cod=pfCodZeroPad(cod); /* v115.3127 - R3065 = R-3065 (não vira R003065) */
   var codDigitado=cod;
   // v115.2677 - CAR47700 → 47700 (Carraro), só quando o código com o CAR não existe no estoque; o código do cliente fica como ele mandou
   var _px=pfCodPrefixo(cod);if(_px){var _jaPx=[];try{_jaPx=vendasBuscarItem(cod,{semEquiv:true,silencioso:true})||[];}catch(e){}if(!_jaPx.length)cod=_px.cod;}
@@ -79554,8 +79552,7 @@ async function vendasLerArquivo(input){
       // v115.2717 - A pedido do Vitor (print de conversa "Garfo 90-28-27 / Cruzeta 5 515x" carregou errado): a IA mandava o NOME da peça junto do código
       // ("GARFO 90-28-27") e "5 515x" separado — nada era achado. Limpa como no pedido do WhatsApp e procura as variações de cruzeta (X/XS/ALB) e o TX no fim.
       var cod=vendasCodDoPrint(it.codigo),codCli=cod,marcaPed='';
-      var mm=cod.match(/^([A-Z])(\d{1,5})$/);
-      if(mm){var n=mm[2];while(n.length<6)n='0'+n;cod=mm[1]+n;}
+      cod=pfCodZeroPad(cod); /* v115.3127 */
       var found=vendasBuscarItem(cod);
       if(!(found&&found.length)){try{var _sx=pfCodSufixo(cod)||pfCodPrefixo(cod);if(_sx){var f2=vendasBuscarItem(_sx.cod);if(!(f2&&f2.length)&&typeof pfExtFichasDo==='function')f2=pfExtFichasDo(_sx.cod);if(f2&&f2.length){cod=_sx.cod;marcaPed=_sx.marca;var soM=f2.filter(function(f){return pfExtMarcaBate(f.marca,marcaPed);});found=soM.length?soM:f2;}}}catch(eSx){}}
       if(!(found&&found.length)&&typeof pfExtFichasDo==='function'){try{var f3=pfExtFichasDo(cod);if(f3&&f3.length){found=f3;}}catch(eF){}}
@@ -80625,6 +80622,13 @@ var PF_EXT_COT_RE=/\b(cot|or[cç]|pre[cç]o|valor|quanto|tem\b|tens|disponi|sald
 // Agora número com cara de telefone que EXISTE no estoque (comparado sem pontos/traços, igual ao índice da cotação) continua como código de peça.
 function pfExtLinhaQtdCod(lin,tok){var L=String(lin||'').trim(),t=String(tok||'');var i=L.indexOf(t);if(i<0)return false;var a=L.slice(0,i).trim(),b=L.slice(i+t.length).trim();
   return (/^0*\d{1,4}\s*(?:[-x×=:]|p[çc]s?|un\w*)?$/i.test(a)&&!b)||(!a&&/^(?:[-x×=:]\s*)?0*\d{1,4}\s*(?:p[çc]s?|un\w*)?\.?$/i.test(b));}
+// v115.3127 - A pedido do Vitor ("digitei só R3065 e não achou, só com o -" + "melhor entender sem traços e pontos… nem todo cliente vai mandar igual está no catálogo"):
+// a regra "letra + até 5 números completa com zeros até 6" (D55252 = D055252) virava R3065 em R003065. Agora só completa quando o código como veio NÃO
+// existe no estoque (a busca do estoque já ignora traço, ponto e espaço: R3065 = R-3065). Sem planilha carregada = completa como antes.
+function pfCodZeroPad(cod,re){cod=String(cod||'');var m=cod.match(re||/^([A-Z])(\d{1,5})$/);if(!m)return cod;var n=m[2];while(n.length<6)n='0'+n;var pad=m[1]+n;
+  try{var a=vendasBuscarItem(cod,{semEquiv:true,silencioso:true})||[];if(a.length)return cod;}catch(e){}
+  try{if(typeof pfAltbAchados==='function'&&(pfAltbAchados(cod)||[]).some(function(r){return r.nv===2;}))return cod;}catch(e){}
+  return pad;}
 function pfExtNumEhPeca(tok){try{var its=vendasBuscarItem(String(tok).replace(/[^0-9A-Za-z]/g,''),{semEquiv:true,silencioso:true})||[];if(its.length)return true;}catch(e){}return false;}
 function pfExtLerPedido(msgs){
   var it=[],vis={},geral=null;
@@ -80679,7 +80683,7 @@ function pfExtLerPedido(msgs){
           /* v115.3016 - "30-234336": o inteiro não existe no estoque e o resto existe = 30 × 234336 */
           else if(+pre>0&&resto.length>=5&&!/-/.test(mT[2])&&!pfExtNumEhPeca(tok)&&pfExtNumEhPeca(mT[2])){qT=+pre;tok=mT[2];}}
         // v115.2650 - mesma regra da cotação: letra + até 5 dígitos completa com zeros até 6 (D55252 = D055252)
-        var mLz=tok.toUpperCase().match(/^([A-Z])(\d{1,5})$/);if(mLz){var nz=mLz[2];while(nz.length<6)nz='0'+nz;tok=mLz[1]+nz;}
+        if(/^[A-Z]\d{1,5}$/i.test(tok))tok=pfCodZeroPad(tok.toUpperCase()); /* v115.3127 - só completa se o código como veio não existe (R3065 = R-3065) */
         var n=tok.toUpperCase().replace(/[.\-\/]/g,'');
         if(_prs.length){_prs.forEach(function(pr){var kk=n+'|'+pr.m;if(vis[kk])return;vis[kk]=1;it.push({cod:tok.toUpperCase(),qtd:pr.q,marcaPed:pr.m,grax:_grax,lin:lin.trim().slice(0,80)});});return;} // v115.2673
         // v115.2710 - marca escrita logo DEPOIS do código, sem quantidade ("3-28-537 tx" / "3-28-537 albarus" = 2 itens, cada um com a marca dele)

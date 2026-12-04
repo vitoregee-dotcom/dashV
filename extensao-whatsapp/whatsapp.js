@@ -3586,15 +3586,15 @@
   var RG_T = { at: ['⚠ Atrasados', '#C0392B'], em: ['📝 A emitir', '#E67E22'], ped: ['🧾 Emitidos', '#2E86C1'] };
   var RG_ET = { emitir: 'a emitir', aberto: 'emitido', separado: 'separado', conferido: 'conferido', faturado: 'faturado', despachado: 'despachado' };
   function railGrpEl() { if (!GRP) { GRP = document.createElement('div'); GRP.id = 'pfwa-grp'; document.body.appendChild(GRP);
-      GRP.addEventListener('click', function (e) { var bi = e.target.closest('.bts [data-acao]'); if (bi) { clique(e); setTimeout(function () { try { if (RG_AB && RG_AB !== 'mais') railGrpPinta(); } catch (er) { } }, 1500); return; } var r = e.target.closest('[data-rgx]'); if (r) { var x = MP.find(function (y) { return y.id === r.getAttribute('data-rgx'); }); if (x) mpPop(x, r); return; } var bb = e.target.closest('[data-acao]'); clique(e); if (bb && bb.getAttribute('data-acao') !== 'mpLimpar') railGrpFechar(); });
+      GRP.addEventListener('click', function (e) { var bi = e.target.closest('.bts [data-acao]'); if (bi && bi.getAttribute('data-acao') === 'mpNaoEra') { var xr = MP.find(function (y) { return y.id === bi.getAttribute('data-arg'); }); if (xr) { mpPop(xr, bi.closest('.r')); mpNeAbrir(xr); } return; } /* 17.6 */ if (bi) { clique(e); setTimeout(function () { try { if (RG_AB && RG_AB !== 'mais') railGrpPinta(); } catch (er) { } }, 1500); return; } var r = e.target.closest('[data-rgx]'); if (r) { var x = MP.find(function (y) { return y.id === r.getAttribute('data-rgx'); }); if (x) mpPop(x, r); return; } var bb = e.target.closest('[data-acao]'); clique(e); if (bb && bb.getAttribute('data-acao') !== 'mpLimpar') railGrpFechar(); });
       document.addEventListener('mousedown', function (e) { if (!GRP || GRP.style.display !== 'block') return; if (e.target.closest('#pfwa-grp,#pfwa-rail,#pfwa-mppop')) return; railGrpFechar(); }, true);
       document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && GRP && GRP.style.display === 'block') { railGrpFechar(); e.stopPropagation(); } }, true); }
     return GRP; }
   function railGrpFechar() { RG_AB = ''; if (GRP) GRP.style.display = 'none'; mpPopFechar(0); try { RAIL.querySelectorAll('.pfwa-cnt.on').forEach(function (c) { c.classList.remove('on'); }); } catch (e) { } }
   function railGrpAbrir(k, el) { if (RG_AB === k && GRP && GRP.style.display === 'block') { railGrpFechar(); return; } RG_AB = k; railGrpEl(); railGrpPinta(el); }
-  // 17.5 - A pedido do Vitor ("cadê as funções que tinha aqui? para emitir, etc"): os botões do pedido ficam direto na linha da lista
+  // 17.6 - + 🚫 Não era pedido e ⏩ Avançar na linha. 17.5 - A pedido do Vitor ("cadê as funções que tinha aqui? para emitir, etc"): os botões do pedido ficam direto na linha da lista
   function rgBts(x) { var b = function (a, t, g) { return '<b data-acao="' + a + '" data-arg="' + mpEsc(x.id) + '"' + (g ? ' class="g"' : '') + '>' + t + '</b>'; };
-    return '<span class="bts">' + (x.tipo === 'emit' ? b('mpEmitido', '✔ Já emiti', 1) + b('mpEmitirSim', '🧪 Simulado') : (x.col === 'faturado' && !x.avisado ? b('mpAvisar', '💬 Avisar', 1) : '')) +
+    return '<span class="bts">' + (x.tipo === 'emit' ? b('mpEmitido', '✔ Já emiti', 1) + b('mpEmitirSim', '🧪 Seguir pra simulado') + b('mpNaoEra', '🚫 Não era pedido') : x.tipo === 'av' ? b('mpEmitido', '⏩ Avançar', 1) : (x.col === 'faturado' && !x.avisado ? b('mpAvisar', '💬 Avisar', 1) : '')) +
       b('mpConv', '💬 Conversa') + b('mpVer', '📄 PF') + '<b data-rgmais="1" title="Mais opções (não era pedido, tirar daqui…)">⋯</b></span>'; }
   function railGrpPinta(el) {
     var k = RG_AB; if (!k || !GRP) return; var L = railGrupos(mpVisiveis())[k] || [], T = RG_T[k] || ['', '#1F4E79'];

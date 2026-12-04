@@ -639,6 +639,7 @@
     ['etq', '🏷️', 'Etiquetas nas conversas', 'Embaixo de cada nome da lista: cidade e grupo do cliente, fornecedor do PF, cotação aberta, mapa.'],
     ['bots', '📄', 'Botões do PF ao lado das mensagens', 'A coluna (A) ou barra (D) com Cotar, Saldo, Ficha, Lembrete, Prontas…'],
     ['aviso', '🔔', 'Aviso de pedido de cotação', 'A bolinha laranja com o número de códigos no botão 📄 quando o cliente manda códigos.'],
+    ['qkSaud', '👋', 'Saudação nas respostas curtas', 'NEGATIVO / SEM CADASTRO / ZEROU já saem com "Bom dia, José!" na 1ª linha quando você ainda não falou com ele hoje (do seu jeito com ele). A mesma regra da mensagem automática.'],
     ['selo', '📄', 'Selo no balão da mensagem', 'O selinho "📄 N" no canto da mensagem do cliente que tem códigos. Clique = ver os códigos e criar a cotação no PF.'],
     ['rrselo', '⚡', 'Resposta rápida no balão', 'Quando o cliente pergunta algo que você tem como resposta rápida (endereço, PIX, horário…), aparece o ⚡ no balão. Clique = ver a resposta e enviar.'],
     ['rfselo', '📥', 'Resposta do fornecedor no balão', 'Quando o fornecedor responde um mapa, aparece "📥 lançar no mapa" no balão dele e o PF avisa na barra de notificações. Clique = o PF lê o preço e o prazo e mostra pra você conferir.'],
@@ -936,6 +937,7 @@
     if (ac === 'b-curta') { qkAbrir(qkSelAntes ? [qkSelAntes] : null); return; } // 4.78
     if (ac === 'b-avise') { aviseMe(qkSelAntes || msgsPedido().filter(function (m) { return !m.eu; }).map(function (m) { return m.t; }).join('\n')); return; }
     if (ac === 'qk') { qkUsar(b.getAttribute('data-c') || '', arg); return; }
+    if (ac === 'qkSaud') { CFG.qkSaud = CFG.qkSaud === false; chrome.storage.local.set({ cfg: CFG }); qkPinta(); return; }
     if (ac === 'qkEdit') { var nv = prompt('Respostas curtas (separe por vírgula):', qkPal.join(', ')); if (nv != null) { var l2 = nv.split(/[,;\n]+/).map(function (x) { return x.trim().toUpperCase(); }).filter(Boolean); if (l2.length) { qkPal = l2; chrome.storage.local.set({ qkPal: qkPal }); } qkPinta(); } return; }
     if (ac === 'qkX') { QK.style.display = 'none'; return; }
     if (ac === 'ask') { askAcao(+arg, b.getAttribute('data-o') || ''); return; }
@@ -2616,13 +2618,26 @@
   function qkPinta() {
     if (!QK) return;
     var chips = function (c) { return qkPal.map(function (w) { return '<span data-acao="qk" data-c="' + esc(c) + '" data-arg="' + esc(w) + '" class="pfwa-qkc">' + esc(w) + '</span>'; }).join(''); };
-    QK.innerHTML = '<div class="pfwa-qkt"><b>🏷️ Resposta curta</b><span data-acao="qkEdit" class="pfwa-qke" title="Trocar as palavras">✏️</span><span data-acao="qkX" class="pfwa-qke" title="Fechar (Esc)">✕</span></div>' +
+    QK.innerHTML = '<div class="pfwa-qkt"><b>🏷️ Resposta curta</b><span data-acao="qkSaud" class="pfwa-qke" title="Saudação na 1ª linha (Bom dia, Fulano!) quando ainda não falou com ele hoje — clique pra ' + (CFG.qkSaud === false ? 'ligar' : 'desligar') + '" style="' + (CFG.qkSaud === false ? 'opacity:.35' : '') + '">👋</span><span data-acao="qkEdit" class="pfwa-qke" title="Trocar as palavras">✏️</span><span data-acao="qkX" class="pfwa-qke" title="Fechar (Esc)">✕</span></div>' +
       (qkCods ? qkCods.map(function (c) { return '<div class="pfwa-qkl"><b>' + esc(c) + '</b>' + chips(c) + '</div>'; }).join('') : '<div class="pfwa-qkl">' + chips('') + '</div><div class="pfwa-qkd">Dica: selecione o código na mensagem antes de clicar e sai "5-515X - NEGATIVO".</div>');
     QK.style.display = 'block'; posicionar();
+  }
+  // 16.6 - A pedido do Vitor ("já dá negativo com saudação de bom dia, boa tarde, pra eu nem precisar dar bom dia" + "poder ser usado pra atendimento automático"):
+  // caixa vazia e você ainda não falou com ele hoje = 1ª linha "Bom dia, José!" (apelido/jeito que você usa com ele, tom formal/próximo). Mesma regra da mensagem automática.
+  function saudacaoAbertura(nome) {
+    try {
+      if (!nome || CFG.qkSaud === false) return '';
+      if (autoFaleiHoje()) return '';
+      var s = autoSaudacao(), nm = AUTO.chamarNome !== false ? autoChamar(nome) : '', tom = autoTomDe(nome), jj = AUTO.jeito !== false ? autoJeitoDe(nome) : null;
+      if (jj && tom !== 'formal') { var ks = jeitoTop(jj.ab).filter(function (k) { return k === 'saud' || !!JEITO_AB_TXT[k]; });
+        if (ks.length && ks[0] !== 'saud') return JEITO_AB_TXT[ks[0]] + (nm ? ' ' + nm : '') + ', ' + s.toLowerCase() + '!'; }
+      return s + (nm ? ', ' + nm : '') + (tom === 'formal' ? '.' : '!');
+    } catch (e) { return ''; }
   }
   function qkUsar(cod, w) {
     var cx = caixaTexto(); if (!cx) { audToast('Abra uma conversa'); return; }
     var tem = (cx.innerText || '').trim().length > 0, linha = (cod ? cod + ' - ' : '') + w;
+    if (!tem && contatoAt && !contatoAt.grupo && !(window._pfwaQkSaud && window._pfwaQkSaud.n === contatoAt.nome && Date.now() - window._pfwaQkSaud.t < 8000)) { var sd = saudacaoAbertura(contatoAt.nome); if (sd) { linha = sd + '\n' + linha; window._pfwaQkSaud = { n: contatoAt.nome, t: Date.now() }; } }
     try { cx.focus(); var rg = document.createRange(); rg.selectNodeContents(cx); rg.collapse(false); var sl = window.getSelection(); sl.removeAllRanges(); sl.addRange(rg); } catch (e) { }
     escreverNaCaixa((tem ? (cod ? '\n' : ' ') : '') + linha);
     if (qkCods) { qkCods = qkCods.filter(function (c) { return c !== cod; }); if (!qkCods.length) QK.style.display = 'none'; else qkPinta(); }
@@ -5088,7 +5103,7 @@
     if (id === 'msg_avise') { aviseMe(cmTxt(A.b)); return; } // 4.78
     if (id === 'msg_pedm') { pedMarcarMsg(A.b, src); return; } // 10.3
     if (id === 'msg_qk') { var w0 = String(src || '').trim(); if (!w0) return; var rq = await msg({ t: 'acao', acao: 'lerCods', arg: { texto: cmTxt(A.b) } }); var cq = (rq && rq.cods && rq.cods.length) ? rq.cods.map(function (c) { return String(c || '').trim().split(/\s+/)[0].slice(0, 30); }).filter(Boolean) : [];
-      if (!cq.length) { qkCods = null; qkUsar('', w0); return; } qkCods = null; cq.forEach(function (c, i) { setTimeout(function () { qkUsar(c, w0); }, i * 500); }); return; } // 4.86
+      if (!cq.length) { qkCods = null; qkUsar('', w0); return; } qkCods = null; cq.forEach(function (c, i) { setTimeout(function () { qkUsar(c, w0); }, i * 900); }); return; } // 4.86
     if (id === 'msg_curta') { var rc = await msg({ t: 'acao', acao: 'lerCods', arg: { texto: cmTxt(A.b) } }); qkAbrir(rc && rc.cods && rc.cods.length ? rc.cods : null); return; }
     if (id === 'msg_lemb') {
       if (!resp || !resp.k) { cmToast('Lembrete na ficha: essa conversa precisa ser de um cliente do PF'); return; }

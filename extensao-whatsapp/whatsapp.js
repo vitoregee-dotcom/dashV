@@ -5491,9 +5491,9 @@
     _abas.forEach(function (a) { var t = document.createElement('span'); t.textContent = a[1]; var on = a[0] === wmAba;
       t.style.cssText = 'cursor:pointer;padding:5px 7px;border-radius:8px;font-size:12px;font-weight:' + (on ? '700' : '500') + ';white-space:nowrap;' + (on ? 'background:rgba(30,138,76,.16);color:inherit' : 'opacity:.7');
       t.addEventListener('mousedown', function (ev) { ev.preventDefault(); ev.stopPropagation(); }, true);
-      t.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); wmAba = a[0]; wsLista = null; wmSubAbrir(li, lista, its); });
+      t.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); wmAba = a[0]; wsLista = null; WS._fix = { x: parseFloat(WS.style.left), y: parseFloat(WS.style.top) }; wmSubAbrir(li, lista, its); });
       // 16.0 - A pedido do Vitor ("teria que abrir as abinhas só colocando o cursor em cima né?"): passar o mouse na aba já troca (espera 120 ms pra não trocar de passagem)
-      var _hv = null; t.addEventListener('mouseenter', function () { if (a[0] === wmAba) return; _hv = setTimeout(function () { wmAba = a[0]; wsLista = null; wmSubAbrir(li, lista, its); }, 120); });
+      var _hv = null; t.addEventListener('mouseenter', function () { if (a[0] === wmAba) return; _hv = setTimeout(function () { wmAba = a[0]; wsLista = null; WS._fix = { x: parseFloat(WS.style.left), y: parseFloat(WS.style.top) }; wmSubAbrir(li, lista, its); }, 120); });
       t.addEventListener('mouseleave', function () { if (_hv) { clearTimeout(_hv); _hv = null; } });
       _barra.appendChild(t); });
     WS.appendChild(_barra);
@@ -5524,6 +5524,8 @@
     var r = li.getBoundingClientRect(), m = (lista.closest('[role="application"]') || lista).getBoundingClientRect(), w = WS.offsetWidth, h = WS.offsetHeight;
     var x = m.right + 4; if (x + w > innerWidth - 8) x = Math.max(8, m.left - w - 4);
     var y = Math.min(r.top - 6, innerHeight - h - 8); if (y < 8) y = 8;
+    // 17.3 - A pedido do Vitor ("qnd eu mudo a aba aqui a caixa desce"): trocar de aba mantém a caixa no mesmo lugar (só sobe se não couber)
+    if (WS._fix && isFinite(WS._fix.y)) { x = WS._fix.x; y = Math.max(8, Math.min(WS._fix.y, innerHeight - h - 8)); } WS._fix = null;
     WS.style.left = x + 'px'; WS.style.top = y + 'px'; WS.style.visibility = '';
   }
   // 11.7 - A pedido do Vitor ("botão direito aqui na msg que eu nem abri ainda… se for itens de cotação, já meio que cotar igual aquela etiquetinha laranja"):

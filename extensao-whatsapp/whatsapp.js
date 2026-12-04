@@ -919,6 +919,7 @@
     if (ac === 'botsToggle') { botsMin = !botsMin; chrome.storage.local.set({ botsMin: botsMin }); posicionar(); return; }
     if (ac === 'numeros') { buscarNumeros(b); return; }
     if (ac === 'listaMassa') { listaMassa(b); return; } // 4.57
+    if (ac === 'railGrp') { railGrpAbrir(arg, b); return; } if (ac === 'railMais') { railMaisAbrir(b); return; } // 17.0
     if (ac === 'crmHoje') { crmHojeAbrir(); return; } // 9.3 - 📒 relatório do CRM
     if (ac === 'crmDesf') { crmDesf(b, arg); return; }
     if (ac === 'crmVarrer') { crmVarrer(b); return; }
@@ -3561,19 +3562,63 @@
   setTimeout(mpCarregar, 6000); setInterval(function () { if (vivo()) mpCarregar(); }, 60000);
   function mpEsc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]; }); }
   var MESA = null; // 7.2 - {t, ic, nome} da mesa de quem está logado no PF
-  function mesaPintar() { try { var d = RAIL && RAIL.querySelector('.pfwa-raildia'); if (d && MESA) { d.textContent = MESA.ic; d.title = MESA.ic + ' ' + MESA.nome + ' — abre o PF já nessa tela'; } } catch (e) { } }
+  function mesaPintar() { try { var d = RAIL && RAIL.querySelector('.pfwa-raildia'); if (d && MESA) { d.innerHTML = railSvg(MESA.ic === '🛒' ? 'cart' : MESA.ic === '📥' ? 'inbox' : 'sun'); d.title = MESA.ic + ' ' + MESA.nome + ' — abre o PF já nessa tela'; } } catch (e) { } }
   function mpPintar() { mesaPintar();
     var MP = mpVisiveis();
     try { var rp = RAIL && RAIL.querySelector('.pfwa-railped'); if (rp) { var nP = MP.filter(function (x) { return x.tipo !== 'emit'; }).length, nA = MP.filter(function (x) { return x.al; }).length, bn = rp.querySelector('.pfwa-railn');
       if (bn) { bn.textContent = nP ? String(nP) : ''; bn.style.display = nP ? '' : 'none'; }
       rp.title = '📦 Meus pedidos' + (nP ? ' — ' + nP + ' em aberto' + (nA ? ' · ' + nA + ' atrasado' + (nA > 1 ? 's' : '') : '') : '') + '\nClique: vai pra aba do PF já em Meus pedidos'; } } catch (e) { }
-    var wr = RAIL && RAIL.querySelector('.pfwa-mpw'); if (!wr) return;
-    if (CFG.mp === false || !MP.length) { wr.innerHTML = ''; return; }
-    wr.innerHTML = '<div class="pfwa-mpsep" title="Meus pedidos"></div>' + MP.slice(0, 80).map(function (x) {
-      return '<div class="pfwa-mpr' + (x.tipo === 'emit' ? ' pfwa-mpem' : '') + (x.al ? ' pfwa-mpal' : '') + '" data-acao="mpConv" data-arg="' + mpEsc(x.id) + '" data-mp="' + mpEsc(x.id) + '" style="--p:' + (x.p || 0) + ';--c:' + x.cor + '"><i>' + x.ic + '</i><em>' + mpEsc(x.sel || '') + '</em></div>';
-    }).join('') + (MP.length > 80 ? '<div class="pfwa-mpmais" data-acao="irTela" data-arg="meuspv" title="Ver todos no PF">+' + (MP.length - 80) + '</div>' : '') +
-      (MP.some(function (x) { return x.tipo === 'emit'; }) ? '<div class="pfwa-mpmais pfwa-mplimpa" data-acao="mpLimpar" title="Limpar lembretes de emitir">🧹</div>' : '');
+    var wr = RAIL && RAIL.querySelector('.pfwa-cnts'); if (!wr) return;
+    if (CFG.mp === false) { wr.innerHTML = ''; return; }
+    var G = railGrupos(MP), q = function (k, t, cor) { var n = G[k].length; return '<div class="pfwa-cnt' + (n ? '' : ' zero') + (RG_AB === k ? ' on' : '') + '" data-acao="railGrp" data-arg="' + k + '" style="--k:' + cor + '" title="' + n + ' ' + t + ' — clique pra ver a lista"><b>' + n + '</b><i>' + t + '</i></div>'; };
+    wr.innerHTML = q('at', 'atrasados', '#C0392B') + q('em', 'a emitir', '#E67E22') + q('ped', 'emitidos', '#2E86C1');
+    if (/^(at|em|ped)$/.test(RG_AB) && GRP && GRP.style.display === 'block') railGrpPinta();
   }
+  // 17.0 - grupos da coluna: atrasado manda (vem primeiro, em qualquer etapa); depois lembretes a emitir; o resto = pedidos já emitidos andando
+  function railGrupos(L) { var G = { at: [], em: [], ped: [] }; (L || []).forEach(function (x) { if (x.al) G.at.push(x); else if (x.tipo === 'emit') G.em.push(x); else G.ped.push(x); }); return G; }
+  var RG_AB = '', GRP = null;
+  var RG_T = { at: ['⚠ Atrasados', '#C0392B'], em: ['📝 A emitir', '#E67E22'], ped: ['🧾 Emitidos', '#2E86C1'] };
+  var RG_ET = { emitir: 'a emitir', aberto: 'emitido', separado: 'separado', conferido: 'conferido', faturado: 'faturado', despachado: 'despachado' };
+  function railGrpEl() { if (!GRP) { GRP = document.createElement('div'); GRP.id = 'pfwa-grp'; document.body.appendChild(GRP);
+      GRP.addEventListener('click', function (e) { var r = e.target.closest('[data-rgx]'); if (r) { var x = MP.find(function (y) { return y.id === r.getAttribute('data-rgx'); }); if (x) mpPop(x, r); return; } var bb = e.target.closest('[data-acao]'); clique(e); if (bb && bb.getAttribute('data-acao') !== 'mpLimpar') railGrpFechar(); });
+      document.addEventListener('mousedown', function (e) { if (!GRP || GRP.style.display !== 'block') return; if (e.target.closest('#pfwa-grp,#pfwa-rail,#pfwa-mppop')) return; railGrpFechar(); }, true);
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && GRP && GRP.style.display === 'block') { railGrpFechar(); e.stopPropagation(); } }, true); }
+    return GRP; }
+  function railGrpFechar() { RG_AB = ''; if (GRP) GRP.style.display = 'none'; mpPopFechar(0); try { RAIL.querySelectorAll('.pfwa-cnt.on').forEach(function (c) { c.classList.remove('on'); }); } catch (e) { } }
+  function railGrpAbrir(k, el) { if (RG_AB === k && GRP && GRP.style.display === 'block') { railGrpFechar(); return; } RG_AB = k; railGrpEl(); railGrpPinta(el); }
+  function railGrpPinta(el) {
+    var k = RG_AB; if (!k || !GRP) return; var L = railGrupos(mpVisiveis())[k] || [], T = RG_T[k] || ['', '#1F4E79'];
+    var linhas = L.length ? L.map(function (x) { var et = x.tipo === 'emit' ? 'a emitir' : (RG_ET[x.col] || x.col || '');
+        return '<div class="r" data-rgx="' + mpEsc(x.id) + '" title="Clique pra ver as opções desse pedido"><span class="n">' + mpEsc((x.num ? x.num + ' · ' : '') + (x.nome || '')) + '</span><span class="d" style="color:' + (k === 'at' ? '#C0392B' : '#607080') + '">' + mpEsc(et + (x.aviso ? ' · ' + x.aviso : (x.det ? ' · ' + x.det : ''))) + '</span></div>'; }).join('')
+      : '<div class="vz">' + (k === 'at' ? '✔ Nenhum atrasado' : 'Nada aqui agora') + '</div>';
+    GRP.innerHTML = '<div class="h" style="border-left:4px solid ' + T[1] + '">' + T[0] + ' · ' + L.length + '</div><div class="ls">' + linhas + '</div>' +
+      '<div class="ft"><b data-acao="irTela" data-arg="meuspv">Abrir no PF ›</b>' + (k === 'em' && L.length ? '<b data-acao="mpLimpar">🧹 Limpar</b>' : '') + '</div>';
+    GRP.style.display = 'block'; try { RAIL.querySelectorAll('.pfwa-cnt').forEach(function (c) { c.classList.toggle('on', c.getAttribute('data-arg') === k); }); } catch (e) { }
+    var ref = el || (RAIL && RAIL.querySelector('.pfwa-cnt[data-arg="' + k + '"]')); var r = ref ? ref.getBoundingClientRect() : { right: 64, top: 60 };
+    GRP.style.left = (r.right + 10) + 'px'; GRP.style.top = Math.max(8, Math.min(window.innerHeight - GRP.offsetHeight - 8, r.top - 4)) + 'px';
+  }
+  // 17.0 - ⋯ da coluna: o que saiu dela
+  function railMaisAbrir(el) { RG_AB = 'mais'; railGrpEl();
+    var it = [['meuspv', '📦', 'Meus pedidos no PF'], ['vendas', '📄', 'Cotações'], ['kanban', '🗂️', 'Quadro de vendas'], ['home', '🏠', 'Início do PF'], ['ext', '🧩', 'PartsFlow no WhatsApp']];
+    GRP.innerHTML = '<div class="h">Mais</div><div class="ls">' + it.map(function (x) { return '<div class="r m" data-acao="irTela" data-arg="' + x[0] + '"><span class="n">' + x[1] + ' ' + x[2] + '</span></div>'; }).join('') +
+      '<div class="r m" data-acao="cfgTela"><span class="n">⚙️ Configurações da extensão</span></div></div>';
+    GRP.style.display = 'block'; var r = el.getBoundingClientRect(); GRP.style.left = (r.right + 10) + 'px'; GRP.style.top = Math.max(8, Math.min(window.innerHeight - GRP.offsetHeight - 8, r.top - 4)) + 'px'; }
+  // 17.0 - ícones de traço fino (iguais aos da barra do WhatsApp)
+  function railSvg(k) { var P = { sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+      crm: '<path d="M6 3h11a2 2 0 012 2v16H8a2 2 0 01-2-2z"/><path d="M10 8h5M10 12h5"/>', cart: '<path d="M3 4h2l2.5 11h11L21 7H6.2"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',
+      inbox: '<path d="M4 13l2-8h12l2 8v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/>', more: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>' };
+    return '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + (P[k] || '') + '</svg>'; }
+  // 17.0 - "pq essa cor é diferente?": a coluna copia o fundo, a borda e a cor dos ícones da barra de navegação do próprio WhatsApp (claro ou escuro)
+  var _railCorTs = 0;
+  function railCor() { try { if (!RAIL || Date.now() - _railCorTs < 4000) return; _railCorTs = Date.now();
+      var nav = document.querySelector('header[data-tab], #app [data-testid="navbar"], #app header'); var el = null;
+      var pt = document.elementsFromPoint(Math.round((RAIL.getBoundingClientRect().right || 64) + 20), Math.round(window.innerHeight / 2)) || [];
+      for (var i = 0; i < pt.length && !el; i++) { var c = pt[i]; if (c.closest('#pfwa-rail,#pfwa,#pfwa-menu')) continue; for (var a = c; a && a !== document.documentElement; a = a.parentElement) { var bg = getComputedStyle(a).backgroundColor; if (bg && bg !== 'transparent' && !/rgba\(\d+, ?\d+, ?\d+, ?0\)/.test(bg)) { el = a; break; } } }
+      if (!el && nav) el = nav; if (!el) return; var cs = getComputedStyle(el), bgc = cs.backgroundColor;
+      var m = bgc.match(/\d+/g) || [255, 255, 255], lum = (+m[0] * 299 + +m[1] * 587 + +m[2] * 114) / 1000, esc = lum < 128;
+      RAIL.style.setProperty('--rbg', bgc); RAIL.style.setProperty('--rfg', esc ? '#aebac1' : '#54656f'); RAIL.style.setProperty('--rln', esc ? 'rgba(255,255,255,.10)' : 'rgba(0,0,0,.08)');
+      RAIL.style.setProperty('--rhv', esc ? 'rgba(255,255,255,.08)' : 'rgba(11,20,26,.06)'); RAIL.style.setProperty('--rcard', esc ? '#202c33' : '#fff'); RAIL.classList.add('pfwa-rcor'); RAIL.classList.toggle('pfwa-resc', esc); } catch (e) { } }
+  setInterval(function () { try { if (vivo()) { _railCorTs = 0; railCor(); } } catch (e) { } }, 15000);
   // 5.0 - 🧹 limpar os lembretes "emitir o pedido" (os pedidos são emitidos no JBoss)
   async function mpLimparPop(el) {
     var c = await msg({ t: 'acao', acao: 'mpLimpar', arg: { modo: 'contar' } }); if (!c || !c.todos) { audToast('Nada pra limpar'); mpCarregar(); return; }
@@ -3694,17 +3739,15 @@
     var h = hG; // a barra antiga (Clientes/Fornecedores/etiquetas/Cotação aberta) saiu na 4.19
     h += '<span class="pfm-dir"><span class="pfm-cor"><i data-acao="menuCor" data-arg="azul" class="' + (menuCor !== 'discreta' ? 'on' : '') + '">azul</i><i data-acao="menuCor" data-arg="discreta" class="' + (menuCor === 'discreta' ? 'on' : '') + '">discreta</i></span><span class="pfm-tog" data-acao="menuTog" title="Desligar o Menu do PF">Menu do PF <span class="pfm-sw"></span></span></span>';
     MENU.innerHTML = h;
-    var rail = [['vendas', '📄', 'Cotações'], ['kanban', '🗂️', 'Quadro de vendas'], ['mesa', '🛒', 'Mesa do comprador'], ['home', '🏠', 'Início do PF'], ['ext', '🧩', 'PartsFlow no WhatsApp']];
-    // 6.4 - A pedido do Vitor ("algum lugar que leve direto pra tela de meus pedidos" → opção A): botão 📦 laranja em 1º, com o nº de pedidos em aberto
-    RAIL.innerHTML = '<span class="pfwa-railped" data-acao="irTela" data-arg="meuspv" title="📦 Meus pedidos — abre o PF já nessa tela">📦<b class="pfwa-railn"></b></span>' +
-      // 7.2 - A pedido do Vitor ("faz um para o meu dia também" + "no caso do comprador ou outro usuário, ir para a mesa dele"): botão amarelo logo embaixo do 📦 →
-      // abre a MESA de quem está logado no PF (vendedor ☀️ Meu dia, comprador 🛒 Mesa do comprador, outros 📥 Minha mesa). Ícone/nome vêm do PF no meusPedidos (r.mesa).
-      '<span class="pfwa-raildia" data-acao="irTela" data-arg="minhamesa" title="☀️ Meu dia — abre o PF já nessa tela">☀️</span>' +
-      '<span class="pfwa-railcrm" data-acao="crmHoje" title="📒 O que foi pro CRM — hoje, 7 dias, 30 dias (relatório pra mostrar pra equipe)">📒</span>' + // 9.3
-      rail.map(function (r) { return '<span data-acao="irTela" data-arg="' + r[0] + '" title="' + r[2] + '">' + r[1] + '</span>'; }).join('') +
-      // 9.1 - A pedido do Vitor ("vamos colocar um atalho melhor. aqui está muito escondido"): ⚙️ fixo na coluna abre as Configurações da extensão em aba própria
-      '<span class="pfwa-railcfg" data-acao="cfgTela" title="⚙️ Configurações da extensão — abre numa aba própria">⚙️</span>' +
-      '<div class="pfwa-mpw"></div>';
+    // 17.0 - A pedido do Vitor ("acho que a gente consegue melhorar essa barra" → opção D2 da prévia docs/referencias/whatsapp-coluna/ + "pq essa cor é diferente" + "esteticamente bonito"):
+    // em cima 3 quadrinhos com os números dos pedidos (atrasados · a emitir · emitidos; clicou = lista ao lado), embaixo só Meu dia, CRM, Mesa e ⋯ (o resto).
+    // Ícones de traço fino e cor/fundo copiados da barra do próprio WhatsApp (railCor), pra parecer parte dele. O 📄 saiu (o selo laranja do balão faz isso).
+    RAIL.innerHTML = '<div class="pfwa-cnts"></div><div class="pfwa-railsp"></div>' +
+      '<span class="pfwa-raildia" data-acao="irTela" data-arg="minhamesa" title="☀️ Meu dia — abre o PF já nessa tela">' + railSvg('sun') + '</span>' +
+      '<span class="pfwa-railcrm" data-acao="crmHoje" title="📒 O que foi pro CRM — hoje, 7 dias, 30 dias">' + railSvg('crm') + '</span>' +
+      '<span data-acao="irTela" data-arg="mesa" title="🛒 Mesa do comprador">' + railSvg('cart') + '</span>' +
+      '<span class="pfwa-railmais" data-acao="railMais" title="Mais: Meus pedidos, Cotações, Quadro, Início, Configurações…">' + railSvg('more') + '</span>';
+    railCor();
     mpPintar();
     badgesRender(); aplicarFiltro();
   }

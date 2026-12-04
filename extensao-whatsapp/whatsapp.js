@@ -199,6 +199,8 @@
       if (x.closest('.pfwa-audx')) return;
       var b = audBalao(x); if (!b || vistos.indexOf(b) >= 0) return; vistos.push(b);
     });
+    // 16.8 - A pedido do Vitor ("descrição de áudio duplicado"): partes diferentes do mesmo áudio davam 2 caixas (uma dentro da outra) — fica só a de dentro
+    vistos = vistos.filter(function (b) { return !vistos.some(function (o) { return o !== b && b.contains(o); }); });
     Array.prototype.forEach.call(document.querySelectorAll('#main .pfwa-audx'), function (d) { if (vistos.indexOf(d.parentElement) < 0) d.remove(); });
     vistos.forEach(function (b) {
       var d = b.querySelector(':scope > .pfwa-audx');

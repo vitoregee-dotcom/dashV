@@ -610,6 +610,8 @@
   // Trocar o ícone de um botão = botão direito nele (ou ⚙️) → abre o seletor de ícones do PF; a escolha fica no pfIconOverrides ('wa_<botão>'),
   // vale pra todo mundo e chega aqui como imagem (acao extIcones).
   var ICO_EST = 'azul', ICO_TROCA = {};
+  var FAT_EST = 'bola'; try { chrome.storage.local.get(['fatEst'], function (x) { if (x && x.fatEst) FAT_EST = x.fatEst; }); } catch (e) { } // 17.1 - etiqueta Fat. SP/SC: 'bola' | 'placa'
+  function fatEstHtml() { var ex = function (st, uf) { return '<span class="pfwa-fatsp ' + st + ' ' + uf.toLowerCase() + '">' + (st === 'placa' ? '<i></i>' : '') + uf + '</span>'; }; return '<div class="au-modos au-est pfwa-fatest"><span data-acao="fatEst" data-arg="bola" class="' + (FAT_EST !== 'placa' ? 'on' : '') + '">Bolinha ' + ex('bola', 'SP') + ex('bola', 'SC') + '</span><span data-acao="fatEst" data-arg="placa" class="' + (FAT_EST === 'placa' ? 'on' : '') + '">Placa ' + ex('placa', 'SP') + ex('placa', 'SC') + '</span></div>'; }
   var ICO_SVG = { cot: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/>', curta: '<path d="M3 12V4h8l9 9-8 8z"/><circle cx="7.5" cy="8" r="1.3"/>', avise: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>', saldo: '<path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/>', ficha: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>', audio: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', lemb: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M5 3 2 6M19 3l3 3"/>', prontas: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>', assist: '<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M9 17h6"/>', pdf: '<path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/>' };
   var ICO_ESTILOS = [['azul', 'Azuis do PF'], ['traco', 'Traço (WhatsApp)'], ['cor', 'Coloridos do PF'], ['emoji', 'Emoji (antigo)']];
   try { chrome.storage.local.get(['icoEst', 'icoTroca'], function (x) { if (x && x.icoEst) ICO_EST = x.icoEst; if (x && x.icoTroca) ICO_TROCA = x.icoTroca; try { posicionar(); } catch (e) { } }); } catch (e) { }
@@ -669,6 +671,7 @@
         '<span class="pfwa-sw' + (on ? ' on' : '') + '"><i></i></span></div>';
     });
     h += '<div class="pfwa-cfgl" data-acao="autoAbrir"><span class="pfwa-cfgi">👋</span><div><b>Mensagens automáticas</b><br><small>' + (autoAusente() ? autoInfo(autoAusente()).join(' ') + ' · ' : '') + 'Saudação de espera ' + (AUTO.on ? 'ligada · ' + esc(AUTO.min) + ' min · ' + esc(AUTO.ini) + '–' + esc(AUTO.fim) : 'desligada') + ' — clique pra ajustar</small></div><span class="pfwa-link">ajustar ›</span></div>';
+    h += '<div class="pfwa-bt" style="margin-top:12px">🧾 Etiqueta de faturamento (SP / SC)</div>' + fatEstHtml();
     h += '<div class="pfwa-bt" style="margin-top:12px">🎨 Ícones dos botões</div><div class="pfwa-icoest">' + ICO_ESTILOS.map(function (e) { return '<span data-acao="icoEst" data-arg="' + e[0] + '" class="' + (ICO_EST === e[0] ? 'on' : '') + '">' + e[1] + '</span>'; }).join('') + '</div>' +
       '<div class="pfwa-nada" style="margin:4px 0 6px">Clique num botão pra trocar o ícone dele (abre o seletor do PF — vale pra todo mundo). Também dá com o botão direito no botão da coluna.</div><div class="pfwa-icolista">' +
       BOTOES.map(function (b) { return '<span data-acao="icoTrocar" data-arg="' + b[0] + '" title="Trocar o ícone de ' + esc(b[2]) + '">' + icoHtml(b[0], b[1], ICO_EST === 'emoji' ? 'azul' : ICO_EST) + '<small>' + esc(b[2]) + '</small></span>'; }).join('') + '</div>'; // 4.96
@@ -891,7 +894,7 @@
     if (ac === 'svTipo') { svTipoSet(arg); return; } // 4.24
     if (ac === 'svTipoPrin') { var _ti = svTipos.indexOf(arg); if (_ti > 0) { svTipos.splice(_ti, 1); svTipos.unshift(arg); svTipo = arg; var _r = SV && SV.querySelector('.sv-tp'); if (_r) _r.innerHTML = svTipoRowHtml(); } return; } // 15.8
     if (ac === 'svGueri') { svGueri = !svGueri; var _gr = SV && SV.querySelector('.sv-gueri [data-acao="svGueri"]'); if (_gr) _gr.classList.toggle('on', svGueri); return; } // 4.37 - selo Gueri
-    if (ac === 'svFatSp') { svFatSp = !svFatSp; var _fs = SV && SV.querySelector('.sv-gueri [data-acao="svFatSp"]'); if (_fs) _fs.classList.toggle('on', svFatSp); return; } // 4.39 - selo Faturar por SP
+    if (ac === 'svFatSp') { svFatSp = (svFatSp === arg) ? '' : arg; SV && SV.querySelectorAll('.sv-gueri [data-acao="svFatSp"]').forEach(function (e) { e.classList.toggle('on', e.getAttribute('data-arg') === svFatSp); }); return; } // 4.39 - selo Faturar por SP
     if (ac === 'svMarca') { svMarcaSet(arg); return; } // 4.26 - marca da concessionária
     if (ac === 'svDist') { svDistSet(arg); return; } // 13.0
     if (ac === 'svMarcaOk') { svMarcaOk(); return; } // 13.0
@@ -1015,6 +1018,7 @@
     if (ac === 'peDesfazer') { if (peR) msg({ t: 'acao', acao: 'pedidoEmitirDesfazer', arg: peR.id }); peR = null; pintaPe(); return; } // 4.62
     if (ac === 'peX') { peR = null; pintaPe(); return; }
     if (ac === 'icoEst') { icoEstSet(arg); return; } // 4.96
+    if (ac === 'fatEst') { FAT_EST = arg === 'placa' ? 'placa' : 'bola'; chrome.storage.local.set({ fatEst: FAT_EST }); try { document.querySelectorAll('.pfwa-fatest span[data-acao="fatEst"]').forEach(function (e) { e.classList.toggle('on', e.getAttribute('data-arg') === FAT_EST); }); } catch (e) { } try { badgesRender(); } catch (e) { } pinta(); return; } // 17.1
     if (ac === 'icoTrocar') { icoTrocar(arg); return; } // 4.96
     if (ac === 'extCfgAbrir') { msg({ t: 'acao', acao: 'extCfgAbrir' }); return; } // 4.62 - abre o card de ajustes no PF
     if (ac === 'cotarIA') { irAba('cot'); cotarIA(); return; }
@@ -1928,7 +1932,7 @@
   }
   function svIntSugHtml() { if (svIntim) return ''; var g = svIntSug(); if (!g) return ''; var l = SV_INT.find(function (x) { return x[0] === g.n; });
     return '<div class="sv-intsug">💡 Sugestão: <b>' + esc(l[1]) + '</b> — vocês usam ' + esc(g.p) + ' <span class="sv-lk" data-acao="svInt" data-arg="' + g.n + '">usar</span></div>'; }
-  var SV_TIPOS = [['revenda', '🏪 Revenda'], ['consumo', '👤 Consumidor'], ['conc', '🏛 Concessionária'], ['servico', '🔧 Serviço / oficina'], ['rental', '🔑 Rental']], svTipo = '', svTipos = [], svGueri = false, svFatSp = false;
+  var SV_TIPOS = [['revenda', '🏪 Revenda'], ['consumo', '👤 Consumidor'], ['conc', '🏛 Concessionária'], ['servico', '🔧 Serviço / oficina'], ['rental', '🔑 Rental']], svTipo = '', svTipos = [], svGueri = false, svFatSp = '';
   /* 15.8 - A pedido do Vitor ("não tô conseguindo colocar mais de 1 tipo, ex.: revenda e serviços"): marca vários; o 1º = principal (vale pro preço/imposto), ★ troca o principal */
   function svTem(t) { return svTipos.indexOf(t) >= 0; }
   function svTipoRowHtml() { return SV_TIPOS.map(function (t) { var on = svTem(t[0]), pr = on && svTipos[0] === t[0];
@@ -2052,7 +2056,7 @@
     var r = resp && resp.achou && resp.tipo === 'cliente' ? resp : null;
     svTipo = (r && r.tipoCli) || ''; svTipos = (r && r.tiposCli && r.tiposCli.length) ? r.tiposCli.slice() : (svTipo ? [svTipo] : []); // 4.24 · 15.8 vários - já vem com o tipo do cadastro
     svGueri = !!(r && r.gueri); // 4.37 / v115.2695 - selo Gueri (NF baixa) já vem marcado se o cadastro tiver
-    svFatSp = !!(r && r.fatSp); // 4.39 / v115.2697 - selo Faturar por SP
+    svFatSp = (r && (r.fatPor || (r.fatSp ? 'SP' : ''))) || ''; // 17.1 'SP'|'SC'|'' · 4.39 / v115.2697 - selo Faturar por SP
     svConcMarcas = (r && r.concMarcas && r.concMarcas.length) ? r.concMarcas.slice() : []; svDistrib = (r && r.distrib && r.distrib.length) ? r.distrib.slice() : []; svDistMexeu = false; svEspec = (r && r.espec && r.espec.length) ? r.espec.slice() : []; svEspMexeu = false; // 13.0 // 4.26 - marcas da concessionária já cadastradas
     svK = r ? r.k : ''; svSug = []; svIntim = (resp && resp.intim) || ''; // 4.47
     var _rg = (r && r.grupos) || (resp && !resp.achou && resp.grupos) || null; /* 4.57 - contato com grupo (ex.: Triex) */ if (_rg) _rg.forEach(function (g) { var id = svGrupoIdDoNome(g); if (id && svGrupos.indexOf(id) < 0) svGrupos.push(id); }); // 4.27 - grupos do cadastro já marcados
@@ -2088,7 +2092,7 @@
       '<div class="sv-marca"></div>' + // 4.26 - marca da concessionária (só quando o tipo é Concessionária)
       '<div class="sv-gl">GRUPO DO CLIENTE <span style="font-weight:600;text-transform:none;color:#8a9ab0">(pode escolher mais de um)</span></div><div class="sv-gr sv-grp">' + svGruposRowHtml() + '</div>' +
       '<div class="sv-gr sv-gueri"><span class="sv-g' + (svGueri ? ' on' : '') + '" data-acao="svGueri" style="--c:#c0392b">💳 Gueri (compra com NF baixa)</span>' + // 4.37 / v115.2695
-      '<span class="sv-g' + (svFatSp ? ' on' : '') + '" data-acao="svFatSp" style="--c:#1F4E79">🧾 Faturar por SP</span></div>' + // 4.39 / v115.2697
+      '<span class="sv-g' + (svFatSp === 'SP' ? ' on' : '') + '" data-acao="svFatSp" data-arg="SP" style="--c:#1F5FA8">🧾 Faturar por SP</span><span class="sv-g' + (svFatSp === 'SC' ? ' on' : '') + '" data-acao="svFatSp" data-arg="SC" style="--c:#138A5E">🧾 Faturar por SC</span></div>' + // 4.39 / v115.2697
       '</div>' +
       '<label class="sv-so-nc">CNPJ <span class="sv-so-cli" style="font-weight:600;text-transform:none">(cliente novo entra como pré-cadastro 🌱)</span><input class="sv-cnpj" value="' + esc(fmtCnpj(cnpjPre || '')) + '" placeholder="00.000.000/0000-00" inputmode="numeric"></label>' +
       // 13.0 - A pedido do Vitor: 🔎 pesquisar a empresa na internet → aprovar ou não cada informação no cadastro (a pesquisa fica guardada no PF mesmo sem aprovar)
@@ -2125,7 +2129,7 @@
     (inf.grupos || []).forEach(function (g) { var id = svGrupoIdDoNome(g); if (id && svGrupos.indexOf(id) < 0) svGrupos.push(id); });
     if (inf.tipoCli && !svTipo) { svTipo = inf.tipoCli; svTipos = (inf.tiposCli && inf.tiposCli.length) ? inf.tiposCli.slice() : [svTipo]; }
     if (inf.gueri) { svGueri = true; var _gr = SV && SV.querySelector('.sv-gueri [data-acao="svGueri"]'); if (_gr) _gr.classList.add('on'); } // 4.37 - Gueri do cadastro já marcado
-    if (inf.fatSp) { svFatSp = true; var _fs = SV && SV.querySelector('.sv-gueri [data-acao="svFatSp"]'); if (_fs) _fs.classList.add('on'); } // 4.39 - Fat. SP do cadastro
+    var _fp = inf.fatPor || (inf.fatSp ? 'SP' : ''); if (_fp) { svFatSp = _fp; SV && SV.querySelectorAll('.sv-gueri [data-acao="svFatSp"]').forEach(function (e) { e.classList.toggle('on', e.getAttribute('data-arg') === _fp); }); } // 4.39 - Fat. SP do cadastro
     (inf.concMarcas || []).forEach(function (m) { if (svConcMarcas.indexOf(m) < 0) svConcMarcas.push(m); }); (inf.espec || []).forEach(function (m) { if (!svEspec.some(function (x) { return x.toUpperCase() === String(m).toUpperCase(); })) svEspec.push(m); }); (inf.distrib || []).forEach(function (m) { if (!svDistrib.some(function (x) { return x.toUpperCase() === String(m).toUpperCase(); })) svDistrib.push(m); });
     svGruposRender(); var r = SV && SV.querySelector('.sv-tp'); if (r) r.innerHTML = svTipoRowHtml(); try { svMarcaRender(); } catch (e) { } }
   function svUsar(i) {
@@ -2184,7 +2188,7 @@
     var cn = v('sv-cnpj').replace(/\D/g, ''); if (cn && cn.length !== 14 && cn.length !== 11) { flash(b, 'CNPJ incompleto'); b.disabled = false; b.textContent = txt; return; }
     if (cn) b.textContent = 'Buscando o CNPJ…';
     var _gs = svGrupos.map(function (id) { var g = svGruposTodos().find(function (x) { return x[0] === id; }); return g && /^g_/.test(id) ? g[1] : id; }).filter(Boolean); // 4.15 - grupo base = chave; grupo criado = o nome
-    var r = await msg({ t: 'acao', acao: 'salvarContato', arg: { tel: c.tel, nomeWa: c.nome, nome: nomeFull, pessoa: v('sv-nome'), cargo: v('sv-cargo'), k: svK, cod: v('sv-cod'), emp: v('sv-emp'), cnpj: cn, criar: !!criar, grupo: _gs[0] || '', grupos: _gs, gruposMexeu: svGrpMexeu, tipoCli: svTipo, tiposCli: svTipos.slice(), concMarcas: svTem('conc') ? svConcMarcas : [], distrib: svDistrib, distribMexeu: svDistMexeu, espec: svTem('revenda') ? svEspec : [], especMexeu: svEspMexeu, gueri: svGueri, fatSp: svFatSp, intim: svIntim, apelido: (SV.querySelector('.sv-apel') ? v('sv-apel').trim() : undefined) } }); // 4.26 - marca da concessionária · 4.37 Gueri · 4.39 Fat. SP
+    var r = await msg({ t: 'acao', acao: 'salvarContato', arg: { tel: c.tel, nomeWa: c.nome, nome: nomeFull, pessoa: v('sv-nome'), cargo: v('sv-cargo'), k: svK, cod: v('sv-cod'), emp: v('sv-emp'), cnpj: cn, criar: !!criar, grupo: _gs[0] || '', grupos: _gs, gruposMexeu: svGrpMexeu, tipoCli: svTipo, tiposCli: svTipos.slice(), concMarcas: svTem('conc') ? svConcMarcas : [], distrib: svDistrib, distribMexeu: svDistMexeu, espec: svTem('revenda') ? svEspec : [], especMexeu: svEspMexeu, gueri: svGueri, fatSp: svFatSp === 'SP', fatPor: svFatSp, intim: svIntim, apelido: (SV.querySelector('.sv-apel') ? v('sv-apel').trim() : undefined) } }); // 4.26 - marca da concessionária · 4.37 Gueri · 4.39 Fat. SP
     b.disabled = false; b.textContent = txt;
     var st = SV.querySelector('.sv-st');
     if (r && r.ok) {
@@ -3425,7 +3429,7 @@
         tp = s.tpc || '';
       } else if (s.tipo === 'fornecedor') { txt = '🏭 fornecedor' + (s.mapa ? ' · mapa ' + esc(s.mapa) : ''); txtFull = txt; }
       else if (s.tipo === 'colega') { txt = '👔 colega' + (s.cargo ? ' · ' + esc(s.cargo) : ''); txtFull = txt; } // 4.91
-      var sig = txt + '|' + gh + '|' + bar + '|' + tp + '|' + (s.gueri ? 'G' : '') + (s.fatSp ? 'F' : '') + (s.emitir ? 'E' : '') + (s.pend ? 'P' : '') + '|' + (CFG.waEtqOff !== false ? 1 : 0) + '|' + (x.unread ? 1 : 0);
+      var sig = txt + '|' + gh + '|' + bar + '|' + tp + '|' + (s.gueri ? 'G' : '') + (s.fatPor || (s.fatSp ? 'SP' : '')) + FAT_EST + (s.emitir ? 'E' : '') + (s.pend ? 'P' : '') + '|' + (CFG.waEtqOff !== false ? 1 : 0) + '|' + (x.unread ? 1 : 0);
       if (r.getAttribute('data-pfwa-sig') === sig && (!txt || r.querySelector('.pfwa-rowln'))) return;
       rowLimpar(r); r.setAttribute('data-pfwa-sig', sig); r.removeAttribute('title');
       // 4.49 - A pedido do Vitor ("está com as etiquetas do whats" — cliente SEM grupo/tipo e conversas fora do PF ainda mostravam a etiqueta "CARDAN"):
@@ -3441,7 +3445,9 @@
       // 4.37 / v115.2695 - A pedido do Vitor ("selo pra marcar cliente q compra com nf baixa… deixa a escrita Gueri"): chip "Gueri" ao lado do nome
       if (s.tipo === 'cliente' && s.gueri && tit.parentNode) { var gz = document.createElement('span'); gz.className = 'pfwa-gueri'; gz.textContent = 'Gueri'; gz.title = 'Compra com NF baixa'; tit.parentNode.insertBefore(gz, tit.nextSibling); }
       // 4.39 / v115.2697 - A pedido do Vitor ("coloca um selo de Faturar por SP pra eu colocar no cliente"): chip "Fat. SP" ao lado do nome
-      if (s.tipo === 'cliente' && s.fatSp && tit.parentNode) { var fz = document.createElement('span'); fz.className = 'pfwa-fatsp'; fz.textContent = 'Fat. SP'; fz.title = 'Faturar por SP (matriz)'; var apos = tit.parentNode.querySelector('.pfwa-gueri') || tit; tit.parentNode.insertBefore(fz, apos.nextSibling); }
+      // 17.1 - A pedido do Vitor ("melhorar a estética do Fat. SP e criar Fat. SC de outra cor" → gostou do D e do F, "coloca pra eu escolher… ou o usuário"): bolinha (D) ou placa (F), escolha de cada um em ⚙️ Aparência
+      var _fpz = s.fatPor || (s.fatSp ? 'SP' : '');
+      if (s.tipo === 'cliente' && (_fpz === 'SP' || _fpz === 'SC') && tit.parentNode) { var fz = document.createElement('span'); fz.className = 'pfwa-fatsp ' + (FAT_EST === 'placa' ? 'placa' : 'bola') + ' ' + _fpz.toLowerCase(); fz.innerHTML = FAT_EST === 'placa' ? '<i></i>' + _fpz : _fpz; fz.title = 'Faturar por ' + (_fpz === 'SC' ? 'SC (filial Joinville)' : 'SP (matriz)'); var apos = tit.parentNode.querySelector('.pfwa-gueri') || tit; tit.parentNode.insertBefore(fz, apos.nextSibling); }
       // 4.37 - esconde a etiqueta NATIVA do WhatsApp de forma independente da estrutura: chip com cor de fundo inline, depois do nome, curto (a linha 3 abaixo é a via principal; isto é a rede de segurança)
       if (s.tipo === 'cliente' && CFG.waEtqOff !== false) { try {
         r.querySelectorAll('span,div').forEach(function (el) {
@@ -5054,6 +5060,7 @@
     if (sec === 'aparencia') {
       return C('🖼️ Jeito dos botões ao lado das mensagens', '<div class="au-modos au-est"><span data-acao="cfgVis" data-arg="A" class="' + (visual !== 'D' ? 'on' : '') + '">A · coluna ao lado</span><span data-acao="cfgVis" data-arg="D" class="' + (visual === 'D' ? 'on' : '') + '">D · barra flutuante embaixo</span></div>') +
         C('🎨 Cor do Menu do PF', '<div class="au-modos au-est"><span data-acao="menuCor" data-arg="azul" class="' + (menuCor !== 'discreta' ? 'on' : '') + '">Azul</span><span data-acao="menuCor" data-arg="discreta" class="' + (menuCor === 'discreta' ? 'on' : '') + '">Discreta</span></div>') +
+        C('🧾 Etiqueta de faturamento na lista (SP / SC)', fatEstHtml() + '<div class="pfwa-nada" style="margin:8px 0 0">Vale só pra você (este navegador).</div>') +
         C('🔣 Ícones dos botões', '<div class="pfwa-icoest">' + ICO_ESTILOS.map(function (e) { return '<span data-acao="icoEst" data-arg="' + e[0] + '" class="' + (ICO_EST === e[0] ? 'on' : '') + '">' + e[1] + '</span>'; }).join('') + '</div>' +
           '<div class="pfwa-nada" style="margin:8px 0">Clique num botão pra trocar o ícone dele (abre o seletor do PF — vale pra todo mundo).</div><div class="pfwa-icolista">' +
           BOTOES.map(function (b) { return '<span data-acao="icoTrocar" data-arg="' + b[0] + '" title="Trocar o ícone de ' + esc(b[2]) + '">' + icoHtml(b[0], b[1], ICO_EST === 'emoji' ? 'azul' : ICO_EST) + '<small>' + esc(b[2]) + '</small></span>'; }).join('') + '</div>');

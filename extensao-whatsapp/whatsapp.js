@@ -942,6 +942,7 @@
     if (ac === 'qkX') { QK.style.display = 'none'; return; }
     if (ac === 'ask') { askAcao(+arg, b.getAttribute('data-o') || ''); return; }
     if (ac === 'b-cot' || ac === 'cotar') { irAba('cot'); cotar(); return; }
+    if (ac === 'rgSufixo') { cotRgFazer('add', 0, 'desconsiderar ' + arg + ' do final'); return; } // 16.7
     if (ac === 'rgVer' || ac === 'rgAdd' || ac === 'rgDel') { cotRgFazer(ac === 'rgVer' ? '' : ac === 'rgAdd' ? 'add' : 'del', +arg); return; } // 13.5
     if (ac === 'b-saldo') { var sel = String(window.getSelection() || '').trim(); irAba('pecas'); if (sel && sel.length < 30) { var i = P.querySelector('.pfwa-saldo-in'); if (i) i.value = sel; buscarSaldo(sel); } else setTimeout(function () { var i = P.querySelector('.pfwa-saldo-in'); if (i) i.focus(); }, 50); return; }
     if (ac === 'b-ficha') { if (resp && resp.k) msg({ t: 'acao', acao: 'ficha', arg: resp.k, focar: true }); else irAba('cli'); return; }
@@ -1512,21 +1513,33 @@
     if (!cotRgL) return h + '<div style="color:#778;font-size:12px">Carregando as regras…</div></div>';
     h += '<div style="font-size:10.5px;font-weight:800;color:#607080;letter-spacing:.3px;margin-bottom:4px">REGRAS DE LEITURA (' + cotRgL.length + ') · as mesmas do Leitor de Peças</div>';
     h += cotRgL.length ? cotRgL.map(function (g, i) { return '<div style="display:flex;gap:6px;align-items:flex-start;padding:4px 0;border-top:1px solid #e3e8ef;font-size:12px"><span style="flex:1">' + esc(g.t) + '</span><span data-acao="rgDel" data-arg="' + i + '" title="Apagar esta regra" style="cursor:pointer;color:#C0392B">✕</span></div>'; }).join('') : '<div style="font-size:12px;color:#778">Nenhuma regra ainda.</div>';
-    h += '<textarea data-cotrgt rows="2" placeholder="Ex.: desconsiderar VOE do início" style="width:100%;box-sizing:border-box;margin-top:6px;border:1px solid #d5dde6;border-radius:7px;padding:6px;font:12px Segoe UI,Arial;resize:vertical"></textarea>' +
+    h += '<textarea data-cotrgt rows="2" placeholder="Ex.: desconsiderar VOE do início · desconsiderar .T do final" style="width:100%;box-sizing:border-box;margin-top:6px;border:1px solid #d5dde6;border-radius:7px;padding:6px;font:12px Segoe UI,Arial;resize:vertical"></textarea>' +
       '<button data-acao="rgAdd" style="margin-top:4px;border:0;border-radius:7px;padding:6px 10px;background:#2E7D32;color:#fff;font-weight:700;cursor:pointer">+ Incluir regra e ler de novo</button>' +
-      '<div style="font-size:11px;color:#778;margin-top:5px">"Desconsiderar XXX do início" já vale na hora (aqui, na cotação e no Leitor).</div></div>';
+      '<div style="font-size:11px;color:#778;margin-top:5px">"Desconsiderar XXX do início" e "do final" já valem na hora (aqui, na cotação e no Leitor).</div></div>';
     return h;
   }
-  async function cotRgFazer(modo, i) {
+  // 16.7 - A pedido do Vitor ("quero fazer a regra aqui. não quero ter q ficar procurando… desconsiderar o .T"): o pedido com o mesmo fim em vários códigos não achados
+  // (212279-1X.T, 45-948CR.T, SPL90.T) mostra "🧹 Desconsiderar .T no fim" em cima da lista — 1 clique cria a regra e lê de novo. Link "⚙️ regra" no título também.
+  function cotSufixoSug() {
+    if (!cot || !cot.itens) return ''; var cnt = {};
+    cot.itens.forEach(function (o) { if (o.achou) return; var m = String(o.cod || '').toUpperCase().match(/([.\/_][A-Z]{1,3})$/); if (m) cnt[m[1]] = (cnt[m[1]] || 0) + 1; });
+    var best = '', n = 0; for (var k in cnt) if (cnt[k] > n) { n = cnt[k]; best = k; }
+    if (!best || n < 2) return '';
+    return '<div style="background:#FFF6E5;border:1px solid #F2C57C;border-radius:10px;padding:8px 10px;margin:0 0 8px;font-size:12px;color:#5a4300">🧹 <b>' + n + ' códigos terminam com “' + esc(best) + '”</b> e não achei. É coisa do cliente?' +
+      '<div style="margin-top:6px"><button data-acao="rgSufixo" data-arg="' + esc(best) + '" style="border:0;border-radius:7px;padding:6px 10px;background:#2E7D32;color:#fff;font-weight:700;cursor:pointer">✔ Desconsiderar “' + esc(best) + '” no fim e ler de novo</button></div>' +
+      '<div style="font-size:11px;color:#8a7440;margin-top:4px">Vira regra de leitura (vale aqui, na cotação e no Leitor). Dá pra apagar em ⚙️ regra.</div></div>';
+  }
+  async function cotRgFazer(modo, i, txtPronto) {
     if (!modo && cotRgAb) { cotRgAb = false; pintaCorpo(); return; }
     var arg = { modo: modo || 'listar' };
-    if (modo === 'add') { var ta = P.querySelector('[data-cotrgt]'); arg.texto = ta ? ta.value.trim() : ''; if (!arg.texto) { if (ta) ta.focus(); return; } }
+    if (modo === 'add' && txtPronto) arg.texto = txtPronto;
+    else if (modo === 'add') { var ta = P.querySelector('[data-cotrgt]'); arg.texto = ta ? ta.value.trim() : ''; if (!arg.texto) { if (ta) ta.focus(); return; } }
     if (modo === 'del') { if (!cotRgL || !cotRgL[i] || !confirm('Apagar esta regra de leitura?\n\n' + cotRgL[i].t)) return; arg.idx = i; arg.texto = cotRgL[i].t; }
     cotRgAb = true; cotRgErr = ''; if (!modo) cotRgL = null; pintaCorpo();
     var r = await msg({ t: 'acao', acao: 'lpRegras', arg: arg });
     if (!r || r.erro || !r.ok) { cotRgErr = (r && r.msg) || naoDeu(); pintaCorpo(); return; }
     cotRgL = r.regras || []; pintaCorpo();
-    if (modo === 'add') { cmToast('✔ Regra incluída — lendo de novo'); if (cotArgs) { cotando = true; pintaCorpo(); var r2 = await msg({ t: 'acao', acao: 'cotar', arg: cotArgs }); cotando = false; if (r2 && !r2.erro) cot = r2; pintaCorpo(); } }
+    if (modo === 'add') { if (txtPronto) cotRgAb = false; cmToast('✔ Regra incluída — lendo de novo'); if (cotArgs) { cotando = true; pintaCorpo(); var r2 = await msg({ t: 'acao', acao: 'cotar', arg: cotArgs }); cotando = false; if (r2 && !r2.erro) cot = r2; pintaCorpo(); } }
   }
   function htmlCot() {
     var r = resp, h = '';
@@ -1541,7 +1554,8 @@
     if (!cot.itens.length) h += cotRgHtml(); // 13.5
     if (!cot.itens.length) return h + '<div class="pfwa-vazio">Não achei códigos nas últimas mensagens do cliente.<br><small>Se ele pediu pelo nome da peça ("kit de vedação da 28000"), use 🧠 Entender com IA.</small><br><br><button class="pfwa-btn pfwa-lar" data-acao="cotarIA">🧠 Entender com IA</button> <button class="pfwa-btn" data-acao="cotar">🔁 Ler de novo</button></div>';
     // 14.0 - uma linha por peça (código e qtd em cima, descrição e marca embaixo, saldo em etiqueta, preço numa linha só); os botões ficam no rodapé
-    var nf = cot.itens.length, _lk = ' <span data-acao="cotar" class="pfwa-btl">ler de novo</span><span data-acao="cotarIA" class="pfwa-btl">IA</span>';
+    var nf = cot.itens.length, _lk = ' <span data-acao="cotar" class="pfwa-btl">ler de novo</span><span data-acao="cotarIA" class="pfwa-btl">IA</span><span data-acao="rgVer" class="pfwa-btl" title="Leu errado? Ver / incluir regra de leitura">⚙️ regra</span>';
+    h += cotSufixoSug();
     h += '<div class="pfwa-bloco pfwa-cotc"><div class="pfwa-bt">📄 ' + nf + ' peça' + (nf > 1 ? 's' : '') + (cot.geral ? ' · ' + cot.geral + ' de cada' : '') + (cot.uf ? ' · ' + esc(cot.uf) : '') + (cot.ia ? ' · 🧠 IA' : '') + _lk + '</div>';
     cot.itens.forEach(function (o, i) {
       var sl = !o.achou ? '<span class="pfwa-sd no">não achei</span>' : !(o.saldo > 0) ? '<span class="pfwa-sd no">sem saldo</span>' : o.saldo < o.qtd ? '<span class="pfwa-sd mid">só ' + o.saldo + '</span>' : '<span class="pfwa-sd ok">✔ ' + o.saldo + '</span>';

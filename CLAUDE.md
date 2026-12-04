@@ -3935,6 +3935,10 @@
   (NEGATIVO / SEM CADASTRO / ZEROU, pela janelinha ou pelo botão direito) com a caixa vazia e sem você ter falado com ele hoje (`autoFaleiHoje`) põe na 1ª linha "Bom dia, José!" — `saudacaoAbertura(nome)`
   (whatsapp.js): apelido/1º nome (`autoChamar`), tom formal = ponto, jeito aprendido (🪞 "Fala José, bom dia!"). Liga/desliga no 👋 da janelinha ou em ⚙️ (`CFG.qkSaud`). Vários códigos = 1 saudação só
   (`window._pfwaQkSaud`, 8 s). **Resposta automática nova (Piloto) → usar `saudacaoAbertura`.**
+- v115.3129 + extensão **16.7** ("quero fazer a regra aqui. da leitura. não quero ter q ficar procurando… desconsiderar o .T" — 212279-1X.T, 45-948CR.T, SPL90.T "não achei"):
+  regra do Leitor "desconsiderar XXX do final/fim" corta o SUFIXO na hora (`pfLpRegrasSufixos`, junto do `pfLpRegrasPrefixos`; aplicado no `pfCodPrefixo` → WhatsApp, cotação e Leitor). Painel do WhatsApp,
+  aba Cotação: link "⚙️ regra" no título (ao lado de ler de novo / IA) e, quando 2+ códigos não achados terminam igual (".T", "/A"…), faixa `cotSufixoSug` "🧹 N códigos terminam com “.T” → ✔ Desconsiderar no fim e ler de novo"
+  (acao `rgSufixo` → `cotRgFazer('add',0,'desconsiderar .T do final')`). Captura `docs/referencias/whatsapp-menu/feito-regra-sufixo.png`.
 - ANOTADO (03/12/2026, NÃO feito — Vitor: "acho que dá pra tirar esse item… na msg já aparece a paradinha laranja… deixa aí para quando formos mudar algo"): tirar o botão 📄 (com a bolinha laranja do nº de códigos) da coluna do PF no WhatsApp,
   já que o selo 📄 laranja aparece no balão da mensagem. Fazer junto da próxima mudança na coluna da extensão.
 - v115.3109 ("pq com um único item está mandando oferecer óleo?" — cotação com 1 engrenagem planetária em 2 marcas, 💡 Ofereça também óleo de eixo "100%"): o `pfOfertaCalcular` só oferece com 2+ peças DIFERENTES do conjunto (`PF_OFERTA_MIN_PECAS`=2; mesmo código/código do cliente em 2 marcas conta 1).

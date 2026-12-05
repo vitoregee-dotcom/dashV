@@ -209,7 +209,7 @@ function cmCriar() {
       mk({ id: 'cv_ver', parentId: 'pf', title: '📄 Ver os itens sem abrir', contexts: ['page', 'link'] }); // 11.7
       mk({ id: 'cv_pend', parentId: 'pf', title: '⏳ Pendência com esse contato (marcar / tirar)', contexts: ['page', 'link'] }); // 6.2
       mk({ id: 'cv_ped', parentId: 'pf', title: '📦 Pedido pra enviar (marcar / tirar)', contexts: ['page', 'link'] }); // 4.91
-      mk({ id: 'cv_ficha', parentId: 'pf', title: '🤝 Abrir ficha do cliente', contexts: ['page', 'link'] });
+      mk({ id: 'cv_ficha', parentId: 'pf', title: 'Abrir o CRM do cliente', contexts: ['page', 'link'] });
       mk({ id: 'cv_mat', parentId: 'pf', title: '📎 O que já mandei pra ele', contexts: ['page', 'link'] }); // 6.8
       mk({ id: 'cv_grupo', parentId: 'pf', title: '🏷️ Trocar grupo / tipo', contexts: ['page', 'link'] });
       mk({ id: 'cv_int', parentId: 'pf', title: '🎩 Grau de intimidade', contexts: ['page', 'link'] });

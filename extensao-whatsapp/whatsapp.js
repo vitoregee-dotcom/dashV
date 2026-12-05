@@ -603,7 +603,7 @@
   var PE = null, peR = null, peSig = '', peCfg = null, peCfgTs = 0, peReMim = null, peReCli = null;
   var VERIF_RE = /\bvou (anotar|verificar|conferir|checar|ver\b|dar uma (olhada|conferida)|confirmar|olhar|pesquisar|te retornar|te dar)|deixa eu (ver|verificar|conferir|checar|dar uma olhada|olhar)|preciso (verificar|conferir|ver no|checar)|j[aá] (te )?(retorno|verifico|confiro)|vou (te )?(retornar|dar) (o|um|a)/i;
   chrome.storage.local.get(['ofIgn'], function (s) { ofIgn = s.ofIgn || {}; });
-  var BOTOES = [['cot', '📄', 'Cotar no PF'], ['curta', '🏷️', 'Resposta curta'], ['avise', '🔔', 'Avise-me'], ['saldo', '📦', 'Saldo'], ['ficha', '🤝', 'Ficha'], ['audio', '🎤', 'Descrever áudio'], ['lemb', '⏰', 'Lembrete'], ['prontas', '⚡', 'Prontas'], ['assist', '🤖', 'Assistente'], ['pdf', '📤', 'PDF']];
+  var BOTOES = [['cot', '📄', 'Cotar no PF'], ['curta', '🏷️', 'Resposta curta'], ['avise', '🔔', 'Avise-me'], ['saldo', '📦', 'Saldo'], ['ficha', '🤝', 'CRM'], ['audio', '🎤', 'Descrever áudio'], ['lemb', '⏰', 'Lembrete'], ['prontas', '⚡', 'Prontas'], ['assist', '🤖', 'Assistente'], ['pdf', '📤', 'PDF']];
   // 4.96 - A pedido do Vitor ("vamos melhorar esse estilo de ícone?" → "os 3 ficam legal" + "quando eu mudar o ícone lá, muda aqui também?"):
   // os botões da coluna ganharam 3 jeitos de ícone (⚙️ Configurações → 🎨 Ícones dos botões, por navegador, padrão = azuis do PF):
   // 'traco' = traço fino estilo WhatsApp, 'azul' = ícones redondos azul-marinho do PF, 'cor' = ícones coloridos do PF (+ 'emoji' = o antigo).
@@ -618,7 +618,8 @@
   // 7.1 - A pedido do Vitor ("vamos deixar os mesmos ícones do PF, qnd colocar alguma função aqui na extensão"): o menu do botão direito
   // também usa os ícones do PF (o do card quando o PF tem — Leitor de Peças, Me Avise, Componentes Cardan… — senão o do banco do PF no estilo escolhido).
   var ICO_PNG = ['cot', 'curta', 'avise', 'saldo', 'ficha', 'audio', 'lemb', 'prontas', 'assist', 'pdf', 'mc', 'pc', 'leitor', 'nota', 'mat', 'mapa', 'plaq', 'min', 'pend', 'ped', 'ok', 'nunca', 'pf'];
-  function icoHtml(k, emo, est) { est = est || ICO_EST; if (est === 'emoji' || (!ICO_SVG[k] && ICO_PNG.indexOf(k) < 0 && !ICO_TROCA[k])) return emo;
+  function crmImg(px) { return '<img src="' + chrome.runtime.getURL('icones/crm.png') + '" alt="CRM" style="height:' + (px || 18) + 'px;width:auto;vertical-align:middle;margin:-2px 5px 0 0">'; } // 17.7 - ícone do CRM (Vitor)
+  function icoHtml(k, emo, est) { if (k === 'ficha') return '<img class="pfwa-icoimg" src="' + chrome.runtime.getURL('icones/crm.png') + '" alt="">'; est = est || ICO_EST; if (est === 'emoji' || (!ICO_SVG[k] && ICO_PNG.indexOf(k) < 0 && !ICO_TROCA[k])) return emo;
     if (est === 'traco' && !ICO_SVG[k]) est = 'azul';
     if (est === 'traco') return '<svg class="pfwa-ico" viewBox="0 0 24 24">' + ICO_SVG[k] + '</svg>';
     var src = ICO_TROCA[k] || chrome.runtime.getURL('icones/' + est + '-' + k + '.png'); return '<img class="pfwa-icoimg" src="' + src + '" alt="">'; }
@@ -748,7 +749,7 @@
       ['🏷️', 'Marca e quantidade do pedido', 'Quando o cliente escreve a marca ("5-275x 03pcs spicer c/graxeira", "01pc spicer 01pc TX"), cada marca vira um item com a quantidade dele. "c/graxeira" procura a cruzeta com graxeira (ex.: 5-275X → 5-275XS). Marca que não temos aparece em vermelho com as marcas que temos embaixo — clique numa pra trocar.'],
       ['🔄', 'Atualizar a cotação que já existe', 'Se você já cotou pra esse cliente nos últimos 3 dias, o "Criar cotação no PF" pergunta se atualiza aquela cotação: as quantidades viram as do pedido, os preços que você passou ficam e os itens pedidos já vêm marcados pro Pedido de Venda.'],
       ['📦', 'Saldo', 'Selecione um código na conversa e clique: mostra o saldo de cada marca.'],
-      ['🤝', 'Ficha', 'Abre a ficha do cliente no PF (CRM).'],
+      ['🤝', 'CRM', 'Abre o CRM do cliente no PF.'],
       ['💡', 'Sugestões pra oferecer', 'Aba Cliente: até 3 coisas que clientes parecidos compram e ele não (🔎 peças, 💬 Oferecer escreve uma frase pronta na caixa, 🚫 = não tem demanda). Aba Cotação: o que costuma ir junto com as peças pedidas, com ➕ Pôr na cotação.'],
       ['🎤', 'Descrever áudios', 'Embaixo de cada áudio aparece "📝 Descrever este áudio": clique e o texto do que a pessoa falou aparece ali mesmo. O 🎤 da coluna liga/desliga. Botões Pôr na conversa/Copiar/Cotar: ligue em ⚙️. Precisa da chave do serviço de transcrição (configura no PF, uma vez só).'],
       ['⏰', 'Lembrete', 'Marca uma próxima ação (aparece no ☀️ Meu dia do PF).'],
@@ -1652,7 +1653,7 @@
           h = (ftMenuAb ? '<div class="pfwa-ftm"><span data-acao="abrirCot">📄 Abrir a cotação no PF</span><span data-acao="abrirCotMin">⬇ Criar minimizada</span><span data-acao="pdf">📤 PDF</span>' + (_ns ? '<span data-acao="mapaAbrir">🗂️ Mandar pro mapa (' + _ns + ' sem saldo)</span>' : '') + '</div>' : '') +
             '<button data-acao="ftMenu" class="pfwa-fb sm">Abrir no PF ' + (ftMenuAb ? '▴' : '▾') + '</button><button data-acao="escrever" class="pfwa-fb v">💬 Pôr na conversa</button>';
         }
-      } else if (r && r.achou && r.k && (aba === 'cli' || aba === 'hist' || aba === 'pecas')) h = '<button data-acao="b-ficha" class="pfwa-fb">🤝 Ficha no PF</button><button data-acao="anotar" class="pfwa-fb v">📝 Anotar</button>';
+      } else if (r && r.achou && r.k && (aba === 'cli' || aba === 'hist' || aba === 'pecas')) h = '<button data-acao="b-ficha" class="pfwa-fb">' + crmImg(18) + 'CRM no PF</button><button data-acao="anotar" class="pfwa-fb v">📝 Anotar</button>';
     }
     f.innerHTML = h; f.style.display = h ? '' : 'none';
   }
@@ -3754,7 +3755,7 @@
     // Ícones de traço fino e cor/fundo copiados da barra do próprio WhatsApp (railCor), pra parecer parte dele. O 📄 saiu (o selo laranja do balão faz isso).
     RAIL.innerHTML = '<div class="pfwa-cnts"></div><div class="pfwa-railsp"></div>' +
       '<span class="pfwa-raildia" data-acao="irTela" data-arg="minhamesa" title="☀️ Meu dia — abre o PF já nessa tela">' + railSvg('sun') + '</span>' +
-      '<span class="pfwa-railcrm" data-acao="crmHoje" title="📒 O que foi pro CRM — hoje, 7 dias, 30 dias">' + railSvg('crm') + '</span>' +
+      '<span class="pfwa-railcrm" data-acao="crmHoje" title="📒 O que foi pro CRM — hoje, 7 dias, 30 dias">' + '<img src="' + chrome.runtime.getURL('icones/crm.png') + '" alt="" style="width:26px;height:auto">' + '</span>' +
       '<span data-acao="irTela" data-arg="mesa" title="🛒 Mesa do comprador">' + railSvg('cart') + '</span>' +
       '<span class="pfwa-railmais" data-acao="railMais" title="Mais: Meus pedidos, Cotações, Quadro, Início, Configurações…">' + railSvg('more') + '</span>';
     railCor();
@@ -5359,7 +5360,7 @@
       var A = cmAlvo || {}, st = sitCache[A.nome] || {}, its = [['cv_ver', '📄 Ver os itens sem abrir (PF)']]; // 11.7
       its.push(st.pend ? ['cv_pendok', '✔ Resolvi a pendência (tirar o ⏳)'] : ['cv_pend', '⏳ Tenho pendência com esse contato (PF)']); // 6.2
       its.push(st.emitir ? ['cv_pedok', '✔ Pedido enviado (tirar o 📦)'] : ['cv_ped', '📦 Tem pedido pra enviar (PF)']);
-      if (st.tipo === 'cliente') its.push(['cv_ficha', '🤝 Abrir ficha do cliente (PF)']);
+      if (st.tipo === 'cliente') its.push(['cv_ficha', '🤝 Abrir o CRM do cliente (PF)']);
       if (st.tipo === 'cliente') its.push(['cv_mat', '📎 O que já mandei pra ele (PF)']); // 6.8
       its.push(['cv_grupo', '🏷️ Trocar grupo / tipo (PF)']); // 11.7
       its.push(['cv_nunca', ((AUTO.nunca || []).indexOf(A.nome) >= 0 ? '🔔 Voltar a mandar mensagem automática' : '🔕 Não mandar mensagem automática')]);
@@ -5385,7 +5386,7 @@
   }
   var WM_ICO = { msg_conh: 'nota', msg_cotar: 'cot', msg_pedm: 'ped', img_ia: 'cot', doc_ia: 'cot', img_iamin: 'min', doc_iamin: 'min', img_ped: 'ped', doc_ped: 'ped', img_fp: 'mapa', doc_fp: 'mapa', img_plaq: 'plaq', img_plaqp: 'plaq', msg_mc: 'mc', msg_pc: 'pc', img_pc: 'pc', doc_pc: 'pc',
     msg_leitor: 'leitor', msg_jb: 'leitor', msg_qk: 'curta', msg_avise: 'avise', img_avise: 'avise', doc_avise: 'avise', img_mapanim: 'mapa', doc_mapanim: 'mapa', msg_nota: 'nota', msg_lemb: 'lemb', cv_mat: 'mat', msg_rr: 'prontas', msg_mapa: 'mapa',
-    __sub: 'pf', cv_ver: 'cot', cv_grupo: 'ficha', cv_pend: 'pend', cv_pendok: 'ok', cv_ped: 'ped', cv_pedok: 'ok', cv_ficha: 'ficha', cv_nunca: 'nunca' }; // 7.1
+    __sub: 'pf', cv_ver: 'cot', cv_grupo: 'nota', cv_pend: 'pend', cv_pendok: 'ok', cv_ped: 'ped', cv_pedok: 'ok', cv_ficha: 'ficha', cv_nunca: 'nunca' }; // 7.1
   function wmItemHtml(x) { var k = WM_ICO[x[0]], t = esc(String(x[1]).replace(/ \(PF\)$/, ''));
     if (!k || ICO_EST === 'emoji') return t;
     t = t.replace(/^[^A-Za-z0-9À-ÿ"“]+\s*/, '');
@@ -5615,10 +5616,10 @@
   function crmFichaHtml(r) {
     var c = r && r.crm; if (!c) return '';
     var L = c.l || [];
-    var h = '<div class="pfwa-bloco pfwa-crmf"><div class="pfwa-bt">📒 Foi pra ficha <small style="font-weight:600;color:#8a9ab0">· últimos 30 dias' + (c.n30 ? ' · ' + c.n30 : '') + '</small></div>';
+    var h = '<div class="pfwa-bloco pfwa-crmf"><div class="pfwa-bt">' + crmImg(16) + 'Foi pro CRM <small style="font-weight:600;color:#8a9ab0">· últimos 30 dias' + (c.n30 ? ' · ' + c.n30 : '') + '</small></div>';
     if (!L.length) h += '<div class="pfwa-nada">Nada anotado na ficha nos últimos 30 dias.</div>';
     h += L.slice(0, 8).map(crmLinhaHtml).join('');
-    h += '<div class="pfwa-bots" style="margin-top:6px"><button data-acao="b-ficha">Abrir a ficha completa no PF ›</button><button data-acao="crmHoje">📒 Relatório</button></div></div>';
+    h += '<div class="pfwa-bots" style="margin-top:6px"><button data-acao="b-ficha">' + crmImg(16) + 'Abrir o CRM completo no PF ›</button><button data-acao="crmHoje">📒 Relatório</button></div></div>';
     return h;
   }
   function crmQuando(ts) { var d = new Date(ts), h0 = new Date(); h0.setHours(0, 0, 0, 0); var hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
@@ -5657,7 +5658,7 @@
   }
   function crmCab() {
     var per = [['hoje', 'Hoje'], ['7', '7 dias'], ['30', '30 dias'], ['tudo', 'Tudo']];
-    return '<div class="pfwa-crmc"><div style="flex:1"><b>📒 O que foi pro CRM</b><small>anotado sozinho pelas conversas do WhatsApp</small></div><span data-crm="x" class="pfwa-crmxx" title="Fechar (Esc)">✕</span></div>' +
+    return '<div class="pfwa-crmc"><div style="flex:1"><b>' + crmImg(18) + 'O que foi pro CRM</b><small>anotado sozinho pelas conversas do WhatsApp</small></div><span data-crm="x" class="pfwa-crmxx" title="Fechar (Esc)">✕</span></div>' +
       '<div class="pfwa-crmper">' + per.map(function (p) { return '<span data-crm="per" data-v="' + p[0] + '" class="' + (crmPer === p[0] ? 'on' : '') + '">' + p[1] + '</span>'; }).join('') +
       '<label data-crm="todos" style="margin-left:auto"><input type="checkbox" ' + (crmTodos ? 'checked' : '') + ' style="pointer-events:none"> da equipe toda</label></div>';
   }
@@ -5670,7 +5671,7 @@
     var L = (r.l || []).filter(function (x) { return !crmFil || x.ic === crmFil; });
     h += L.length ? '<div class="pfwa-crmlst">' + L.map(function (x) { return crmLinhaHtml(x, true); }).join('') + (r.n > (r.l || []).length ? '<div class="pfwa-crmv">mostrando as ' + r.l.length + ' mais novas</div>' : '') + '</div>'
       : '<div class="pfwa-crmv">Nada nesse período' + (crmTodos ? '' : ' (só as suas — marque "da equipe toda")') + '.</div>';
-    if (resp && resp.k && resp.tipo === 'cliente') h += '<div class="pfwa-crmft" style="border-top:0;padding-bottom:0"><span data-crm="fichaAtual">🤝 Abrir a ficha ' + (resp.titulo ? 'de ' + esc(resp.titulo) : 'deste cliente') + ' no CRM do PF ›</span></div>'; // 10.6
+    if (resp && resp.k && resp.tipo === 'cliente') h += '<div class="pfwa-crmft" style="border-top:0;padding-bottom:0"><span data-crm="fichaAtual">' + crmImg(16) + 'Abrir o CRM ' + (resp.titulo ? 'de ' + esc(resp.titulo) : 'deste cliente') + ' no CRM do PF ›</span></div>'; // 10.6
     h += '<div class="pfwa-crmft"><span data-crm="cfg">⚙️ O que vai pro CRM ›</span><span data-crm="varrer">🔄 Varrer as conversas antigas ›</span><span data-crm="apr">🧠 O que aprendi ›</span></div>';
     el.innerHTML = h;
   }

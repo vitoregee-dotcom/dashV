@@ -2071,7 +2071,7 @@ button { min-height:36px; }
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3154</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3155</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2233,7 +2233,7 @@ button { min-height:36px; }
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3154</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3155</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -61311,6 +61311,11 @@ function pvLoad(){
     list.forEach(function(p){if(p&&PV_RENUM[p.numero])p.numero=PV_RENUM[p.numero];});
     try{pvSave(list);}catch(e){}
   }
+  // v115.3155 - A pedido do Vitor: pedidos já importados do ERP com data só do dia (lida como UTC = dia anterior 21:00) ganham T00:00:00
+  if(Array.isArray(list)&&list.some(function(p){return p&&p.origem==='erp'&&/^\d{4}-\d{2}-\d{2}$/.test(p.data||'');})){var _ag=Date.now();
+    list.forEach(function(p){if(p&&p.origem==='erp'&&/^\d{4}-\d{2}-\d{2}$/.test(p.data||'')){p.data=p.data+'T00:00:00';p.tsMod=_ag;}});
+    try{pvSave(list);}catch(e){}
+  }
   return (typeof pfDemoFiltrar==='function')?pfDemoFiltrar(list):list; // v115.2123 - lote de demonstração apagado some
 }
 function pvSave(list){ pfSafeSetItem(PV_KEY, JSON.stringify(list)); if(typeof pfSyncPush==='function')pfSyncPush([PV_KEY]); if(typeof pfAvisosAtualizar==='function')pfAvisosAtualizar(); }
@@ -69376,7 +69381,7 @@ function pfCrmTimeline(c){
   (c.peds||[]).forEach(function(p){
     var st=String(p.status||'');
     ev.push({id:'ped:'+p.id,a:'ped',ts:new Date(p.data).getTime(),ic:'📦',cor:'#2E7D32',f:'ped',tit:'Pedido '+(p.numero||''),pill:st?[st,'#E8F5E9','#2E7D32']:null,
-      txt:'<b>'+pfCrmFmtR(pcTotalPedido(p))+'</b> · '+(p.itens||[]).length+' ite'+((p.itens||[]).length===1?'m':'ns')+(p.prazoPagamento?' · '+pfEscHtml(p.prazoPagamento):''),html:true,abrir:'pfCrmAbrirPed('+JSON.stringify(p.id)+')'});
+      txt:'<b>'+pfCrmFmtR(pcTotalPedido(p))+'</b> · '+(p.itens||[]).length+' ite'+((p.itens||[]).length===1?'m':'ns')+(p.prazoPagamento?' · '+pfEscHtml(p.prazoPagamento):'')+(p.origem==='erp'?' · <span style="color:#607080" title="Importado do relatório Vendas por Vendedor do JBoss — o relatório só traz o total do pedido, sem as peças (v115.3155)">📥 do JBoss · só o total</span>':''),html:true,abrir:'pfCrmAbrirPed('+JSON.stringify(p.id)+')'});
   });
   var raz=String(c.razao||'').toUpperCase().trim();
   try{crLoad().filter(function(t){return String(t.cliente||'').toUpperCase().trim()===raz;}).forEach(function(t){
@@ -87189,7 +87194,8 @@ function ferrAtalhosTexto(){
 // texto colado), casa o cliente pelo Código JBoss (ou razão), e grava cada linha como um pedido de venda marcado origem:'erp'
 // (1 item com o valor total — o ERP não traz os itens). Prévia antes de gravar; não duplica (chave erpNum).
 function pfVErpBrNum(s){var n=parseFloat(String(s).replace(/\./g,'').replace(',','.'));return isNaN(n)?0:n;}
-function pfVErpDataIso(dmy){var m=/(\d{2})\/(\d{2})\/(\d{4})/.exec(dmy||'');return m?(m[3]+'-'+m[2]+'-'+m[1]):'';}
+// v115.3155 - A pedido do Vitor ("o que quer dizer veio do erp?" — pedido ERP aparecia 26/04 21:00): data só com o dia era lida como meia-noite UTC = 21:00 do dia anterior no Brasil. Agora grava com T00:00:00 (meia-noite daqui).
+function pfVErpDataIso(dmy){var m=/(\d{2})\/(\d{2})\/(\d{4})/.exec(dmy||'');return m?(m[3]+'-'+m[2]+'-'+m[1]+'T00:00:00'):'';}
 function pfVErpParse(texto){
   var linhas=String(texto||'').split('\n'),rows=[],vendedor='',dev=false;
   var rowRe=/^(\d{1,9})\s+(\d{2}\/\d{2}\/\d{4})\s+([0-9A-Za-z]{3,8})\s+(.+?)\s+(-?[\d.]*\d,\d{2})\s+(-?[\d.]*\d,\d{2})$/;

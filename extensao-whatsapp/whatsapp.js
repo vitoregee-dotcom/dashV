@@ -5842,6 +5842,8 @@
         // 13.0 - A pedido do Vitor ("se tiver foto o item, quero poder ampliá-la para mandar para o cliente")
         ((x.fotos && x.fotos.length) ? '<div class="ab-fotos">' + x.fotos.map(function (u, k) { return '<img src="' + esc(u) + '" data-ab="foto" data-i="' + i + '" data-k="' + k + '" title="Ampliar">'; }).join('') +
           ((x.cc || tem) ? '<div class="ab-fmais" data-ab="fotocolar" data-i="' + i + '" title="Pôr mais uma foto (Ctrl+V com o mouse aqui, ou clique)">📷<b>+</b></div>' : '') + '</div>'
+          : x.desenho ? '<div class="ab-des" data-ab="desenho" data-i="' + i + '" title="Ampliar o desenho"><img src="' + esc(x.desenho.img) + '"><div class="ab-desl">📐 Sem foto — desenho do catálogo' + (x.desenho.marcado ? ' (no anel laranja)' : '') + '<br><small>' + esc(x.desenho.nome) + '</small></div></div>' +
+            ((x.cc || tem) ? '<div class="ab-fnova" style="padding:6px 10px" data-ab="fotocolar" data-i="' + i + '">📷 Pôr a foto — <b>colar</b> (Ctrl+V) ou <u data-ab="fotoarq" data-i="' + i + '">escolher arquivo</u></div>' : '') // 17.8
           : ((x.cc || tem) ? '<div class="ab-fnova" data-ab="fotocolar" data-i="' + i + '" title="Copie a foto e aperte Ctrl+V com o mouse aqui">📷 Sem foto — <b>colar</b> (Ctrl+V) ou <u data-ab="fotoarq" data-i="' + i + '">escolher arquivo</u></div>' : '')) + // 16.3
 
         (tem ? x.marcas.map(function (m) { return '<div class="ab-mar ' + (m.saldo > 0 ? 'ok' : 'zero') + '"><span>' + esc(m.marca || '—') + '</span><span>' + (m.saldo > 0 ? 'saldo ' + esc(m.saldo) : 'sem saldo') + '</span><b>' + (m.preco ? reais(m.preco) : '') + '</b></div>'; }).join('')
@@ -5895,6 +5897,7 @@
     var el = e.target.closest('[data-ab]'); if (!el) return; e.preventDefault(); e.stopPropagation();
     var a = el.getAttribute('data-ab'), c = el.getAttribute('data-c') || '';
     if (a === 'x') { AB.style.display = 'none'; return; }
+    if (a === 'desenho') { var xd = abR && abR.itens && abR.itens[+el.getAttribute('data-i')]; if (xd && xd.desenho) fvAbrir([xd.desenho.img], 0, xd.cod + ' (desenho)'); return; }
     if (a === 'foto') { var xf = abR && abR.itens && abR.itens[+el.getAttribute('data-i')]; if (xf) fvAbrir(xf.fotos || [], +el.getAttribute('data-k') || 0, xf.cod); return; }
     if (a === 'fotoarq') { abFotoArq(+el.getAttribute('data-i')); return; } // 16.3
     if (a === 'ligar') { var xl = abR && abR.itens && abR.itens[+el.getAttribute('data-i')]; if (!xl || !xl.cc) return; // 16.4 - liga a peça do catálogo ao código do estoque

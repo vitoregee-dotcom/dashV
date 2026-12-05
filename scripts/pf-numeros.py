@@ -55,8 +55,18 @@ for r in rows:
     mm = VER.match(r[2])
     if mm and mm.group(0) not in seen2:
         seen2.add(mm.group(0)); vdia[r[1]] = vdia.get(r[1], 0) + 1
+# telas (A pedido do Vitor, 05/12/2026: "quantos pedidos eu fiz so nela"): versões cujo assunto fala da tela, por mês
+TELAS = {'cotacao': r'cota|or[cç]amento|pedido de compra do cliente|pré-pedido|pre-pedido'}
+telas = {}
+for tk, rx in TELAS.items():
+    tm = {}; ts = set(); pri = None
+    for r in rows:
+        mm = VER.match(r[2])
+        if mm and mm.group(0) not in ts and re.search(rx, r[2], re.I):
+            ts.add(mm.group(0)); tm[r[1][:7]] = tm.get(r[1][:7], 0) + 1; pri = pri or r[1]
+    telas[tk] = {'versoes': len(ts), 'desde': pri, 'porMes': [{'m': k, 'v': tm[k]} for k in sorted(tm)]}
 out = {'inicio': rows[0][1], 'atualizado': hoje.isoformat(), 'atual': atual, 'semanas': semanas,
-       'porDia': [{'d': k, 'v': vdia[k]} for k in sorted(vdia)],
+       'telas': telas, 'porDia': [{'d': k, 'v': vdia[k]} for k in sorted(vdia)],
        'porMes': [{'m': k, 'commits': porMes[k], 'versoes': vmes.get(k, 0)} for k in sorted(porMes)]}
 json.dump(out, open('data/pf-numeros.json', 'w'), ensure_ascii=False, indent=1)
 print(json.dumps(atual, ensure_ascii=False)); print(len(semanas), 'semanas')

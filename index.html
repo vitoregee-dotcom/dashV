@@ -2071,7 +2071,7 @@ button { min-height:36px; }
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3150</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3151</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2233,7 +2233,7 @@ button { min-height:36px; }
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3150</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3151</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -55089,6 +55089,7 @@ function pfFpIdx(){
           arr.push(Object.assign({},base,{ts:+e.ts||tsM,preco:+e.preco,marca:e.marca||'',prazo:e.prazo||'',ipi:+e.ipi||0,st:+e.st||0,ganhou:dec[key+'||'+fid]===key+'||'+fid+'||'+ei}));});
         if(!tem)arr.push(Object.assign({},base,{ts:tsM,preco:0,nada:p&&p.declinou?'nao':'sem'}));});});});
   try{pfFpExtras(m);}catch(e){} /* v115.3143 - solicitações + cotações lançadas pelo WhatsApp */
+  try{pfFpJuntarIguais(m);}catch(e){} /* v115.3151 - mesma cotação em 2 lugares = 1 linha só */
   Object.keys(m).forEach(function(k){m[k].sort(function(a,b){return b.ts-a.ts;});});
   window._pfFpCache={t:Date.now(),sig:sig,m:m};return m;
 }
@@ -55133,10 +55134,30 @@ function pfFpExtras(m){
     (m[k]=m[k]||[]).push({mapa:'w:'+(x.lote||x.id),num:'',cliente:x.cliente||'',fid:x.fornId||'',forn:x.forn||'',ref:x.cod,desc:x.desc||'',qtd:x.qtd||'',ts:pfPfDataTs(x.data)||x.tsMod||0,preco:+x.preco,
       marca:x.marca||'',prazo:x.prazo||'',ipi:+x.ipi||0,st:+x.st||0,de:x.de||'whats',quem:x.quem||'',cotNum:x.num||'',porNome:x.porNome||''});});}catch(e){}
 }
-function pfFpOrigemHtml(r){var E=pfEscHtml,q=r.quem?'<div style="font-size:10.5px;color:#8a9ab0">cotou: '+E(r.quem)+'</div>':'',cn=r.cotNum?' · cot. '+E(r.cotNum):'';
+/* v115.3151 - A pedido do Vitor ("foda aparecer 2 vezes hein"): o mesmo preço do mesmo fornecedor colado na Solicitação E lançado pelo WhatsApp (ou vindo do mapa)
+   aparecia 2x. Mesmo preço (±1 centavo) + mesmo fornecedor (1ª palavra igual ou um nome contém o outro) + até 15 dias = 1 linha só: fica a que tem mais informação (prazo, quem cotou)
+   e as outras viram "também em …". */
+function pfFpFornN(t){return pfBuscaAN(String(t||'').replace(/\b(LTDA|ME|EIRELI|S\/?A|COMERCIO|COM|DE|DA|DO|E|PECAS|PEÇAS)\b/gi,' '));}
+function pfFpMesmoForn(a,b){var x=pfFpFornN(a.forn),y=pfFpFornN(b.forn);if(a.fid&&b.fid&&a.fid===b.fid)return true;if(!x||!y)return false;if(x===y||x.indexOf(y)===0||y.indexOf(x)===0)return true;
+  var w1=String(a.forn||'').trim().split(/\s+/)[0],w2=String(b.forn||'').trim().split(/\s+/)[0];return w1.length>=4&&pfBuscaAN(w1)===pfBuscaAN(w2);}
+function pfFpOrigTxt(r){if(r.de==='solic')return 'solicitação '+(r.num||'');if(r.de==='whats'||String(r.mapa||'').indexOf('w:')===0)return 'WhatsApp'+(r.cotNum?' cot. '+r.cotNum:'');return 'mapa #'+(r.num||'');}
+function pfFpJuntarIguais(m){var D15=15*864e5;
+  Object.keys(m).forEach(function(k){var arr=m[k];if(!arr||arr.length<2)return;var sai={};
+    var pts=function(r){return (r.prazo?2:0)+(r.quem?1:0)+(r.cotNum?1:0)+(r.de==='solic'?0:1);};
+    for(var i=0;i<arr.length;i++){var a=arr[i];if(sai[i]||!(a.preco>0))continue;
+      for(var j=i+1;j<arr.length;j++){var b=arr[j];if(sai[j]||!(b.preco>0)||a.mapa===b.mapa)continue;
+        if(Math.abs(a.preco-b.preco)>0.011||Math.abs((a.ts||0)-(b.ts||0))>D15||!pfFpMesmoForn(a,b))continue;
+        var fica=pts(b)>pts(a)?b:a,vai=fica===a?b:a;
+        fica.tambem=(fica.tambem||[]).concat([pfFpOrigTxt(vai)],vai.tambem||[]);
+        if(!fica.prazo&&vai.prazo)fica.prazo=vai.prazo;if(!fica.quem&&vai.quem)fica.quem=vai.quem;if(!fica.cliente&&vai.cliente)fica.cliente=vai.cliente;if(vai.ganhou)fica.ganhou=true;
+        if(fica===b){sai[i]=1;arr[j]=b;a=b;break;}else sai[j]=1;}}
+    m[k]=arr.filter(function(r,i){return !sai[i];});});}
+function pfFpOrigemHtml(r){return pfFpOrigemHtmlTambem(r);}
+function pfFpOrigemHtmlBase(r){var E=pfEscHtml,q=r.quem?'<div style="font-size:10.5px;color:#8a9ab0">cotou: '+E(r.quem)+'</div>':'',cn=r.cotNum?' · cot. '+E(r.cotNum):'';
   if(r.de==='solic')return '📨 solicitação '+E(r.num||'')+cn+(r.cliente?' · '+E(r.cliente):'')+q;
   if(r.de==='whats')return '💬 WhatsApp'+cn+q+(r.porNome?'<div style="font-size:10.5px;color:#8a9ab0">lançado por '+E(r.porNome)+'</div>':'');
   return '🗂️ mapa #'+E(r.num||'')+(r.cliente?' · '+E(r.cliente):'');}
+function pfFpOrigemHtmlTambem(r){var h=pfFpOrigemHtmlBase(r);if(r.tambem&&r.tambem.length)h+='<div style="font-size:10.5px;color:#1e8a4c">✔ também em '+pfEscHtml(r.tambem.join(' · '))+'</div>';return h;}
 function pfFpAbrirCod(cod,desc){cod=String(cod||'').trim();if(!cod){pfAlert('Sem código.');return;}
   try{if(typeof pfItemCardFechar==='function')pfItemCardFechar();}catch(e){}
   window._pfFpI=null;window._pfFpCod={codigo:cod,desc:desc||''};

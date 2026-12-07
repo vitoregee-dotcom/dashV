@@ -2079,7 +2079,7 @@ html.pfCotSoTab #vendasModal :has(#vendasItensTable),html.pfCotSoTab #vendasModa
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3183</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3184</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2241,7 +2241,7 @@ html.pfCotSoTab #vendasModal :has(#vendasItensTable),html.pfCotSoTab #vendasModa
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3183</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3184</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -110973,13 +110973,20 @@ function pfPcFabSet(on){var S=window._pfPc;if(!S)return;S.fab=!!on;if(on&&!S.fab
 /* v115.2973 - A pedido do Vitor ("já coloca para incluir conversão"): ao gravar o preço do concorrente, o código dele vira conversão da NOSSA peça —
    nossa peça = código escrito na descrição dele (pfPcCodsDesc: ST27 "… 500-3992 …" → 5003992) que existe no cadastro de produtos; linha = marca da linha > fabricante > 1ª palavra do concorrente */
 function pfPcConvGravar(recs){var prods=[];try{prods=cadLoad(PROD_KEY)||[];}catch(e){return 0;}var idx={};prods.forEach(function(p,ix){if(p&&!p.del&&p.codigo){var n=pfBuscaAN(p.codigo);(idx[n]=idx[n]||[]).push(ix);}});
-  var agora=Date.now(),n=0,mexeu={};
+  var agora=Date.now(),n=0,mexeu={},nNovas=0;window._pfPcFichasNovas=0;
   (recs||[]).forEach(function(x){var ref=String(x.cod||'').toUpperCase().trim(),rn=pfBuscaAN(ref);if(!rn)return;
     var ln=String(x.marca||x.fabMarca||'').toUpperCase().trim();/* v115.2976: sem marca na linha e sem fabricante = conversão sem linha (concorrente pode vender várias marcas) */
-    pfPcCodsDesc(x.desc).forEach(function(c){var cn=pfBuscaAN(c);if(!cn||cn===rn)return;(idx[cn]||[]).forEach(function(ix){var p=prods[ix];
+    pfPcCodsDesc(x.desc).forEach(function(c){var cn=pfBuscaAN(c);if(!cn||cn===rn)return;
+      /* v115.3184 - A pedido do Vitor ("quero" — criar a ficha quando o código está só no estoque): sem ficha no cadastro e com o código na planilha do estoque = cria a ficha (marca com saldo) e põe a conversão */
+      if(!(idx[cn]||[]).length){var est=[];try{est=(typeof vendasFichasDoCod==='function'?vendasFichasDoCod(c):[])||[];}catch(eE){}
+        if(est.length){var cs=est.filter(function(z){return (parseFloat(z.saldo)||0)>0;}),f=(cs.length?cs:est)[0];
+          prods.push({id:'p_'+agora+'_'+Math.random().toString(36).slice(2),codigo:f._codPf||String(c).toUpperCase(),descricao:f.desc||'',marca:f.marca||'',linha:'',ncm:'',grupo:'',subgrupo:'',unidade:'',obs:'',foto:'',desenho:'',conversoes:[],criadoDe:'preco-concorrente',tsMod:agora});
+          idx[cn]=[prods.length-1];mexeu[prods.length-1]=1;nNovas++;}}
+      (idx[cn]||[]).forEach(function(ix){var p=prods[ix];
       p.conversoes=Array.isArray(p.conversoes)?p.conversoes.slice():[];if(p.conversoes.some(function(z){return z&&pfBuscaAN(z.ref||z.codigo)===rn;}))return;
       p.conversoes.push({ref:ref,linha:ln,desc:'preço do concorrente '+String(x.conc||'').slice(0,40),por:x.por||'',em:agora});p.tsMod=agora;mexeu[ix]=1;n++;});});});
-  if(n){cadSave(PROD_KEY,prods);try{window._vendasConjIdx=null;window._pfAltbIdx=null;window._pfPcIdx=null;}catch(e){}try{if(typeof pfSyncPush==='function')pfSyncPush([PROD_KEY]);}catch(e){}}
+  window._pfPcFichasNovas=nNovas;
+  if(n||nNovas){cadSave(PROD_KEY,prods);try{window._vendasConjIdx=null;window._pfAltbIdx=null;window._pfPcIdx=null;}catch(e){}try{if(typeof pfSyncPush==='function')pfSyncPush([PROD_KEY]);}catch(e){}}
   return n;}
 function pfPcLinhaDoConc(conc){var w=String(conc||'').toUpperCase().trim().split(/[\s.\-\/]+/)[0]||'';if(!w)return '';var conh=['SOROCARD','LNG','REI','STAHL'];
   try{conh=conh.concat(getLinhasOpts()||[]).concat(PF_EXT_MARCAS_FIXAS||[]).concat(typeof pfOfMarcas==='function'?pfOfMarcas()||[]:[]);}catch(e){}
@@ -111029,7 +111036,7 @@ function pfPcGravar(){var S=window._pfPc;if(!S)return;var conc=String(S.conc||''
   pfPcDedup(arr);pfPcSave(arr);
   var nConv=0;if(S.conv!==false){try{nConv=pfPcConvGravar(arr.slice(-ok.length));}catch(e){}}
   try{if(S.k&&typeof pfCrmAdd==='function')pfCrmAdd({k:S.k,cliente:S.cliente,tipo:'nota',texto:'💲 Preço do concorrente '+conc+': '+ok.map(function(x){return String(x.cod).toUpperCase()+(x.marca?' '+String(x.marca).toUpperCase():'')+' '+pfPcMoeda(pfPcNum(x.preco));}).join(' · ')});}catch(e){}
-  S.mexeu=false;pfPcFechar(false);try{pfChToast('💲 Guardei '+ok.length+' preço'+(ok.length>1?'s':'')+' do '+conc+(nConv?' · 🔁 '+nConv+' conversão'+(nConv>1?'ões':'')+' incluída'+(nConv>1?'s':''):''));}catch(e){}
+  S.mexeu=false;pfPcFechar(false);try{pfChToast('💲 Guardei '+ok.length+' preço'+(ok.length>1?'s':'')+' do '+conc+(nConv?' · 🔁 '+nConv+' conversão'+(nConv>1?'ões':'')+' incluída'+(nConv>1?'s':''):'')+(window._pfPcFichasNovas?' · 📝 '+window._pfPcFichasNovas+' ficha'+(window._pfPcFichasNovas>1?'s':'')+' criada'+(window._pfPcFichasNovas>1?'s':'')+' do estoque':''));}catch(e){}
   try{if(window._venda&&typeof vendasRefresh==='function')vendasRefresh();}catch(e){}}
 // ── de onde abre ──
 function pfPcDaCot(i){var v=window._venda;if(!v||!v.itens||!v.itens[i])return;var it=v.itens[i],cl=pfPcCliDaVenda(v);

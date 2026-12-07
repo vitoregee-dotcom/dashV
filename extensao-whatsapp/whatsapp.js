@@ -2073,7 +2073,7 @@
     var semNum = /^[+\d\s()\-]{8,}$/.test(c.nome || '');
     SV.className = svModo === 'forn' ? 'sv-isforn' : svModo === 'colega' ? 'sv-iscol' : 'sv-iscli'; // 4.60 · 4.91
     if (svModo === 'colega') { emp = (resp && resp.emp) || 'Triex'; }
-    SV.innerHTML = '<div class="sv-cab"><b>👤 Salvar contato</b><span class="sv-x" data-acao="svFechar" title="Fechar">✕</span></div>' +
+    SV.innerHTML = '<div class="sv-cab"><b>👤 Salvar contato</b><span class="sv-x" data-acao="svFechar" title="Fechar">✕</span></div><div class="sv-corpo">' + /* 18.6 - só o corpo rola, embaixo da faixa escura */
       '<div class="sv-tel">📱 ' + esc(c.tel ? fmtTel(c.tel) : 'número não aparece na conversa') + '</div>' +
       '<div class="sv-modo">' + svModoRowHtml() + '</div>' +
       // 12.2 - A pedido do Vitor ("o negócio do link não deveria já ficar aqui? bem na minha cara… na hora que eu for salvar o contato, já mando pra ele e ele mesmo preenche"):
@@ -2106,8 +2106,8 @@
       '<div class="sv-pv">Vai ficar: <b class="sv-prev"></b></div>' +
       '<div class="sv-k">' + (svK && r && r.titulo ? '🔗 ligado a <b>' + esc(r.titulo) + '</b>' : '') + '</div>' +
       '<div class="sv-bts"><button class="sv-ok" data-acao="svSalvar">💾 Salvar no PF</button><button class="sv-wa" data-acao="svWa" title="Só renomeia/salva o contato no WhatsApp (e no celular) — nada vai pro PF">📱 Só no WhatsApp</button></div>' +
-      '<div class="sv-st"></div>';
-    svVendCarregar((resp && resp.vend) || ''); SV.style.display = 'block'; svAberto = true; SV._movido = false; svPos(); svPrev(); svMarcaRender(); svPqCarregar(false); // 4.26 - mostra a marca se já vier Concessionária
+      '<div class="sv-st"></div></div>';
+    svVendCarregar((resp && resp.vend) || ''); SV.style.display = 'flex'; svAberto = true; SV._movido = false; svPos(); svPrev(); svMarcaRender(); svPqCarregar(false); // 4.26 - mostra a marca se já vier Concessionária
     if (!svK && cod && svModo !== 'forn' && svModo !== 'colega') setTimeout(function () { svBuscar(cod); }, 50); // 14.1 - o código JBoss do nome já procura o cliente
     ['sv-nome', 'sv-emp', 'sv-cod'].forEach(function (k) { var i = SV.querySelector('.' + k); if (i) i.oninput = function () { svPrev(); if (k === 'sv-emp' || (k === 'sv-cod' && !svK)) { if (k === 'sv-emp') { svK = ''; svFornId = ''; SV.querySelector('.sv-k').innerHTML = ''; } clearTimeout(svT); svT = setTimeout(function () { svBuscar(i.value); }, 250); } }; });
     var cnI = SV.querySelector('.sv-cnpj'); if (cnI) cnI.oninput = function () { var d = cnI.value.replace(/\D/g, '').slice(0, 14); cnI.value = d.length === 14 ? d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5') : d; };

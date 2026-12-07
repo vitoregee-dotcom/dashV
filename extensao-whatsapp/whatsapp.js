@@ -5871,7 +5871,7 @@
           (m.saldo == null ? '<i class="z">sem cadastro</i>' : m.saldo > 0 ? '<i class="s">saldo ' + esc(m.saldo) + '</i>' : '<i class="z">sem saldo</i>') + '</div>'; }).join('');
       if (x.mc && x.mc.length) h += '<div class="ab-bts"><button data-ab="mcsel" data-c="' + esc(x.cod) + '">🔗 Marcar peças do Monta com ›</button></div>'; // 4.92
       h += '<div class="ab-bts"><button class="v" data-ab="cot" data-i="' + i + '">➕ Pôr na cotação</button><button data-ab="pf" data-c="' + esc(x.cod) + '">Abrir no PF ›</button>' +
-        (x.cc || (x.mc && x.mc.length) ? '<button data-ab="cat" data-c="' + esc(x.cod) + '">🔩 Catálogo</button>' : '') + '<button data-ab="pcnovo" data-c="' + esc(x.cod) + '" title="Guardar preço do concorrente">💲</button></div></div>';
+        (x.cc || (x.mc && x.mc.length) ? '<button data-ab="cat" data-c="' + esc(x.cod) + '">🔩 Catálogo</button>' : '') + '<button data-ab="mais" data-i="' + i + '" title="Mais funções">⋯ Mais</button></div>' + abMaisHtml(i, x) + '</div>';
       return h;
     }).join('') + '</div>';
   }
@@ -5888,6 +5888,19 @@
       if (r && r.ok) { x.fotos = (x.fotos || []).concat([du]); abPinta(abTx); cmToast('📷 Foto guardada no PF' + (r.onde ? ' — ' + r.onde : '')); }
       else { if (b) b.innerHTML = '⚠ ' + esc((r && r.msg) || 'Não deu'); }
     });
+  }
+  // 18.3 - A pedido do Vitor ("um botão para inserir conversão por aqui… um botão múltiplo pra depois a gente ir incluindo funções"): ⋯ Mais no Alt+B
+  // abre a lista de funções (🔁 Incluir conversão, 💲 preço do concorrente…). Função nova do Alt+B → linha no AB_MAIS.
+  var AB_MAIS = [['ficha', '📝', 'Abrir a ficha do item', 'cadastro do produto no PF'], ['conv', '🔁', 'Incluir conversão', 'código de outra marca/montadora que é esta peça'], ['pcnovo', '💲', 'Guardar preço do concorrente', '']];
+  var abMaisAb = -1, abConvAb = -1;
+  function abMaisHtml(i, x) {
+    if (abConvAb === i) return '<div class="ab-maisbx"><div class="ab-mst">🔁 Incluir conversão de <b>' + esc(x.cod) + '</b></div>' +
+      '<label>CÓDIGO DE OUTRA MARCA / MONTADORA</label><input class="ab-cvref" placeholder="Ex.: 6269961M91" autocomplete="off">' +
+      '<label>LINHA / MARCA <i>(opcional)</i></label><input class="ab-cvln" placeholder="Ex.: MASSEY, CASE, REI…" autocomplete="off">' +
+      '<div class="ab-msx">O código vira conversão na ficha do ' + esc(x.cod) + ' (todas as marcas). Da próxima vez que o cliente mandar ele, o PF já acha esta peça.</div>' +
+      '<div class="ab-msb"><button data-ab="convx" data-i="' + i + '">Cancelar</button><button class="v" data-ab="convok" data-i="' + i + '">✔ Gravar conversão</button></div></div>';
+    if (abMaisAb !== i) return '';
+    return '<div class="ab-maisbx">' + AB_MAIS.map(function (f) { return '<div class="ab-mi" data-ab="' + f[0] + '" data-i="' + i + '" data-c="' + esc(x.cod) + '"><span>' + f[1] + '</span><div><b>' + esc(f[2]) + '</b>' + (f[3] ? '<i>' + esc(f[3]) + '</i>' : '') + '</div></div>'; }).join('') + '</div>';
   }
   function abBlobDu(bl, cb) { var r = new FileReader(); r.onload = function () { cb(r.result); }; r.readAsDataURL(bl); }
   async function abFotoDoClipboard(i) {
@@ -5912,6 +5925,17 @@
       msg({ t: 'acao', acao: 'altbLigar', arg: { ccFam: xl.cc.fam, ccCod: xl.cc.cod, cod: cl } }).then(function (r) {
         if (r && r.ok) { cmToast('🔗 Ligado: ' + xl.cc.cod + ' = ' + r.marca + ' ' + r.cod); abAbrir(abTx); } else cmToast('⚠ ' + ((r && r.msg) || 'Não deu')); }); return; }
     if (a === 'fotocolar') { abFotoDoClipboard(+el.getAttribute('data-i')); return; }
+    if (a === 'mais') { var im = +el.getAttribute('data-i'); abMaisAb = abMaisAb === im ? -1 : im; abConvAb = -1; abPinta(abTx); return; } // 18.3
+    if (a === 'conv') { abConvAb = +el.getAttribute('data-i'); abMaisAb = -1; abPinta(abTx); setTimeout(function () { var q = AB.querySelector('.ab-cvref'); if (q) q.focus(); }, 30); return; }
+    if (a === 'ficha') { abMaisAb = -1; var xi = abR && abR.itens && abR.itens[+el.getAttribute('data-i')], m1 = xi && ((xi.marcas || []).find(function (m) { return m.saldo > 0; }) || (xi.marcas || [])[0]);
+      msg({ t: 'acao', acao: 'altbFicha', focar: true, arg: { cod: c, marca: m1 ? m1.marca : '' } }); return; }
+    if (a === 'convx') { abConvAb = -1; abPinta(abTx); return; }
+    if (a === 'convok') { var xc = abR && abR.itens && abR.itens[+el.getAttribute('data-i')], bx = el.closest('.ab-maisbx'); if (!xc || !bx) return;
+      var rf = (bx.querySelector('.ab-cvref').value || '').trim(), lnv = (bx.querySelector('.ab-cvln').value || '').trim(); if (!rf) { bx.querySelector('.ab-cvref').focus(); return; }
+      el.textContent = 'Gravando…';
+      msg({ t: 'acao', acao: 'altbConv', arg: { cod: xc.cod, ref: rf, linha: lnv } }).then(function (r) {
+        if (r && r.ok) { abConvAb = -1; abPinta(abTx); cmToast('🔁 ' + r.ref + ' = ' + r.cod + (r.n ? ' · conversão gravada' + (r.linha ? ' (' + r.linha + ')' : '') : ' · já era conversão') + (r.nova ? ' · ficha criada' : '')); }
+        else el.textContent = '⚠ ' + ((r && r.msg) || 'Não deu'); }); return; }
     if (a === 'buscar') { var i = AB.querySelector('.ab-in'); abAbrir(i ? i.value.trim() : ''); return; }
     if (a === 'copiar') { try { navigator.clipboard.writeText(c.replace(/\s+/g, '')); el.textContent = '✓'; setTimeout(function () { el.textContent = '📋'; }, 1500); } catch (er) { } return; }
     if (a === 'cot') { var x = abR && abR.itens && abR.itens[+el.getAttribute('data-i')]; if (!x) return; var m0 = (x.marcas || []).find(function (m) { return m.saldo > 0; }) || (x.marcas || [])[0];
@@ -5924,7 +5948,7 @@
     if (a === 'par') { abAbrir(c); return; }
     if (a === 'fpver') { msg({ t: 'acao', acao: 'fpVer', focar: true, arg: { cod: c } }); return; } // 17.4
     if (a === 'pcver') { msg({ t: 'acao', acao: 'pcVer', focar: true, arg: { cod: c } }); return; } // 12.1
-    if (a === 'pcnovo') { AB.style.display = 'none'; pcMandar({ texto: c }); return; } // 12.1
+    if (a === 'pcnovo') { abMaisAb = -1; AB.style.display = 'none'; pcMandar({ texto: c }); return; } // 12.1
     if (a === 'mcsel') { AB.style.display = 'none'; mcAbrir(c); return; } // 4.92
     if (a === 'retmm') { RM = null; rmAbrir(+el.getAttribute('data-i')); return; } // 15.3
     if (a === 'rmtol') { rmAbrir(RM.i, +el.getAttribute('data-t')); return; }

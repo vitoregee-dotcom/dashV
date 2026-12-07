@@ -3610,8 +3610,13 @@
     var linhas = L.length ? L.map(function (x) { var et = x.tipo === 'emit' ? 'a emitir' : (RG_ET[x.col] || x.col || '');
         return '<div class="r" data-rgx="' + mpEsc(x.id) + '" title="Clique pra ver as opções desse pedido"><span class="n">' + mpEsc((x.num ? x.num + ' · ' : '') + (x.nome || '')) + '</span><span class="d" style="color:' + (k === 'at' ? '#C0392B' : '#607080') + '">' + mpEsc(et + (x.aviso ? ' · ' + x.aviso : (x.det ? ' · ' + x.det : ''))) + '</span>' + rgBts(x) + '</div>'; }).join('')
       : '<div class="vz">' + (k === 'at' ? '✔ Nenhum atrasado' : 'Nada aqui agora') + '</div>';
-    GRP.innerHTML = '<div class="h" style="border-left:4px solid ' + T[1] + '">' + T[0] + ' · ' + L.length + '</div><div class="ls">' + linhas + '</div>' +
+    var _novo = '<div class="h" style="border-left:4px solid ' + T[1] + '">' + T[0] + ' · ' + L.length + '</div><div class="ls">' + linhas + '</div>' +
       '<div class="ft"><b data-acao="irTela" data-arg="meuspv">Abrir no PF ›</b>' + (k === 'em' && L.length ? '<b data-acao="mpLimpar">🧹 Limpar</b>' : '') + '</div>';
+    // 18.7 - redesenho de rotina não volta a lista pro topo (e não refaz nada se não mudou)
+    if (!el && GRP.style.display === 'block' && GRP._pfHtml === _novo) return;
+    var _lsAnt = GRP.querySelector('.ls'), _sc = (!el && _lsAnt) ? _lsAnt.scrollTop : 0;
+    GRP.innerHTML = _novo; GRP._pfHtml = _novo;
+    if (_sc) { var _lsN = GRP.querySelector('.ls'); if (_lsN) _lsN.scrollTop = _sc; }
     GRP.style.display = 'block'; try { RAIL.querySelectorAll('.pfwa-cnt').forEach(function (c) { c.classList.toggle('on', c.getAttribute('data-arg') === k); }); } catch (e) { }
     var ref = el || (RAIL && RAIL.querySelector('.pfwa-cnt[data-arg="' + k + '"]')); var r = ref ? ref.getBoundingClientRect() : { right: 64, top: 60 };
     GRP.style.left = (r.right + 10) + 'px'; GRP.style.top = Math.max(8, Math.min(window.innerHeight - GRP.offsetHeight - 8, r.top - 4)) + 'px';
@@ -3632,7 +3637,7 @@
   function railCor() { try { if (!RAIL || Date.now() - _railCorTs < 4000) return; _railCorTs = Date.now();
       var nav = document.querySelector('header[data-tab], #app [data-testid="navbar"], #app header'); var el = null;
       var pt = document.elementsFromPoint(Math.round((RAIL.getBoundingClientRect().right || 64) + 20), Math.round(window.innerHeight / 2)) || [];
-      for (var i = 0; i < pt.length && !el; i++) { var c = pt[i]; if (c.closest('#pfwa-rail,#pfwa,#pfwa-menu')) continue; for (var a = c; a && a !== document.documentElement; a = a.parentElement) { var bg = getComputedStyle(a).backgroundColor; if (bg && bg !== 'transparent' && !/rgba\(\d+, ?\d+, ?\d+, ?0\)/.test(bg)) { el = a; break; } } }
+      for (var i = 0; i < pt.length && !el; i++) { var c = pt[i]; if (c.closest('[id^="pfwa"]') || (c.className && String(c.className.baseVal != null ? c.className.baseVal : c.className).indexOf('pfwa') >= 0)) continue; for (var a = c; a && a !== document.documentElement; a = a.parentElement) { var bg = getComputedStyle(a).backgroundColor; if (bg && bg !== 'transparent' && !/rgba\(\d+, ?\d+, ?\d+, ?0\)/.test(bg)) { el = a; break; } } }
       if (!el && nav) el = nav; if (!el) return; var cs = getComputedStyle(el), bgc = cs.backgroundColor;
       var m = bgc.match(/\d+/g) || [255, 255, 255], lum = (+m[0] * 299 + +m[1] * 587 + +m[2] * 114) / 1000, esc = lum < 128;
       RAIL.style.setProperty('--rbg', bgc); RAIL.style.setProperty('--rfg', esc ? '#aebac1' : '#54656f'); RAIL.style.setProperty('--rln', esc ? 'rgba(255,255,255,.10)' : 'rgba(0,0,0,.08)');

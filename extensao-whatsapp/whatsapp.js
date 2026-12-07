@@ -2094,6 +2094,8 @@
       '<div class="sv-gl">GRUPO DO CLIENTE <span style="font-weight:600;text-transform:none;color:#8a9ab0">(pode escolher mais de um)</span></div><div class="sv-gr sv-grp">' + svGruposRowHtml() + '</div>' +
       '<div class="sv-gr sv-gueri"><span class="sv-g' + (svGueri ? ' on' : '') + '" data-acao="svGueri" style="--c:#c0392b">💳 Gueri (compra com NF baixa)</span>' + // 4.37 / v115.2695
       '<span class="sv-g' + (svFatSp === 'SP' ? ' on' : '') + '" data-acao="svFatSp" data-arg="SP" style="--c:#1F5FA8">🧾 Faturar por SP</span><span class="sv-g' + (svFatSp === 'SC' ? ' on' : '') + '" data-acao="svFatSp" data-arg="SC" style="--c:#138A5E">🧾 Faturar por SC</span></div>' + // 4.39 / v115.2697
+      // 18.0 - A pedido do Vitor ("esse cliente é de outro vendedor… quero opção de colocar em nome de outro vendedor, pra não ficar aparecendo no meu nome" + "na órbita por exemplo")
+      '<label>VENDEDOR DO CLIENTE <span style="font-weight:600;text-transform:none;color:#8a9ab0">(de quem é a carteira — vale na Órbita, Meu dia…)</span><select class="sv-vend" style="display:block;width:100%;box-sizing:border-box;margin-top:3px;padding:7px 9px;border:1.5px solid #d5dce5;border-radius:8px;background:#F7F9FB;font:13.5px Inter,Segoe UI,sans-serif;color:#1a2332"><option value="">— não mudar —</option></select></label>' +
       '</div>' +
       '<label class="sv-so-nc">CNPJ <span class="sv-so-cli" style="font-weight:600;text-transform:none">(cliente novo entra como pré-cadastro 🌱)</span><input class="sv-cnpj" value="' + esc(fmtCnpj(cnpjPre || '')) + '" placeholder="00.000.000/0000-00" inputmode="numeric"></label>' +
       // 13.0 - A pedido do Vitor: 🔎 pesquisar a empresa na internet → aprovar ou não cada informação no cadastro (a pesquisa fica guardada no PF mesmo sem aprovar)
@@ -2102,7 +2104,7 @@
       '<div class="sv-k">' + (svK && r && r.titulo ? '🔗 ligado a <b>' + esc(r.titulo) + '</b>' : '') + '</div>' +
       '<div class="sv-bts"><button class="sv-ok" data-acao="svSalvar">💾 Salvar no PF</button><button class="sv-wa" data-acao="svWa" title="Só renomeia/salva o contato no WhatsApp (e no celular) — nada vai pro PF">📱 Só no WhatsApp</button></div>' +
       '<div class="sv-st"></div>';
-    SV.style.display = 'block'; svAberto = true; SV._movido = false; svPos(); svPrev(); svMarcaRender(); svPqCarregar(false); // 4.26 - mostra a marca se já vier Concessionária
+    svVendCarregar((resp && resp.vend) || ''); SV.style.display = 'block'; svAberto = true; SV._movido = false; svPos(); svPrev(); svMarcaRender(); svPqCarregar(false); // 4.26 - mostra a marca se já vier Concessionária
     if (!svK && cod && svModo !== 'forn' && svModo !== 'colega') setTimeout(function () { svBuscar(cod); }, 50); // 14.1 - o código JBoss do nome já procura o cliente
     ['sv-nome', 'sv-emp', 'sv-cod'].forEach(function (k) { var i = SV.querySelector('.' + k); if (i) i.oninput = function () { svPrev(); if (k === 'sv-emp' || (k === 'sv-cod' && !svK)) { if (k === 'sv-emp') { svK = ''; svFornId = ''; SV.querySelector('.sv-k').innerHTML = ''; } clearTimeout(svT); svT = setTimeout(function () { svBuscar(i.value); }, 250); } }; });
     var cnI = SV.querySelector('.sv-cnpj'); if (cnI) cnI.oninput = function () { var d = cnI.value.replace(/\D/g, '').slice(0, 14); cnI.value = d.length === 14 ? d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5') : d; };
@@ -2126,7 +2128,10 @@
   // tipo, grupos e marcas da concessionária do cadastro já vêm marcados (soma com o que você já tinha marcado aqui).
   function svGrupoIdDoNome(g) { g = String(g || '').trim(); if (!g) return ''; var t = svGruposTodos(), f = t.find(function (x) { return x[0] === g || x[1].toUpperCase() === g.toUpperCase(); });
     if (f) return f[0]; var id = 'g_' + g.toLowerCase().replace(/[^a-z0-9]+/g, '_'); SV_GRUPOS_EXTRA.push([id, g, '#607080']); try { chrome.storage.local.set({ svGruposExtra: SV_GRUPOS_EXTRA }); } catch (e) { } return id; }
+  function svVendCarregar(sel) { msg({ t: 'acao', acao: 'vendedores' }).then(function (r) { var se = SV && SV.querySelector('.sv-vend'); if (!se || !r || !r.l) return; var cur = sel || se.value;
+      se.innerHTML = '<option value="">— não mudar —</option>' + r.l.map(function (u) { return '<option value="' + esc(u.e) + '"' + (String(u.e).toLowerCase() === String(cur).toLowerCase() ? ' selected' : '') + '>' + esc(u.n || u.e) + '</option>'; }).join(''); }); }
   function svAplicarCad(inf) { if (!inf) return;
+    if (inf.vend) { var _sv = SV && SV.querySelector('.sv-vend'); if (_sv) { _sv.value = inf.vend; if (_sv.value !== inf.vend) svVendCarregar(inf.vend); } } // 18.0
     (inf.grupos || []).forEach(function (g) { var id = svGrupoIdDoNome(g); if (id && svGrupos.indexOf(id) < 0) svGrupos.push(id); });
     if (inf.tipoCli && !svTipo) { svTipo = inf.tipoCli; svTipos = (inf.tiposCli && inf.tiposCli.length) ? inf.tiposCli.slice() : [svTipo]; }
     if (inf.gueri) { svGueri = true; var _gr = SV && SV.querySelector('.sv-gueri [data-acao="svGueri"]'); if (_gr) _gr.classList.add('on'); } // 4.37 - Gueri do cadastro já marcado
@@ -2189,7 +2194,7 @@
     var cn = v('sv-cnpj').replace(/\D/g, ''); if (cn && cn.length !== 14 && cn.length !== 11) { flash(b, 'CNPJ incompleto'); b.disabled = false; b.textContent = txt; return; }
     if (cn) b.textContent = 'Buscando o CNPJ…';
     var _gs = svGrupos.map(function (id) { var g = svGruposTodos().find(function (x) { return x[0] === id; }); return g && /^g_/.test(id) ? g[1] : id; }).filter(Boolean); // 4.15 - grupo base = chave; grupo criado = o nome
-    var r = await msg({ t: 'acao', acao: 'salvarContato', arg: { tel: c.tel, nomeWa: c.nome, nome: nomeFull, pessoa: v('sv-nome'), cargo: v('sv-cargo'), k: svK, cod: v('sv-cod'), emp: v('sv-emp'), cnpj: cn, criar: !!criar, grupo: _gs[0] || '', grupos: _gs, gruposMexeu: svGrpMexeu, tipoCli: svTipo, tiposCli: svTipos.slice(), concMarcas: svTem('conc') ? svConcMarcas : [], distrib: svDistrib, distribMexeu: svDistMexeu, espec: svTem('revenda') ? svEspec : [], especMexeu: svEspMexeu, gueri: svGueri, fatSp: svFatSp === 'SP', fatPor: svFatSp, intim: svIntim, apelido: (SV.querySelector('.sv-apel') ? v('sv-apel').trim() : undefined) } }); // 4.26 - marca da concessionária · 4.37 Gueri · 4.39 Fat. SP
+    var r = await msg({ t: 'acao', acao: 'salvarContato', arg: { tel: c.tel, nomeWa: c.nome, nome: nomeFull, pessoa: v('sv-nome'), cargo: v('sv-cargo'), k: svK, cod: v('sv-cod'), emp: v('sv-emp'), cnpj: cn, criar: !!criar, grupo: _gs[0] || '', grupos: _gs, gruposMexeu: svGrpMexeu, tipoCli: svTipo, tiposCli: svTipos.slice(), concMarcas: svTem('conc') ? svConcMarcas : [], distrib: svDistrib, distribMexeu: svDistMexeu, espec: svTem('revenda') ? svEspec : [], especMexeu: svEspMexeu, gueri: svGueri, fatSp: svFatSp === 'SP', fatPor: svFatSp, intim: svIntim, vend: (SV.querySelector('.sv-vend') ? SV.querySelector('.sv-vend').value : ''), apelido: (SV.querySelector('.sv-apel') ? v('sv-apel').trim() : undefined) } }); // 4.26 - marca da concessionária · 4.37 Gueri · 4.39 Fat. SP
     b.disabled = false; b.textContent = txt;
     var st = SV.querySelector('.sv-st');
     if (r && r.ok) {

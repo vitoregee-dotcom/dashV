@@ -1892,7 +1892,7 @@
     SVB.title = (resp && resp.achou && resp.tipo === 'cliente') ? 'Salvar / acertar este contato (' + (resp.titulo || '') + ')' : 'Salvar este contato no PF';
     SVB.classList.toggle('ok', !!(resp && resp.achou && resp.tipo !== 'colega')); SVB.classList.toggle('col', !!(resp && resp.tipo === 'colega')); // 4.91 - colega = roxo
     if (resp && resp.tipo === 'colega') SVB.title = '👔 Colega da empresa — clique pra mudar';
-    if (SV && svAberto) { var tp = Math.round(r.bottom + 14); SV.style.left = Math.max(8, Math.min(window.innerWidth - 360, r.left)) + 'px'; SV.style.top = tp + 'px'; SV.style.maxHeight = Math.max(200, window.innerHeight - tp - 12) + 'px'; }
+    if (SV && svAberto && !SV._movido) { var tp = Math.round(r.bottom + 14); SV.style.left = Math.max(8, Math.min(window.innerWidth - 360, r.left)) + 'px'; SV.style.top = tp + 'px'; SV.style.maxHeight = Math.max(200, window.innerHeight - tp - 12) + 'px'; }
   }
   // 2.9 - "P - Adailton - Cardan Brasil (1427) Cardan": a pessoa é o 1º pedaço com 3+ letras e a empresa é o ÚLTIMO pedaço (antes ia "Adailton - Cardan Brasil Cardan")
   function svPartes(n) { return String(n || '').replace(/\s*\(\s*\d+\s*\)\s*/g, ' ').trim().split(/\s+[-–—]\s+/).map(function (s) { return s.trim(); }).filter(function (s) { return s && !/^\d{2,8}$/.test(s); }); } // 14.1 - pedaço só de número ("Fabio - Equip - 8333") é o Código JBoss, não a empresa
@@ -2102,7 +2102,7 @@
       '<div class="sv-k">' + (svK && r && r.titulo ? '🔗 ligado a <b>' + esc(r.titulo) + '</b>' : '') + '</div>' +
       '<div class="sv-bts"><button class="sv-ok" data-acao="svSalvar">💾 Salvar no PF</button><button class="sv-wa" data-acao="svWa" title="Só renomeia/salva o contato no WhatsApp (e no celular) — nada vai pro PF">📱 Só no WhatsApp</button></div>' +
       '<div class="sv-st"></div>';
-    SV.style.display = 'block'; svAberto = true; svPos(); svPrev(); svMarcaRender(); svPqCarregar(false); // 4.26 - mostra a marca se já vier Concessionária
+    SV.style.display = 'block'; svAberto = true; SV._movido = false; svPos(); svPrev(); svMarcaRender(); svPqCarregar(false); // 4.26 - mostra a marca se já vier Concessionária
     if (!svK && cod && svModo !== 'forn' && svModo !== 'colega') setTimeout(function () { svBuscar(cod); }, 50); // 14.1 - o código JBoss do nome já procura o cliente
     ['sv-nome', 'sv-emp', 'sv-cod'].forEach(function (k) { var i = SV.querySelector('.' + k); if (i) i.oninput = function () { svPrev(); if (k === 'sv-emp' || (k === 'sv-cod' && !svK)) { if (k === 'sv-emp') { svK = ''; svFornId = ''; SV.querySelector('.sv-k').innerHTML = ''; } clearTimeout(svT); svT = setTimeout(function () { svBuscar(i.value); }, 250); } }; });
     var cnI = SV.querySelector('.sv-cnpj'); if (cnI) cnI.oninput = function () { var d = cnI.value.replace(/\D/g, '').slice(0, 14); cnI.value = d.length === 14 ? d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5') : d; };
@@ -5933,6 +5933,14 @@
     var r = AB.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top; e.preventDefault();
     AB.style.transform = 'none'; AB.style.left = r.left + 'px'; AB.style.top = r.top + 'px';
     function mv(ev) { var L = Math.max(0, Math.min(window.innerWidth - 80, ev.clientX - dx)), T = Math.max(0, Math.min(window.innerHeight - 40, ev.clientY - dy)); AB.style.left = L + 'px'; AB.style.top = T + 'px'; }
+    function up() { document.removeEventListener('pointermove', mv, true); document.removeEventListener('pointerup', up, true); }
+    document.addEventListener('pointermove', mv, true); document.addEventListener('pointerup', up, true);
+  }, true);
+  // 17.9 - A pedido do Vitor ("quero poder mover essa tela. caso eu precise ver a conversa pra preencher algo"): o 👤 Salvar contato se arrasta pela faixa escura de cima (fica onde soltou até fechar)
+  document.addEventListener('pointerdown', function (e) {
+    var cab = e.target.closest && e.target.closest('#pfwa-sv .sv-cab'); if (!cab || e.target.closest('[data-acao]') || e.button !== 0 || !SV) return;
+    var r = SV.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top; e.preventDefault(); SV._movido = true;
+    function mv(ev) { var T = Math.max(0, Math.min(window.innerHeight - 40, ev.clientY - dy)); SV.style.left = Math.max(0, Math.min(window.innerWidth - 80, ev.clientX - dx)) + 'px'; SV.style.top = T + 'px'; SV.style.maxHeight = Math.max(200, window.innerHeight - T - 12) + 'px'; }
     function up() { document.removeEventListener('pointermove', mv, true); document.removeEventListener('pointerup', up, true); }
     document.addEventListener('pointermove', mv, true); document.addEventListener('pointerup', up, true);
   }, true);

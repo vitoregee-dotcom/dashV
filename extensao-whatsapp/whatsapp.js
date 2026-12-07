@@ -4985,6 +4985,17 @@
   }
   function cmTxt(b) { if (!b) return ''; var tx = b.querySelector('.selectable-text'); return String((tx ? tx.innerText : b.innerText) || '').trim(); }
   function cmToast(t) { try { audToast(t); } catch (e) { } }
+  // 18.4 - A pedido do Vitor ("enquanto carrega, coloca um aviso q esta carregando e abrira a tela em breve"): aviso fixo com rodinha e segundos enquanto a IA lê a foto/PDF
+  var IAV = null;
+  function iaAviso(tit, sub) {
+    iaAvisoFim(); var d = document.createElement('div'); d.id = 'pfwa-iav';
+    d.style.cssText = 'position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:2147483600;background:#fff;color:#1c2940;font:500 13px Inter,Segoe UI,sans-serif;border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.22);border:1px solid #e3e7ee;overflow:hidden;min-width:300px;max-width:80vw';
+    d.innerHTML = '<div style="background:#1c2940;color:#fff;padding:8px 14px;font-weight:700;display:flex;align-items:center;gap:8px"><span class="pfwa-iavr" style="width:14px;height:14px;border:2px solid rgba(255,255,255,.35);border-top-color:#f39c12;border-radius:50%;display:inline-block;animation:pfwaIavG .8s linear infinite"></span><span class="pfwa-iavt"></span><span class="pfwa-iavs" style="margin-left:auto;opacity:.7;font-weight:600">0 s</span></div><div class="pfwa-iavb" style="padding:10px 14px;line-height:1.4"></div><style>@keyframes pfwaIavG{to{transform:rotate(360deg)}}</style>';
+    d.querySelector('.pfwa-iavt').textContent = tit; d.querySelector('.pfwa-iavb').textContent = sub || '';
+    document.body.appendChild(d); var t0 = Date.now();
+    IAV = { d: d, tm: setInterval(function () { try { d.querySelector('.pfwa-iavs').textContent = Math.round((Date.now() - t0) / 1000) + ' s'; } catch (e) { } }, 1000) };
+  }
+  function iaAvisoFim(t) { if (IAV) { clearInterval(IAV.tm); try { IAV.d.remove(); } catch (e) { } IAV = null; } if (t) cmToast(t); }
   async function cotarTxt(t) {
     t = String(t || '').trim(); if (!t) return; irAba('cot'); if (cotando) return;
     cotando = true; cotErro = ''; cot = null; pintaCorpo();
@@ -5234,16 +5245,18 @@
       if (!motorOk) await motorChecar();
       if (!motorOk) { cmToast('Pra ler o PDF daqui o ⚙️ motor precisa estar ligado (recarregue o WhatsApp, F5). Ou baixe o PDF e use 📥 Subir lista na cotação do PF.'); return; }
       irAba('cot'); if (cotando) return; cotando = true; cot = null; cotErro = ''; pintaCorpo();
+      iaAviso(_iaMin ? 'Lendo o PDF no PF…' : 'Lendo o PDF com IA…', _iaMin ? 'A cotação vai ser criada minimizada no PF em breve — pode continuar conversando.' : 'Já já aparece aqui no painel, na aba Cotação.');
       var md = await motor('midia', { nome: src || '' }, 60000);
-      if (!md || md.erro || !md.data) { cotando = false; cotErro = 'Não consegui baixar o PDF' + (md && md.erro ? ' (' + md.erro + ')' : '') + ' — baixe e use 📥 Subir lista na cotação do PF'; pintaCorpo(); return; }
+      if (!md || md.erro || !md.data) { iaAvisoFim(); cotando = false; cotErro = 'Não consegui baixar o PDF' + (md && md.erro ? ' (' + md.erro + ')' : '') + ' — baixe e use 📥 Subir lista na cotação do PF'; pintaCorpo(); return; }
       var r6 = await msg({ t: 'acao', acao: 'cotarImg', arg: { img: md.data, nome: md.nome, mime: md.mime, k: resp && resp.k, contato: resp && resp.contato } });
-      cotando = false; if (r6 && r6.jboss) { cotErro = ''; pintaCorpo(); await msg({ t: 'acao', acao: 'jbAbrir', focar: !_iaMin, arg: {} }); cmToast('✔ É a cotação ' + (r6.num || '') + ' da Triex — abri no PF pra criar com o preço da Triex'); return; } if (!r6 || r6.erro) cotErro = 'Não consegui ler o PDF' + (r6 && r6.msg ? ': ' + r6.msg : ''); else { cot = r6; if (_iaMin) { if (cot.itens && cot.itens.length) abrirCot(false, true); else cmToast('A IA não achou peças no PDF'); } } pintaCorpo(); return;
+      iaAvisoFim(); cotando = false; if (r6 && r6.jboss) { cotErro = ''; pintaCorpo(); await msg({ t: 'acao', acao: 'jbAbrir', focar: !_iaMin, arg: {} }); cmToast('✔ É a cotação ' + (r6.num || '') + ' da Triex — abri no PF pra criar com o preço da Triex'); return; } if (!r6 || r6.erro) cotErro = 'Não consegui ler o PDF' + (r6 && r6.msg ? ': ' + r6.msg : ''); else { cot = r6; if (_iaMin) { if (cot.itens && cot.itens.length) { abrirCot(false, true); cmToast('✔ Cotação criada minimizada no PF (' + cot.itens.length + ' peça' + (cot.itens.length > 1 ? 's' : '') + ')'); } else cmToast('A IA não achou peças no PDF'); } } pintaCorpo(); return;
     }
     if (id === 'img_ia') {
       if (!src) return; irAba('cot'); if (cotando) return; cotando = true; cot = null; cotErro = ''; pintaCorpo();
-      var du2 = await fotoDados(A.b, src); if (!du2) { cotando = false; cotErro = 'Não consegui pegar a foto — abra a foto no WhatsApp e tente de novo'; pintaCorpo(); return; }
+      iaAviso(_iaMin ? 'Lendo a foto no PF…' : 'Lendo a foto com IA…', _iaMin ? 'A cotação vai ser criada minimizada no PF em breve — pode continuar conversando.' : 'Já já aparece aqui no painel, na aba Cotação.');
+      var du2 = await fotoDados(A.b, src); if (!du2) { iaAvisoFim(); cotando = false; cotErro = 'Não consegui pegar a foto — abra a foto no WhatsApp e tente de novo'; pintaCorpo(); return; }
       var r3 = await msg({ t: 'acao', acao: 'cotarImg', arg: { img: du2, k: resp && resp.k, contato: resp && resp.contato } });
-      cotando = false; if (r3 && r3.jboss) { cotErro = ''; pintaCorpo(); await msg({ t: 'acao', acao: 'jbAbrir', focar: !_iaMin, arg: {} }); cmToast('✔ É a cotação ' + (r3.num || '') + ' da Triex — abri no PF pra criar com o preço da Triex'); return; } if (!r3 || r3.erro) cotErro = 'Não consegui ler a imagem' + (r3 && r3.msg ? ': ' + r3.msg : ''); else { cot = r3; if (_iaMin) { if (cot.itens && cot.itens.length) abrirCot(false, true); else cmToast('A IA não achou peças na foto'); } } pintaCorpo(); return;
+      iaAvisoFim(); cotando = false; if (r3 && r3.jboss) { cotErro = ''; pintaCorpo(); await msg({ t: 'acao', acao: 'jbAbrir', focar: !_iaMin, arg: {} }); cmToast('✔ É a cotação ' + (r3.num || '') + ' da Triex — abri no PF pra criar com o preço da Triex'); return; } if (!r3 || r3.erro) cotErro = 'Não consegui ler a imagem' + (r3 && r3.msg ? ': ' + r3.msg : ''); else { cot = r3; if (_iaMin) { if (cot.itens && cot.itens.length) { abrirCot(false, true); cmToast('✔ Cotação criada minimizada no PF (' + cot.itens.length + ' peça' + (cot.itens.length > 1 ? 's' : '') + ')'); } else cmToast('A IA não achou peças na foto'); } } pintaCorpo(); return;
     }
     // 11.5 - A pedido do Vitor ("botão direito, para enviar para o avise-me os que não estiverem como imediato"): foto/PDF da cotação da Triex → o PF lê a coluna Prazo
     // e põe no 🔔 Avise-me os itens que não estão IMEDIATO, com o cliente da conversa.

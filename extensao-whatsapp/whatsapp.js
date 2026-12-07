@@ -5848,8 +5848,8 @@
         ((x.fotos && x.fotos.length) ? '<div class="ab-fotos">' + x.fotos.map(function (u, k) { return '<img src="' + esc(u) + '" data-ab="foto" data-i="' + i + '" data-k="' + k + '" title="Ampliar">'; }).join('') +
           ((x.cc || tem) ? '<div class="ab-fmais" data-ab="fotocolar" data-i="' + i + '" title="Pôr mais uma foto (Ctrl+V com o mouse aqui, ou clique)">📷<b>+</b></div>' : '') + '</div>'
           : x.desenho ? '<div class="ab-des" data-ab="desenho" data-i="' + i + '" title="Ampliar o desenho"><img src="' + esc(x.desenho.img) + '"><div class="ab-desl">📐 Sem foto — desenho do catálogo' + (x.desenho.marcado ? ' (no anel laranja)' : '') + '<br><small>' + esc(x.desenho.nome) + '</small></div></div>' +
-            ((x.cc || tem) ? '<div class="ab-fnova" style="padding:6px 10px" data-ab="fotocolar" data-i="' + i + '">📷 Pôr a foto — <b>colar</b> (Ctrl+V) ou <u data-ab="fotoarq" data-i="' + i + '">escolher arquivo</u></div>' : '') // 17.8
-          : ((x.cc || tem) ? '<div class="ab-fnova" data-ab="fotocolar" data-i="' + i + '" title="Copie a foto e aperte Ctrl+V com o mouse aqui">📷 Sem foto — <b>colar</b> (Ctrl+V) ou <u data-ab="fotoarq" data-i="' + i + '">escolher arquivo</u></div>' : '')) + // 16.3
+            ((x.cc || tem) ? abFotoBtsHtml(i, 'Pôr a foto') : '') // 17.8 / 18.2
+          : ((x.cc || tem) ? abFotoBtsHtml(i, 'Sem foto') : '')) + // 16.3 / 18.2
 
         (tem ? x.marcas.map(function (m) { return '<div class="ab-mar ' + (m.saldo > 0 ? 'ok' : 'zero') + '"><span>' + esc(m.marca || '—') + '</span><span>' + (m.saldo > 0 ? 'saldo ' + esc(m.saldo) : 'sem saldo') + '</span><b>' + (m.preco ? reais(m.preco) : '') + '</b></div>'; }).join('')
           : '<div class="ab-nada">' + (x.cc ? 'Não está no estoque — está no catálogo dos Componentes Cardan. <u data-ab="ligar" data-i="' + i + '" style="cursor:pointer;color:#1e6b33;font-weight:600">🔗 Ligar a um código do estoque</u>' : (x.parec && x.parec.length ? 'Nenhum código igual — achei estes parecidos:' : 'Não achei no PF.')) + '</div>');
@@ -5878,6 +5878,8 @@
   // 16.3 - A pedido do Vitor ("quero poder colar a foto aqui tbm, caso não tenha… igual lá no PF"): foto da peça pelo Alt+B — Ctrl+V com o mouse em cima do
   // card, clique (lê a área de transferência) ou arquivo. O PF grava no Componentes Cardan (grupo da peça, Spicer primeiro) ou na ficha do produto.
   var abHover = false;
+  // 18.2 - A pedido do Vitor ("e pq não tem o botão direto de colar?"): 2 botões de verdade no lugar do texto "colar"
+  function abFotoBtsHtml(i, tit) { return '<div class="ab-fnova" data-i="' + i + '" title="Copie a foto e clique em Colar (ou Ctrl+V com o mouse aqui)">📷 ' + tit + '<div class="ab-fbts"><button type="button" class="ab-fbt v" data-ab="fotocolar" data-i="' + i + '">📋 Colar a foto</button><button type="button" class="ab-fbt" data-ab="fotoarq" data-i="' + i + '">⬆ Escolher arquivo</button></div></div>'; }
   function abFotoI() { var b = AB && AB.querySelector('.ab-fnova,.ab-fmais'); return b ? +b.getAttribute('data-i') : -1; }
   function abFotoEnviar(i, du) {
     var x = abR && abR.itens && abR.itens[i]; if (!x || !du) return;

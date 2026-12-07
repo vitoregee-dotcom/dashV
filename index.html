@@ -2071,7 +2071,7 @@ button { min-height:36px; }
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3177</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3178</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2233,7 +2233,7 @@ button { min-height:36px; }
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3177</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3178</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -60746,6 +60746,27 @@ function vendasConvIncluirOk(i){
   vendasItemTrocarCodigo(i,novo);
   pfChToast('🔁 '+ref+' = '+novo+(nF?' · conversão gravada em '+nF+' ficha'+(nF>1?'s':''):' · já era conversão')+(nova?' (ficha criada)':''));
 }
+// v115.3178 - A pedido do Vitor ("vamos colocar um botão para inserir conversão por aqui" — Alt+B da extensão): grava o código de outra
+// marca/montadora (ref) como conversão nas fichas do nosso código (todas as marcas); sem ficha e no estoque = cria a ficha da marca com saldo.
+function pfExtAltBConv(a){
+  var novo=vendasCodNorm(a&&a.cod),ref=String(a&&a.ref||'').trim().toUpperCase(),ln=String(a&&a.linha||'').trim().toUpperCase();
+  if(!novo||!ref)return {ok:false,msg:'falta o código'};
+  if(pfConvN(ref)===pfConvN(novo))return {ok:false,msg:'é o mesmo código — não precisa de conversão'};
+  if(!ln){try{var _l=idLinha(ref);ln=(_l&&_l.l&&_l.l!=='GENÉRICO')?_l.l:'';}catch(e){}}
+  var F=vendasConvIncFichas(novo),prods=F.prods,idx=F.cad.slice(),agora=Date.now(),nova=0,nF=0;
+  if(!idx.length){
+    if(!F.est.length)return {ok:false,msg:novo+' não está no cadastro nem no estoque'};
+    var cs=F.est.filter(function(x){return (parseFloat(x.saldo)||0)>0;}),f=(cs.length?cs:F.est)[0];
+    prods.push({id:'p_'+agora+'_'+Math.random().toString(36).slice(2),codigo:f._codPf||novo,descricao:f.desc||'',marca:f.marca||'',linha:'',ncm:'',grupo:'',subgrupo:'',unidade:'',obs:'',foto:'',desenho:'',conversoes:[],criadoDe:'conversao-altb-whatsapp',tsMod:agora});
+    idx=[prods.length-1];nova=1;}
+  idx.forEach(function(ix){var p=prods[ix];p.conversoes=Array.isArray(p.conversoes)?p.conversoes.slice():[];
+    if(p.conversoes.some(function(c){return c&&pfConvN(c.ref||c.codigo)===pfConvN(ref);}))return;
+    p.conversoes.push({ref:ref,linha:ln,desc:'incluída pelo Alt+B do WhatsApp',por:(typeof sbUser!=='undefined'&&sbUser&&sbUser.email)||'',em:agora});p.tsMod=agora;nF++;});
+  if(nF||nova){try{if(ln&&typeof pfAdicionarLinhaCustom==='function')pfAdicionarLinhaCustom(ln);}catch(e2){}
+    cadSave(PROD_KEY,prods);try{window._vendasConjIdx=null;window._pfAltbIdx=null;window._pfAltbCache=null;window._vendasProdImpIdx=null;}catch(e3){}
+    try{if(typeof pfSyncPush==='function')pfSyncPush([PROD_KEY]);}catch(e4){}}
+  return {ok:true,n:nF,nova:nova,linha:ln,ref:ref,cod:novo};
+}
 function vendasCodVariantes(cod){
   var c=vendasCodNorm(cod),out=[],add=function(x,t){x=vendasCodNorm(x);if(x&&x!==c&&x.replace(/\W/g,'').length>=3&&!out.some(function(o){return o.c===x;}))out.push({c:x,t:t});};
   var m=c.match(/^(.+?)([A-Z]\d)$/);if(m)add(m[1],'sem o "'+m[2]+'" no fim');
@@ -83785,6 +83806,8 @@ function pfExtAcao(acao,arg){
   if(acao==='altb')return pfExtAltB(arg||{});
   if(acao==='altbFoto')return pfExtAltBFotoGravar(arg||{}); /* v115.3118 */
   if(acao==='altbLigar')return pfExtAltBLigar(arg||{}); /* v115.3119 */
+  if(acao==='altbConv')return pfExtAltBConv(arg||{}); /* v115.3178 */
+  if(acao==='altbFicha'){try{var _c=String(arg&&arg.cod||''),_m=String(arg&&arg.marca||'').toUpperCase(),_P=cadLoad(PROD_KEY)||[],_n=pfConvN(_c),_ix=-1;_P.forEach(function(p,i){if(!p||p.del||pfConvN(p.codigo)!==_n)return;if(_ix<0||String(p.marca||'').toUpperCase()===_m)_ix=i;});if(_ix>=0){pfNavigate('cadastros');cadGoTab('produtos');cadFormProduto(_P[_ix],_ix,(typeof currentView!=='undefined'&&currentView)||'home');}else dashAbrirFichaItem(_c,String(arg&&arg.marca||''));return {ok:true};}catch(e){return {ok:false,msg:String(e)};}} /* v115.3178 ficha do item pelo Alt+B */
   if(acao==='cotHoje')return pfExtCotHoje(arg||{});
   if(acao==='cotarImg')return pfExtCotarImg(arg||{});
   if(acao==='pedLer')return pfExtPedLer(arg||{}); // v115.2942 - 🧾 ler como pedido de compra
@@ -85220,7 +85243,7 @@ function pfExtBaixarZip(){
 function pfExtBaixarZipSimples(){var a=document.createElement('a');a.href=PF_EXT_ZIP;a.download='partsflow-whatsapp.zip';document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},200);}
 // v115.2601 - A pedido do Vitor ("tá atualizada a extensão?" — estava na 1.5 com a 1.9 publicada): versão mais nova = a do manifest.
 // Subiu a "version" do extensao-whatsapp/manifest.json → subir aqui também.
-var PF_EXT_VER_NOVA='18.2'; /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
+var PF_EXT_VER_NOVA='18.3'; /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
  var _pfExtVerAnt='4.75'; // v115.2760 - manifest 4.75 (quem mandou a última mensagem) · // v115.2757 - manifest 4.74 (ler PDF da conversa) · v115.2756 - manifest 4.73 (mensagem só com código conta como pedido) · // v115.2745 - manifest 4.71 · v115.2739 - manifest 4.67 (📦 Pedido a emitir + card de ajustes no PF)
 function pfExtVerMenor(a,b){a=String(a||'0').split('.').map(Number);b=String(b||'0').split('.').map(Number);for(var i=0;i<Math.max(a.length,b.length);i++){var x=a[i]||0,y=b[i]||0;if(x!==y)return x<y;}return false;}
 function pfExtInstalarAbrir(){

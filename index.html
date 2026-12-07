@@ -2079,7 +2079,7 @@ html.pfCotSoTab #vendasModal :has(#vendasItensTable),html.pfCotSoTab #vendasModa
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3185</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3186</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2241,7 +2241,7 @@ html.pfCotSoTab #vendasModal :has(#vendasItensTable),html.pfCotSoTab #vendasModa
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3185</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3186</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -50887,13 +50887,13 @@ function lpAddRegra(){
   var inp=document.getElementById('lpNovaRegra');
   var texto=(inp&&inp.value||'').trim();
   var img=window._lpRegraImgPendente||'';
-  if(!texto&&!img)return;
+  if(!texto&&!img){pfAlert('Escreva a regra no campo (ex.: "código nunca pode ter espaço") ou anexe um print pelo 📋 Colar print / ⬆ Carregar arquivo.');if(inp)inp.focus();return;}
   var regras=lpRegrasLoad();
   // Regra pode ser só texto (formato antigo, continua funcionando) ou um
   // objeto {texto, imagem} quando tem um print anexado como exemplo.
   regras.push(img?{texto:texto,imagem:img}:texto);
   lpRegrasSave(regras);
-  window._lpRegraImgPendente='';
+  window._lpRegraImgPendente='';window._lpRegraTxtPendente='';
   lpRenderFerr();
 }
 // v115.909 - A pedido do Vitor (indiretamente: achado investigando o
@@ -50922,6 +50922,26 @@ function lpDownscaleImagem(dataUrl,maxW){
 }
 // Cola um print da área de transferência como EXEMPLO anexado à próxima
 // regra que for salva -- fica pendente até clicar "+ Adicionar".
+// v115.3186 - imagem do exemplo da regra vinda de arquivo ou do Ctrl+V
+async function lpRegraImgDeBlob(blob){
+  var b64=await new Promise(function(res,rej){var r=new FileReader();r.onload=function(e){res(e.target.result);};r.onerror=rej;r.readAsDataURL(blob);});
+  b64=await lpDownscaleImagem(b64,900);
+  if(b64.length>500000){pfAlert('Essa imagem é grande demais pra guardar como exemplo. Recorte só a parte que importa e tente de novo.');return;}
+  var inp=document.getElementById('lpNovaRegra');if(inp)window._lpRegraTxtPendente=inp.value;
+  window._lpRegraImgPendente=b64;
+  lpRenderFerr();
+  setTimeout(function(){var i=document.getElementById('lpNovaRegra');if(i)i.focus();},50);
+}
+function lpRegraArquivo(el){
+  var f=el&&el.files&&el.files[0];if(!f)return;
+  if(!/^image\//.test(f.type||'')){pfAlert('Escolha uma imagem (print, foto, PNG ou JPG).');el.value='';return;}
+  lpRegraImgDeBlob(f).catch(function(e){pfAlert('Não consegui ler o arquivo: '+(e&&e.message||e));});
+  el.value='';
+}
+function lpRegraColarEv(ev){
+  var it=ev.clipboardData&&ev.clipboardData.items;if(!it)return;
+  for(var i=0;i<it.length;i++){if(it[i].kind==='file'&&/^image\//.test(it[i].type)){ev.preventDefault();lpRegraImgDeBlob(it[i].getAsFile());return;}}
+}
 async function lpColarPrintRegra(){
   try{
     var items=await navigator.clipboard.read();
@@ -50929,19 +50949,12 @@ async function lpColarPrintRegra(){
       var t=items[i].types.find(function(x){return x.startsWith('image/');});
       if(t){
         var blob=await items[i].getType(t);
-        var b64=await new Promise(function(res,rej){var r=new FileReader();r.onload=function(e){res(e.target.result);};r.onerror=rej;r.readAsDataURL(blob);});
-        b64=await lpDownscaleImagem(b64,900);
-        if(b64.length>500000){
-          pfAlert('Esse print é grande demais pra guardar como exemplo (limite ~350KB depois de comprimido). Tenta recortar só a parte relevante e colar de novo.');
-          return;
-        }
-        window._lpRegraImgPendente=b64;
-        lpRenderFerr();
+        await lpRegraImgDeBlob(blob);
         return;
       }
     }
-    pfAlert('Nenhuma imagem na área de transferência.');
-  }catch(e){pfAlert('Não consegui ler o clipboard: '+e.message);}
+    pfAlert('Nenhuma imagem copiada. Copie o print antes, ou use ⬆ Carregar arquivo.');
+  }catch(e){pfAlert('O navegador não deixou ler a área de transferência. Clique no campo da regra e aperte Ctrl+V (⌘+V), ou use ⬆ Carregar arquivo.');}
 }
 function lpRemoverImgPendente(){
   window._lpRegraImgPendente='';
@@ -51108,9 +51121,10 @@ function lpRenderFerr(){
           '<button onclick="lpRemoverImgPendente()" style="background:none;border:none;color:#C00000;font-size:15px;cursor:pointer;padding:0 4px">×</button>'+
         '</div>'):'')+
         '<div style="display:flex;gap:8px;margin-top:8px">'+
-        '<input id="lpNovaRegra" type="text" placeholder="Ex: código nunca pode ter espaço" style="flex:1;padding:8px 10px;border:1.5px solid #e0e8f0;border-radius:7px;font-size:12px;color:#1a2332" onkeydown="if(event.key===\'Enter\')lpAddRegra()">'+
-        '<button onclick="lpColarPrintRegra()" style="background:#6c757d;color:#fff;border:none;border-radius:7px;padding:8px 12px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap">📋 Colar print</button>'+
-        '<button onclick="lpAddRegra()" style="background:#0D7377;color:#fff;border:none;border-radius:7px;padding:8px 16px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap">+ Adicionar</button>'+
+        '<input id="lpNovaRegra" type="text" placeholder="Ex: código nunca pode ter espaço" value="'+String(window._lpRegraTxtPendente||'').replace(/"/g,'&quot;')+'" oninput="window._lpRegraTxtPendente=this.value" onpaste="lpRegraColarEv(event)" style="flex:1;padding:8px 10px;border:1.5px solid #e0e8f0;border-radius:7px;font-size:12px;color:#1a2332" onkeydown="if(event.key===\'Enter\')lpAddRegra()">'+
+        /* v115.3186 - A pedido do Vitor ("botão de adicionar não está funcionando, não abre pra eu incluir arquivo"): botões padrão Colar print + Carregar arquivo (Ctrl+V no campo também cola) */
+        pfBtnColarPrintHtml(34,'lpColarPrintRegra()')+pfBtnCarregarArquivoHtml(34,'lpRegraArqIn','image/*','lpRegraArquivo(this)')+
+        '<button class="pfBtn pfBtnVerde" onclick="lpAddRegra()" style="height:34px;white-space:nowrap">+ Adicionar</button>'+
         '</div>'+
         '</div>'
       ):'')+

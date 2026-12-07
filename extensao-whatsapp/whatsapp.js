@@ -467,7 +467,9 @@
     if (!TAREFA_EL || !P) return;
     var lugar = P.querySelector('.pfwa-tarefa-lugar') || P.querySelector('.pfwa-rodst');
     if (lugar && TAREFA_EL.parentNode !== lugar) lugar.appendChild(TAREFA_EL);
+    if (lugar && !lugar.querySelector('.pfwa-tarefa-x')) { var x = document.createElement('span'); x.className = 'pfwa-tarefa-x'; x.setAttribute('data-acao', 'tarefaFechar'); x.title = 'Fechar'; x.textContent = '✕'; lugar.appendChild(x); } // 18.5 - ✕ pra fechar o resumo
   }
+  function tarefaCopiaHtml() { return TAREFA_EL && TAREFA_EL.innerHTML ? '<div class="pfwa-tarefa pfwa-tarefa-c"><span class="pfwa-tarefa-x" data-acao="tarefaFechar" title="Fechar">✕</span>' + TAREFA_EL.innerHTML + '</div>' : ''; }
   // 4.58 - A pedido do Vitor ("não dá nem pra ver como está o processo… mostrar o percentual, a quantidade que falta"): barra de andamento padrão
   function progSet(st, tit, feito, total, extra) {
     if (!st) return;
@@ -927,6 +929,7 @@
     if (ac === 'crmHoje') { crmHojeAbrir(); return; } // 9.3 - 📒 relatório do CRM
     if (ac === 'crmDesf') { crmDesf(b, arg); return; }
     if (ac === 'crmVarrer') { crmVarrer(b); return; }
+    if (ac === 'tarefaFechar') { if (TAREFA_EL) TAREFA_EL.innerHTML = ''; pinta(); return; } // 18.5 - A pedido do Vitor ("como fecha essa janelinha?")
     if (ac === 'autoGrpModo') { AUTO.grpModo = arg; autoGravar(); pinta(); return; } // 4.57 - grupos que recebem automática
     if (ac === 'autoGrp') { var gl = AUTO.grpSel || (AUTO.grpSel = []), gi = gl.indexOf(arg); if (gi >= 0) gl.splice(gi, 1); else gl.push(arg); autoGravar(); pinta(); return; }
     if (ac === 'importar') {
@@ -5094,14 +5097,14 @@
       return C('🔔 Avisos e lembretes automáticos', cfgLinhasHtml(ks)) +
         C('📒 O que vai pro CRM', '<div class="pfwa-cfgl" data-acao="extCfgAbrir"><span class="pfwa-cfgi">📒</span><div><b>O que vai pro CRM</b><br><small>Liga/desliga cada tipo (pedido a emitir, vou verificar, promessas, ofertas), frases que contam e que NÃO contam, caixa de teste. Fica no PF — vale pra equipe toda.</small></div><span class="pfwa-link">ajustar no PF ›</span></div>' +
           '<div class="pfwa-cfgl" data-acao="crmHoje"><span class="pfwa-cfgi">📊</span><div><b>Ver o que foi pro CRM</b><br><small>Relatório hoje / 7 / 30 dias / tudo.</small></div><span class="pfwa-link">abrir ›</span></div>' +
-          '<div class="pfwa-cfgl" data-acao="crmVarrer"><span class="pfwa-cfgi">🔄</span><div><b>Varrer as conversas antigas</b><br><small>Põe na ficha, com a data certa, o que não tinha entrado. Rode de novo depois de mudar as frases — não duplica.</small></div><span class="pfwa-link">' + (crmVarRodando ? 'parar' : 'começar ›') + '</span></div>' + (TAREFA_EL && TAREFA_EL.innerHTML ? '<div class="pfwa-tarefa">' + TAREFA_EL.innerHTML + '</div>' : ''));
+          '<div class="pfwa-cfgl" data-acao="crmVarrer"><span class="pfwa-cfgi">🔄</span><div><b>Varrer as conversas antigas</b><br><small>Põe na ficha, com a data certa, o que não tinha entrado. Rode de novo depois de mudar as frases — não duplica.</small></div><span class="pfwa-link">' + (crmVarRodando ? 'parar' : 'começar ›') + '</span></div>' + tarefaCopiaHtml());
     }
     if (sec === 'audio') return C('🎤 Áudios', cfgLinhasHtml(CFG_SEC_AUDIO) + '<div class="pfwa-cfgl" data-acao="cfgStt"><span class="pfwa-cfgi">🔑</span><div><b>Chave do serviço de transcrição</b><br><small>Fica em 🔑 Minhas Chaves no PF.</small></div><span class="pfwa-link">abrir no PF ›</span></div>');
     if (sec === 'contatos') return C('📇 Contatos', motorSeloHtml() +
       '<div class="pfwa-cfgbtns"><button data-acao="importar" class="pfwa-cfgb verde">📥 Importar meus contatos</button>' +
       '<button data-acao="listaMassa" class="pfwa-cfgb">' + (lmRodando ? '⏸ Parar' : '🏷️ Pôr os clientes na lista Cliente PF') + '</button>' +
       '<button data-acao="numeros" class="pfwa-cfgb pfwa-num">' + (numRodando ? '⏸ Parar' : '📞 Buscar números que faltam') + '</button></div>' +
-      (TAREFA_EL && TAREFA_EL.innerHTML ? '<div class="pfwa-tarefa">' + TAREFA_EL.innerHTML + '</div>' : '') +
+      tarefaCopiaHtml() +
       '<div class="pfwa-nada" style="margin-top:8px">Esses trabalhos rodam na aba do WhatsApp — pode deixar esta página aberta pra acompanhar.</div>');
     if (sec === 'motor') return C('⚙️ Motor', motorSeloHtml() + '<div class="pfwa-nada" style="margin-top:8px">Com o motor ligado, a extensão faz as coisas por dentro do WhatsApp (mensagens automáticas, listas, números) sem abrir as conversas na sua frente. Desligado, ela faz do jeito antigo, abrindo as conversas. Ele liga sozinho quando o WhatsApp permite.</div>');
     if (sec === 'ajuda') return htmlAjuda();

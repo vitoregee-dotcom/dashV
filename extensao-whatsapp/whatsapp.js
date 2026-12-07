@@ -3968,7 +3968,7 @@
       s.title = feito ? 'Você já criou a cotação deste pedido no PF — clique pra ver de novo' : 'O PF achou ' + n + ' código' + (n > 1 ? 's' : '') + (A.junto ? ' nas ' + A.junto + ' mensagens seguidas do cliente' : ' neste pedido') + ' — clique pra ver e, se quiser, criar a cotação';
       s.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); spAbrir(s); };
     });
-    if (!liga && SP && SP.style.display !== 'none') spFechar();
+    if (!liga && SP && SP.style.display !== 'none' && !(spMsg && spMsg._sa)) spFechar(); // 18.1 - BUG (Vitor: "ver itens sem abrir… abriu a janelinha mas sumiu"): sem conversa aberta o selo fica 'desligado' e fechava a janela do Ver os itens sem abrir
   }
   function spEl() { if (!SP) { SP = document.createElement('div'); SP.id = 'pfwa-sp'; document.body.appendChild(SP); SP.addEventListener('click', spClique); } return SP; }
   function spFechar() { if (SP) { SP.style.display = 'none'; SP._movido = false; } spMsg = null; spR = null; }

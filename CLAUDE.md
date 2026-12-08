@@ -4047,3 +4047,6 @@
   pode ser publicado pelo ⚙️ motor, por dentro do WhatsApp, sem clicar na tela (op `statusImg` no motor.js = `WPP.status.sendImageStatus`): ⏰ Status automático com "publicar sozinho" vai direto
   pelo motor; o 📢 Postar normal tenta a tela (pra você conferir e apertar enviar) e, se não achar o botão, publica pelo motor (`statusPeloMotor`); sem motor = baixa a imagem como antes.
   Mais seletores pro ＋ (new-status, Novo status, Meu status…). Simulador com o mock `statusImg`.
+- v115.3191 ("na imagem do caminhãozinho, um + de colar foto se eu quiser colocar a foto do veículo"): na página da máquina (🚜 Máquinas) a caixa do ícone (`maqFotoCaixaHtml`) ganhou um ＋ verde no canto
+  (menu 📋 Colar a foto copiada / ⬆ Escolher arquivo, ou mouse em cima + Ctrl+V) → `maqFotoGravar` (1000 px JPEG, Storage `ferramentas-arquivos/maquinas/`) → **`pfMaqFoto_v1`** {por:{chaveMaq:{u,por,em}|{off}},ts}
+  (3 listas da sync + rótulo). Com foto: a foto fica no lugar do 🚚/🚜 (clique amplia `maqFotoVer`, ✕ tira `maqFotoTirar`) e aparece também no card da lista de Máquinas.

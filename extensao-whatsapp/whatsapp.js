@@ -1698,7 +1698,7 @@
   }
   // 1.9 - BUG (Vitor: foto aberta em tela cheia ficava com o aviso e o botão "PF" por cima): se alguma coisa do WhatsApp cobre a conversa
   // (foto, vídeo, documento, janela), esconde os avisos e os botões da extensão até fechar.
-  var MEUS = '#pfwa-sm,#pfwa-rsb,#pfwa-rsp,#pfwa-ccb,#pfwa-ccn,#pfwa-ccp,#pfwa-sp,.pfwa-selo,.pfwa-rfselo,#pfwa-rr2,.pfwa-rrselo,#pfwa,#pfwa-bots,#pfwa-aviso,#pfwa-of,#pfwa-ja,#pfwa-st,#pfwa-vf,#pfwa-pe,.pfwa-anselo,#pfwa-ancnt,#pfwa-anpop,#pfwa-menu,#pfwa-rail,#pfwa-svb,#pfwa-sv,#pfwa-fx';
+  var MEUS = '#pfwa-sm,#pfwa-rsb,#pfwa-rsp,#pfwa-ccb,#pfwa-ccn,#pfwa-ccp,#pfwa-sp,.pfwa-selo,.pfwa-rfselo,#pfwa-rr2,.pfwa-rrselo,#pfwa,#pfwa-bots,#pfwa-aviso,#pfwa-of,#pfwa-ja,#pfwa-st,#pfwa-vf,#pfwa-pe,.pfwa-anselo,#pfwa-ancnt,#pfwa-anpop,#pfwa-menu,#pfwa-rail,#pfwa-svb,#pfwa-sv,#pfwa-fx,[id^="pfwa"]'; // 19.4 - BUG (Vitor: "a órbita fica piscando"): toda janela da extensão (#pfwa-orb…) é nossa — antes a janelinha da órbita contava como foto do WhatsApp por cima e a faixa piscava
   // 2.8 - BUG (Vitor: documento/PDF aberto no WhatsApp ainda ficava com o aviso e o "PF" por cima): o visualizador do WhatsApp nem sempre
   // aparece no elementsFromPoint (partes com pointer-events:none). Agora também conta janela aberta (dialog/aria-modal) e imagem/vídeo/canvas
   // GRANDE fora da conversa e da lista (foto, documento, vídeo em tela cheia).

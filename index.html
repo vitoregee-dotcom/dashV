@@ -2079,7 +2079,7 @@ html.pfCotSoTab #vendasModal :has(#vendasItensTable),html.pfCotSoTab #vendasModa
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3192</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3193</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2241,7 +2241,7 @@ html.pfCotSoTab #vendasModal :has(#vendasItensTable),html.pfCotSoTab #vendasModa
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3192</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3193</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -41553,6 +41553,9 @@ function pfMergeCardanObj(local, remote){
     v.forEach(function(it){
       if(!it||!it.codigo)return;var b=idx[k(it)];
       if(!b){base[f].push(it);idx[k(it)]=it;return;}
+      /* v115.3193 - peça mexida por último (tsMod/ts da própria peça) vence, mesmo que o outro lado tenha salvo o catálogo depois */
+      var tI=function(o){return Math.max(+o.tsMod||0,+o.ts||0);};
+      if(tI(it)>tI(b)){var vel=JSON.parse(JSON.stringify(b));Object.keys(it).forEach(function(c){b[c]=it[c];});Object.keys(vel).forEach(function(c){if(b[c]===undefined)b[c]=vel[c];});return;}
       Object.keys(it).forEach(function(c){if((b[c]===undefined||b[c]===null||b[c]===''||(Array.isArray(b[c])&&!b[c].length))&&it[c]!=null&&it[c]!=='')b[c]=it[c];});
     });
   });
@@ -94507,7 +94510,7 @@ async function ccFotoRapidaGravar(fam,codigo,linha,dataUrl,subst){
   if(ach.idx<0){pfAlert('Item não encontrado (pode ter sido alterado). Busque de novo.');return;}
   var item=ach.arr[ach.idx],fotos=(typeof pfFotosArr==='function')?pfFotosArr(item):((item.fotos&&item.fotos.slice())||[]);
   if(subst&&fotos.length)fotos[0]=dataUrl;else if(subst)fotos.unshift(dataUrl);else fotos.push(dataUrl); // v115.2323 - substituir = troca a 1ª (a que aparece)
-  item.fotos=fotos;delete item.foto;item.ts=Date.now();
+  item.fotos=fotos;delete item.foto;item.ts=item.tsMod=Date.now(); // v115.3193 - tsMod: a sync não traz a foto velha de volta
   ccSave(ach.data);
   if(typeof pfToast==='function')pfToast(subst?'📷 Foto substituída em '+codigo:'📷 Foto colocada em '+codigo);
   if(document.getElementById('ccBuscaGeralRes')||window._ccBuscaGeralTxt)try{ccBuscaGeralExecutar(window._ccBuscaGeralTxt||'');}catch(e){}
@@ -96860,7 +96863,7 @@ async function ccColarMaisUmaFotoItem(familia,codigo,linha){
     var fotos=pfFotosArr(item);
     fotos.push(dataUrl);
     item.fotos=fotos;
-    delete item.foto;
+    delete item.foto;item.ts=item.tsMod=Date.now(); // v115.3193
     ccSave(ach.data);
     ccExecutarBusca();
   }catch(e){
@@ -96916,7 +96919,7 @@ async function ccFotoSubstituir(familia,codigo,linha,origem){
   var item=ach.arr[ach.idx];
   var proprias=(item.fotos&&item.fotos.length)?item.fotos.slice():(item.foto?[item.foto]:[]);
   if(proprias.length)proprias[0]=dataUrl;else proprias=[dataUrl];
-  item.fotos=proprias;delete item.foto;item.ts=Date.now();
+  item.fotos=proprias;delete item.foto;item.ts=item.tsMod=Date.now(); // v115.3193
   ccSave(ach.data);
   ccExecutarBusca();
 }
@@ -96936,11 +96939,11 @@ function ccRemoverFotoItem(familia,codigo,linha,fi){
       if(fo.indexOf(fRem)<0)return;
       var resto=fo.filter(function(x){return x!==fRem;});
       var volta=(o.fotosAntes&&o.fotosAntes.length)?o.fotosAntes:(ccFotoLngPadrao(o)?[ccFotoLngPadrao(o)]:[]);
-      o.fotos=resto.length?resto:volta;delete o.foto;delete o.fotoSpicer;delete o.fotosAntes;o.ts=Date.now();nV++;
+      o.fotos=resto.length?resto:volta;delete o.foto;delete o.fotoSpicer;delete o.fotosAntes;o.ts=o.tsMod=Date.now();nV++;
     });
     var restoItem=fotos.filter(function(x,i){return i!==fi;});
     item.fotos=restoItem.length?restoItem:((item.fotosAntes&&item.fotosAntes.length)?item.fotosAntes:(ccFotoLngPadrao(item)?[ccFotoLngPadrao(item)]:[]));
-    delete item.foto;delete item.fotoSpicer;delete item.fotosAntes;
+    delete item.foto;delete item.fotoSpicer;delete item.fotosAntes;item.ts=item.tsMod=Date.now();
     ccSave(ach.data);
     if(nV&&typeof pfToast==='function')pfToast('Foto da Spicer tirada da peça toda ('+(nV+1)+' cadastros).');
     ccExecutarBusca();
@@ -96948,7 +96951,7 @@ function ccRemoverFotoItem(familia,codigo,linha,fi){
   }
   fotos.splice(fi,1);
   item.fotos=fotos;
-  delete item.foto;
+  delete item.foto;item.ts=item.tsMod=Date.now(); // v115.3193
   ccSave(ach.data);
   ccExecutarBusca();
 }

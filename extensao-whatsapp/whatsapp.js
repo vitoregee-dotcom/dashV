@@ -3793,9 +3793,12 @@
     var hG = '<span class="pfm-logo">PF</span>' + '<span class="pfm-pill' + (menuFiltro.indexOf('g:') !== 0 && menuFiltro !== 'semg' ? ' on' : '') + '" data-acao="menuFiltro" data-arg="">Tudo</span>';
     gKeys.forEach(function (g) { hG += pillG('g:' + g, esc(g), gN[g], gCor[g]); });
     if (nSemG) hG += pillG('semg', '❔ Sem grupo', nSemG, '');
-    var nEmit = 0; linhasLista().forEach(function (x) { var s = sitCache[x.nome] || {}; if (s.emitir) nEmit++; }); // 4.67 - 📦 a emitir
+    // 19.7 - A pedido do Vitor ("pq fala 2 pendências mas mostra um monte de conversa?"): o número contava só as conversas desenhadas na tela; a lista do filtro
+    // usa todas (motor). Agora os dois contam igual: as da tela + as do motor (grpLista), sem repetir.
+    var nEmit = 0, nPend = 0, _vis = {};
+    linhasLista().forEach(function (x) { var s = sitCache[x.nome] || {}; _vis[x.nome] = 1; if (s.emitir) nEmit++; if (s.pend) nPend++; });
+    (grpLista || []).forEach(function (c) { if (_vis[c.nome]) return; _vis[c.nome] = 1; var s = c.s || {}; if (s.emitir) nEmit++; if (s.pend) nPend++; });
     if (nEmit) hG += '<span class="pfm-pill pfm-emit' + (menuFiltro === 'emitir' ? ' on' : '') + '" data-acao="menuFiltro" data-arg="emitir" title="Pedidos que você precisa emitir/mandar">📦 a emitir <b>' + nEmit + '</b></span>';
-    var nPend = 0; linhasLista().forEach(function (x) { var s = sitCache[x.nome] || {}; if (s.pend) nPend++; }); // 6.2 - ⏳ com pendência
     if (nPend) hG += '<span class="pfm-pill pfm-emit' + (menuFiltro === 'pend' ? ' on' : '') + '" data-acao="menuFiltro" data-arg="pend" title="Conversas que você marcou com pendência">⏳ pendência <b>' + nPend + '</b></span>';
     if (!gKeys.length && !nSemG && !nEmit && !nPend) hG += '<span class="pfm-vazio">Nenhum cliente do PF nesta lista ainda</span>';
     if (gTot) hG += '<span class="pfm-vazio" title="Contado em todas as conversas pelo motor">· todas as conversas</span>';

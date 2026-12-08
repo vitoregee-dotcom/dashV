@@ -3781,25 +3781,50 @@
   }
   setInterval(function () { try { pfwaChipOffPos(); } catch (e) { } }, 3000);
   // 19.8 - acha o título "WhatsApp" no alto da lista de conversas e põe os filtros logo depois dele (tela apertada = só ícone e número)
+  // 19.8 - acha o título "WhatsApp" no alto da lista de conversas e põe os filtros logo depois dele (tela apertada = só ícone e número)
+  // 20.0 - no WhatsApp de hoje o título fica FORA do #side (e pode ser desenho, não texto): procura na coluna toda, acima da caixa de pesquisa
+  function menuBusca() {
+    var c = null;
+    document.querySelectorAll('input,[contenteditable="true"],[role="textbox"]').forEach(function (el) {
+      if (c || el.closest('#main') || el.closest('[id^="pfwa"]')) return;
+      var t = ((el.getAttribute('placeholder') || '') + ' ' + (el.getAttribute('aria-label') || '') + ' ' + (el.getAttribute('aria-placeholder') || '') + ' ' + (el.closest('[title]') ? el.closest('[title]').getAttribute('title') : '')).toLowerCase();
+      if (!/pesquis|search|buscar/.test(t)) return; var r = el.getBoundingClientRect(); if (r.width > 60 && r.top < 260) c = r;
+    });
+    return c;
+  }
   function menuTituloEl() {
-    var sd = document.querySelector('#side') || (document.querySelector('#pane-side') || {}).parentElement; if (!sd) return null;
-    var sr = sd.getBoundingClientRect(), best = null, bh = 1e9;
-    sd.querySelectorAll('h1,h2,span,div').forEach(function (el) {
-      if (el.closest('#pane-side') || el.closest('[id^="pfwa"]')) return;
+    var ps = document.querySelector('#pane-side'), sd = document.querySelector('#side') || (ps || {}).parentElement; if (!sd && !ps) return null;
+    var sr = (sd || ps).getBoundingClientRect(), bq = menuBusca(), lim = bq ? bq.top : (ps ? ps.getBoundingClientRect().top : sr.top + 120);
+    var colL = Math.min(sr.left, bq ? bq.left : 1e9) - 8, colR = Math.max(sr.right, bq ? bq.right : 0) + 8;
+    var best = null, bh = 1e9;
+    function ok(r) { return r.width && r.top >= 0 && r.bottom <= lim + 4 && r.left >= colL && r.right <= colR; }
+    document.querySelectorAll('h1,h2,span,div').forEach(function (el) {
+      if (el.closest('#pane-side') || el.closest('#main') || el.closest('[id^="pfwa"]')) return;
       var tn = null; for (var i = 0; i < el.childNodes.length; i++) if (el.childNodes[i].nodeType === 3 && /^\s*WhatsApp/i.test(el.childNodes[i].nodeValue)) { tn = el.childNodes[i]; break; }
-      if (!tn) return; var rg = document.createRange(); rg.selectNodeContents(tn); var r = rg.getBoundingClientRect(); if (!r.width || r.top > sr.top + 120) return;
+      if (!tn) return; var rg = document.createRange(); rg.selectNodeContents(tn); var r = rg.getBoundingClientRect(); if (!ok(r)) return;
       /* o título vai até o fim do que vem junto na mesma linha (ex.: "WhatsApp Business", "(simulado)") */
       var fim = r.right; Array.prototype.forEach.call(el.children, function (c) { if (c.closest('[id^="pfwa"]')) return; var q = c.getBoundingClientRect(); if (q.width && Math.abs((q.top + q.height / 2) - (r.top + r.height / 2)) < 14 && q.left - fim < 30 && !c.querySelector('svg,img') && (c.textContent || '').trim().length < 20) fim = Math.max(fim, q.right); });
       if (r.height < bh) { best = { right: fim, top: r.top, height: r.height }; bh = r.height; } });
-    return best ? { r: best, sd: sr } : null;
+    if (!best) {
+      /* título em desenho: svg/img com nome WhatsApp (ou ícone wa-wordmark) acima da pesquisa */
+      document.querySelectorAll('svg,img,[aria-label],[data-icon]').forEach(function (el) {
+        if (best || el.closest('#pane-side') || el.closest('#main') || el.closest('[id^="pfwa"]')) return;
+        var nm = ((el.getAttribute('aria-label') || '') + ' ' + (el.getAttribute('alt') || '') + ' ' + (el.getAttribute('data-icon') || '') + ' ' + ((el.querySelector && el.querySelector('title')) ? el.querySelector('title').textContent : '')).toLowerCase();
+        if (!/whatsapp|wordmark/.test(nm)) return; var r = el.getBoundingClientRect(); if (!ok(r) || r.width < 40 || r.height > 60) return;
+        best = { right: r.right, top: r.top, height: r.height };
+      });
+    }
+    return best ? { r: best, sd: { left: colL + 8, right: colR - 8, top: sr.top } } : (bq ? { r: null, sd: { left: colL + 8, right: colR - 8, top: sr.top }, bq: bq } : null);
   }
   function menuPosTit() {
     if (!MENU || !menuLig) return; var T = menuTituloEl(), sr, left, cy;
-    if (T) { var r = T.r; sr = T.sd; left = r.right + 12; cy = r.top + r.height / 2; }
+    if (T && T.r) { var r = T.r; sr = T.sd; left = r.right + 12; cy = r.top + r.height / 2; }
+    else if (T && T.bq) { sr = T.sd; left = sr.left + 130; cy = T.bq.top - 30; }
     else { var sd = document.querySelector('#side'); sr = sd ? sd.getBoundingClientRect() : { left: 64, right: 420, top: 0 }; left = sr.left + 130; cy = sr.top + 30; }
+    if (cy < 14) cy = 14;
     var lim = sr.right - 96; MENU.classList.remove('pfm-cmp'); MENU.style.left = Math.round(left) + 'px';
     if (left + MENU.scrollWidth > lim) MENU.classList.add('pfm-cmp');
-    MENU.style.top = Math.round(cy - (MENU.querySelector('.pfm-gb') || MENU).offsetHeight / 2) + 'px';
+    MENU.style.top = Math.round(cy - ((MENU.querySelector('.pfm-gb') || MENU).offsetHeight || 28) / 2) + 'px';
   }
   setInterval(function () { try { menuPosTit(); } catch (e) { } }, 1500);
   window.addEventListener('resize', function () { try { menuPosTit(); } catch (e) { } });

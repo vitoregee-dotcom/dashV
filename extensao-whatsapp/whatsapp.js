@@ -5889,7 +5889,7 @@
         // 13.0 - A pedido do Vitor ("se tiver foto o item, quero poder ampliá-la para mandar para o cliente")
         ((x.fotos && x.fotos.length) ? '<div class="ab-fotos">' + x.fotos.map(function (u, k) { return '<img src="' + esc(u) + '" data-ab="foto" data-i="' + i + '" data-k="' + k + '" title="Ampliar">'; }).join('') +
           ((x.cc || tem) ? '<div class="ab-fmais" data-ab="fotocolar" data-i="' + i + '" title="Pôr mais uma foto (Ctrl+V com o mouse aqui, ou clique)">📷<b>+</b></div>' : '') + '</div>'
-          : x.desenho ? '<div class="ab-des" data-ab="desenho" data-i="' + i + '" title="Ampliar o desenho"><img src="' + esc(x.desenho.img) + '"><div class="ab-desl">📐 Sem foto — desenho do catálogo' + (x.desenho.marcado ? ' (no anel laranja)' : '') + '<br><small>' + esc(x.desenho.nome) + '</small></div></div>' +
+          : x.desenho ? '<div class="ab-des" data-ab="desenho" data-i="' + i + '" title="Ampliar o desenho"><img src="' + esc(x.desenho.img) + '"><div class="ab-desl">📐 Sem foto — desenho do catálogo' + (x.desenho.marcado ? ' (no anel laranja)' : '') + '<br><small>' + esc(x.desenho.nome) + '</small></div></div>' + (x.desenho.catId ? '<div class="ab-catl" data-ab="cat" data-i="' + i + '" style="font-size:12px;font-weight:700;color:#1F4E79;cursor:pointer;margin:4px 0 2px">📖 Abrir no catálogo ›</div>' : '') +
             ((x.cc || tem) ? abFotoBtsHtml(i, 'Pôr a foto') : '') // 17.8 / 18.2
           : ((x.cc || tem) ? abFotoBtsHtml(i, 'Sem foto') : '')) + // 16.3 / 18.2
 
@@ -5942,7 +5942,7 @@
       '<div class="ab-msx">O código vira conversão na ficha do ' + esc(x.cod) + ' (todas as marcas). Da próxima vez que o cliente mandar ele, o PF já acha esta peça.</div>' +
       '<div class="ab-msb"><button data-ab="convx" data-i="' + i + '">Cancelar</button><button class="v" data-ab="convok" data-i="' + i + '">✔ Gravar conversão</button></div></div>';
     if (abMaisAb !== i) return '';
-    return '<div class="ab-maisbx">' + AB_MAIS.map(function (f) { return '<div class="ab-mi" data-ab="' + f[0] + '" data-i="' + i + '" data-c="' + esc(x.cod) + '"><span>' + f[1] + '</span><div><b>' + esc(f[2]) + '</b>' + (f[3] ? '<i>' + esc(f[3]) + '</i>' : '') + '</div></div>'; }).join('') + '</div>';
+    return '<div class="ab-maisbx">' + AB_MAIS.concat(x.desenho && x.desenho.catId ? [['cat', '📖', 'Abrir no catálogo', x.desenho.nome || 'desenho com a peça marcada']] : []).map(function (f) { return '<div class="ab-mi" data-ab="' + f[0] + '" data-i="' + i + '" data-c="' + esc(x.cod) + '"><span>' + f[1] + '</span><div><b>' + esc(f[2]) + '</b>' + (f[3] ? '<i>' + esc(f[3]) + '</i>' : '') + '</div></div>'; }).join('') + '</div>';
   }
   function abBlobDu(bl, cb) { var r = new FileReader(); r.onload = function () { cb(r.result); }; r.readAsDataURL(bl); }
   async function abFotoDoClipboard(i) {
@@ -5960,6 +5960,7 @@
     var a = el.getAttribute('data-ab'), c = el.getAttribute('data-c') || '';
     if (a === 'x') { AB.style.display = 'none'; return; }
     if (a === 'desenho') { var xd = abR && abR.itens && abR.itens[+el.getAttribute('data-i')]; if (xd && xd.desenho) fvAbrir([xd.desenho.img], 0, xd.cod + ' (desenho)'); return; }
+    if (a === 'cat') { abMaisAb = -1; var xk = abR && abR.itens && abR.itens[+el.getAttribute('data-i')]; if (xk && xk.desenho) msg({ t: 'acao', acao: 'altbCat', focar: true, arg: { catId: xk.desenho.catId, gid: xk.desenho.gid, n: xk.desenho.n } }); return; } // 19.2 - abre o catálogo do PF no desenho
     if (a === 'foto') { var xf = abR && abR.itens && abR.itens[+el.getAttribute('data-i')]; if (xf) fvAbrir(xf.fotos || [], +el.getAttribute('data-k') || 0, xf.cod); return; }
     if (a === 'fotoarq') { abFotoArq(+el.getAttribute('data-i')); return; } // 16.3
     if (a === 'ligar') { var xl = abR && abR.itens && abR.itens[+el.getAttribute('data-i')]; if (!xl || !xl.cc) return; // 16.4 - liga a peça do catálogo ao código do estoque

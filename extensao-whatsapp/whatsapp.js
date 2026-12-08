@@ -3460,6 +3460,21 @@
     r.querySelectorAll('.pfwa-row3u').forEach(function (e) { e.classList.remove('pfwa-row3u'); }); // v115.2697 - a linha da etiqueta nativa volta ao normal
     r.querySelectorAll('[data-pfwa-esc]').forEach(function (e) { e.style.display = ''; e.removeAttribute('data-pfwa-esc'); });
   }
+  function etqNativaEsconder(r, tit) { try {
+    r.querySelectorAll('span,div').forEach(function (el) {
+      if (el.getAttribute('data-pfwa-esc') || (el.className && String(el.className).indexOf('pfwa-') === 0)) return;
+      if (el.closest('.pfwa-rowln,.pfwa-rowtp,.pfwa-rowgp,.pfwa-rowbar,.pfwa-gueri,.pfwa-fatsp,.pfwa-emch,.pfwa-pdch')) return;
+      if (el === tit || el.contains(tit)) return;
+      if (!(tit.compareDocumentPosition(el) & 4)) return;
+      var bg = (el.style && (el.style.backgroundColor || el.style.background)) || '';
+      if (!bg || /transparent|none|gradient/i.test(bg)) return;
+      if (el.querySelector && el.querySelector('img')) return;
+      var al = (el.getAttribute && el.getAttribute('aria-label')) || ''; if (/ã?o lid|nread/i.test(al)) return;
+      var t = (el.textContent || '').trim(); if (!t || t.length > 32) return;
+      try { var rc = el.getBoundingClientRect(); if (rc.height > 26 || rc.width > 190) return; } catch (e) { }
+      el.setAttribute('data-pfwa-esc', '1'); el.style.display = 'none';
+    });
+  } catch (e) { } }
   function badgesRender() {
     var pane = $('#pane-side');
     if (!menuLig || !CFG.etq || !pane) { if (pane) pane.querySelectorAll('[role="listitem"],div[role="row"]').forEach(rowLimpar); return; }
@@ -3494,6 +3509,7 @@
       // 4.91 - A pedido do Vitor ("marcar que tem um pedido pro cliente pra ser enviado, pra eu não esquecer"): 📦 ao lado do nome enquanto tiver pedido pra mandar
       if (s.emitir && tit.parentNode) { var ez = document.createElement('span'); ez.className = 'pfwa-emch'; ez.textContent = '📦'; ez.title = 'Tem pedido pra enviar — botão direito na conversa → ✔ Pedido enviado'; tit.parentNode.insertBefore(ez, tit.nextSibling); }
       if (s.pend && tit.parentNode) { var pz = document.createElement('span'); pz.className = 'pfwa-pdch'; pz.textContent = '⏳'; pz.title = 'Pendência com esse contato' + (typeof s.pend === 'string' ? ': ' + s.pend : '') + ' — botão direito na conversa → ✔ Resolvi'; tit.parentNode.insertBefore(pz, tit.nextSibling); } // 6.2
+      if (CFG.waEtqOff !== false) etqNativaEsconder(r, tit); // 19.9 - A pedido do Vitor ("pq da esses bug? … diferente dos outros" — conversa que o PF nao reconheceu ainda mostrava as etiquetas do WhatsApp)
       if (!txt) return;
       // 4.37 / v115.2695 - A pedido do Vitor ("selo pra marcar cliente q compra com nf baixa… deixa a escrita Gueri"): chip "Gueri" ao lado do nome
       if (s.tipo === 'cliente' && s.gueri && tit.parentNode) { var gz = document.createElement('span'); gz.className = 'pfwa-gueri'; gz.textContent = 'Gueri'; gz.title = 'Compra com NF baixa'; tit.parentNode.insertBefore(gz, tit.nextSibling); }
@@ -3502,7 +3518,7 @@
       var _fpz = s.fatPor || (s.fatSp ? 'SP' : '');
       if (s.tipo === 'cliente' && (_fpz === 'SP' || _fpz === 'SC') && tit.parentNode) { var fz = document.createElement('span'); fz.className = 'pfwa-fatsp ' + (FAT_EST === 'placa' ? 'placa' : 'bola') + ' ' + _fpz.toLowerCase(); fz.innerHTML = FAT_EST === 'placa' ? '<i></i>' + _fpz : _fpz; fz.title = 'Faturar por ' + (_fpz === 'SC' ? 'SC (filial Joinville)' : 'SP (matriz)'); var apos = tit.parentNode.querySelector('.pfwa-gueri') || tit; tit.parentNode.insertBefore(fz, apos.nextSibling); }
       // 4.37 - esconde a etiqueta NATIVA do WhatsApp de forma independente da estrutura: chip com cor de fundo inline, depois do nome, curto (a linha 3 abaixo é a via principal; isto é a rede de segurança)
-      if (s.tipo === 'cliente' && CFG.waEtqOff !== false) { try {
+      if (false) { try { // 19.9 - virou etqNativaEsconder (vale pra toda conversa)
         r.querySelectorAll('span,div').forEach(function (el) {
           if (el.getAttribute('data-pfwa-esc') || (el.className && String(el.className).indexOf('pfwa-') === 0)) return;
           if (el.closest('.pfwa-rowln,.pfwa-rowtp,.pfwa-rowgp,.pfwa-rowbar,.pfwa-gueri')) return;
@@ -5998,8 +6014,11 @@
   }
   function abBlobDu(bl, cb) { var r = new FileReader(); r.onload = function () { cb(r.result); }; r.readAsDataURL(bl); }
   async function abFotoDoClipboard(i) {
-    try { var its = await navigator.clipboard.read(); for (var k = 0; k < its.length; k++) { var t = its[k].types.find(function (y) { return /^image\//.test(y); }); if (t) { abBlobDu(await its[k].getType(t), function (du) { abFotoEnviar(i, du); }); return; } } } catch (e) { }
-    abFotoArq(i);
+    var semImg = false; // 19.9 - nao le a area de transferencia: pede Ctrl+V (antes abria a janela de escolher arquivo)
+    try { var its = await navigator.clipboard.read(); for (var k = 0; k < its.length; k++) { var t = its[k].types.find(function (y) { return /^image\//.test(y); }); if (t) { abBlobDu(await its[k].getType(t), function (du) { abFotoEnviar(i, du); }); return; } } semImg = true; } catch (e) { }
+    var b = AB.querySelector('[data-ab="fotocolar"][data-i="' + i + '"]');
+    if (b) b.innerHTML = semImg ? '⚠ Não tem foto copiada' : '⌨ Aperte Ctrl+V agora';
+    cmToast(semImg ? '📋 Copie a foto (ou o print) primeiro e clique de novo' : '📋 O WhatsApp não deixou eu ler a foto copiada — deixe o mouse no cartão e aperte Ctrl+V');
   }
   function abFotoArq(i) { var f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.onchange = function () { if (f.files && f.files[0]) abBlobDu(f.files[0], function (du) { abFotoEnviar(i, du); }); }; f.click(); }
   document.addEventListener('paste', function (e) {

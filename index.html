@@ -2089,7 +2089,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3220</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3221</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2251,7 +2251,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3220</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3221</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -81400,6 +81400,7 @@ function pfExtQuem(tel,nome){
     var _pt=function(c){return ((c.peds||[]).length*100)+((c.cots||[]).length*10)+(c.cad&&c.cad.cnpj?5:0)+(c.cad?1:0);};
     if(_cand.length){_cand.sort(function(a,b){return _pt(b)-_pt(a);});achou=_cand[0];pelo='nome'+(_cand.length>1?' ('+_cand.length+' cadastros com esse nome)':'');}
     if(!achou)fl.some(function(f){if(f&&!f.del&&(bateNome(f.fantasia)||bateNome(f.nome)||bateNome(f.razao))){forn=f;pelo='nome';return true;}return false;});}
+  try{if(achou&&achou.k&&nome)pfExtNomeKGuardar(nome,achou.k);}catch(e){} /* v115.3221 */
   var _r=achou?pfExtCardCliente(achou,contato,pelo):forn?pfExtCardForn(forn,fcont,pelo):{achou:false,nome:nome||'',grupos:pfExtContGrupos(nome,tel)}; // v115.2726 - grupos do contato (ex.: Triex) já marcados no Salvar contato
   // v115.2604 - A pedido do Vitor: o código entre parênteses no nome do WhatsApp é o código do cliente no JBoss; quando esse código NÃO existe
   // no PF (e o contato não casou como cliente), avisa no painel pra cadastrar com o MESMO código.
@@ -82280,6 +82281,15 @@ function pfExtAltBFotos(cod,orig,cc){var out=[],N=function(x){return String(x||'
   var ns=[N(cod),N(orig)].filter(Boolean);
   try{(cadLoad(PROD_KEY)||[]).forEach(function(p){if(p&&!p.del&&ns.indexOf(N(p.codigo))>=0)(p.fotos||[]).forEach(add);});}catch(e){}
   if(cc&&cc.fam){try{var arr=(ccLoad()||{})[cc.fam]||[],it=arr.find(function(o){return o&&N(o.codigo)===N(cc.cod);});if(it)ccFotosGrupoCC(cc.fam,it).forEach(add);}catch(e){}}
+  /* v115.3221 - A pedido do Vitor ("esse item tinha foto. eu ja tinha colocado foto nele" — 212279-1X no Alt+B da extensão "Sem foto"): o código mostrado pode ser o
+     principal Spicer, que nao e o codigo do cadastro do Cardan onde a foto ficou -> procura em TODAS as familias pelo codigo, substitui, similar e equivalentes
+     de todos os codigos (digitado, mostrado e o do Cardan) e, por ultimo, as fichas que tem o codigo como conversao. */
+  try{var ns2=[N(cod),N(orig),N(cc&&cc.cod)].filter(function(x){return x&&x.length>=4;});
+    if(ns2.length&&out.length<4){var D=ccLoad()||{};Object.keys(D).forEach(function(fam){var A=D[fam];if(!Array.isArray(A))return;
+      A.forEach(function(o){if(!o||out.length>=4)return;var cs=[o.codigo,o.substitui,o.similar].concat((o.equivalentesExtra||[]).map(function(e){return e&&e.codigo;}));
+        if(cs.some(function(c){return ns2.indexOf(N(c))>=0;}))try{ccFotosGrupoCC(fam,o).forEach(add);}catch(e){}});});}
+    if(ns2.length&&!out.length)(cadLoad(PROD_KEY)||[]).forEach(function(p){if(!p||p.del||!(p.fotos||[]).length)return;
+      if((p.conversoes||[]).some(function(c){return c&&ns2.indexOf(N(c.ref||c.codigo))>=0;}))(p.fotos||[]).forEach(add);});}catch(e){}
   try{var d=pfDsDoCod(cod)||(orig?pfDsDoCod(orig):null);if(d)(d.fotos||[]).forEach(add);}catch(e){}
   return out;}
 // v115.2708 - A pedido do Vitor ("dá pra colocar o atalho do Alt+B? e se na frase tiver mais coisa, puxar só o código" + "isso vai ser bom pra entrar no catálogo
@@ -82587,8 +82597,20 @@ function pfExtPedLer(a){a=a||{};var c=a.k?pfExtClienteCad(a.k):null;if(a.pessoa)
   var S=window._pfPedWa={a:a,c:c,st:'lendo',em:Date.now()};pfPedWaRender();
   (async function(){try{if(!a.img)throw new Error('não veio o arquivo');
       var bl=await (await fetch(a.img)).blob(),pdf=/pdf/i.test(a.mime||bl.type||'')||/\.pdf$/i.test(a.nome||'');
-      var f=pdf?new File([bl],(/\.pdf$/i.test(a.nome||'')?a.nome:'pedido.pdf'),{type:'application/pdf'}):new File([bl],'pedido.'+(((bl.type||'').split('/')[1])||'png'),{type:bl.type||'image/png'});
-      var txt=await _anthropicReadDoc(f,PF_PED_JSON_PROMPT,'pedido de compra do cliente (WhatsApp)'),P=pfPedJsonLer(txt);
+      /* v115.3221 - A pedido do Vitor ("tentei ler uma planilha como pedido de compra na extensão e não foi… ja vamos ajustar para ler tbm" — PEDIDO_CARREGADEIRA_TRIEX.xlsx
+         dava "Could not process image"): planilha (e Word) viram TEXTO e vão pra IA como texto, não como imagem. */
+      var _mm=String(a.mime||bl.type||''),_nm=String(a.nome||''),_pk=false;try{var _h=new Uint8Array(await bl.slice(0,4).arrayBuffer());_pk=_h[0]===0x50&&_h[1]===0x4B;}catch(e){}
+      var _word=pfArqEhWord(_nm,_mm),_plan=!pdf&&!_word&&(pfArqEhPlanilha(_nm,_mm)||/csv|excel|spreadsheet|ods/i.test(_mm)||(_pk&&!/image\//i.test(_mm)));
+      var txt;
+      if(_plan||_word){var _t='';
+        if(_word)_t=await pfDocxTexto(bl);
+        else{if(!window.XLSX)throw new Error('Biblioteca de Excel não carregou — dê F5 no PF');var wb=window.XLSX.read(await bl.arrayBuffer(),{type:'array'});
+          _t=wb.SheetNames.map(function(n){var cs=window.XLSX.utils.sheet_to_csv(wb.Sheets[n],{FS:' | ',blankrows:false});return cs.trim()?'### Aba '+n+'\n'+cs:'';}).filter(Boolean).join('\n\n');}
+        if(!String(_t||'').trim())throw new Error('o arquivo está vazio');
+        txt=await _anthropicAsk(PF_PED_JSON_PROMPT+'\n\nO pedido veio numa '+(_word?'documento do Word':'planilha (colunas separadas por " | ")')+'. Conteúdo:\n'+String(_t).slice(0,60000),6000,'pedido de compra do cliente (WhatsApp, '+(_word?'Word':'planilha')+')');}
+      else{var f=pdf?new File([bl],(/\.pdf$/i.test(a.nome||'')?a.nome:'pedido.pdf'),{type:'application/pdf'}):new File([bl],'pedido.'+(((bl.type||'').split('/')[1])||'png'),{type:bl.type||'image/png'});
+        txt=await _anthropicReadDoc(f,PF_PED_JSON_PROMPT,'pedido de compra do cliente (WhatsApp)');}
+      var P=pfPedJsonLer(txt);
       if(!P)throw new Error('a IA não achou os itens nesse pedido');
       if(a.pessoa)P.pessoa=String(a.pessoa).toUpperCase(); /* v115.3036 - quem mandou o pedido na conversa = quem confirmou */
       var res=pfExtCotar({k:a.k,contato:a.contato,msgs:pfPedJsonTexto(P).split('\n').map(function(t){return {t:t,eu:false};})});
@@ -82726,12 +82748,21 @@ function pfExtSalvarColega(a){a=a||{};var tel=pfExtTel(a.tel||''),nome=String(a.
   pfExtContatosSave(l);return {ok:true,emp:emp};}
 function pfExtPorCodigo(cls,cods){for(var pass=0;pass<2;pass++){for(var i=0;i<cods.length;i++){var cd0=String(cods[i]).replace(/\D/g,'').replace(/^0+/,'');if(!cd0)continue;
   var c=cls.find(function(x){if(!x.cad)return false;var v=pass===0?x.cad.codJboss:x.cad.codigo;return String(v||'').replace(/\D/g,'').replace(/^0+/,'')===cd0;});if(c)return {c:c,cd:cods[i]};}}return null;}
+/* v115.3221 - A pedido do Vitor ("pq da esses bug? de sumir a cidade e estado e fica mostrando assim diferente dos outros" — "Rafael Felipe - Ricambi (332)" sem
+   cidade e com as etiquetas do WhatsApp): na LISTA a extensao so tem o nome (sem o telefone) e o PF nao achou o cliente pelo nome; com a conversa aberta ele
+   acha pelo telefone. Agora o cliente achado com a conversa aberta fica lembrado pelo nome do WhatsApp (neste navegador) e a lista usa. */
+function pfExtNomeKMapa(){try{return JSON.parse(localStorage.getItem('pf_wa_nomek')||'{}')||{};}catch(e){return {};}}
+function pfExtNomeKGuardar(nome,k){var n=String(nome||'').trim();if(!n||!k)return;var M=pfExtNomeKMapa();if(M[n]&&M[n].k===k)return;
+  M[n]={k:k,em:Date.now()};var ks=Object.keys(M);if(ks.length>3000){ks.sort(function(a,b){return (M[a].em||0)-(M[b].em||0);}).slice(0,ks.length-3000).forEach(function(x){delete M[x];});}
+  try{localStorage.setItem('pf_wa_nomek',JSON.stringify(M));}catch(e){}}
+function pfExtNomeKDe(nome){var M=pfExtNomeKMapa(),x=M[String(nome||'').trim()];return x&&x.k||'';}
 function pfExtAcharK(nome,tel){
   try{
     var tN=pfExtTel(tel),cls=pfExtClientes(),fl=[];try{fl=cadLoad(FORN_KEY)||[];}catch(e){}
     try{var _co=pfExtLigadoColega(nome,tel);if(_co)return {tipo:'colega',titulo:_co.pessoa||_co.nome,cargo:_co.cargo||'',emp:_co.empresa||''};}catch(e){} // v115.2807
     try{var _lf=pfExtLigadoForn(nome,tel);if(_lf)return {tipo:'fornecedor',fid:_lf.id,titulo:_lf.fantasia||_lf.nome||_lf.razao};}catch(e){} // v115.2734
     try{var _lk=pfExtLigadoK(nome,tel);if(_lk){var _lc=cls.find(function(c){return c.k===_lk;});if(_lc)return {tipo:'cliente',k:_lc.k,titulo:_lc.razao||_lc.nome,c:_lc};}}catch(e){} // v115.2700
+    try{var _nk=pfExtNomeKDe(nome);if(_nk){var _nc=cls.find(function(c){return c.k===_nk;});if(_nc)return {tipo:'cliente',k:_nc.k,titulo:_nc.razao||_nc.nome,c:_nc};}}catch(e){} /* v115.3221 */
     var N=function(s){return typeof pfBuscaN==='function'?pfBuscaN(s||''):String(s||'').toUpperCase();};
     if(tN.length>=8){var ac=null;cls.some(function(c){if(!c.cad)return false;var cs=[];try{cs=pfCrmContatos(c.cad);}catch(e){}if(cs.find(function(o){return pfExtTelBate(o.tel,tN);})){ac=c;return true;}return false;});if(ac)return {tipo:'cliente',k:ac.k,titulo:ac.razao||ac.nome,c:ac};}
     var cods=(String(nome||'').match(/\(\s*\d{2,8}\s*\)/g)||[]).map(function(x){return x.replace(/\D/g,'');});
@@ -85731,7 +85762,7 @@ function pfExtBaixarZip(){
 function pfExtBaixarZipSimples(){var a=document.createElement('a');a.href=PF_EXT_ZIP;a.download='partsflow-whatsapp.zip';document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},200);}
 // v115.2601 - A pedido do Vitor ("tá atualizada a extensão?" — estava na 1.5 com a 1.9 publicada): versão mais nova = a do manifest.
 // Subiu a "version" do extensao-whatsapp/manifest.json → subir aqui também.
-var PF_EXT_VER_NOVA='19.8'; /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
+var PF_EXT_VER_NOVA='19.9'; /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
  var _pfExtVerAnt='4.75'; // v115.2760 - manifest 4.75 (quem mandou a última mensagem) · // v115.2757 - manifest 4.74 (ler PDF da conversa) · v115.2756 - manifest 4.73 (mensagem só com código conta como pedido) · // v115.2745 - manifest 4.71 · v115.2739 - manifest 4.67 (📦 Pedido a emitir + card de ajustes no PF)
 function pfExtVerMenor(a,b){a=String(a||'0').split('.').map(Number);b=String(b||'0').split('.').map(Number);for(var i=0;i<Math.max(a.length,b.length);i++){var x=a[i]||0,y=b[i]||0;if(x!==y)return x<y;}return false;}
 function pfExtInstalarAbrir(){
@@ -107051,12 +107082,23 @@ function pfCatEnvReparosHtml(c,bid){
     return '<span onclick="pfCatEnvVer(\''+c.id+'\',\''+r.g.id+'\',\''+bid+'\');setTimeout(function(){pfCatEnvNum(\''+pfEscJs(r.x.n)+'\')},30)" title="'+pfEscHtml(r.g.nome)+' nº '+pfEscHtml(r.x.n)+'" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px;background:#EAF7EE;border:1.5px solid #1E8449;color:#145A32;border-radius:10px;padding:5px 10px;font-size:12.5px;font-weight:700">🔧 '+pfEscHtml(r.x.desc)+' · <span style="font-family:Consolas,monospace">'+pfEscHtml(r.x.codigo)+'</span>'+(sd!=null?' · saldo '+sd:'')+'</span>';}).join('')+'</div>';
 }
 function pfCatEnvKitComp(x,g){return (x.kitInclui||[]).map(function(n){return ((g&&g.itens)||[]).find(function(y){return y.n===n&&y!==x;});}).filter(Boolean);} // v115.3090 - peça em 2 kits (●✸) entra nos dois
+/* v115.3221 - A pedido do Vitor ("qnd for kit assim, melhor colocar uma tabela… um embaixo do outro, para melhor entendimento"): o que vem no kit vira tabela Nº | Código | Descrição | Qtd */
+function pfCatKitTabHtml(tit,rows){var temN=rows.some(function(r){return r[0]!==''&&r[0]!=null;}),tq=rows.some(function(r){return r[3]!==''&&r[3]!=null;});
+  var td='padding:2px 8px;border-top:1px solid #f3e3a8;vertical-align:top';
+  return '<div style="margin-top:4px;background:#FFFBEA;border-left:3px solid #f0d68a;border-radius:4px;font-size:11px;color:#5D4037;overflow:hidden">'+
+    '<div style="padding:3px 8px;font-weight:800;color:#8a5a00">'+pfEscHtml(tit)+' ('+rows.length+')</div>'+
+    '<table style="border-collapse:collapse;width:100%">'+
+    '<tr style="font-size:10px;color:#8a5a00;text-transform:uppercase">'+(temN?'<th style="text-align:left;padding:1px 8px">Nº</th>':'')+'<th style="text-align:left;padding:1px 8px">Código</th><th style="text-align:left;padding:1px 8px">Descrição</th>'+(tq?'<th style="text-align:right;padding:1px 8px">Qtd</th>':'')+'</tr>'+
+    rows.map(function(r){return '<tr>'+(temN?'<td style="'+td+';color:#E8590C;font-weight:800">'+pfEscHtml(r[0])+'</td>':'')+
+      '<td style="'+td+';font-family:Consolas,monospace;font-weight:800;white-space:nowrap">'+(r[1]?pfEscHtml(r[1]):'<i style="color:#a08b5a;font-family:inherit;font-weight:400">sem código</i>')+'</td>'+
+      '<td style="'+td+'">'+pfEscHtml(r[2]||'')+'</td>'+(tq?'<td style="'+td+';text-align:right;white-space:nowrap">'+(r[3]!==''&&r[3]!=null?'×'+pfEscHtml(r[3]):'')+'</td>':'')+'</tr>';}).join('')+
+    '</table></div>';}
 function pfCatEnvKitSelo(x,g){
   if(x.kitInclui&&x.kitInclui.length)return ' <span style="font-size:10.5px;font-weight:800;background:#FFF3CD;color:#8a5a00;border-radius:8px;padding:1px 6px;white-space:nowrap">🧰 KIT · '+x.kitInclui.length+' peças</span>'+
-    '<div style="margin-top:3px;padding:4px 7px;background:#FFFBEA;border-left:3px solid #f0d68a;border-radius:4px;font-size:11px;color:#5D4037;line-height:1.5">Vem no kit: '+pfCatEnvKitComp(x,g).map(function(y){return '<span style="white-space:nowrap">nº '+pfEscHtml(y.n)+' <b style="font-family:Consolas,monospace">'+pfEscHtml(y.codigo)+'</b> '+pfEscHtml(y.desc)+(y.qtd&&y.qtd!=='-'?' ×'+pfEscHtml(pfCatQtdNoKit(y)):'')+'</span>';}).join(' · ')+'</div>';
+    pfCatKitTabHtml('Vem no kit',pfCatEnvKitComp(x,g).map(function(y){return [y.n,y.codigo,y.desc,(y.qtd&&y.qtd!=='-')?pfCatQtdNoKit(y):''];}));
   if((x.kitCods&&x.kitCods.length)||(x.kitSemCod&&x.kitSemCod.length)){var LL=pfCatKitCompTxt(x,g); /* v115.3090 - kit pelos símbolos */
     return ' <span style="font-size:10.5px;font-weight:800;background:#FFF3CD;color:#8a5a00;border-radius:8px;padding:1px 6px;white-space:nowrap">🧰 KIT '+pfEscHtml(x.kitSimb||'')+' · '+LL.length+' peças</span>'+
-      '<div style="margin-top:3px;padding:4px 7px;background:#FFFBEA;border-left:3px solid #f0d68a;border-radius:4px;font-size:11px;color:#5D4037;line-height:1.5">Composto por: '+LL.map(pfEscHtml).join(' · ')+'</div>';}
+      pfCatKitTabHtml('Composto por',LL.map(function(t){t=String(t);if(/\(só no kit\)$/.test(t))return ['','',t.replace(/\s*\(só no kit\)$/,''),''];var m=t.match(/^(?:\((\S+)\)\s+)?(.*?)\s*(\S*\d\S*)$/);return m?['',m[3],m[2],m[1]||'']:['','',t,''];}));}
   if(x.kitDeCods&&x.kitDeCods.length)return ' <span style="font-size:10.5px;color:#8a5a00">· também vem no '+x.kitDeCods.map(function(k){return 'CJ '+pfEscHtml(k.codigo)+' (nº '+pfEscHtml(k.n)+')';}).join(' e no ')+'</span>';
   if(x.kitPai)return ' <span style="font-size:10.5px;color:#8a5a00;white-space:nowrap">· vem no kit nº '+pfEscHtml(x.kitPai)+'</span>';
   return '';
@@ -115492,6 +115534,7 @@ function pfVisTelaLista(){var S=window._pfVis,eu=pfVisEu();
   L.slice(0,S.mais?200:30).forEach(function(x){var on=!!S.sel[x.k],cid=[x.cad.cidade,pfVisUf(x.cad)].filter(Boolean).join(' - ');
     h+='<div class="pvR" style="display:flex;gap:10px;align-items:flex-start"><div style="flex:1;min-width:0;cursor:pointer" onclick="pfVisCliAbrir(\''+pfEscJs(x.k)+'\')">'+
       '<div style="font-weight:700">'+pfVisEh(x.nome)+(cid?' · <span style="font-weight:500;color:#556">'+pfVisEh(cid)+'</span>':'')+'</div>'+
+      (function(){var gh=pfVisGruposHtml(x.cad),rg=pfVisRegiao(x.cad);return (gh||rg)?'<div style="margin:2px 0 1px">'+gh+(rg?'<span style="font-size:11.5px;color:#6b7a8c">🗺️ '+pfVisEh(rg)+'</span>':'')+'</div>':'';})()+
       '<div class="pvSub">'+[x.cad.codJboss?'JBoss '+x.cad.codJboss:'',pfVisTipoNome(pfVisTipoDe(x.cad)),x.vend?'atende: '+pfVisEh(pfRepNome(x.vend)):'',pfRepDe(x.cad)?'📍 '+pfVisEh(pfRepNome(pfRepDe(x.cad))):'',(S.fCid&&x._km&&pfVisCidNome(x.cad)!==S.fCid)?x._km+' km':'',x.v12?pfVisR(x.v12)+' em 12 meses':''].filter(Boolean).join(' · ')+'</div>'+
       x.mot.map(function(t){return '<span class="pvTg '+t[1]+'">'+pfVisEh(t[0])+'</span>';}).join('')+(function(){try{var pl=pfVisPlanAbertoDe(x.k)[0];return pl?'<span class="pvTg pvTb">📅 '+pfVisEh(pfVisDiaTxt(pl.dia))+'</span>':'';}catch(e){return '';}})()+((x.pq&&x.pq.length)?'<div style="margin-top:6px;padding:7px 10px;background:#f6f8fb;border-radius:9px;font-size:12.5px;color:#334;line-height:1.45"><b style="color:#1c2940">Por que visitar:</b><br>'+x.pq.map(function(t){return pfVisEh(t);}).join('<br>')+'</div>':'')+'</div>'+
       '<span class="pvChk'+(on?' on':'')+'" onclick="pfVisSel(\''+pfEscJs(x.k)+'\')">'+(on?'✓':'')+'</span></div>';});
@@ -115511,10 +115554,28 @@ function pfVisCoord(cad){var B=typeof PF_MUNICIPIOS_BR!=='undefined'?PF_MUNICIPI
   return B[n.replace(/_/g,' ')+'|'+uf]||B[n.replace(/_/g,'-')+'|'+uf]||null;}
 function pfVisKm(a,b){var R=6371,r=Math.PI/180,dl=(b[0]-a[0])*r,dg=(b[1]-a[1])*r,x=Math.sin(dl/2)*Math.sin(dl/2)+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dg/2)*Math.sin(dg/2);return 2*R*Math.asin(Math.sqrt(x));}
 function pfVisCidNome(cad){var c=String((cad&&cad.cidade)||'').replace(/_/g,' ');return typeof pfNormalizarCidade==='function'?pfNormalizarCidade(c):c.toUpperCase().trim();}
+/* v115.3221 - A pedido do Vitor ("além de cidade, vamos colocar regiões tbm. da grande são paulo, leste, etc" + "bom colocar o grupo que o cliente é… cada grupo de
+   cliente a abordagem muda"): regiao do estado de SP = Grande SP pela lista oficial da regiao metropolitana; o resto pela regiao administrativa mais perto (sede).
+   Fora de SP = o estado. Grupo do cliente (linha) = etiqueta no cartao + filtro. */
+var PF_VIS_RMSP=['SAO PAULO','ARUJA','BARUERI','BIRITIBA MIRIM','CAIEIRAS','CAJAMAR','CARAPICUIBA','COTIA','DIADEMA','EMBU DAS ARTES','EMBU','EMBU GUACU','FERRAZ DE VASCONCELOS','FRANCISCO MORATO','FRANCO DA ROCHA','GUARAREMA','GUARULHOS','ITAPECERICA DA SERRA','ITAPEVI','ITAQUAQUECETUBA','JANDIRA','JUQUITIBA','MAIRIPORA','MAUA','MOGI DAS CRUZES','OSASCO','PIRAPORA DO BOM JESUS','POA','RIBEIRAO PIRES','RIO GRANDE DA SERRA','SALESOPOLIS','SANTA ISABEL','SANTANA DE PARNAIBA','SANTO ANDRE','SAO BERNARDO DO CAMPO','SAO CAETANO DO SUL','SAO LOURENCO DA SERRA','SUZANO','TABOAO DA SERRA','VARGEM GRANDE PAULISTA'];
+var PF_VIS_REGIOES=[['Baixada Santista','SANTOS'],['Vale do Paraíba / Litoral Norte (leste)','SAO JOSE DOS CAMPOS'],['Campinas','CAMPINAS'],['Sorocaba','SOROCABA'],['Vale do Ribeira (Registro)','REGISTRO'],
+  ['Ribeirão Preto','RIBEIRAO PRETO'],['Franca','FRANCA'],['Barretos','BARRETOS'],['Central (Araraquara / São Carlos)','ARARAQUARA'],['São José do Rio Preto','SAO JOSE DO RIO PRETO'],
+  ['Araçatuba','ARACATUBA'],['Presidente Prudente','PRESIDENTE PRUDENTE'],['Marília','MARILIA'],['Bauru','BAURU']];
+function pfVisRegAN(t){return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z]+/g,' ').trim();}
+function pfVisRegiao(cad){var uf=pfVisUf(cad);if(!cad||!cad.cidade)return '';if(uf&&uf!=='SP')return 'Fora de SP · '+uf;
+  var n=pfVisRegAN(String(cad.cidade).replace(/_/g,' '));if(PF_VIS_RMSP.indexOf(n)>=0)return 'Grande São Paulo';
+  var B=typeof PF_MUNICIPIOS_BR!=='undefined'?PF_MUNICIPIOS_BR:null;if(!B)return '';var c=pfVisCoord(cad);if(!c)return '';
+  var mel='',d0=1e9;PF_VIS_REGIOES.forEach(function(r){var k=B[r[1]+'|SP']||B[r[1].replace(/ /g,'-')+'|SP'];if(!k)return;var d=pfVisKm(c,k);if(d<d0){d0=d;mel=r[0];}});return mel;}
+function pfVisGrupos(cad){var L=(cad&&Array.isArray(cad.grupos)&&cad.grupos.length)?cad.grupos:((cad&&cad.grupo)?[cad.grupo]:[]);
+  return L.map(function(g){var x=null;try{x=pfGrupoInfo(g);}catch(e){}return x&&x.label?{k:String(g),l:x.label,c:x.cor||'#7A869A'}:{k:String(g),l:String(g),c:'#7A869A'};}).filter(function(g){return String(g.l||'').trim();});}
+function pfVisGruposHtml(cad){return pfVisGrupos(cad).map(function(g){return '<span style="display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;color:#334;margin-right:8px"><span style="width:9px;height:9px;border-radius:50%;background:'+pfVisEh(g.c)+'"></span>'+pfVisEh(g.l)+'</span>';}).join('');}
 function pfVisFiltrar(L,S,eu){var r=S.fRep||'',cid=S.fCid||'',km=+S.fKm||0,c0=null;
   if(cid&&km){if(typeof PF_MUNICIPIOS_BR==='undefined'||!PF_MUNICIPIOS_BR){if(!window._pfVisMunPed){window._pfVisMunPed=1;pfMunicipiosBrCarregar().then(function(){pfVisRender();});}}
     else{var B=PF_MUNICIPIOS_BR,n=cid.replace(/_/g,' ');c0=B[n+'|SP']||B[n.replace(/ /g,'-')+'|SP']||null;}}
+  var _reg=S.fReg||'',_grp=S.fGrp||'';
   return L.filter(function(x){var rp=pfRepDe(x.cad);
+    if(_reg&&pfVisRegiao(x.cad)!==_reg)return false;
+    if(_grp){var gs=pfVisGrupos(x.cad).map(function(g){return g.l;});if(_grp==='__sem'?gs.length:gs.indexOf(_grp)<0)return false;}
     if(r==='eu'&&rp!==eu)return false;if(r==='sem'&&rp)return false;if(r&&r!=='eu'&&r!=='sem'&&rp!==r)return false;
     if(cid){var cn=pfVisCidNome(x.cad);if(cn===cid)return true;if(!km||!c0)return false;var c=pfVisCoord(x.cad);if(!c)return false;x._km=Math.round(pfVisKm(c0,c));return x._km<=km;}
     return true;});}
@@ -115525,12 +115586,19 @@ function pfVisFiltrosHtml(L0,S,eu,n){var reps={},cids={};L0.forEach(function(x){
   Object.keys(reps).sort().forEach(function(e){if(e===eu)return;o+='<option value="'+pfVisEh(e)+'"'+(S.fRep===e?' selected':'')+'>'+pfVisEh(pfRepNome(e))+' ('+reps[e]+')</option>';});
   var oc='<option value="">Todas as cidades</option>';Object.keys(cids).sort(function(a,b){return cids[b]-cids[a]||a.localeCompare(b);}).forEach(function(c){oc+='<option value="'+pfVisEh(c)+'"'+(S.fCid===c?' selected':'')+'>'+pfVisEh(c)+' ('+cids[c]+')</option>';});
   var ok='';[[0,'só a cidade'],[30,'até 30 km'],[60,'até 60 km'],[100,'até 100 km'],[150,'até 150 km'],[250,'até 250 km']].forEach(function(k){ok+='<option value="'+k[0]+'"'+((+S.fKm||0)===k[0]?' selected':'')+'>'+k[1]+'</option>';});
-  var lig=(S.fRep?1:0)+(S.fCid?1:0);
+  if((typeof PF_MUNICIPIOS_BR==='undefined'||!PF_MUNICIPIOS_BR)&&!window._pfVisMunPed){window._pfVisMunPed=1;try{pfMunicipiosBrCarregar().then(function(){pfVisRender();});}catch(e){}}
+  var regs={},grps={},semG=0;L0.forEach(function(x){var rg=pfVisRegiao(x.cad);if(rg)regs[rg]=(regs[rg]||0)+1;var gs=pfVisGrupos(x.cad);if(!gs.length)semG++;gs.forEach(function(g){grps[g.l]=(grps[g.l]||0)+1;});});
+  var orr='<option value="">Todas as regiões</option>';Object.keys(regs).sort(function(a,b){return (a==='Grande São Paulo'?-1:b==='Grande São Paulo'?1:0)||(/^Fora/.test(a)-/^Fora/.test(b))||regs[b]-regs[a]||a.localeCompare(b);}).forEach(function(c){orr+='<option value="'+pfVisEh(c)+'"'+(S.fReg===c?' selected':'')+'>'+pfVisEh(c)+' ('+regs[c]+')</option>';});
+  var og='<option value="">Todos os grupos</option>';Object.keys(grps).sort(function(a,b){return grps[b]-grps[a]||a.localeCompare(b);}).forEach(function(c){og+='<option value="'+pfVisEh(c)+'"'+(S.fGrp===c?' selected':'')+'>'+pfVisEh(c)+' ('+grps[c]+')</option>';});
+  if(semG)og+='<option value="__sem"'+(S.fGrp==='__sem'?' selected':'')+'>Sem grupo ('+semG+')</option>';
+  var lig=(S.fRep?1:0)+(S.fCid?1:0)+(S.fReg?1:0)+(S.fGrp?1:0);
   return '<div class="pvR" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#FAFBFC">'+
     '<select '+sel+' onchange="window._pfVis.fRep=this.value;window._pfVis.mais=0;pfVisRender()">'+o+'</select>'+
+    '<select '+sel+' onchange="window._pfVis.fReg=this.value;window._pfVis.mais=0;pfVisRender()">'+orr+'</select>'+
     '<select '+sel+' onchange="window._pfVis.fCid=this.value;window._pfVis.mais=0;pfVisRender()">'+oc+'</select>'+
+    '<select '+sel+' onchange="window._pfVis.fGrp=this.value;window._pfVis.mais=0;pfVisRender()">'+og+'</select>'+
     (S.fCid?'<select '+sel.replace('flex:1;min-width:140px','min-width:120px')+' onchange="window._pfVis.fKm=+this.value;pfVisRender()">'+ok+'</select>':'')+
-    (lig?'<span style="font-size:12.5px;color:#1e8a4c;font-weight:700">'+n+' de '+L0.length+'</span><span style="font-size:12.5px;color:#1f4e79;font-weight:700;cursor:pointer;text-decoration:underline" onclick="window._pfVis.fRep=\'\';window._pfVis.fCid=\'\';window._pfVis.fKm=0;pfVisRender()">limpar</span>':'')+
+    (lig?'<span style="font-size:12.5px;color:#1e8a4c;font-weight:700">'+n+' de '+L0.length+'</span><span style="font-size:12.5px;color:#1f4e79;font-weight:700;cursor:pointer;text-decoration:underline" onclick="window._pfVis.fRep=\'\';window._pfVis.fCid=\'\';window._pfVis.fKm=0;window._pfVis.fReg=\'\';window._pfVis.fGrp=\'\';pfVisRender()">limpar</span>':'')+
     '</div>';}
 function pfVisCurto2(t,n){t=String(t||'');return t.length>n?t.slice(0,n-1)+'…':t;}
 function pfVisSel(k){var S=window._pfVis;S.sel[k]=!S.sel[k];pfVisRender();}
@@ -115597,7 +115665,7 @@ function pfVisTelaResumo(){var S=window._pfVis,c=pfVisCli(S.k);
   if(!c)return '<div class="pvHd"><div style="flex:1"><b>Cliente não encontrado</b></div><button class="pfBtn pfBtnClaro" onclick="window._pfVis.tela=\'lista\';pfVisRender()">← Voltar</button></div>';
   var cad=c.cad||{},R=pfVisResumoDados(c),D=86400000,agora=Date.now(),tp=pfVisTipoDe(cad);
   var h='<div class="pvHd"><button class="pfBtn pfBtnClaro" style="padding:6px 10px" onclick="window._pfVis.tela=\'lista\';pfVisRender()">←</button><div style="flex:1;min-width:0"><b>'+pfVisEh(c.nome||c.razao)+'</b><small>'+
-    pfVisEh([cad.codJboss?'JBoss '+cad.codJboss:'',[cad.cidade,pfVisUf(cad)].filter(Boolean).join(' - '),pfVisTipoNome(tp),c.vendEmail?'atende: '+((typeof pcNomeVendedor==='function'&&pcNomeVendedor(c.vendEmail))||c.vendEmail):''].filter(Boolean).join(' · '))+'</small></div>'+
+    pfVisEh([cad.codJboss?'JBoss '+cad.codJboss:'',[cad.cidade,pfVisUf(cad)].filter(Boolean).join(' - '),pfVisTipoNome(tp),c.vendEmail?'atende: '+((typeof pcNomeVendedor==='function'&&pcNomeVendedor(c.vendEmail))||c.vendEmail):''].filter(Boolean).join(' · '))+'</small>'+(function(){var gs=pfVisGrupos(cad);return gs.length?'<div style="margin-top:3px">'+gs.map(function(g){return '<span style="display:inline-block;font-size:11px;font-weight:800;background:'+pfVisEh(g.c)+';color:#fff;border-radius:8px;padding:1px 8px;margin-right:5px">'+pfVisEh(g.l)+'</span>';}).join('')+'</div>':'';})()+'</div>'+
     '<button onclick="pfVisFechar()" style="background:none;border:none;cursor:pointer;padding:0">'+pfXGlossyHtml(24)+'</button></div><div style="flex:1;overflow:auto"><div class="pvW">';
   var anos=R.prim?Math.floor((agora-R.prim)/(365*D)):0,ha=R.prim?(anos>=1?anos+' ano'+(anos>1?'s':''):Math.max(1,Math.floor((agora-R.prim)/(30*D)))+' meses'):'—';
   var dv=R.v12a?Math.round((R.v12/R.v12a-1)*100):null,du=R.ult?Math.floor((agora-R.ult)/D):null;

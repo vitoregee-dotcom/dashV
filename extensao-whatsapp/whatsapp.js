@@ -5446,6 +5446,8 @@
     // 4.66 - A pedido do Vitor ("imagem, eu consigo tbm já mandar para a cotação?"): foto = ler com IA e cotar
     var imgSrc = '';
     try { imgSrc = fotoMelhor((cmAlvo || {}).b); } catch (e) { }
+    // 19.3 - A pedido do Vitor ("2 ler como pedido de compra?"): mensagem com PDF tem a miniatura da 1ª página como imagem — ela não é foto, então vale só o menu do PDF
+    try { var _tb0 = String((cmAlvo && cmAlvo.b && cmAlvo.b.innerText) || ''); if (DOC_RE.test(_tb0) || /\bPDF\b\s*[•·]/.test(_tb0)) imgSrc = ''; } catch (e) { }
     if (imgSrc) itens.push(['img_iamin', '⬇ Ler a foto e criar a cotação minimizada (PF)', imgSrc]); // 5.6
     if (imgSrc) itens.push(['img_ped', '🧾 Ler como pedido de compra (PF)', imgSrc]); // 8.0
     if (imgSrc) itens.push(['img_fp', '💰 Lançar preço do fornecedor (PF)', imgSrc]); // 17.4
@@ -5549,8 +5551,8 @@
     WS.style.columnCount = ''; WS.style.minWidth = '340px'; WS.style.maxWidth = '420px';
     var _abaG = function (o) { return wmAbaDe(o.g); };
     var _usados = _g.filter(function (o) { return wmUsoN(o.x[0]) > 0; }).sort(function (a, b) { return wmUsoN(b.x[0]) - wmUsoN(a.x[0]) || a.g - b.g || a.i - b.i; });
-    var _vistoQk = false; _usados = _usados.filter(function (o) { if (o.x[0] !== 'msg_qk') return true; if (_vistoQk) return false; _vistoQk = true; return true; }).slice(0, 6);
-    var _semUso = !_usados.length; _g.forEach(function (o) { if (_usados.length < 6 && o.x[0] !== 'msg_qk' && _usados.indexOf(o) < 0) _usados.push(o); }); // completa com os da lista padrão
+    var _vistoQk = false; var _vistoRot = {}; _usados = _usados.filter(function (o) { var rt = String(o.x[1] || '').replace(/\s+/g, ' '); if (o.x[0] !== 'msg_qk' && _vistoRot[rt]) return false; _vistoRot[rt] = 1; if (o.x[0] !== 'msg_qk') return true; if (_vistoQk) return false; _vistoQk = true; return true; }).slice(0, 6);
+    var _semUso = !_usados.length; _g.forEach(function (o) { if (_usados.length < 6 && o.x[0] !== 'msg_qk' && _usados.indexOf(o) < 0 && !_vistoRot[String(o.x[1] || '').replace(/\s+/g, ' ')]) { _vistoRot[String(o.x[1] || '').replace(/\s+/g, ' ')] = 1; _usados.push(o); } }); // completa com os da lista padrão
     var _abas = WM_ABAS.filter(function (a) { return a[0] === 'mais' || _g.some(function (o) { return _abaG(o) === a[0]; }); });
     if (!_abas.some(function (a) { return a[0] === wmAba; })) wmAba = 'mais';
     var _barra = document.createElement('div'); _barra.style.cssText = 'display:flex;gap:2px;padding:2px 8px 6px;border-bottom:1px solid rgba(127,127,127,.22);margin-bottom:4px;flex-wrap:nowrap';

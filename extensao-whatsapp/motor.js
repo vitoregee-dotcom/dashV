@@ -103,6 +103,12 @@
       await W().contact.save(id, fn, { lastName: ln, syncAddressBook: true });
       return { ok: true, id: id };
     },
+    // 18.8 - A pedido do Vitor ("pq isso. resolva" — o WhatsApp mudou o ＋ do Status e a extensão não achava): posta o Status por dentro, sem clicar na tela
+    statusImg: async function (a) {
+      if (!W().status || !W().status.sendImageStatus) return { erro: 'semFuncao' };
+      await W().status.sendImageStatus(a.data, { caption: a.legenda || '' });
+      return { ok: true };
+    },
     abrir: async function (a) { await W().chat.openChatBottom(a.id); return { ok: true }; }, // 4.69 - abrir conversa pela lista do filtro
     naoLida: async function (a) { await W().chat.markIsUnread(a.id); return { ok: true }; },
     // todas as conversas de pessoa, com quantas listas/etiquetas cada uma tem (pra pôr na lista "Cliente PF" só quem não tem nenhuma)

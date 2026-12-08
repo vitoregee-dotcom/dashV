@@ -3271,7 +3271,7 @@
   function primeiro(sels, raiz) { for (var i = 0; i < sels.length; i++) { var e = (raiz || document).querySelector(sels[i]); if (e) return e; } return null; }
   function porTexto(re, raiz) { var els = (raiz || document).querySelectorAll('[role="button"],button,li,[role="menuitem"],[role="listitem"] span,div[aria-label],span[title]'); for (var i = 0; i < els.length; i++) { var t = (els[i].getAttribute('aria-label') || els[i].getAttribute('title') || els[i].textContent || '').trim(); if (t.length < 60 && re.test(t)) return els[i]; } return null; }
   function botaoStatus() { return primeiro(['[aria-label="Status"]', '[title="Status"]', '[data-icon="status-refreshed"]', '[data-icon="status-outline"]', '[data-icon="status"]', '[data-icon="wds-ic-status"]', '[data-navbar-item-index="1"]']); }
-  function botaoAddStatus() { return primeiro(['[aria-label="Adicionar status"]', '[aria-label="Add status"]', '[aria-label="Add Status"]', '[title="Adicionar status"]', '[data-icon="status-add"]', '[data-icon="plus-rounded"]', '[data-icon="plus"]', '[data-icon="wds-ic-add"]']) || porTexto(/^(adicionar|novo) status|^add status|^meu status$|^my status$/i); }
+  function botaoAddStatus() { return primeiro(['[aria-label="Adicionar status"]', '[aria-label="Add status"]', '[aria-label="Add Status"]', '[title="Adicionar status"]', '[data-icon="status-add"]', '[data-icon="plus-rounded"]', '[data-icon="plus"]', '[data-icon="wds-ic-add"]', '[data-icon="new-status"]', '[data-icon="wds-ic-add-status"]', '[data-icon="status-plus"]', '[aria-label="Novo status"]', '[aria-label="New status"]', '[aria-label="Criar status"]', '[aria-label="Meu status"]', '[aria-label="My status"]']) || porTexto(/^(adicionar|novo) status|^add status|^meu status$|^my status$/i); }
   function inputImagem() { var l = document.querySelectorAll('input[type="file"]'); for (var i = 0; i < l.length; i++) { var a = l[i].getAttribute('accept') || ''; if (!a || /image/.test(a)) return l[i]; } return null; }
   function caixaLegenda() { var l = document.querySelectorAll('div[contenteditable="true"]'); for (var i = 0; i < l.length; i++) { var e = l[i]; if (e.closest('#side') || e.closest('#main footer') || e.closest('#pfwa')) continue; if (e.offsetParent) return e; } return null; }
   function dataUrlArquivo(u, nome) { var p = u.split(','), mime = (p[0].match(/:(.*?);/) || [])[1] || 'image/jpeg', bin = atob(p[1]), arr = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i); return new File([arr], nome, { type: mime }); }
@@ -3288,7 +3288,21 @@
     stMostra('<b>📢 Não consegui abrir o Status sozinho</b> (' + esc(onde) + ').<br>A imagem foi <b>baixada</b> (pasta Downloads). Faça à mão: <b>Status → ＋ → Fotos e vídeos</b> e escolha <b>' + esc(S.nome) + '</b>.' + (S.legenda ? '<br>Legenda (já copiada): <i>' + esc(S.legenda) + '</i>' : ''), 'erro');
     if (S.legenda) try { navigator.clipboard.writeText(S.legenda); } catch (e) { }
   }
+  // 18.8 - publica pelo ⚙️ motor (por dentro do WhatsApp, sem achar botão na tela)
+  async function statusPeloMotor(S) {
+    if (!motorOk) await motorChecar(); if (!motorOk) return false;
+    stMostra('📢 Publicando o Status…');
+    var r = await motor('statusImg', { data: S.img, legenda: S.legenda || '' }, 60000);
+    if (!r || !r.ok) { console.warn('PF status motor', r); return false; }
+    stMostra('<b>📢 Status publicado</b>' + (S.auto ? ' (⏰ Status automático).' : '.'), 'ok'); msg({ t: 'acao', acao: 'stAutoRes', arg: { ok: true } });
+    setTimeout(function () { if (ST && ST.className === 'ok') ST.style.display = 'none'; }, 10000); return true;
+  }
   async function postarStatus(S) {
+    if (S.auto && await statusPeloMotor(S)) return;
+    var r0 = await postarStatusTela(S); if (r0 === 'falhou') { if (await statusPeloMotor(S)) return; falhaStatus(S, window._pfwaStOnde || 'não achei o Status'); }
+  }
+  async function postarStatusTela(S) {
+    var falhaStatus = function (S, onde) { window._pfwaStOnde = onde; return 'falhou'; };
     stMostra('📢 Abrindo o Status…');
     var ok = await esperar(function () { return $('#side') || botaoStatus(); }, 20000); if (!ok) return falhaStatus(S, 'WhatsApp Web não carregou');
     var bs = botaoStatus(); if (!bs) return falhaStatus(S, 'não achei o botão Status');

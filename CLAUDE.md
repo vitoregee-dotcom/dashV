@@ -4050,3 +4050,5 @@
 - v115.3191 ("na imagem do caminhãozinho, um + de colar foto se eu quiser colocar a foto do veículo"): na página da máquina (🚜 Máquinas) a caixa do ícone (`maqFotoCaixaHtml`) ganhou um ＋ verde no canto
   (menu 📋 Colar a foto copiada / ⬆ Escolher arquivo, ou mouse em cima + Ctrl+V) → `maqFotoGravar` (1000 px JPEG, Storage `ferramentas-arquivos/maquinas/`) → **`pfMaqFoto_v1`** {por:{chaveMaq:{u,por,em}|{off}},ts}
   (3 listas da sync + rótulo). Com foto: a foto fica no lugar do 🚚/🚜 (clique amplia `maqFotoVer`, ✕ tira `maqFotoTirar`) e aparece também no card da lista de Máquinas.
+- v115.3192 BUG ("pq o monta com do componentes aparece tudo e o da extensão não?" — 5-12072X: busca geral 24, Monta com do Alt+B/extensão só 1): o Alt+B usa o Monta com EXATO (v115.3041) e os
+  cadastros citam 5-12072XS. `ccCruzBase` (cruzeta N-NNNN com/sem X, XS, ALB na frente = a mesma) entra na comparação exata do `ccMontaComBuscar`. Outros códigos continuam iguais só se escritos iguais.

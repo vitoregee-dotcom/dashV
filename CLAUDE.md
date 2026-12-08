@@ -4070,3 +4070,5 @@
   1) no celular, assim que o login entra, uma capa "Abrindo as Visitas…" (`pfCelCapaPor`/`pfCelCapaTirar`, classe `html.pfCelCapa` esconde o resto) tampa a tela inicial até as 📍 Visitas abrirem.
   2) resumo do cliente das Visitas: cards 👥 Com quem a gente fala (contatos do cadastro + quem chama no WhatsApp `pfWdResumo`, 📞 liga) e 🗂️ Assuntos tratados (90 dias: contagem por assunto do `PF_IMP_ASSUNTOS` + as 6 últimas da linha do tempo, só importância ≥ normal) — `pfVisContatosAssuntosHtml`, no lugar do "Últimas do CRM".
   3) CRM no celular: CSS no `#pfCelLargura` (1 coluna, cabeçalho e botões menores, nada passa da largura); no celular o "CRM completo" abre POR CIMA das Visitas e o `pfCrmFechar` volta pras Visitas (nunca pra tela inicial).
+- v115.3208 BUG (print do iPhone na v115.3207 com a tela inicial toda torta): no celular o PF É as 📍 Visitas — o ✕ das Visitas volta pra lista e, na lista, pergunta "Sair do PartsFlow?" (`doLogout`);
+  vigia a cada 2,5 s (no IIFE da capa): logado no celular, sem Visitas, CRM, cotação aberta nem janela/aviso por cima = reabre as Visitas. A tela inicial não aparece mais no celular.

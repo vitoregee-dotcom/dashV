@@ -3285,15 +3285,17 @@
   }
   function falhaStatus(S, onde) {
     baixarImagem(S.img, S.nome);
-    stMostra('<b>📢 Não consegui abrir o Status sozinho</b> (' + esc(onde) + ').<br>A imagem foi <b>baixada</b> (pasta Downloads). Faça à mão: <b>Status → ＋ → Fotos e vídeos</b> e escolha <b>' + esc(S.nome) + '</b>.' + (S.legenda ? '<br>Legenda (já copiada): <i>' + esc(S.legenda) + '</i>' : ''), 'erro');
+    stMostra('<b>📢 Não consegui abrir o Status sozinho</b> (' + esc(onde) + ').<br>A imagem foi <b>baixada</b> (pasta Downloads). Faça à mão: <b>Status → ＋ → Fotos e vídeos</b> e escolha <b>' + esc(S.nome) + '</b>.' + (window._pfwaStMotor ? '<br><small>Também tentei por dentro: ' + esc(window._pfwaStMotor) + ' · extensão ' + esc(VER) + '</small>' : '<br><small>extensão ' + esc(VER) + '</small>') + (S.legenda ? '<br>Legenda (já copiada): <i>' + esc(S.legenda) + '</i>' : ''), 'erro');
     if (S.legenda) try { navigator.clipboard.writeText(S.legenda); } catch (e) { }
   }
   // 18.8 - publica pelo ⚙️ motor (por dentro do WhatsApp, sem achar botão na tela)
   async function statusPeloMotor(S) {
-    if (!motorOk) await motorChecar(); if (!motorOk) return false;
+    window._pfwaStMotor = '';
+    for (var t = 0; t < 6 && !motorOk; t++) { await motorChecar(); if (!motorOk) await dormir(1500); } /* 18.9 - espera o motor carregar */
+    if (!motorOk) { window._pfwaStMotor = 'motor desligado — ligue em ⚙️ Configurações → Motor'; return false; }
     stMostra('📢 Publicando o Status…');
     var r = await motor('statusImg', { data: S.img, legenda: S.legenda || '' }, 60000);
-    if (!r || !r.ok) { console.warn('PF status motor', r); return false; }
+    if (!r || !r.ok) { console.warn('PF status motor', r); window._pfwaStMotor = 'motor: ' + ((r && (r.erro || r.msg)) || 'sem resposta'); return false; }
     stMostra('<b>📢 Status publicado</b>' + (S.auto ? ' (⏰ Status automático).' : '.'), 'ok'); msg({ t: 'acao', acao: 'stAutoRes', arg: { ok: true } });
     setTimeout(function () { if (ST && ST.className === 'ok') ST.style.display = 'none'; }, 10000); return true;
   }

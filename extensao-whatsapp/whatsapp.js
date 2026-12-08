@@ -3277,9 +3277,11 @@
   function dataUrlArquivo(u, nome) { var p = u.split(','), mime = (p[0].match(/:(.*?);/) || [])[1] || 'image/jpeg', bin = atob(p[1]), arr = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i); return new File([arr], nome, { type: mime }); }
   function baixarImagem(u, nome) { var a = document.createElement('a'); a.href = u; a.download = nome; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 300); }
   async function statusVigiar() {
-    if (stRodando) return; var s = await chrome.storage.local.get(['statusPend']); var S = s.statusPend;
-    if (!S || Date.now() - S.ts > 5 * 60000) return;
-    stRodando = true; await chrome.storage.local.remove('statusPend');
+    if (stRodando) return; var s = await chrome.storage.local.get(['statusPend', 'statusFila']), S = s.statusPend;
+    if (S) await chrome.storage.local.remove('statusPend');
+    else { var F = (s.statusFila || []).filter(function (x) { return x && Date.now() - x.ts < 10 * 60000; }); S = F.shift(); await chrome.storage.local.set({ statusFila: F }); } /* 19.0 - uma de cada vez da fila */
+    if (!S || Date.now() - S.ts > 10 * 60000) return;
+    stRodando = true;
     try { await postarStatus(S); } catch (e) { console.warn('PF status', e); falhaStatus(S, 'erro inesperado'); }
     stRodando = false;
   }

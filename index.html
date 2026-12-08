@@ -2089,7 +2089,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3216</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3217</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2251,7 +2251,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3216</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3217</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -57558,7 +57558,7 @@ async function pfCadLinkGerar(ctx,pessoa){var ant=window._pfInatCtx;window._pfIn
 async function pfExtCadLink(a){a=a||{};var x=null;try{x=pfExtCadDoCli({k:a.k||''},{});}catch(e){}
   if(!x||!x.cad)return {ok:false,erro:'Esse contato ainda não tem cadastro no PF — salve pelo 👤 primeiro.'};
   /* v115.3002 - A pedido do Vitor ("link de conhecer cliente mesmo. deixa mais fácil"): modo 'conhecer' = link "Conhecer você melhor" com a mensagem pronta, chamando a pessoa da conversa */
-  if(a.modo==='conhecer'){try{var u=await pfConhCriarLink(x.cad),cad2=Object.assign({},x.cad);if(a.pessoa)cad2.contatoCompras={nome:a.pessoa};var m=pfConhMsg(cad2,u);
+  if(a.modo==='conhecer'){try{var u=await pfConhCriarLink(x.cad),cad2=Object.assign({},x.cad);if(a.pessoa)cad2.contatoCompras={nome:a.pessoa};var m=pfConhMsg(cad2,u,{semSaud:!!a.semSaud});
     try{pfCrmAdd({k:x.k,tipo:'nota',texto:'📨 Mandei o link "conhecer você melhor" pelo WhatsApp: '+u,origem:'conhecer'});}catch(e){}return {ok:true,msg:m,url:u,modo:'conhecer'};}
     catch(e){return {ok:false,erro:'Não consegui gerar o link: '+e.message};}}
   var modo=PF_CAD_MODOS[a.modo]?a.modo:'novo_prazo';
@@ -83445,9 +83445,20 @@ async function pfConhCriarLink(cad){
     cliente_ref:cad.id,cliente_nome:cad.razao||cad.fantasia||'',prefill:pre,tipo:'conhecer',expira_em:new Date(Date.now()+30*86400000).toISOString(),aceita_arquivos:false})});
   if(!resp.ok)throw new Error('status '+resp.status);
   return location.origin+location.pathname.replace(/[^\/]*$/,'')+'f.html?f='+codigo;/* v115.3082 - link novo vai direto pra página leve */}
-function pfConhMsg(cad,url){var cc=(cad&&cad.contatoCompras)||{},nm=String(cc.nome||'').trim().split(/\s+/)[0]||'';
-  var s='';try{s=pfSaudacaoHorario();}catch(e){}if(!s){var h=new Date().getHours();s=h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';}
-  return s+(nm?', '+nm.charAt(0).toUpperCase()+nm.slice(1).toLowerCase():'')+'! Tô finalizando seu cadastro aqui pra agilizar suas cotações. Me ajuda com 3 toques? 👇\n'+url;} /* v115.3139 - A pedido do Vitor: texto que não pareça trabalho (finalizar o cadastro) */
+/* v115.3217 - A pedido do Vitor ("acho que assusta o pessoal… descrever as perguntas" + "cuidado com a saudação, às vezes já tô falando com o cliente"): a mensagem já escreve as perguntas que faltam, o cliente pode responder ali mesmo; o link fica de opção. opc.semSaud = já falou com ele hoje (sem "Bom dia") */
+function pfConhPerguntasMsg(cad){var ja=pfConhJa(cad),t=ja.tipo,Q=[];
+  if(!t)Q.push('Sua empresa é revenda de peças, oficina, concessionária ou usa as máquinas/caminhões (frota)?');
+  if(t==='revenda'){if(!ja.linhas)Q.push('Com quais linhas vocês trabalham? (linha amarela, agrícola, rodoviário…)');if(!ja.marcas)Q.push('Quais marcas vocês mais vendem?');if(!ja.estoque)Q.push('Vocês trabalham com estoque ou mais venda casada?');if(!ja.oficina)Q.push('Tem oficina também?');}
+  else if(t==='conc'){if(!ja.conc)Q.push('Vocês são concessionária de qual marca?');if(!ja.linhas)Q.push('Quais linhas vocês atendem?');}
+  else if(t==='servico'){if(!ja.repara)Q.push('O que vocês consertam? (transmissão, eixo, motor, cardan, hidráulico…)');if(!ja.linhas)Q.push('Em quais linhas? (linha amarela, agrícola, rodoviário…)');if(!ja.marcas)Q.push('Quais marcas aparecem mais aí?');}
+  else if(t==='consumo'||t==='rental'){if(!ja.setor)Q.push('Em qual setor vocês trabalham? (construção, mineração, agro, transporte…)');if(!ja.frota)Q.push('Quais máquinas/veículos tem na frota? (marca e modelo, e quantas de cada)');}
+  Q.push('Quem compra as peças aí, e qual o WhatsApp dele(a)?');
+  return Q.slice(0,4);}
+function pfConhMsg(cad,url,opc){opc=opc||{};var cc=(cad&&cad.contatoCompras)||{},nm=String(cc.nome||'').trim().split(/\s+/)[0]||'';
+  var ab='';if(!opc.semSaud){var s='';try{s=pfSaudacaoHorario();}catch(e){}if(!s){var h=new Date().getHours();s=h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';}ab=s+(nm?', '+nm.charAt(0).toUpperCase()+nm.slice(1).toLowerCase():'')+'! ';}
+  var Q=pfConhPerguntasMsg(cad);
+  return ab+'Tô atualizando seu cadastro aqui pra agilizar suas cotações. São '+Q.length+' perguntinhas rápidas:\n\n'+Q.map(function(q,i){return (i+1)+'. '+q;}).join('\n')+
+    '\n\nPode responder aqui mesmo, do seu jeito 😉\nOu, se preferir, é só tocar: '+url;}
 async function pfConhEnviar(como){var cad=pfConhCadDoCrm();if(!cad){pfAlert('Esse cliente ainda não tem cadastro no PF — cadastre primeiro.');return;}
   try{var url=await pfConhCriarLink(cad),msg=pfConhMsg(cad,url);
     if(como==='whats'){var cc=cad.contatoCompras||{},tel=cc.tel||cad.whatsapp||cad.tel||cad.celular||'';pfWhatsAbrir(tel,msg);}
@@ -85694,7 +85705,7 @@ function pfExtBaixarZip(){
 function pfExtBaixarZipSimples(){var a=document.createElement('a');a.href=PF_EXT_ZIP;a.download='partsflow-whatsapp.zip';document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},200);}
 // v115.2601 - A pedido do Vitor ("tá atualizada a extensão?" — estava na 1.5 com a 1.9 publicada): versão mais nova = a do manifest.
 // Subiu a "version" do extensao-whatsapp/manifest.json → subir aqui também.
-var PF_EXT_VER_NOVA='19.4'; /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
+var PF_EXT_VER_NOVA='19.5'; /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
  var _pfExtVerAnt='4.75'; // v115.2760 - manifest 4.75 (quem mandou a última mensagem) · // v115.2757 - manifest 4.74 (ler PDF da conversa) · v115.2756 - manifest 4.73 (mensagem só com código conta como pedido) · // v115.2745 - manifest 4.71 · v115.2739 - manifest 4.67 (📦 Pedido a emitir + card de ajustes no PF)
 function pfExtVerMenor(a,b){a=String(a||'0').split('.').map(Number);b=String(b||'0').split('.').map(Number);for(var i=0;i<Math.max(a.length,b.length);i++){var x=a[i]||0,y=b[i]||0;if(x!==y)return x<y;}return false;}
 function pfExtInstalarAbrir(){

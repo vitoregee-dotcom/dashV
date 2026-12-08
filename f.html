@@ -85,9 +85,20 @@ async function pfConhCriarLink(cad){
     cliente_ref:cad.id,cliente_nome:cad.razao||cad.fantasia||'',prefill:pre,tipo:'conhecer',expira_em:new Date(Date.now()+30*86400000).toISOString(),aceita_arquivos:false})});
   if(!resp.ok)throw new Error('status '+resp.status);
   return location.origin+location.pathname.replace(/[^\/]*$/,'')+'f.html?f='+codigo;/* v115.3082 - link novo vai direto pra página leve */}
-function pfConhMsg(cad,url){var cc=(cad&&cad.contatoCompras)||{},nm=String(cc.nome||'').trim().split(/\s+/)[0]||'';
-  var s='';try{s=pfSaudacaoHorario();}catch(e){}if(!s){var h=new Date().getHours();s=h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';}
-  return s+(nm?', '+nm.charAt(0).toUpperCase()+nm.slice(1).toLowerCase():'')+'! Tô finalizando seu cadastro aqui pra agilizar suas cotações. Me ajuda com 3 toques? 👇\n'+url;} /* v115.3139 - A pedido do Vitor: texto que não pareça trabalho (finalizar o cadastro) */
+/* v115.3217 - A pedido do Vitor ("acho que assusta o pessoal… descrever as perguntas" + "cuidado com a saudação, às vezes já tô falando com o cliente"): a mensagem já escreve as perguntas que faltam, o cliente pode responder ali mesmo; o link fica de opção. opc.semSaud = já falou com ele hoje (sem "Bom dia") */
+function pfConhPerguntasMsg(cad){var ja=pfConhJa(cad),t=ja.tipo,Q=[];
+  if(!t)Q.push('Sua empresa é revenda de peças, oficina, concessionária ou usa as máquinas/caminhões (frota)?');
+  if(t==='revenda'){if(!ja.linhas)Q.push('Com quais linhas vocês trabalham? (linha amarela, agrícola, rodoviário…)');if(!ja.marcas)Q.push('Quais marcas vocês mais vendem?');if(!ja.estoque)Q.push('Vocês trabalham com estoque ou mais venda casada?');if(!ja.oficina)Q.push('Tem oficina também?');}
+  else if(t==='conc'){if(!ja.conc)Q.push('Vocês são concessionária de qual marca?');if(!ja.linhas)Q.push('Quais linhas vocês atendem?');}
+  else if(t==='servico'){if(!ja.repara)Q.push('O que vocês consertam? (transmissão, eixo, motor, cardan, hidráulico…)');if(!ja.linhas)Q.push('Em quais linhas? (linha amarela, agrícola, rodoviário…)');if(!ja.marcas)Q.push('Quais marcas aparecem mais aí?');}
+  else if(t==='consumo'||t==='rental'){if(!ja.setor)Q.push('Em qual setor vocês trabalham? (construção, mineração, agro, transporte…)');if(!ja.frota)Q.push('Quais máquinas/veículos tem na frota? (marca e modelo, e quantas de cada)');}
+  Q.push('Quem compra as peças aí, e qual o WhatsApp dele(a)?');
+  return Q.slice(0,4);}
+function pfConhMsg(cad,url,opc){opc=opc||{};var cc=(cad&&cad.contatoCompras)||{},nm=String(cc.nome||'').trim().split(/\s+/)[0]||'';
+  var ab='';if(!opc.semSaud){var s='';try{s=pfSaudacaoHorario();}catch(e){}if(!s){var h=new Date().getHours();s=h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';}ab=s+(nm?', '+nm.charAt(0).toUpperCase()+nm.slice(1).toLowerCase():'')+'! ';}
+  var Q=pfConhPerguntasMsg(cad);
+  return ab+'Tô atualizando seu cadastro aqui pra agilizar suas cotações. São '+Q.length+' perguntinhas rápidas:\n\n'+Q.map(function(q,i){return (i+1)+'. '+q;}).join('\n')+
+    '\n\nPode responder aqui mesmo, do seu jeito 😉\nOu, se preferir, é só tocar: '+url;}
 async function pfConhEnviar(como){var cad=pfConhCadDoCrm();if(!cad){pfAlert('Esse cliente ainda não tem cadastro no PF — cadastre primeiro.');return;}
   try{var url=await pfConhCriarLink(cad),msg=pfConhMsg(cad,url);
     if(como==='whats'){var cc=cad.contatoCompras||{},tel=cc.tel||cad.whatsapp||cad.tel||cad.celular||'';pfWhatsAbrir(tel,msg);}

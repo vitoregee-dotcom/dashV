@@ -640,6 +640,8 @@
   var CFG_LISTA = [
     ['resumo', '📋', 'Resumo do cliente', 'Etiqueta ao lado do nome quando o cliente preocupa (sumido, atrasado, perfil fora do normal, título vencido) e o cartão do resumo na aba Cliente. Clique na etiqueta = o resumo.'],
     ['resumoSempre', '✔', 'Etiqueta do resumo sempre', 'Mostra a etiqueta também quando está tudo normal (✔ em dia). Vem desligado.'],
+    ['orb', '🪐', 'Órbita do cliente', 'Botão 🪐 na faixa embaixo do nome quando o cliente preocupa (inativo, sumido, demorando): abre uma janelinha com onde ele está na Órbita e o que comprava.'],
+    ['orbSempre', '🪐', 'Órbita do cliente sempre', 'Mostra o botão 🪐 em todo cliente, mesmo em dia. Vem desligado.'],
     ['cc', '🧭', 'Conhecer o cliente', 'Selo 🧭 ao lado do nome com o que ainda falta saber do cliente (tipo, linhas, frota, estoque…) e uma dica quando a conversa acalma. 1 clique grava no cadastro.'],
     ['mp', '📦', 'Meus pedidos na coluna da esquerda', 'Um anel por pedido em andamento: enche conforme anda (emitido → despachado), vermelho = precisa de você. Mouse em cima mostra o pedido.'],
     ['menu', '🧭', 'Menu do PF em volta do WhatsApp', 'Barra de grupos em cima (Linha Amarela, Linha Agrícola…) e a coluna de atalhos à esquerda.'],
@@ -705,7 +707,8 @@
       ['📋', 'Faixa do PF embaixo do nome', 'Logo embaixo do nome da conversa: SITUAÇÃO (ex.: 14 dias sem comprar), 💰 CRÉDITO que ele tem pra abater, PRA FAZER (📦 a emitir, 📨 mandar, 📌 verificar, ⏳ pendência) e as ações (🧭 perguntas, 👤 salvar). Clique em cada parte = abre. O botão do fim troca pra só ícones (passe o mouse pra ver o nome).']
     ]],
     ['Novo (13.7)', [
-      ['📋', 'Resumo do cliente', 'Ao lado do nome da conversa aparece uma etiqueta quando o cliente preocupa (🔴 sumido, 🟠 atrasado, 🧠 perfil fora do normal, título vencido). Clique nela = o resumo: último contato, última compra, de quanto em quanto tempo ele compra, situação, perfil e cotações dos últimos 90 dias. O mesmo resumo fica no topo da aba Cliente.']
+      ['📋', 'Resumo do cliente', 'Ao lado do nome da conversa aparece uma etiqueta quando o cliente preocupa (🔴 sumido, 🟠 atrasado, 🧠 perfil fora do normal, título vencido). Clique nela = o resumo: último contato, última compra, de quanto em quanto tempo ele compra, situação, perfil e cotações dos últimos 90 dias. O mesmo resumo fica no topo da aba Cliente.'],
+      ['🪐', 'Órbita do cliente', 'Quando o cliente preocupa, a faixa embaixo do nome ganha 🪐 "onde ele está". Clique = janelinha com a Órbita só com ele aceso (em qual faixa de dias sem comprar ele está) e o essencial pra lembrar quem é: de quanto em quanto tempo comprava, quanto, o que mais levava, linha, tipo, cidade e tamanho na carteira. "Abrir a Órbita no PF" abre a Órbita completa já nele.']
     ]],
     ['Novo (11.7)', [
       ['📄', 'Ver os itens sem abrir', 'Botão direito numa conversa da lista → 📄 Ver os itens sem abrir: o PF lê o pedido do cliente (texto, foto ou PDF) sem abrir a conversa — ela continua NÃO lida — e mostra código × quantidade × saldo, com Criar cotação, Criar minimizada e Copiar pro JBoss. Precisa do ⚙️ motor ligado (sem ele, usa só a prévia da lista).'],
@@ -6532,6 +6535,8 @@
     if (nVf) { nf += nVf; fz += fxChip('an', '📌', 'i-gn', nVf + ' verificar', '', nVf + ' "vou verificar" — clique pra ver', nVf); }
     if (pend) { nf++; fz += fxChip('pend', '⏳', 'i-ye', 'pendência', '', 'Pendência com esse contato' + (typeof pend === 'string' ? ': ' + pend : '') + ' — botão direito na conversa → ✔ Resolvi', 1); }
     if (fz) partes.push(['PRA FAZER (' + nf + ')', fz]);
+    /* 19.1 - A pedido do Vitor ("abrir a órbita aqui… só para eu ver onde esse cliente está. Pois é um cliente que eu nem lembro"): 🪐 só quando o cliente preocupa (ou sempre, ⚙️) */
+    if (CFG.orb !== false && resp && resp.achou && resp.tipo === 'cliente' && resp.k && ((resp.resumo && resp.resumo.nivel >= 1) || CFG.orbSempre)) partes.push(['ÓRBITA', fxChip('orb', '🪐', '', 'onde ele está', 'dark', 'Ver onde esse cliente está na Órbita e o que ele comprava', '')]);
     if (typeof ccAtivo === 'function' && ccAtivo()) partes.push(['PERGUNTAS', fxChip('cc', '🧭', '', CC.lista.length + ' perguntas', 'dark', 'Conhecer o cliente: falta saber ' + CC.lista.length + ' coisa(s) — clique pra responder', CC.lista.length)]);
     var h = '';
     partes.forEach(function (p) { h += c2 ? '<span class="fxg">' + p[1] + '</span>' : '<span class="fxg"><span class="fxt">' + p[0] + '</span><span class="fxr">' + p[1] + '</span></span>'; });
@@ -6565,7 +6570,44 @@
     if (w === 'an') { var L = AN[ultimo] || []; if (L.length) anPopAbrir(L, a); return; }
     if (w === 'pend') { var st = (contatoAt && sitCache[contatoAt.nome]) || {}; try { cmToast('⏳ ' + (typeof st.pend === 'string' ? st.pend : 'Pendência com esse contato') + ' — pra tirar: botão direito na conversa → ✔ Resolvi'); } catch (e) { } return; }
     if (w === 'cc') { ccAbrir(a); return; }
+    if (w === 'orb') { orbAbrir(a); return; }
     if (w === 'sv') { svAbrir(); return; }
+  }
+
+  // 19.1 - 🪐 mini-órbita do cliente (o PF desenha a imagem e manda pronta)
+  var ORB = null;
+  function orbFechar() { if (ORB) ORB.style.display = 'none'; }
+  async function orbAbrir(anc) {
+    if (!ORB) {
+      ORB = document.createElement('div'); ORB.id = 'pfwa-orb'; document.body.appendChild(ORB);
+      ORB.addEventListener('click', function (ev) {
+        var b = ev.target.closest('[data-orb]'); if (!b) return; ev.preventDefault(); ev.stopPropagation();
+        var w = b.getAttribute('data-orb'), k = ORB._k;
+        if (w === 'x') orbFechar();
+        else if (w === 'crm') { msg({ t: 'acao', acao: 'ficha', arg: k, focar: true }); orbFechar(); }
+        else if (w === 'pf') { msg({ t: 'acao', acao: 'orbAbrir', arg: k, focar: true }); orbFechar(); }
+      });
+      document.addEventListener('mousedown', function (ev) { if (ORB && ORB.style.display !== 'none' && !ORB.contains(ev.target) && !(ev.target.closest && ev.target.closest('#pfwa-fx'))) orbFechar(); }, true);
+      document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && ORB && ORB.style.display !== 'none') { ev.stopPropagation(); orbFechar(); } }, true);
+    }
+    if (ORB.style.display === 'block' && ORB._k === resp.k) { orbFechar(); return; }
+    var k = resp.k; ORB._k = k;
+    ORB.innerHTML = '<div class="ob-hd">🪐 Onde ele está na órbita<span class="ob-x" data-orb="x">✕</span></div><div class="ob-load">⏳ Montando a órbita…</div>';
+    ORB.style.display = 'block'; orbPos(anc);
+    var r = await msg({ t: 'acao', acao: 'orbCli', arg: k });
+    if (ORB._k !== k || ORB.style.display === 'none') return;
+    if (!r || !r.ok) { ORB.querySelector('.ob-load').textContent = (r && r.msg) || naoDeu(); return; }
+    var cor = { v: '#1e8a4c', l: '#c76a00', r: '#c0392b' }, h = '<div class="ob-hd">🪐 ' + esc(r.nome || '') + ' na órbita <span class="ob-s">· só ele aceso</span><span class="ob-x" data-orb="x">✕</span></div>';
+    if (r.img) h += '<img class="ob-img" src="' + r.img + '">';
+    h += '<div class="ob-rows">' + (r.linhas || []).map(function (l) { return '<div class="ob-row"><span>' + esc(l.t) + '</span><b' + (l.cor ? ' style="color:' + cor[l.cor] + '"' : '') + '>' + esc(l.v) + '</b></div>'; }).join('') + '</div>';
+    h += '<div class="ob-ft"><span class="ob-bt" data-orb="crm">CRM</span><span class="ob-bt v" data-orb="pf">🪐 Abrir a Órbita no PF</span></div>';
+    ORB.innerHTML = h; orbPos(anc);
+  }
+  function orbPos(anc) {
+    var br = anc ? anc.getBoundingClientRect() : { left: 300, bottom: 140 }, w = ORB.offsetWidth || 540;
+    ORB.style.left = Math.round(Math.max(8, Math.min(br.left - 40, window.innerWidth - w - 8))) + 'px';
+    var top = br.bottom + 8, hh = ORB.offsetHeight || 420; if (top + hh > window.innerHeight - 8) top = Math.max(8, window.innerHeight - hh - 8);
+    ORB.style.top = Math.round(top) + 'px';
   }
   setInterval(function () { try { if (!vivo()) return; fxVigiar(); } catch (e) { } }, 1000);
   processarEnvio();

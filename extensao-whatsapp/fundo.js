@@ -135,13 +135,14 @@ chrome.runtime.onMessage.addListener(function (m, sender, send) {
   if (m.t === 'resultado') { resultado(m); send({ ok: 1 }); return; }
   // 1.8 - Status do WhatsApp: guarda a imagem e leva pro WhatsApp Web (o whatsapp.js coloca no Status e para antes de publicar)
   if (m.t === 'status') {
-    (async function () {
-      await guardar({ statusPend: { img: m.img, legenda: m.legenda || '', nome: m.nome || 'status.jpg', auto: !!m.auto, ts: Date.now() } });
+    self._pfStQ = (self._pfStQ || Promise.resolve()).then(async function () { /* 19.0 - uma gravação por vez (várias chegam juntas) */
+      var sf = await ler(['statusFila']), fila = (sf.statusFila || []).filter(function (x) { return x && Date.now() - x.ts < 10 * 60000; }); /* 19.0 - fila: várias imagens de uma vez */
+      fila.push({ img: m.img, legenda: m.legenda || '', nome: m.nome || 'status.jpg', auto: !!m.auto, ts: Date.now() }); await guardar({ statusFila: fila });
       var tabs = await chrome.tabs.query({ url: 'https://web.whatsapp.com/*' }), id;
       if (tabs.length && m.auto) { /* 8.3 - publicar sozinho: não puxa a janela pra frente */ }
       else if (tabs.length) { id = tabs[0].id; try { var t = await chrome.tabs.update(id, { active: true }); await chrome.windows.update(t.windowId, { focused: true }); } catch (e) { } }
       else { var t2 = await chrome.tabs.create({ url: 'https://web.whatsapp.com/', active: !m.auto }); id = t2.id; }
-    })();
+    }).catch(function () { });
     send({ ok: 1 }); return;
   }
   if (m.t === 'quem' || m.t === 'acao') {

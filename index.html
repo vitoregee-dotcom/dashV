@@ -2081,7 +2081,7 @@ html.pfCotSoTab #vendasModal :has(#vendasItensTable),html.pfCotSoTab #vendasModa
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3201</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3202</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2243,7 +2243,7 @@ html.pfCotSoTab #vendasModal :has(#vendasItensTable),html.pfCotSoTab #vendasModa
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3201</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3202</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -45804,16 +45804,20 @@ function pfSubstExemplosHtml(){
     '<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:#FFF7E6;border:1px solid #F5D9A8;color:#7a4b00;font-size:12px">💡 Na dúvida: use <b>Exato</b> ou, no ✏️ do catálogo, <b>Só esta peça</b>. "Contém" com palavra curta ou comum (DE, KIT, COMPLETA, CONJUNTO) mexe em muita coisa — sempre confira a lista antes de trocar.</div>'+
     '</div></details>';
 }
+// v115.3202 - A pedido do Vitor ("mudei de item e vai mudar de tudo isso? fiquei confuso" — 116 linhas com o antes IGUAL ao depois): a descrição com espaço duplo/no fim
+// ou caractere invisível contava como "muda". Agora compara normalizado (pfSubstIgual) — só entra o que muda de verdade.
+function pfSubstNorm(t){return String(t||'').normalize('NFC').replace(/[\u200B-\u200D\uFEFF\u00A0]/g,' ').replace(/\s+/g,' ').trim().toUpperCase();}
+function pfSubstIgual(a,b){return pfSubstNorm(a)===pfSubstNorm(b);}
 function substCadCalc(so){
   var plist=cadLoad(PROD_KEY)||[],flat=(typeof aplicLoad==='function'?aplicLoad():[])||[],L=[];
   if(so){
-    plist.forEach(function(f,i){var a=String(f.descricao||'').trim();if(!a)return;var d=pfSubstSoDepois(so,f.codigo,a);if(d&&d!==a.toUpperCase())L.push({t:(f.doCatalogo?'cat':'triex'),i:i,id:f.id,cod:f.codigo,marca:f.marca,antes:a,depois:d,on:true});});
-    flat.forEach(function(x,i){var a=String(x.desc||'').trim();if(!a)return;var d=pfSubstSoDepois(so,x.codigo,a);if(d&&d!==a.toUpperCase())L.push({t:'aplic',i:i,id:x.id,cod:x.codigo,marca:x.marca,serie:x.serie,antes:a,depois:d,on:true});});
+    plist.forEach(function(f,i){var a=String(f.descricao||'').trim();if(!a)return;var d=pfSubstSoDepois(so,f.codigo,a);if(d&&!pfSubstIgual(d,a))L.push({t:(f.doCatalogo?'cat':'triex'),i:i,id:f.id,cod:f.codigo,marca:f.marca,antes:a,depois:d,on:true});});
+    flat.forEach(function(x,i){var a=String(x.desc||'').trim();if(!a)return;var d=pfSubstSoDepois(so,x.codigo,a);if(d&&!pfSubstIgual(d,a))L.push({t:'aplic',i:i,id:x.id,cod:x.codigo,marca:x.marca,serie:x.serie,antes:a,depois:d,on:true});});
     return L;
   }
   var deCat=function(f){return !!(f.doCatalogo||(f.descricaoCompleta&&!/^p_est_/.test(String(f.id||''))));};
-  plist.forEach(function(f,i){var a=String(f.descricao||'').trim();if(!a)return;var d=substAplicarSeguro(a);if(d&&d!==a.toUpperCase())L.push({t:deCat(f)?'cat':'triex',i:i,id:f.id,cod:f.codigo,marca:f.marca,antes:a,depois:d,on:true});}); // v115.2400 - "a regra vale pra tudo": Triex marcada também
-  flat.forEach(function(x,i){var a=String(x.desc||'').trim();if(!a)return;var d=substAplicarSeguro(a);if(d&&d!==a.toUpperCase())L.push({t:'aplic',i:i,id:x.id,cod:x.codigo,marca:x.marca,serie:x.serie,antes:a,depois:d,on:true});});
+  plist.forEach(function(f,i){var a=String(f.descricao||'').trim();if(!a)return;var d=substAplicarSeguro(a);if(d&&!pfSubstIgual(d,a))L.push({t:deCat(f)?'cat':'triex',i:i,id:f.id,cod:f.codigo,marca:f.marca,antes:a,depois:d,on:true});}); // v115.2400 - "a regra vale pra tudo": Triex marcada também
+  flat.forEach(function(x,i){var a=String(x.desc||'').trim();if(!a)return;var d=substAplicarSeguro(a);if(d&&!pfSubstIgual(d,a))L.push({t:'aplic',i:i,id:x.id,cod:x.codigo,marca:x.marca,serie:x.serie,antes:a,depois:d,on:true});});
   return L;
 }
 function substCadAbrir(so){

@@ -3234,7 +3234,7 @@
     var _k = kDireto || (resp && resp.k);
     if (conhIndo) return; if (!_k) { cmToast('Esse contato ainda não é cliente do PF — salve pelo 👤 primeiro'); return; }
     conhIndo = true; cmToast('📨 Gerando o link…'); var ch = ultimo;
-    var r = await msg({ t: 'acao', acao: 'cadLink', arg: { k: _k, modo: 'conhecer', pessoa: (typeof pessoaComprador === 'function' && pessoaComprador()) || '' } });
+    var r = await msg({ t: 'acao', acao: 'cadLink', arg: { k: _k, modo: 'conhecer', pessoa: (typeof pessoaComprador === 'function' && pessoaComprador()) || '', semSaud: (function () { try { return contatoAt && !contatoAt.grupo && autoFaleiHoje(); } catch (e) { return false; } })() } }); // 19.5 - já falou hoje = sem "Bom dia"
     conhIndo = false;
     if (!r || !r.ok || !r.msg) { cmToast((r && r.erro) || naoDeu()); return; }
     if (ch !== ultimo) { try { navigator.clipboard.writeText(r.msg); } catch (e) { } cmToast('📋 Você trocou de conversa — a mensagem com o link foi copiada'); return; }

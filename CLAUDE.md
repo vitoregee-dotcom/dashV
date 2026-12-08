@@ -4000,6 +4000,7 @@
   (XLSX/CSV, vira texto pra IA) e Word. 5) 📍 Visitas: filtro de REGIÃO (`pfVisRegiao`: Grande São Paulo pela lista da região metropolitana `PF_VIS_RMSP`, resto pela região administrativa
   mais perto da sede `PF_VIS_REGIOES`, fora de SP = o estado) e de GRUPO (`pfVisGrupos`), grupo + região no cartão e o grupo no cabeçalho do cliente. Zonas da capital (leste, sul…) ainda NÃO.
 - v115.3222 ("PQ AQUI NÃO MOSTRA COM OS ITENS SELECIONADOS IGUAL NO CATALOGO?" — desenho do 146260 no Alt+B da extensão): `pfExtAltBDesenho`, quando a peça é KIT, marca também os números do `kitInclui` (anel mais claro) e os símbolos das peças sem código (`kitsSimb[].pts` com pos = nº do kit, quadradinho laranja), igual ao clique no kit no catálogo.
+- v115.3223 ("diminui a altura dessa faixa azul. pela metade"): cabeçalho escuro da tabela de itens da linha aberta na lista de Cotações com padding 2px (era 8px) — metade da altura.
 - ANOTADO (03/12/2026, NÃO feito — Vitor: "acho que dá pra tirar esse item… na msg já aparece a paradinha laranja… deixa aí para quando formos mudar algo"): tirar o botão 📄 (com a bolinha laranja do nº de códigos) da coluna do PF no WhatsApp,
   já que o selo 📄 laranja aparece no balão da mensagem. Fazer junto da próxima mudança na coluna da extensão.
 - v115.3109 ("pq com um único item está mandando oferecer óleo?" — cotação com 1 engrenagem planetária em 2 marcas, 💡 Ofereça também óleo de eixo "100%"): o `pfOfertaCalcular` só oferece com 2+ peças DIFERENTES do conjunto (`PF_OFERTA_MIN_PECAS`=2; mesmo código/código do cliente em 2 marcas conta 1).

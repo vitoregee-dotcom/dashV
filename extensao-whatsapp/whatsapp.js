@@ -598,7 +598,7 @@
   // 1.8 - 💡 ofertas e respostas + ⚠ já ofereci + 📢 status
   var QK = null, ASK = null, askL = [], askSig = { fr: '', mat: '' }, askNao = {}, qkSelAntes = '', OF = null, JA = null, ST = null, ofPend = [], ofSig = '', ofSel = {}, ofIgn = {}, digAnt = '', jaR = null, jaFechado = '';
   // 2.0 - Menu do PF em volta do WhatsApp (barra de cima + coluna de ícones + etiquetas por conversa)
-  var MENU = null, RAIL = null, menuLig = true, menuCor = 'discreta', menuFiltro = '', sitCache = {}, sitSig = '', sitTimer = null; // 4.32 - A pedido do Vitor: o Menu do PF vem no modo DISCRETO por padrão
+  var MENU = null, RAIL = null, menuDDab = false, menuLig = true, menuCor = 'discreta', menuFiltro = '', sitCache = {}, sitSig = '', sitTimer = null; // 4.32 - A pedido do Vitor: o Menu do PF vem no modo DISCRETO por padrão
   // 2.2 - 📌 "vou verificar depois" → pendência automática (com desfazer)
   var VF = null, vfR = null, vfSig = '';
   // 4.62 - 📦 Pedido a emitir (lembrete automático): config (palavras + liga-desliga) vem do PF (card "Ajustes da extensão do WhatsApp").
@@ -1004,9 +1004,10 @@
       var r2 = await msg({ t: 'acao', acao: 'lembrete', arg: { k: arg, data: d, texto: tt } }); flash(b, r2 && r2.ok ? '✔ Marcado — aparece no Meu dia' : naoDeu()); return;
     }
     if (ac === 'parar') { msg({ t: 'parar' }); return; }
-    if (ac === 'menuTog') { menuLig = !menuLig; chrome.storage.local.set({ menuLig: menuLig }); pintarMenu(); return; }
-    if (ac === 'menuCor') { menuCor = arg; chrome.storage.local.set({ menuCor: menuCor }); pintarMenu(); return; }
-    if (ac === 'menuFiltro') { menuFiltro = (menuFiltro === arg ? '' : arg); chrome.storage.local.set({ menuFiltro: menuFiltro }); pintarMenu(); return; }
+    if (ac === 'menuTog') { menuDDab = false; menuLig = !menuLig; chrome.storage.local.set({ menuLig: menuLig }); pintarMenu(); return; }
+    if (ac === 'menuCor') { menuDDab = false; menuCor = arg; chrome.storage.local.set({ menuCor: menuCor }); pintarMenu(); return; }
+    if (ac === 'menuDD') { menuDDab = !menuDDab; pintarMenu(); return; }
+    if (ac === 'menuFiltro') { menuDDab = false; menuFiltro = (menuFiltro === arg && arg ? '' : arg); chrome.storage.local.set({ menuFiltro: menuFiltro }); pintarMenu(); return; }
     if (ac === 'ofResp') { var o0 = ofPend[0]; if (o0) { ofSel[o0.h] = arg; pintaOferta(); } return; }
     if (ac === 'ofSalvar' || ac === 'ofIgnorar') {
       var o = ofPend[0]; if (!o) return;
@@ -3763,6 +3764,31 @@
     MENU.style.left = '8px'; MENU.style.top = Math.round(window.innerHeight - h - 8) + 'px';
   }
   setInterval(function () { try { pfwaChipOffPos(); } catch (e) { } }, 3000);
+  // 19.8 - acha o título "WhatsApp" no alto da lista de conversas e põe os filtros logo depois dele (tela apertada = só ícone e número)
+  function menuTituloEl() {
+    var sd = document.querySelector('#side') || (document.querySelector('#pane-side') || {}).parentElement; if (!sd) return null;
+    var sr = sd.getBoundingClientRect(), best = null, bh = 1e9;
+    sd.querySelectorAll('h1,h2,span,div').forEach(function (el) {
+      if (el.closest('#pane-side') || el.closest('[id^="pfwa"]')) return;
+      var tn = null; for (var i = 0; i < el.childNodes.length; i++) if (el.childNodes[i].nodeType === 3 && /^\s*WhatsApp/i.test(el.childNodes[i].nodeValue)) { tn = el.childNodes[i]; break; }
+      if (!tn) return; var rg = document.createRange(); rg.selectNodeContents(tn); var r = rg.getBoundingClientRect(); if (!r.width || r.top > sr.top + 120) return;
+      /* o título vai até o fim do que vem junto na mesma linha (ex.: "WhatsApp Business", "(simulado)") */
+      var fim = r.right; Array.prototype.forEach.call(el.children, function (c) { if (c.closest('[id^="pfwa"]')) return; var q = c.getBoundingClientRect(); if (q.width && Math.abs((q.top + q.height / 2) - (r.top + r.height / 2)) < 14 && q.left - fim < 30 && !c.querySelector('svg,img') && (c.textContent || '').trim().length < 20) fim = Math.max(fim, q.right); });
+      if (r.height < bh) { best = { right: fim, top: r.top, height: r.height }; bh = r.height; } });
+    return best ? { r: best, sd: sr } : null;
+  }
+  function menuPosTit() {
+    if (!MENU || !menuLig) return; var T = menuTituloEl(), sr, left, cy;
+    if (T) { var r = T.r; sr = T.sd; left = r.right + 12; cy = r.top + r.height / 2; }
+    else { var sd = document.querySelector('#side'); sr = sd ? sd.getBoundingClientRect() : { left: 64, right: 420, top: 0 }; left = sr.left + 130; cy = sr.top + 30; }
+    var lim = sr.right - 96; MENU.classList.remove('pfm-cmp'); MENU.style.left = Math.round(left) + 'px';
+    if (left + MENU.scrollWidth > lim) MENU.classList.add('pfm-cmp');
+    MENU.style.top = Math.round(cy - (MENU.querySelector('.pfm-gb') || MENU).offsetHeight / 2) + 'px';
+  }
+  setInterval(function () { try { menuPosTit(); } catch (e) { } }, 1500);
+  window.addEventListener('resize', function () { try { menuPosTit(); } catch (e) { } });
+  document.addEventListener('mousedown', function (e) { if (menuDDab && MENU && !MENU.contains(e.target)) { menuDDab = false; pintarMenu(); } }, true);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && menuDDab) { menuDDab = false; pintarMenu(); } }, true);
   function pintarMenu() {
     if (!MENU) return;
     var root = document.documentElement;
@@ -3773,8 +3799,7 @@
       var offH = '<span class="pfm-offchip" data-acao="menuTog" title="Ligar o Menu do PF">🧩 PF ▸</span>'; if (MENU.innerHTML !== offH) MENU.innerHTML = offH;
       pfwaChipOffPos(); RAIL.style.display = 'none'; badgesRender(); aplicarFiltro(); return;
     }
-    MENU.className = (menuCor === 'discreta' ? 'pfwa-disc' : ''); MENU.style.display = 'flex'; MENU.style.left = ''; MENU.style.top = '';
-    MENU.style.right = root.classList.contains('pfwa-aberto') ? '380px' : '0';
+    MENU.className = 'pfm-tit' + (menuCor === 'discreta' ? ' pfwa-disc' : '') + (menuDDab ? ' pfm-ddab' : ''); MENU.style.display = 'flex'; MENU.style.right = 'auto';
     RAIL.style.display = 'flex';
     // 4.19 - A pedido do Vitor ("ao invés desses filtros, vamos deixar os grupos. Linha amarela, etc"): a barra mostra os GRUPOS dos clientes
     // (do cadastro no PF) + "Sem grupo" (cliente sem grupo marcado). Clicar = só as conversas daquele grupo.
@@ -3788,27 +3813,27 @@
     if (gTot) { gN = {}; Object.keys(gTot.n).forEach(function (g) { gN[g] = gTot.n[g]; }); nSemG = gTot.semg || 0; }
     ordem.forEach(function (g) { if (gN[g] == null) gN[g] = 0; });
     var gKeys = Object.keys(gN).sort(function (a, b) { var ia = ordem.indexOf(a), ib = ordem.indexOf(b); ia = ia < 0 ? 99 : ia; ib = ib < 0 ? 99 : ib; return ia - ib || gN[b] - gN[a]; });
-    var gTit = gTot ? 'em todas as suas conversas' : 'nas conversas carregadas na tela agora (ligue o motor pra contar todas)';
-    var pillG = function (k, txt, n, cor) { return '<span class="pfm-pill' + (menuFiltro === k ? ' on' : '') + '" data-acao="menuFiltro" data-arg="' + esc(k) + '" title="' + n + ' ' + gTit + '"' + (n ? '' : ' style="opacity:.45"') + '>' + (cor ? '<i class="pfm-dot" style="background:' + esc(cor) + '"></i>' : '') + txt + ' <b>' + n + '</b></span>'; };
-    var hG = '<span class="pfm-logo">PF</span>' + '<span class="pfm-pill' + (menuFiltro.indexOf('g:') !== 0 && menuFiltro !== 'semg' ? ' on' : '') + '" data-acao="menuFiltro" data-arg="">Tudo</span>';
-    gKeys.forEach(function (g) { hG += pillG('g:' + g, esc(g), gN[g], gCor[g]); });
-    if (nSemG) hG += pillG('semg', '❔ Sem grupo', nSemG, '');
-    // 19.7 - A pedido do Vitor ("pq fala 2 pendências mas mostra um monte de conversa?"): o número contava só as conversas desenhadas na tela; a lista do filtro
-    // usa todas (motor). Agora os dois contam igual: as da tela + as do motor (grpLista), sem repetir.
+    // 19.8 - A pedido do Vitor ("precisamos organizar essa barra superior… não to gostando" → prévia docs/referencias/whatsapp-barra-topo/previa2.png "pode ser"):
+    // a faixa de cima saiu. Os filtros ficam na linha do título "WhatsApp": 🗂 Grupo ▾ (lista com Todas, os grupos, Sem grupo, cor e desligar),
+    // ⏳ pendência e 📦 a emitir (só quando têm). Grupo escolhido = "● Nome N ✕" (o ✕ volta a ver todas).
     var nEmit = 0, nPend = 0, _vis = {};
     linhasLista().forEach(function (x) { var s = sitCache[x.nome] || {}; _vis[x.nome] = 1; if (s.emitir) nEmit++; if (s.pend) nPend++; });
     (grpLista || []).forEach(function (c) { if (_vis[c.nome]) return; _vis[c.nome] = 1; var s = c.s || {}; if (s.emitir) nEmit++; if (s.pend) nPend++; });
-    if (nEmit) hG += '<span class="pfm-pill pfm-emit' + (menuFiltro === 'emitir' ? ' on' : '') + '" data-acao="menuFiltro" data-arg="emitir" title="Pedidos que você precisa emitir/mandar">📦 a emitir <b>' + nEmit + '</b></span>';
-    if (nPend) hG += '<span class="pfm-pill pfm-emit' + (menuFiltro === 'pend' ? ' on' : '') + '" data-acao="menuFiltro" data-arg="pend" title="Conversas que você marcou com pendência">⏳ pendência <b>' + nPend + '</b></span>';
-    if (!gKeys.length && !nSemG && !nEmit && !nPend) hG += '<span class="pfm-vazio">Nenhum cliente do PF nesta lista ainda</span>';
-    if (gTot) hG += '<span class="pfm-vazio" title="Contado em todas as conversas pelo motor">· todas as conversas</span>';
-    var ls = linhasLista(), nC = 0, nF = 0, nCot = 0, nSem = 0, etqN = {};
-    ls.forEach(function (x) { var s = sitCache[x.nome] || {}; if (s.tipo === 'cliente') nC++; else if (s.tipo === 'fornecedor') nF++; if (s.cot) nCot++; if (x.unread) nSem++; x.etqs.forEach(function (e) { etqN[e] = (etqN[e] || 0) + 1; }); });
-    var etqTop = Object.keys(etqN).sort(function (a, b) { return etqN[b] - etqN[a]; }).slice(0, 5);
-    var pill = function (k, txt, n) { return '<span class="pfm-pill' + (menuFiltro === k ? ' on' : '') + '" data-acao="menuFiltro" data-arg="' + esc(k) + '">' + txt + (n != null ? ' <b>' + n + '</b>' : '') + '</span>'; };
-    var h = hG; // a barra antiga (Clientes/Fornecedores/etiquetas/Cotação aberta) saiu na 4.19
-    h += '<span class="pfm-dir"><span class="pfm-cor"><i data-acao="menuCor" data-arg="azul" class="' + (menuCor !== 'discreta' ? 'on' : '') + '">azul</i><i data-acao="menuCor" data-arg="discreta" class="' + (menuCor === 'discreta' ? 'on' : '') + '">discreta</i></span><span class="pfm-tog" data-acao="menuTog" title="Desligar o Menu do PF">Menu do PF <span class="pfm-sw"></span></span></span>';
-    MENU.innerHTML = h;
+    var gSel = menuFiltro.indexOf('g:') === 0 ? menuFiltro.slice(2) : (menuFiltro === 'semg' ? 'semg' : '');
+    var h = '<span class="pfm-logo" title="PartsFlow">PF</span>';
+    if (gSel) h += '<span class="pfm-gb on" data-acao="menuDD" title="Trocar o grupo">' + (gSel === 'semg' ? '❔' : '<i class="pfm-dot" style="background:' + esc(gCor[gSel] || '#8a96a8') + '"></i>') + '<span class="pfm-tx">' + (gSel === 'semg' ? 'Sem grupo' : esc(gSel)) + '</span> <b>' + (gSel === 'semg' ? nSemG : (gN[gSel] || 0)) + '</b></span><span class="pfm-gx" data-acao="menuFiltro" data-arg="" title="Ver todas as conversas">✕</span>';
+    else h += '<span class="pfm-gb" data-acao="menuDD" title="Ver só as conversas de um grupo">🗂<span class="pfm-tx"> Grupo</span> ▾</span>';
+    if (nPend) h += '<span class="pfm-gb pfm-emit' + (menuFiltro === 'pend' ? ' on' : '') + '" data-acao="menuFiltro" data-arg="pend" title="Conversas que você marcou com pendência">⏳ <b>' + nPend + '</b></span>';
+    if (nEmit) h += '<span class="pfm-gb pfm-emit' + (menuFiltro === 'emitir' ? ' on' : '') + '" data-acao="menuFiltro" data-arg="emitir" title="Pedidos que você precisa emitir/mandar">📦 <b>' + nEmit + '</b></span>';
+    if (menuDDab) {
+      var dd = '<div class="pfm-dd"><div class="pfm-ddi pfm-ddall' + (!gSel ? ' on' : '') + '" data-acao="menuFiltro" data-arg="">👥 Todas as conversas' + (!gSel ? ' <em>✔ vendo todas</em>' : '') + '</div><div class="pfm-ddt">GRUPOS · ' + (gTot ? 'todas as conversas' : 'conversas carregadas na tela') + '</div>';
+      gKeys.forEach(function (g) { dd += '<div class="pfm-ddi' + (gSel === g ? ' on' : '') + '" data-acao="menuFiltro" data-arg="g:' + esc(g) + '"' + (gN[g] ? '' : ' style="opacity:.5"') + '><i class="pfm-dot" style="background:' + esc(gCor[g] || '#8a96a8') + '"></i>' + esc(g) + '<b>' + gN[g] + '</b></div>'; });
+      if (nSemG) dd += '<div class="pfm-ddi' + (gSel === 'semg' ? ' on' : '') + '" data-acao="menuFiltro" data-arg="semg">❔ Sem grupo<b>' + nSemG + '</b></div>';
+      dd += '<div class="pfm-ddt">MENU DO PF</div><div class="pfm-ddc">Cor: <span class="pfm-cor"><i data-acao="menuCor" data-arg="azul" class="' + (menuCor !== 'discreta' ? 'on' : '') + '">azul</i><i data-acao="menuCor" data-arg="discreta" class="' + (menuCor === 'discreta' ? 'on' : '') + '">discreta</i></span></div><div class="pfm-ddi" data-acao="menuTog">⏻ Desligar o menu do PF</div></div>';
+      h += dd;
+    }
+    if (MENU._h !== h) { MENU.innerHTML = h; MENU._h = h; }
+    menuPosTit();
     // 17.0 - A pedido do Vitor ("acho que a gente consegue melhorar essa barra" → opção D2 da prévia docs/referencias/whatsapp-coluna/ + "pq essa cor é diferente" + "esteticamente bonito"):
     // em cima 3 quadrinhos com os números dos pedidos (atrasados · a emitir · emitidos; clicou = lista ao lado), embaixo só Meu dia, CRM, Mesa e ⋯ (o resto).
     // Ícones de traço fino e cor/fundo copiados da barra do próprio WhatsApp (railCor), pra parecer parte dele. O 📄 saiu (o selo laranja do balão faz isso).

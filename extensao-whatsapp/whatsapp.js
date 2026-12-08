@@ -3239,7 +3239,29 @@
     if (!r || !r.ok || !r.msg) { cmToast((r && r.erro) || naoDeu()); return; }
     if (ch !== ultimo) { try { navigator.clipboard.writeText(r.msg); } catch (e) { } cmToast('📋 Você trocou de conversa — a mensagem com o link foi copiada'); return; }
     escreverNaCaixa(r.msg); cmToast('✔ Link na caixa — confira e aperte enviar');
+    try { if (contatoAt && contatoAt.nome) { CRW[contatoAt.nome] = { k: _k, ts: Date.now(), feitos: [] }; chrome.storage.local.set({ conhRespWa: CRW }); } } catch (e) { }
   }
+  // 19.6 - A pedido do Vitor ("melhor ele fz então… quanto menos trabalho pra mim melhor"): depois que o link/perguntas do 🧭 Conhecer saiu, o que o
+  // cliente RESPONDER escrevendo na conversa vai pro PF, que anota no cadastro sozinho (vale 7 dias; só mensagem nova dele, quando a conversa acalma ~1,5 min).
+  var CRW = {}, crwIndo = false;
+  try { chrome.storage.local.get('conhRespWa', function (o) { CRW = (o && o.conhRespWa) || {}; }); } catch (e) { }
+  function crwHash(s) { var h = 0; s = String(s || ''); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return String(h); }
+  async function crwVigiar() {
+    if (crwIndo || !contatoAt || contatoAt.grupo) return; var P = CRW[contatoAt.nome]; if (!P) return;
+    if (Date.now() - P.ts > 7 * 86400000) { delete CRW[contatoAt.nome]; chrome.storage.local.set({ conhRespWa: CRW }); return; }
+    var ms = lerMensagens(), iLink = -1;
+    for (var i = ms.length - 1; i >= 0; i--) { if (ms[i].eu && /perguntinhas|f\.html\?f=|atualizando seu cadastro/i.test(ms[i].t)) { iLink = i; break; } }
+    if (iLink < 0) return; // a mensagem do link não está mais na tela
+    var novos = ms.slice(iLink + 1).filter(function (m) { return !m.eu && P.feitos.indexOf(crwHash(m.t)) < 0; });
+    if (!novos.length) return;
+    var ult = ms[ms.length - 1]; if (!ult.eu && ult.q && Date.now() - ult.q < 90000) return; // ele ainda pode estar escrevendo
+    crwIndo = true; var nome = contatoAt.nome;
+    var r = await msg({ t: 'acao', acao: 'conhRespWa', arg: { k: P.k, nome: nome, textos: novos.map(function (m) { return m.t; }) } });
+    crwIndo = false; if (!r || !r.ok) return;
+    novos.forEach(function (m) { P.feitos.push(crwHash(m.t)); }); P.feitos = P.feitos.slice(-60); CRW[nome] = P; chrome.storage.local.set({ conhRespWa: CRW });
+    if (r.res && r.res.length) cmToast('🧭 Anotei no cadastro: ' + r.res.join(' · ').slice(0, 220));
+  }
+  setInterval(function () { try { if (!vivo()) return; crwVigiar(); } catch (e) { } }, 5000);
   function ccBlocoHtml() {
     if (!CC || !CC.lista || !resp || resp.k !== CC.k) return '';
     if (!CC.lista.length) return '<div class="pfwa-bloco pfwa-ccbl"><div class="pfwa-bt">🧭 Conhecer o cliente · ' + (CC.pct || 100) + '%</div><div class="pfwa-nada">✔ Já sabemos o que importa dele.</div></div>';

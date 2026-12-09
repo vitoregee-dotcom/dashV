@@ -2091,7 +2091,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3229</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3230</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2253,7 +2253,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3229</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3230</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -82392,6 +82392,48 @@ function pfExtAltBReal(a){a=a||{};var P=null;try{P=pfExtLerPedido([{t:String(a.t
 // docs/referencias/whatsapp-montacom/previa.png → "top. pode ser!"): códigos do texto selecionado (pfExtLerPedido) → peças do Monta com de todos, sem repetir
 // (pfItemCardMcLista = Spicer na frente), por tipo de peça; cada uma com as MARCAS que temos no estoque (do código e dos "também" de outra marca) e o saldo.
 // Marca escolhida de início = Spicer com saldo > qualquer com saldo > Spicer > a 1ª. A extensão marca e manda pra cotação de hoje / conversa / copiar.
+// v115.3230 - A pedido do Vitor ("E se aqui a gente não abrir o PF. me sim uma tela tipo o monta com. para eu ver os componentes cardan desse caminhão" + "deixa tbm a opção de abrir no pf"):
+// o "abrir ›" de uma máquina (ou "ver peças ›" de uma série) no Alt+B da extensão abre a lista das peças ali no WhatsApp, por abas (Cardan, peças por componente
+// das tabelas Meritor/Spicer, séries de componente ligadas, peças de manutenção), cada peça com as marcas do estoque e o saldo. "abrir no PF ›" continua.
+function pfExtMaqPecas(a){var _m0=window._ccLoadMemo;try{if(!_m0)window._ccLoadMemo=ccLoad();return pfExtMaqPecasReal(a||{});}finally{window._ccLoadMemo=_m0;}}
+function pfExtMaqPecasReal(a){var I=maqIndice();
+  var _fc={},fichas=function(c){c=String(c||'').trim();if(!c)return [];if(_fc[c])return _fc[c];try{return (_fc[c]=vendasBuscarItem(c,{semEquiv:true,silencioso:true})||[]);}catch(e){return [];}};
+  var grupos=[],abas=[],nTot=0,vis={};
+  var item=function(cod,desc,outros,pref){cod=String(cod||'').trim();var marcas=[],vm={};
+    [cod].concat(outros||[]).forEach(function(cx){fichas(cx).forEach(function(f){var mk=String(f.marca||'')+'|'+cx;if(vm[mk])return;vm[mk]=1;marcas.push({marca:f.marca||'',saldo:parseFloat(f.saldo)||0,cod:cx});});});
+    if(pref){var pm=marcas.filter(function(m){return pfBuscaAN(m.marca)===pfBuscaAN(pref);});if(pm.length&&!pm.some(function(m){return m.saldo>0;})&&!marcas.some(function(m){return m.saldo>0;}))marcas=pm.concat(marcas.filter(function(m){return pm.indexOf(m)<0;}));}
+    var sp=function(m){return /SPICER|DANA|ALBARUS/i.test(m.marca);};
+    var esc=marcas.filter(function(m){return sp(m)&&m.saldo>0;})[0]||marcas.filter(function(m){return m.saldo>0;})[0]||(pref?marcas.filter(function(m){return pfBuscaAN(m.marca)===pfBuscaAN(pref);})[0]:null)||marcas.filter(sp)[0]||marcas[0]||null;
+    marcas.sort(function(p,q){return (q===esc)-(p===esc)||q.saldo-p.saldo;});
+    return {cod:cod,desc:desc||(marcas[0]&&fichas(marcas[0].cod)[0]&&fichas(marcas[0].cod)[0].desc)||'',outros:(outros||[]).slice(0,3),marcas:marcas.slice(0,6),esc:esc?marcas.indexOf(esc):-1};};
+  var grupo=function(aba,fam,itens){itens=itens.filter(Boolean);if(!itens.length)return;if(abas.indexOf(aba)<0)abas.push(aba);grupos.push({aba:aba,fam:fam,itens:itens.slice(0,80)});nTot+=Math.min(80,itens.length);};
+  var dasSerie=function(gk){var g=I.G[gk];if(!g)return [];var L=[],vc={};(aplicLoad()||[]).forEach(function(ap){if(!ap||ap.pmMaq||ap.veicDireto)return;if((ap.modelo||'')+'|||'+(ap.serie||'')!==gk)return;
+    var cd=String(ap.codigo||'').trim().toUpperCase();if(!cd||vc[cd])return;vc[cd]=1;L.push(ap);});return L;};
+  var serieGrupos=function(gk,aba,tit){var L=dasSerie(gk);if(!L.length)return;var ved=[],out=[];
+    L.forEach(function(ap){var d=String(ap.descricao||ap.desc||'');var ok=false;try{ok=vendasSerieEhVedacao(d);}catch(e){}(ok?ved:out).push(item(ap.codigo,d,[],ap.marca));});
+    grupo(aba,tit+' · 🛡 vedação',ved);grupo(aba,tit+(ved.length?' · demais peças':''),out);};
+  if(a.gk){var g=I.G[a.gk];if(!g)return {ok:false,msg:'Não achei essa série no PF'};
+    var tit=[g.grupo,g.marcaTxt,g.modelo].filter(Boolean).join(' · ');serieGrupos(a.gk,'Peças',g.serie?'Série '+g.serie:'Peças');
+    var vai=Object.keys(g.vaiEm||{}).map(function(k){return I.M[k]?I.M[k].nome:'';}).filter(Boolean);
+    return {ok:true,tipo:'serie',gk:a.gk,titulo:tit,sub:[g.serie?'série '+g.serie:'',vai.length?'vai em '+vai.slice(0,3).join(', '):''].filter(Boolean).join(' · '),abas:abas,grupos:grupos,n:nTot};}
+  var x=I.M[String(a.chave||'')];if(!x)return {ok:false,msg:'Não achei essa máquina no PF'};
+  // 🔩 Cardan
+  var porF={};Object.keys(x.ccG||{}).forEach(function(k){var g=x.ccG[k];(porF[g.famNome]=porF[g.famNome]||[]).push(g);});
+  Object.keys(porF).sort().forEach(function(fn){grupo('🔩 Cardan',fn,porF[fn].map(function(g){var p=maqCcPrinc(g);if(!p||!p.codigo)return null;var k=pfBuscaAN(p.codigo);if(vis['c'+k])return null;vis['c'+k]=1;
+    var desc=p.descricao||'';try{if(/ponteira/i.test(g.famNome))desc=ccPontRotulo(g.fam,p)||desc;}catch(e){}
+    try{var md=ccBgCruzMedHtml?String(ccBgCruzMedHtml(g.fam,g.itens)||'').replace(/<[^>]+>/g,'').trim():'';if(md)desc+=' · '+md;}catch(e){}
+    return item(p.codigo,desc,g.itens.filter(function(o){return o!==p;}).map(function(o){return o.codigo;}),p.linha);}));});
+  // ⚙️ peças por componente (tabelas Meritor / Spicer)
+  var ord=['EIXO DIANTEIRO','EIXO TRASEIRO','EIXO','TRANSMISSÃO'];
+  Object.keys(x.dirComp||{}).sort(function(p,q){return ord.indexOf(p)-ord.indexOf(q);}).forEach(function(ge){var m=x.dirComp[ge];
+    grupo('⚙️ Por componente',ge==='TRANSMISSÃO'?'Caixa de mudança':pmNomeBonito(ge),Object.keys(m).map(function(c){var ap=m[c];var d=String(ap.descricao||ap.desc||'');if(ap.posicao)d+=(d?' · ':'')+pmNomeBonito(ap.posicao);return item(ap.codigo,d,[],ap.marca);}));});
+  // 🧩 séries de componente ligadas na máquina
+  Object.keys(x.comps||{}).forEach(function(gk){if(!(x.comps[gk]||{}).serie)return;var g=I.G[gk];if(!g)return;serieGrupos(gk,'🧩 Componentes',[g.grupo,g.modelo].filter(Boolean).join(' ')+(g.serie?' · '+g.serie:''));});
+  // 🔧 peças de manutenção
+  try{pmMaquinas().forEach(function(M){if(maqChave(M.marca,M.modelo)!==x.chave)return;var gs={};(pmPecasDa(M.id)||[]).forEach(function(ap){var nm='';try{var G=pmGrupo(ap.pmGrupo);nm=G?pmNomeBonito(G.nome):'';}catch(e){}nm=(nm||'Peças')+(ap.pmTipo?' · '+ap.pmTipo:'');(gs[nm]=gs[nm]||[]).push(ap);});
+    Object.keys(gs).forEach(function(nm){var vc={};grupo('🔧 Manutenção',nm,gs[nm].map(function(ap){var c=String(ap.codigo||'').toUpperCase();if(!c||vc[c])return null;vc[c]=1;return item(ap.codigo,ap.descricao||ap.desc||'',[],ap.marca);}));});});}catch(e){}
+  var anos='';try{anos=maqAnosTxt(x)||maqAnosCatTxt(x)||'';}catch(e){}
+  return {ok:true,tipo:'maq',chave:x.chave,titulo:(x.linha==='rod'?'🚚 ':'🚜 ')+x.nome,sub:[x.tipo,(x.series||[]).length?'série '+x.series.slice(0,3).join(', '):'',anos].filter(Boolean).join(' · '),abas:abas,grupos:grupos,n:nTot};}
 function pfExtMontaCom(a){var _m0=window._ccLoadMemo;try{if(!_m0)window._ccLoadMemo=ccLoad();return pfExtMontaComReal(a);}finally{window._ccLoadMemo=_m0;}} /* v115.2952 - 1 leitura do cadastro do Cardan por busca */
 function pfExtMontaComReal(a){a=a||{};var P=null;try{P=pfExtLerPedido([{t:String(a.texto||''),eu:false}]);}catch(e){}
   var its=((P&&P.itens)||[]).slice(0,6).map(function(x){return String(x.cod||'').toUpperCase();});
@@ -84349,6 +84391,7 @@ function pfExtAcao(acao,arg){
   if(acao==='fotoSite')return pfExtFotoSite(arg||{}); // v115.3006
   if(acao==='jbAbrir')return pfExtJbAbrir();
   if(acao==='leitor')return pfExtLeitor(arg||{}); // v115.2793
+  if(acao==='maqPecas')return pfExtMaqPecas(arg||{}); // v115.3230
   if(acao==='montaCom')return pfExtMontaCom(arg||{}); // v115.2810
   if(acao==='precoConc')return pfExtPrecoConc(arg||{}); // v115.2811
   if(acao==='materialEnviado')return pfExtMaterialEnviado(arg||{}); // v115.2811
@@ -85783,7 +85826,7 @@ function pfExtBaixarZip(){
 function pfExtBaixarZipSimples(){var a=document.createElement('a');a.href=PF_EXT_ZIP;a.download='partsflow-whatsapp.zip';document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},200);}
 // v115.2601 - A pedido do Vitor ("tá atualizada a extensão?" — estava na 1.5 com a 1.9 publicada): versão mais nova = a do manifest.
 // Subiu a "version" do extensao-whatsapp/manifest.json → subir aqui também.
-var PF_EXT_VER_NOVA='20.1'; /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
+var PF_EXT_VER_NOVA='20.2'; /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
  var _pfExtVerAnt='4.75'; // v115.2760 - manifest 4.75 (quem mandou a última mensagem) · // v115.2757 - manifest 4.74 (ler PDF da conversa) · v115.2756 - manifest 4.73 (mensagem só com código conta como pedido) · // v115.2745 - manifest 4.71 · v115.2739 - manifest 4.67 (📦 Pedido a emitir + card de ajustes no PF)
 function pfExtVerMenor(a,b){a=String(a||'0').split('.').map(Number);b=String(b||'0').split('.').map(Number);for(var i=0;i<Math.max(a.length,b.length);i++){var x=a[i]||0,y=b[i]||0;if(x!==y)return x<y;}return false;}
 function pfExtInstalarAbrir(){
@@ -94825,7 +94868,7 @@ function ccExecutarBuscaMontaCom(){
 // v115.2049 - núcleo da busca por Monta com separado, pra busca geral usar também. Cada peça aparece 1 vez só
 // (antes a mesma peça em 2 catálogos -- ex: Garfo 6-28-407 -- saía repetida).
 /* v115.3192 - A pedido do Vitor ("pq o monta com do componentes aparece tudo e o da extensão não?"): no Alt+B (exato) a cruzeta 5-12072X = 5-12072XS = ALB5-12072 */
-function ccCruzBase(c){var r=String(c||'').trim().toUpperCase().replace(/\s+/g,'');if(!/^(ALB)?\d{1,3}-\d{3,5}X?S?$/.test(r))return '';return ccNormCod(r.replace(/^ALB/,'').replace(/XS?$/,''));}
+function ccCruzBase(c){var r=String(c||'').trim().toUpperCase().replace(/\s+/g,'');var _sp=/^SPL-?(\d{2,3})(-1)?X?S?$/.exec(r);if(_sp)return 'spl'+_sp[1]; /* v115.3230 - SPL90 = SPL-90 = SPL90X = SPL90-1X (Monta com do Alt+B) */if(!/^(ALB)?\d{1,3}-\d{3,5}X?S?$/.test(r))return '';return ccNormCod(r.replace(/^ALB/,'').replace(/XS?$/,''));}
 function ccMontaComBuscar(t,opt){opt=opt||{};
   t=String(t||'').trim().toLowerCase();if(!t)return [];
   var tn=ccNormCod(t); // v115.2106
@@ -114462,7 +114505,10 @@ function pfItemCardAbrirCardan(cod){
 // v115.2671 - A pedido do Vitor ("e se colocar um botão já monta com?" → prévia `docs/referencias/altb-solto/` → "deixa a A"): no card do Alt+B,
 // botão "🔗 Monta com (N)" abre uma janelinha por cima com as peças dos Componentes Cardan que montam com esta (mesma busca do 🔗 Monta com da busca geral).
 function pfItemCardMcLista(cod){
-  var cods=[String(cod||'').trim()];try{var a=pfItemCardCcAcha(cod);if(a&&a.cod&&cods.indexOf(a.cod)<0)cods.push(a.cod);}catch(e){}
+  var cods=[String(cod||'').trim()];try{var a=pfItemCardCcAcha(cod);if(a&&a.cod&&cods.indexOf(a.cod)<0)cods.push(a.cod);
+    /* v115.3230 - A pedido do Vitor ("preciso desse monta com" — SPL90 sem nada): os outros códigos da MESMA peça no Cardan (mesmo card: substitui/similar, equivalentes) também procuram no Monta com */
+    if(a&&a.fam){var _D=(window._ccLoadMemo||ccLoad()||{}),_arr=Array.isArray(_D[a.fam])?_D[a.fam]:[],_ach=_arr.filter(function(o){return o&&pfBuscaAN(o.codigo)===pfBuscaAN(a.cod);})[0],_k=_ach?ccPontChave(_ach):'';
+      if(_k)_arr.forEach(function(o){if(!o||ccPontChave(o)!==_k)return;[o.codigo].concat((o.equivalentesExtra||[]).map(function(e){return e&&e.codigo;})).forEach(function(c2){c2=String(c2||'').trim();if(c2&&cods.indexOf(c2)<0&&cods.length<12)cods.push(c2);});});}}catch(e){}
   var vis={},out=[];
   cods.forEach(function(c){if(!c)return;var rs=[];try{rs=ccMontaComBuscar(c,{exato:true})||[];}catch(e){}
     rs.forEach(function(r){if(!r||!r.item)return;var k=r.familiaChave+'|'+String(r.item.codigo||'');if(vis[k])return;vis[k]=1;

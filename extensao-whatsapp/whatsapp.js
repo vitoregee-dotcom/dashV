@@ -5855,7 +5855,17 @@
   // ═══ 4.92 - 🔗 MONTA COM ═══ (A pedido do Vitor: "dá pra bolar um monta c/ aqui… que vou selecionando"; prévia docs/referencias/whatsapp-montacom/previa.png):
   // botão direito no código (ou na mensagem) → janelinha com as peças que montam com ele, por tipo, Spicer na frente; vai marcando (marca e qtd) e manda
   // pra cotação de hoje, pra caixa da conversa (você confere e envia) ou copia.
-  var MC = null, mcR = null, mcSel = {};
+  var MC = null, mcR = null, mcSel = {}, mcAba = '', mcVolta = '';
+  // 20.2 - peças da máquina / série no WhatsApp (sem abrir o PF), na mesma janela do Monta com
+  function mcCab() { if (mcR && mcR.titulo) return '<div class="mc-cab"><div>' + (mcVolta != null && mcVolta !== '' ? '<span class="mc-vol" data-mc="volta" title="Voltar pra busca">‹</span> ' : '') + esc(mcR.titulo) + '<small>' + esc(mcR.sub || (mcR.tipo === 'serie' ? 'peças dessa série' : 'peças desta máquina')) + ' · <span class="mc-pf" data-mc="pf">abrir no PF ›</span></small></div><span class="mc-x" data-mc="x" title="Fechar (Esc)">✕</span></div>'; return MC_CAB; }
+  async function mcAbrirMaq(arg, volta) {
+    var el = mcEl(); el.style.display = 'block'; mcSel = {}; mcR = null; mcAba = ''; mcVolta = volta || '';
+    el.innerHTML = MC_CAB.replace('🔗 Monta com', arg.gk ? '⚙️ Peças da série' : '🚜 Peças da máquina') + '<div class="mc-dica">Procurando no PF…</div>';
+    var r = await msg({ t: 'acao', acao: 'maqPecas', arg: arg });
+    if (!r || r.erro) { el.innerHTML = MC_CAB + '<div class="mc-dica">' + esc(naoDeu()) + '</div>'; return; }
+    if (r.ok === false) { el.innerHTML = MC_CAB + '<div class="mc-dica">' + esc(r.msg || 'Não achei') + '</div>'; return; }
+    r.base = r.base || []; mcR = r; mcAba = (r.abas || [])[0] || ''; mcPinta();
+  }
   function mcEl() { if (!MC) { MC = document.createElement('div'); MC.id = 'pfwa-mc'; document.body.appendChild(MC); MC.addEventListener('click', mcClique); MC.addEventListener('change', mcMuda); MC.addEventListener('input', mcMuda);
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && MC && MC.style.display === 'block') { e.stopPropagation(); e.preventDefault(); MC.style.display = 'none'; } }, true); } return MC; }
   var MC_CAB = '<div class="mc-cab"><div>🔗 Monta com<small>peças que montam com o código selecionado</small></div><span class="mc-x" data-mc="x" title="Fechar (Esc)">✕</span></div>';
@@ -5870,13 +5880,14 @@
   }
   function mcLinhas() { var L = []; ((mcR && mcR.grupos) || []).forEach(function (g, gi) { g.itens.forEach(function (x, ii) { L.push({ k: gi + ':' + ii, x: x, g: g }); }); }); return L; }
   function mcPinta() {
-    var el = mcEl(), r = mcR; if (!r) return;
-    var h = MC_CAB + '<div class="mc-pc">' + r.base.map(function (b, i) {
+    var el = mcEl(), r = mcR; if (!r) return; var CAB = mcCab();
+    var h = CAB + ((r.abas || []).length > 1 ? '<div class="mc-abas">' + r.abas.map(function (ab) { var n = 0; (r.grupos || []).forEach(function (g) { if (g.aba === ab) n += g.itens.length; }); return '<span class="mc-aba' + (ab === mcAba ? ' on' : '') + '" data-mc="aba" data-a="' + esc(ab) + '">' + esc(ab) + ' (' + n + ')</span>'; }).join('') + '</div>' : '') + '<div class="mc-pc">' + r.base.map(function (b, i) {
       var sd = b.saldo == null ? '<i class="z">não está no estoque</i>' : b.saldo > 0 ? '<i class="s">saldo ' + esc(b.saldo) + '</i>' : '<i class="z">sem saldo</i>';
       return '<div><b>' + esc(b.cod) + '</b>' + (b.desc ? ' · ' + esc(b.desc) : '') + (b.marca ? ' ' + esc(b.marca) : '') + ' ' + sd +
         (b.saldo != null ? ' <label class="mc-inc"><input type="checkbox" data-mcb="' + i + '"' + (mcSel['b' + i] ? ' checked' : '') + '> incluir também</label>' : '') + '</div>'; }).join('') + '</div>';
-    if (!r.n) h += '<div class="mc-dica">Nenhuma peça cadastrada monta com ' + esc(r.base.map(function (b) { return b.cod; }).join(', ')) + ' nos Componentes Cardan.</div>';
-    (r.grupos || []).forEach(function (g, gi) {
+    if (!r.n && r.titulo) h += '<div class="mc-dica">Nenhuma peça ligada ' + (r.tipo === 'serie' ? 'a essa série' : 'a essa máquina') + ' no PF ainda. Dá pra ver a página inteira em "abrir no PF ›".</div>';
+    else if (!r.n) h += '<div class="mc-dica">Nenhuma peça cadastrada monta com ' + esc(r.base.map(function (b) { return b.cod; }).join(', ')) + ' nos Componentes Cardan.</div>';
+    (r.grupos || []).forEach(function (g, gi) { if (r.abas && r.abas.length > 1 && g.aba !== mcAba) return;
       h += '<div class="mc-fam">' + esc(String(g.fam).toUpperCase()) + ' (' + g.itens.length + ')</div>';
       g.itens.forEach(function (x, ii) {
         var k = gi + ':' + ii, s = mcSel[k], mi = s ? s.m : x.esc;
@@ -5890,7 +5901,7 @@
     h += '<div class="mc-ft"><span>' + (nSel ? nSel + ' marcada' + (nSel > 1 ? 's' : '') + ' · ' + nPc + ' peça' + (nPc > 1 ? 's' : '') : 'Marque as peças que quer') + ' · marca = a que tem saldo (Spicer primeiro), dá pra trocar</span>' +
       '<button class="v" data-mc="cot"' + (nSel ? '' : ' disabled') + '>➕ Pôr na cotação de hoje</button><button data-mc="conv"' + (nSel ? '' : ' disabled') + '>💬 Pôr na conversa</button><button data-mc="cop"' + (nSel ? '' : ' disabled') + '>📋 Copiar</button></div>';
     var sc = el.querySelector('.mc-corpo'), top = sc ? sc.scrollTop : 0;
-    el.innerHTML = h.replace(MC_CAB, MC_CAB + '<div class="mc-corpo">').replace('<div class="mc-ft">', '</div><div class="mc-ft">');
+    el.innerHTML = h.replace(CAB, CAB + '<div class="mc-corpo">').replace('<div class="mc-ft">', '</div><div class="mc-ft">');
     var sc2 = el.querySelector('.mc-corpo'); if (sc2) sc2.scrollTop = top;
   }
   function mcMuda(e) {
@@ -5912,6 +5923,9 @@
     var el = e.target.closest('[data-mc]'); if (!el || el.disabled) return; e.preventDefault(); e.stopPropagation();
     var a = el.getAttribute('data-mc');
     if (a === 'x') { MC.style.display = 'none'; return; }
+    if (a === 'aba') { mcAba = el.getAttribute('data-a') || ''; mcPinta(); var sc = MC.querySelector('.mc-corpo'); if (sc) sc.scrollTop = 0; return; }
+    if (a === 'volta') { MC.style.display = 'none'; abAbrir(mcVolta); return; }
+    if (a === 'pf') { if (!mcR) return; MC.style.display = 'none'; if (mcR.gk) msg({ t: 'acao', acao: 'altbSerie', focar: true, arg: { gk: mcR.gk } }); else msg({ t: 'acao', acao: 'altbMaq', focar: true, arg: { chave: mcR.chave } }); return; }
     var L = mcEscolhidos(); if (!L.length) return;
     var txt = L.map(function (x) { return (x.qtd > 1 ? x.qtd + ' - ' : '') + x.cod + (x.desc ? ' - ' + x.desc : '') + (x.marca ? ' - ' + x.marca : ''); }).join('\n');
     if (a === 'cot') { cotHoje('', L.map(function (x) { return { cod: x.cod, qtd: x.qtd, marca: x.marca }; })); el.textContent = '✔ Mandei pro PF'; return; }
@@ -5971,8 +5985,8 @@
     var itens = r.itens.filter(function (x) { return nEx === 0 || (x.marcas && x.marcas.length) || x.cc || (x.mc && x.mc.length) || (x.parec && x.parec.length); });
     if (!itens.length && !nEx) { el.innerHTML = AB_CAB + '<div class="ab-car">Não achei código em "' + esc(String(texto || '').slice(0, 60)) + '".</div>'; return; }
     var exH = '';
-    if ((ex.maqs || []).length) exH += '<div class="ab-mct">🚜 Máquinas (' + ex.maqs.length + ')</div>' + ex.maqs.map(function (m) { return '<div class="ab-mc" data-ab="maq" data-c="' + esc(m.chave) + '" title="Abrir a máquina no PF"><b>' + (m.rod ? '🚚 ' : '🚜 ') + esc(m.nome) + '</b><span>' + esc(m.sub || '') + '</span><i class="s">abrir ›</i></div>'; }).join('');
-    if ((ex.comps || []).length) exH += '<div class="ab-mct">⚙️ Componentes (' + ex.comps.length + ')</div>' + ex.comps.map(function (c) { return '<div class="ab-mc" data-ab="' + (c.gk ? 'serie' : 'maq') + '" data-c="' + esc(c.gk || c.maq) + '" title="' + (c.gk ? 'Ver as peças dessa série no PF' : 'Abrir a máquina no PF') + '"><b>' + esc(c.tit) + '</b><span>' + esc(c.sub || '') + '</span><i class="s">' + (c.gk ? 'ver peças ›' : 'abrir ›') + '</i></div>'; }).join('');
+    if ((ex.maqs || []).length) exH += '<div class="ab-mct">🚜 Máquinas (' + ex.maqs.length + ')</div>' + ex.maqs.map(function (m) { return '<div class="ab-mc" data-ab="maq" data-c="' + esc(m.chave) + '" title="Ver as peças desta máquina aqui"><b>' + (m.rod ? '🚚 ' : '🚜 ') + esc(m.nome) + '</b><span>' + esc(m.sub || '') + '</span><i class="s">ver peças ›</i><i class="ab-pfl" data-ab="maqpf" data-c="' + esc(m.chave) + '" title="Abrir a página da máquina no PF">PF ›</i></div>'; }).join('');
+    if ((ex.comps || []).length) exH += '<div class="ab-mct">⚙️ Componentes (' + ex.comps.length + ')</div>' + ex.comps.map(function (c) { return '<div class="ab-mc" data-ab="' + (c.gk ? 'serie' : 'maq') + '" data-c="' + esc(c.gk || c.maq) + '" title="' + (c.gk ? 'Ver as peças dessa série no PF' : 'Abrir a máquina no PF') + '"><b>' + esc(c.tit) + '</b><span>' + esc(c.sub || '') + '</span><i class="s">ver peças ›</i><i class="ab-pfl" data-ab="' + (c.gk ? 'seriepf' : 'maqpf') + '" data-c="' + esc(c.gk || c.maq) + '" title="Abrir no PF">PF ›</i></div>'; }).join('');
     el.innerHTML = AB_CAB + '<div class="ab-corpo">' + (exH ? '<div class="ab-it">' + exH + '</div>' : '') + itens.map(function (x, i) {
       i = r.itens.indexOf(x);
       var tem = x.marcas && x.marcas.length;
@@ -6004,7 +6018,7 @@
       if (x.mc && x.mc.length) h += '<div class="ab-mct">🔗 Monta com (' + esc(x.nMc) + ')</div>' + x.mc.map(function (m) {
         return '<div class="ab-mc" data-ab="mc" data-f="' + esc(m.famK) + '" data-c="' + esc(m.cod) + '" title="' + esc((m.porque ? 'Por quê: ' + m.porque + ' · ' : '') + 'abrir no catálogo') + '"><b>' + esc(m.cod) + '</b><span>' + esc(m.fam) + (m.outros && m.outros.length ? ' · também ' + esc(m.outros.join(', ')) : '') + '</span>' +
           (m.saldo == null ? '<i class="z">sem cadastro</i>' : m.saldo > 0 ? '<i class="s">saldo ' + esc(m.saldo) + '</i>' : '<i class="z">sem saldo</i>') + '</div>'; }).join('');
-      if (x.mc && x.mc.length) h += '<div class="ab-bts"><button data-ab="mcsel" data-c="' + esc(x.cod) + '">🔗 Marcar peças do Monta com ›</button></div>'; // 4.92
+      if ((x.mc && x.mc.length) || x.cc) h += '<div class="ab-bts"><button data-ab="mcsel" data-c="' + esc(x.cod) + '">🔗 Monta com' + (x.nMc ? ' (' + x.nMc + ')' : '') + ' ›</button></div>'; // 4.92 · 20.2 - sempre nas peças de cardan
       h += '<div class="ab-bts"><button class="v" data-ab="cot" data-i="' + i + '">➕ Pôr na cotação</button><button data-ab="pf" data-c="' + esc(x.cod) + '">Abrir no PF ›</button>' +
         (x.cc || (x.mc && x.mc.length) ? '<button data-ab="cat" data-c="' + esc(x.cod) + '">🔩 Catálogo</button>' : '') + '<button data-ab="mais" data-i="' + i + '" title="Mais funções">⋯ Mais</button></div>' + abMaisHtml(i, x) + '</div>';
       return h;
@@ -6090,8 +6104,10 @@
     if (a === 'pf') { msg({ t: 'acao', acao: 'altbPF', focar: true, arg: { cod: c } }); return; }
     if (a === 'cat') { msg({ t: 'acao', acao: 'ccAbrir', focar: true, arg: { cod: c } }); return; }
     if (a === 'mc') { msg({ t: 'acao', acao: 'ccAbrirFam', focar: true, arg: { fam: el.getAttribute('data-f'), cod: c } }); return; }
-    if (a === 'maq') { msg({ t: 'acao', acao: 'altbMaq', focar: true, arg: { chave: c } }); return; }
-    if (a === 'serie') { msg({ t: 'acao', acao: 'altbSerie', focar: true, arg: { gk: c } }); return; }
+    if (a === 'maq') { AB.style.display = 'none'; mcAbrirMaq({ chave: c }, abTx); return; } // 20.2 - abre as peças aqui no WhatsApp
+    if (a === 'serie') { AB.style.display = 'none'; mcAbrirMaq({ gk: c }, abTx); return; }
+    if (a === 'maqpf') { msg({ t: 'acao', acao: 'altbMaq', focar: true, arg: { chave: c } }); return; }
+    if (a === 'seriepf') { msg({ t: 'acao', acao: 'altbSerie', focar: true, arg: { gk: c } }); return; }
     if (a === 'par') { abAbrir(c); return; }
     if (a === 'fpver') { msg({ t: 'acao', acao: 'fpVer', focar: true, arg: { cod: c } }); return; } // 17.4
     if (a === 'pcver') { msg({ t: 'acao', acao: 'pcVer', focar: true, arg: { cod: c } }); return; } // 12.1

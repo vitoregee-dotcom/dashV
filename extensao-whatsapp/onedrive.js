@@ -1,0 +1,136 @@
+// 20.4 - A pedido do Vitor (pasta "Produtos Sem Marca - 1500x1500" do OneDrive da Encopel: "qnd eu digitar a peça, no alt+b por exemplo, ele buscar
+// para ver se tem fotos dele ai? E se tiver ja salvar e deixar na ficha" + "deixa só qnd eu pedir uma a uma… na medida que for precisando" + "isso
+// desconsidera os zeros"): o Alt+B (do PF ou do WhatsApp) abre a pasta com #pfcod=<código>. Aqui, com o login da Microsoft do próprio Vitor, a extensão
+// lista os arquivos da pasta, mostra as fotos daquela peça (00.245897.png, 00.245897 (2).png… = 245897, sem os zeros e o ponto da frente) e manda
+// as escolhidas pro PF (acao fotoPasta), que põe na ficha. Nada é baixado sem ele pedir.
+(function () {
+  'use strict';
+  if (window.__pfOdOk) return; window.__pfOdOk = 1;
+  function msg(m) { return new Promise(function (res) { try { chrome.runtime.sendMessage(m, function (r) { void chrome.runtime.lastError; res(r || null); }); } catch (e) { res({ erro: 'recarregar' }); } }); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function N(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^0+(?=.)/, ''); }
+  function baseNome(nm) { return String(nm || '').replace(/\.[a-z0-9]{2,5}$/i, '').replace(/\s*\(\d+\)\s*$/, '').trim(); }
+  function codDaUrl() {
+    var m = location.hash.match(/pfcod=([^&]+)/); if (m) { var c = decodeURIComponent(m[1]); try { sessionStorage.setItem('pfod_cod', c); } catch (e) { } return c; }
+    try { return sessionStorage.getItem('pfod_cod') || ''; } catch (e) { return ''; }
+  }
+  function pasta() {
+    var id = ''; try { id = new URLSearchParams(location.search).get('id') || ''; } catch (e) { }
+    if (!id) { var p = decodeURIComponent(location.pathname); if (/\/Documents\//.test(p)) id = p.replace(/\/Forms\/.*$/, ''); }
+    var m = id.match(/^(\/personal\/[^/]+)/); if (!m) return null;
+    return { web: location.origin + m[1], path: id };
+  }
+  var LISTA = null;
+  async function listar() {
+    if (LISTA) return LISTA;
+    var P = pasta(); if (!P) throw new Error('abra a pasta de fotos (o endereço não tem a pasta)');
+    var ck = 'pfod_lista|' + P.path; try { var c = JSON.parse(sessionStorage.getItem(ck) || 'null'); if (c && Date.now() - c.t < 30 * 60000) return (LISTA = c.l); } catch (e) { }
+    var url = P.web + "/_api/web/GetFolderByServerRelativePath(decodedurl='" + encodeURIComponent(P.path.replace(/'/g, "''")) + "')/Files?$select=Name,ServerRelativeUrl&$top=5000", L = [];
+    for (var g = 0; url && g < 20; g++) {
+      var r = await fetch(url, { credentials: 'include', headers: { Accept: 'application/json;odata=nometadata' } });
+      if (!r.ok) throw new Error('a Microsoft não deixou listar a pasta (' + r.status + ')');
+      var j = await r.json(); (j.value || []).forEach(function (f) { if (/\.(png|jpe?g|webp)$/i.test(f.Name)) L.push({ n: f.Name, u: f.ServerRelativeUrl }); });
+      url = j['odata.nextLink'] || j['@odata.nextLink'] || '';
+    }
+    try { sessionStorage.setItem(ck, JSON.stringify({ t: Date.now(), l: L })); } catch (e) { }
+    return (LISTA = L);
+  }
+  function daTela(cod) { // reserva: os nomes que a página mostra (sem a lista da Microsoft)
+    var P = pasta(), vis = {}, L = [];
+    Array.prototype.forEach.call(document.querySelectorAll('button, span, a, div[title]'), function (e) {
+      var t = (e.getAttribute('title') || e.textContent || '').trim(); if (!/^[\w .()\-]+\.(png|jpe?g|webp)$/i.test(t) || vis[t]) return; vis[t] = 1;
+      if (P) L.push({ n: t, u: P.path + '/' + t });
+    });
+    return L.filter(function (f) { return N(baseNome(f.n)) === cod; });
+  }
+  function ordem(a, b) { var na = +(String(a.n).match(/\((\d+)\)/) || [0, 1])[1], nb = +(String(b.n).match(/\((\d+)\)/) || [0, 1])[1]; return na - nb; }
+  async function blobDe(f) { var r = await fetch(location.origin + encodeURI(f.u).replace(/#/g, '%23'), { credentials: 'include' }); if (!r.ok) throw new Error('não consegui baixar ' + f.n); return r.blob(); }
+  function jpeg(bl) {
+    return new Promise(function (ok, no) {
+      var u = URL.createObjectURL(bl), im = new Image();
+      im.onload = function () { var k = Math.min(1, 1200 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+        var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', 0.88)); };
+      im.onerror = function () { URL.revokeObjectURL(u); no(new Error('imagem inválida')); }; im.src = u;
+    });
+  }
+  // ---- caixa (padrão do card do Alt+B: branca, faixa escura, verde = ação principal)
+  var BOX = null, S = { cod: '', fotos: [], sel: {}, info: null, trocar: false, indo: false };
+  function caixa() {
+    if (BOX && document.body.contains(BOX)) return BOX;
+    if (!document.getElementById('pfod-css')) { var st = document.createElement('style'); st.id = 'pfod-css'; st.textContent =
+      '#pfod{position:fixed;right:18px;bottom:18px;z-index:2147483600;width:360px;max-height:80vh;display:flex;flex-direction:column;background:#fff;color:#1a2332;border:1px solid #dfe5ec;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.18);font:13px/1.4 Arial,sans-serif;overflow:hidden}' +
+      '#pfod .hd{background:#1c2940;color:#fff;padding:9px 12px;font-weight:700;display:flex;align-items:center;gap:8px}#pfod .hd span{margin-left:auto;cursor:pointer;opacity:.8;font-size:16px}' +
+      '#pfod .q{display:flex;gap:6px;padding:10px 12px 6px}#pfod .q input{flex:1;border:1px solid #dfe5ec;background:#f5f7fa;border-radius:8px;padding:7px 9px;font:700 13px Arial}' +
+      '#pfod button{border:1px solid #cfd8e3;background:#fff;color:#1F4E79;border-radius:8px;padding:7px 11px;font:700 12.5px Arial;cursor:pointer}#pfod button.v{background:#1e8a4c;border-color:#1e8a4c;color:#fff}#pfod button:disabled{opacity:.5;cursor:default}' +
+      '#pfod .md{padding:4px 12px 10px;overflow:auto}#pfod .row{background:#f5f7fa;border-radius:8px;padding:7px 9px;margin:6px 0}#pfod .ok{color:#1e8a4c;font-weight:700}#pfod .warn{color:#c06a00;font-weight:700}#pfod .bad{color:#c0392b;font-weight:700}' +
+      '#pfod .gr{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}#pfod .ft{display:block;position:relative;border:2px solid #dfe5ec;border-radius:10px;overflow:hidden;cursor:pointer;background:#fff}#pfod .ft.on{border-color:#1e8a4c}' +
+      '#pfod .ft img{width:100%;aspect-ratio:1;object-fit:contain;display:block}#pfod .ft i{position:absolute;left:4px;top:4px;background:#1e8a4c;color:#fff;border-radius:6px;font:700 10px Arial;padding:1px 5px;font-style:normal}#pfod .ft b{display:block;font:10.5px Arial;color:#607080;padding:2px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '#pfod .bts{display:flex;gap:6px;padding:9px 12px;border-top:1px solid #eef2f6;background:#fff}#pfod .bts .v{flex:1}';
+      document.head.appendChild(st); }
+    BOX = document.createElement('div'); BOX.id = 'pfod'; document.body.appendChild(BOX);
+    BOX.addEventListener('click', clique); BOX.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.classList.contains('pfod-in')) buscar(e.target.value); });
+    return BOX;
+  }
+  function pinta(meio, rodape) {
+    var B = caixa();
+    B.innerHTML = '<div class="hd">📂 PartsFlow · fotos da peça<span data-a="x" title="Fechar">✕</span></div>' +
+      '<div class="q"><input class="pfod-in" placeholder="Código da peça (ex.: 245897)" value="' + esc(S.cod) + '"><button data-a="buscar">🔎 Procurar</button></div>' +
+      '<div class="md">' + (meio || '') + '</div>' + (rodape ? '<div class="bts">' + rodape + '</div>' : '');
+  }
+  function telaFotos() {
+    var i = S.info || {}, n = Object.keys(S.sel).filter(function (k) { return S.sel[k]; }).length;
+    var cab = !i.achou ? '<div class="row"><span class="bad">⚠ Essa peça não está no estoque nem no cadastro do PF</span> — as fotos aparecem, mas não tem ficha pra pôr.</div>'
+      : '<div class="row"><b>' + esc(i.cod) + '</b> · ' + esc(i.desc || '') + '<br>' + (i.soEstoque ? '<span class="warn">Ainda sem ficha — o PF cria com a marca do estoque.</span>' : i.comFoto ? '<span class="warn">A ficha já tem foto.</span>' : '<span class="ok">A ficha está sem foto.</span>') + '</div>';
+    var gr = '<div class="gr">' + S.fotos.map(function (f, k) { var ja = (i.ja || []).indexOf(f.n) >= 0;
+      return '<label class="ft' + (S.sel[k] ? ' on' : '') + '" data-a="sel" data-k="' + k + '">' + (ja ? '<i>✔ já na ficha</i>' : '') + '<img src="' + (f.th || '') + '" alt=""><b title="' + esc(f.n) + '">' + esc(f.n) + '</b></label>'; }).join('') + '</div>';
+    var troca = i.achou && i.comFoto ? '<label style="display:block;margin-top:8px;font-size:12px"><input type="checkbox" data-a="trocar"' + (S.trocar ? ' checked' : '') + '> Trocar a 1ª foto da ficha pela 1ª marcada (sem marcar = acrescenta)</label>' : '';
+    pinta(cab + '<div style="font-size:12px;color:#607080">' + S.fotos.length + ' foto(s) dessa peça na pasta — clique pra marcar.</div>' + gr + troca,
+      '<button data-a="x">Fechar</button><button class="v" data-a="enviar"' + (!i.achou || !n ? ' disabled' : '') + '>📷 Pôr ' + n + ' na ficha do PF</button>');
+  }
+  async function buscar(cod) {
+    cod = String(cod || '').trim(); if (!cod || S.indo) return; S.cod = cod; S.fotos = []; S.sel = {}; S.info = null; S.trocar = false;
+    var nc = N(cod); pinta('<div class="row">⏳ Procurando ' + esc(cod) + ' na pasta…</div>');
+    var achadas = [], aviso = '';
+    try { achadas = (await listar()).filter(function (f) { return N(baseNome(f.n)) === nc; }); }
+    catch (e) { aviso = String(e.message || e); achadas = daTela(nc); }
+    achadas.sort(ordem);
+    if (!achadas.length) { pinta('<div class="row"><span class="warn">Não achei foto de ' + esc(cod) + ' nesta pasta.</span>' + (aviso ? '<br><span style="font-size:12px;color:#607080">(' + esc(aviso) + ' — procurei só no que a página mostra)</span>' : '') + '</div>'); return; }
+    var r = await msg({ t: 'acao', acao: 'fotoPasta', arg: { cod: cod } });
+    if (!r || r.erro || r.ok === false) { erro(r); return; }
+    S.info = r; S.fotos = achadas.map(function (f) { return { n: f.n, u: f.u }; });
+    S.fotos.forEach(function (f, k) { S.sel[k] = (r.ja || []).indexOf(f.n) < 0; });
+    telaFotos();
+    for (var k = 0; k < S.fotos.length; k++) { try { var f = S.fotos[k]; f.bl = await blobDe(f); f.th = URL.createObjectURL(f.bl); } catch (e) { } if (S.cod === cod) telaFotos(); }
+  }
+  async function enviar() {
+    if (S.indo || !S.info || !S.info.achou) return; var ks = Object.keys(S.sel).filter(function (k) { return S.sel[k]; }).map(Number); if (!ks.length) return;
+    S.indo = true; var feitos = 0, falhas = [];
+    try {
+      for (var j = 0; j < ks.length; j++) { var f = S.fotos[ks[j]];
+        pinta('<div class="row">⏳ Mandando ' + (j + 1) + ' de ' + ks.length + ' pro PF… (' + esc(f.n) + ')</div>');
+        try { var bl = f.bl || await blobDe(f), du = await jpeg(bl);
+          var r = await msg({ t: 'acao', acao: 'fotoPasta', arg: { cod: S.cod, img: du, nome: f.n, subst: S.trocar && j === 0 } });
+          if (r && r.ok) feitos++; else { if (r && (r.erro === 'semPF' || r.erro === 'pfF5' || r.erro === 'recarregar')) { erro(r); return; } falhas.push(f.n + ': ' + ((r && r.msg) || 'não deu')); }
+        } catch (e) { falhas.push(f.n + ': ' + (e.message || e)); }
+      }
+      var r2 = await msg({ t: 'acao', acao: 'fotoPasta', arg: { cod: S.cod } }); if (r2 && r2.ok) S.info = r2;
+      pinta('<div class="row"><span class="ok">✔ ' + feitos + ' foto(s) na ficha ' + esc((S.info && S.info.cod) || S.cod) + '</span>' + (falhas.length ? '<br><span class="bad">⚠ ' + esc(falhas.join(' · ')) + '</span>' : '') + '</div><div style="font-size:12px;color:#607080">Já aparece no Alt+B, na cotação e no WhatsApp. Digite outro código acima pra procurar mais.</div>', '<button data-a="x">Fechar</button><button class="v" data-a="voltar">‹ Ver as fotos de novo</button>');
+    } finally { S.indo = false; }
+  }
+  function erro(r) {
+    var e = r && r.erro, t = e === 'semPF' ? 'O PartsFlow não está aberto neste navegador — abra numa aba (e faça o login)' : e === 'pfF5' ? 'Dê F5 na aba do PartsFlow' : e === 'recarregar' ? 'A extensão foi atualizada — dê F5 nesta página' : ((r && r.msg) || 'Não deu — confira se o PartsFlow está aberto');
+    pinta('<div class="row"><span class="bad">⚠ ' + esc(t) + '</span></div>', '<button class="v" data-a="buscar">Tentar de novo</button>');
+  }
+  function clique(e) {
+    var el = e.target.closest('[data-a]'); if (!el) return; var a = el.getAttribute('data-a');
+    if (a === 'x') { BOX.remove(); BOX = null; try { sessionStorage.removeItem('pfod_cod'); } catch (x) { } return; }
+    if (a === 'buscar') { var q = BOX.querySelector('.pfod-in'); buscar(q ? q.value : S.cod); return; }
+    if (a === 'sel') { e.preventDefault(); var k = +el.getAttribute('data-k'); S.sel[k] = !S.sel[k]; telaFotos(); return; }
+    if (a === 'trocar') { S.trocar = el.checked; return; }
+    if (a === 'enviar') { enviar(); return; }
+    if (a === 'voltar') { telaFotos(); return; }
+  }
+  var ultCod = null; // cada código que chega pelo Alt+B abre 1 vez (fechar não reabre; outro código abre de novo)
+  function vigiar() { if (!document.body) return; var c = codDaUrl(); if (c && c !== ultCod) { ultCod = c; buscar(c); } }
+  setInterval(vigiar, 1000); setTimeout(vigiar, 1500);
+})();

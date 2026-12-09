@@ -6046,7 +6046,8 @@
   }
   // 18.3 - A pedido do Vitor ("um botão para inserir conversão por aqui… um botão múltiplo pra depois a gente ir incluindo funções"): ⋯ Mais no Alt+B
   // abre a lista de funções (🔁 Incluir conversão, 💲 preço do concorrente…). Função nova do Alt+B → linha no AB_MAIS.
-  var AB_MAIS = [['ficha', '📝', 'Abrir a ficha do item', 'cadastro do produto no PF'], ['conv', '🔁', 'Incluir conversão', 'código de outra marca/montadora que é esta peça'], ['pcnovo', '💲', 'Guardar preço do concorrente', '']];
+  var AB_MAIS = [['ficha', '📝', 'Abrir a ficha do item', 'cadastro do produto no PF'], ['conv', '🔁', 'Incluir conversão', 'código de outra marca/montadora que é esta peça'], ['pcnovo', '💲', 'Guardar preço do concorrente', ''], ['pasta', '📂', 'Procurar foto na pasta da Encopel', 'abre a pasta do OneDrive já procurando esta peça']]; // 20.4
+  var PASTA_URL = 'https://encopelgtxe-my.sharepoint.com/shared?listurl=https%3A%2F%2Fencopelgtxe%2Dmy%2Esharepoint%2Ecom%2Fpersonal%2Fcamila%5Fvieira%5Fencopelrolamentos%5Fcom%5Fbr%2FDocuments&id=%2Fpersonal%2Fcamila%5Fvieira%5Fencopelrolamentos%5Fcom%5Fbr%2FDocuments%2FMaterial%20de%20Apoio%2E%2D%20Marketing%2FTriex%2FProdutos%20Triex%2FProdutos%20Sem%20Marca%20%2D%201500x1500';
   var abMaisAb = -1, abConvAb = -1;
   function abMaisHtml(i, x) {
     if (abConvAb === i) return '<div class="ab-maisbx"><div class="ab-mst">🔁 Incluir conversão de <b>' + esc(x.cod) + '</b></div>' +
@@ -6097,6 +6098,7 @@
     if (a === 'conv') { abConvAb = +el.getAttribute('data-i'); abMaisAb = -1; abPinta(abTx); setTimeout(function () { var q = AB.querySelector('.ab-cvref'); if (q) q.focus(); }, 30); return; }
     if (a === 'ficha') { abMaisAb = -1; var xi = abR && abR.itens && abR.itens[+el.getAttribute('data-i')], m1 = xi && ((xi.marcas || []).find(function (m) { return m.saldo > 0; }) || (xi.marcas || [])[0]);
       msg({ t: 'acao', acao: 'altbFicha', focar: true, arg: { cod: c, marca: m1 ? m1.marca : '' } }); return; }
+    if (a === 'pasta') { abMaisAb = -1; abPinta(abTx); msg({ t: 'abrirUrl', url: PASTA_URL + '#pfcod=' + encodeURIComponent(c) }); cmToast('📂 Abrindo a pasta de fotos da Encopel…'); return; } // 20.4
     if (a === 'convx') { abConvAb = -1; abPinta(abTx); return; }
     if (a === 'convok') { var xc = abR && abR.itens && abR.itens[+el.getAttribute('data-i')], bx = el.closest('.ab-maisbx'); if (!xc || !bx) return;
       var rf = (bx.querySelector('.ab-cvref').value || '').trim(), lnv = (bx.querySelector('.ab-cvln').value || '').trim(); if (!rf) { bx.querySelector('.ab-cvref').focus(); return; }

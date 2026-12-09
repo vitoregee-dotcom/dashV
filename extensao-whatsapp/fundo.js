@@ -113,6 +113,7 @@ chrome.runtime.onMessage.addListener(function (m, sender, send) {
   if (m.t === 'pfStatus') { (async function () { var id = await acharPF(); send({ ok: !!id, temAba: _pfTemAba }); })(); return true; }
   if (m.t === 'souPF') { if (sender.tab) { guardar({ pfTab: sender.tab.id }); pfUrlGuardar(sender.tab.url); } send({ ok: 1 }); return; }
   // 6.4 - ⚙️ página de configurações em aba própria (abre ou volta pra ela)
+  if (m.t === 'abrirUrl' && /^https:\/\/encopelgtxe-my\.sharepoint\.com\//.test(String(m.url || ''))) { chrome.tabs.create({ url: m.url }); send({ ok: 1 }); return; } // 20.4 - pasta de fotos da Encopel
   if (m.t === 'abrirConfig') { abrirConfig(m.sec); send({ ok: 1 }); return; }
   if (m.t === 'lote') {
     (async function () {

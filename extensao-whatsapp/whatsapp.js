@@ -932,7 +932,7 @@
     if (ac === 'crmHoje') { crmHojeAbrir(); return; } // 9.3 - 📒 relatório do CRM
     if (ac === 'crmDesf') { crmDesf(b, arg); return; }
     if (ac === 'crmVarrer') { crmVarrer(b); return; }
-    if (ac === 'resTeste' || ac === 'resTodas') { var bb = (P && P.querySelector('button[data-acao="' + ac + '"]')) || b; resVarrer(bb, ac === 'resTeste'); return; }
+    if (ac === 'resTeste' || ac === 'resTodas') { var bb = (P && P.querySelector('button[data-acao="' + ac + '"]')) || b; resVarrer(bb, ac === 'resTeste', arg); return; } /* 20.6 - nomes vindos da página de Configurações */
     if (ac === 'tarefaFechar') { if (TAREFA_EL) TAREFA_EL.innerHTML = ''; pinta(); return; } // 18.5 - A pedido do Vitor ("como fecha essa janelinha?")
     if (ac === 'autoGrpModo') { AUTO.grpModo = arg; autoGravar(); pinta(); return; } // 4.57 - grupos que recebem automática
     if (ac === 'autoGrp') { var gl = AUTO.grpSel || (AUTO.grpSel = []), gi = gl.indexOf(arg); if (gi >= 0) gl.splice(gi, 1); else gl.push(arg); autoGravar(); pinta(); return; }
@@ -5238,6 +5238,11 @@
       '<div class="pfwa-cfgbtns"><button data-acao="importar" class="pfwa-cfgb verde">📥 Importar meus contatos</button>' +
       '<button data-acao="listaMassa" class="pfwa-cfgb">' + (lmRodando ? '⏸ Parar' : '🏷️ Pôr os clientes na lista Cliente PF') + '</button>' +
       '<button data-acao="numeros" class="pfwa-cfgb pfwa-num">' + (numRodando ? '⏸ Parar' : '📞 Buscar números que faltam') + '</button></div>' +
+      /* 20.6 - A pedido do Vitor ("não achei para ler o teste"): o resumo pela IA também aqui em Contatos */
+      '<div class="pfwa-bt" style="margin-top:12px">🧠 Resumo das conversas pela IA (pro CRM)</div><div class="pfwa-cfgbtns">' +
+      '<button data-acao="resTeste" class="pfwa-cfgb verde">' + (resRodando ? '⏸ Parar' : '🧪 Testar em 2 clientes') + '</button>' +
+      '<button data-acao="resTodas" class="pfwa-cfgb">' + (resRodando ? '⏸ Parar' : '🧠 Resumir todas as conversas') + '</button>' +
+      '<button data-acao="crmVarrer" class="pfwa-cfgb">' + (crmVarRodando ? '⏸ Parar' : '🔄 Varrer as conversas antigas') + '</button></div>' +
       tarefaCopiaHtml() +
       '<div class="pfwa-nada" style="margin-top:8px">Esses trabalhos rodam na aba do WhatsApp — pode deixar esta página aberta pra acompanhar.</div>');
     if (sec === 'motor') return C('⚙️ Motor', motorSeloHtml() + '<div class="pfwa-nada" style="margin-top:8px">Com o motor ligado, a extensão faz as coisas por dentro do WhatsApp (mensagens automáticas, listas, números) sem abrir as conversas na sua frente. Desligado, ela faz do jeito antigo, abrindo as conversas. Ele liga sozinho quando o WhatsApp permite.</div>');
@@ -5875,12 +5880,12 @@
   var resRodando = false, resParar = false;
   function resMsgs(l) { return (l || []).filter(function (x) { return x && x.t && (x.txt || x.tipo || x.arq); }).map(function (x) { return { eu: !!x.eu, t: x.t, txt: String(x.txt || '').slice(0, 900), tipo: x.tipo || '', arq: x.arq || '' }; }); }
   function resNorm(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
-  async function resVarrer(b, teste) {
+  async function resVarrer(b, teste, nomesArg) {
     var st = tarefaEl();
     if (resRodando) { resParar = true; b.textContent = 'Parando…'; return; }
     if (!(motorOk || await motorChecar())) { st.textContent = '⚠ Precisa do ⚙️ motor ligado (ele lê o histórico sem abrir as conversas).'; return; }
     var filtro = null;
-    if (teste) { var q = prompt('🧪 Testar o resumo em quais conversas?\nEscreva um pedaço do nome de cada uma, separado por vírgula.\nEx.: rogerio 1525, adailton', 'rogerio 1525, adailton'); if (q == null) return; filtro = q.split(',').map(function (x) { return resNorm(x).split(' ').filter(Boolean); }).filter(function (x) { return x.length; }); if (!filtro.length) return; }
+    if (teste) { var q = nomesArg ? String(nomesArg) : prompt('🧪 Testar o resumo em quais conversas?\nEscreva um pedaço do nome de cada uma, separado por vírgula.\nEx.: rogerio 1525, adailton', 'rogerio 1525, adailton'); if (q == null) return; filtro = q.split(',').map(function (x) { return resNorm(x).split(' ').filter(Boolean); }).filter(function (x) { return x.length; }); if (!filtro.length) return; }
     progSet(st, '🧠 Procurando as conversas…', 0, 0);
     var r = await motor('recentes', { desde: Date.now() - 400 * 864e5 }, 180000);
     var lista = (r && Array.isArray(r.l)) ? r.l : [];

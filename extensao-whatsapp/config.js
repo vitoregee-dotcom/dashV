@@ -71,6 +71,9 @@ $('corpo').addEventListener('click', async function (e) {
   e.preventDefault();
   var ac = b.getAttribute('data-acao'), arg = b.getAttribute('data-arg') || '', ok = false;
   if (PERGUNTA[ac]) { if (!confirm(PERGUNTA[ac])) return; ok = true; }
+  // 20.6 - teste do resumo pela IA: os nomes e o ok do custo são perguntados AQUI (na aba do WhatsApp a pergunta ficava escondida)
+  if (ac === 'resTeste' && !/Parar/.test(b.textContent)) { var q = prompt('🧪 Testar o resumo em quais conversas?\nEscreva um pedaço do nome de cada uma, separado por vírgula.\nEx.: rogerio 1525, adailton', 'rogerio 1525, adailton'); if (q == null || !q.trim()) return; arg = q; ok = true; }
+  if (ac === 'resTodas' && !/Parar/.test(b.textContent)) { if (!confirm('🧠 Resumir com a IA todas as conversas passadas de cliente?\n\nO gasto aparece no andamento e para sozinho no teto do mês (no PF: 📒 O que vai pro CRM → 🧠). Dia já resumido não é lido de novo.')) return; ok = true; }
   b.style.opacity = '.55';
   var r = await falar({ op: 'acao', ac: ac, arg: arg, ok: ok });
   mostrar(r); if (r) avisoSalvo();

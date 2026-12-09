@@ -2091,7 +2091,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3237</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3238</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2274,7 +2274,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3237</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3238</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -36461,6 +36461,40 @@ async function cadBuscarCNPJ(ctx){
 }
 
 // ── Helpers de formulário ──────────────────────────────────────
+// v115.3238 - A pedido do Vitor ("o PF já tem os campos pra preencher no futuro?" → "vamos colocar"): bloco 🧾 Fiscal
+// na ficha do produto com os campos que faltavam (origem, CEST, CST ICMS, PIS/COFINS, monofásico, peso). Só guarda em
+// prod.fiscal {origem,cest,cstIcms,cstPis,aliqPis,cstCofins,aliqCofins,mono,pesoLiq,pesoBruto,exTipi}; nada usa ainda.
+var PF_FISCAL_ORIGEM=[['','—'],['0','0 - Nacional'],['1','1 - Estrangeira, importação direta'],['2','2 - Estrangeira, comprada no mercado interno'],['3','3 - Nacional, conteúdo importado 40% a 70%'],['4','4 - Nacional, processo produtivo básico'],['5','5 - Nacional, conteúdo importado até 40%'],['6','6 - Estrangeira direta, sem similar (CAMEX)'],['7','7 - Estrangeira interna, sem similar (CAMEX)'],['8','8 - Nacional, conteúdo importado acima de 70%']];
+var PF_FISCAL_CST_ICMS=[['','—'],['00','00 - Tributada integralmente'],['10','10 - Tributada com ST'],['20','20 - Com redução de base'],['30','30 - Isenta, com ST'],['40','40 - Isenta'],['41','41 - Não tributada'],['50','50 - Suspensão'],['51','51 - Diferimento'],['60','60 - ICMS cobrado antes por ST'],['70','70 - Redução de base com ST'],['90','90 - Outras']];
+var PF_FISCAL_CST_PC=[['','—'],['01','01 - Alíquota básica'],['02','02 - Alíquota diferenciada'],['04','04 - Monofásica (revenda a alíquota zero)'],['05','05 - Substituição tributária'],['06','06 - Alíquota zero'],['07','07 - Isenta'],['08','08 - Sem incidência'],['09','09 - Suspensão'],['49','49 - Outras saídas']];
+function pfFiscalSel(label,id,opts,val){
+  var h='<div><label style="font-size:11px;font-weight:700;color:var(--pf-fx-textoSec,#607080);text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:5px">'+label+'</label>';
+  h+='<select id="'+id+'" style="width:100%;padding:9px 12px;border:1.5px solid var(--pf-fx-bordaClara,#e0e8f0);border-radius:8px;font-size:12px;background:#fff">';
+  opts.forEach(function(o){h+='<option value="'+o[0]+'"'+(String(val||'')===o[0]?' selected':'')+'>'+o[1]+'</option>';});
+  return h+'</select></div>';
+}
+function pfFiscalFormHtml(d){
+  var f=(d&&d.fiscal)||{};var v=function(k){return f[k]!=null?String(f[k]):'';};
+  var n=0;['origem','cest','cstIcms','cstPis','aliqPis','cstCofins','aliqCofins','pesoLiq','pesoBruto','exTipi'].forEach(function(k){if(v(k))n++;});if(f.mono)n++;
+  var g='display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-top:12px';
+  var h='<details id="prodFiscalBox" style="margin-top:14px;border:1px solid var(--pf-fx-bordaClara,#e0e8f0);border-radius:14px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.05)"'+(n?' open':'')+'>';
+  h+='<summary style="cursor:pointer;padding:11px 14px;font-weight:800;font-size:13px;color:#1A2B3C;list-style:none">🧾 Fiscal <span style="font-weight:600;color:#8a9ab0;font-size:11.5px">· '+(n?n+' preenchido'+(n>1?'s':''):'origem, CEST, CST, PIS/COFINS, peso — ainda não usados na cotação')+'</span> <span style="float:right;color:#8a9ab0">▾</span></summary>';
+  h+='<div style="padding:0 14px 14px">';
+  h+='<div style="'+g+'">'+pfFiscalSel('Origem da mercadoria','prodFisOrigem',PF_FISCAL_ORIGEM,v('origem'))+cadField('CEST','prodFisCest',v('cest'),'00.000.00','text')+cadField('Exceção da TIPI','prodFisExTipi',v('exTipi'),'Ex: 01','text')+'</div>';
+  h+='<div style="'+g+'">'+pfFiscalSel('CST do ICMS','prodFisCstIcms',PF_FISCAL_CST_ICMS,v('cstIcms'))+cadField('Peso líquido (kg)','prodFisPesoLiq',v('pesoLiq').replace('.',','),'Ex: 1,250','text')+cadField('Peso bruto (kg)','prodFisPesoBruto',v('pesoBruto').replace('.',','),'Ex: 1,400','text')+'</div>';
+  h+='<div style="'+g+'">'+pfFiscalSel('CST do PIS','prodFisCstPis',PF_FISCAL_CST_PC,v('cstPis'))+cadField('Alíquota PIS %','prodFisAliqPis',v('aliqPis').replace('.',','),'Ex: 1,65','text')+'<label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:#1A2B3C;align-self:end;padding-bottom:9px;cursor:pointer"><input type="checkbox" id="prodFisMono" style="width:18px;height:18px;accent-color:#1e8a4c"'+(f.mono?' checked':'')+'> PIS/COFINS monofásico</label></div>';
+  h+='<div style="'+g+'">'+pfFiscalSel('CST do COFINS','prodFisCstCofins',PF_FISCAL_CST_PC,v('cstCofins'))+cadField('Alíquota COFINS %','prodFisAliqCofins',v('aliqCofins').replace('.',','),'Ex: 7,60','text')+'<div></div></div>';
+  h+='</div></details>';
+  return h;
+}
+function pfFiscalColetar(){
+  if(!document.getElementById('prodFisOrigem'))return undefined;
+  var g=function(id){var e=document.getElementById(id);return e?String(e.value||'').trim():'';};
+  var num=function(id){var t=g(id).replace(/\s/g,'');if(!t)return '';if(t.indexOf(',')>=0)t=t.replace(/\./g,'').replace(',','.');var x=parseFloat(t);return isNaN(x)?'':x;};
+  var o={origem:g('prodFisOrigem'),cest:g('prodFisCest'),exTipi:g('prodFisExTipi'),cstIcms:g('prodFisCstIcms'),cstPis:g('prodFisCstPis'),aliqPis:num('prodFisAliqPis'),cstCofins:g('prodFisCstCofins'),aliqCofins:num('prodFisAliqCofins'),mono:!!(document.getElementById('prodFisMono')||{}).checked,pesoLiq:num('prodFisPesoLiq'),pesoBruto:num('prodFisPesoBruto')};
+  var tem=false;Object.keys(o).forEach(function(k){if(o[k]!==''&&o[k]!==false)tem=true;});
+  return tem?o:null; // null (não undefined): limpou tudo = fica limpo (o salvar devolve o que é undefined)
+}
 function cadField(label,id,val,placeholder,type){
   return '<div><label style="font-size:11px;font-weight:700;color:#607080;text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:5px">'+label+'</label>'+
     '<input type="'+type+'" id="'+id+'" value="'+val.replace(/"/g,'&quot;')+'" placeholder="'+placeholder+'" style="width:100%;padding:9px 12px;border:1.5px solid #e0e8f0;border-radius:8px;font-size:12px;box-sizing:border-box" onfocus="this.style.borderColor=\'#1F4E79\'" onblur="this.style.borderColor=\'#e0e8f0\'"></div>';
@@ -39636,6 +39670,7 @@ cadFormProduto = function(data, idx){
   html += cadField('ST %','prodSt',d.st!=null&&d.st!==''?String(d.st).replace('.',','):'','Ex: 18,4 (sobre o preço)','text');
   html += '<div style="font-size:11px;color:var(--pf-fx-textoSuave,#8a9ab0);align-self:end;padding-bottom:6px;line-height:1.4">Entram na cotação: preço + IPI + ST = unitário final.</div>';
   html += '</div>';
+  html += pfFiscalFormHtml(d); // v115.3238 - A pedido do Vitor ("vamos colocar"): campos fiscais da ficha, iguais aos do JBoss, vazios pra preencher no futuro
 
   html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px">';
   html += '<div><label style="font-size:11px;font-weight:700;color:var(--pf-fx-textoSec,#607080);text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:5px">Grupo</label>';
@@ -39924,6 +39959,7 @@ function cadSalvarProdutoV2(idx, opts){
     ncm:document.getElementById('prodNcm').value||'',
     ipi:pfImpostoPct((document.getElementById('prodIpi')||{}).value), // v115.2150
     st:pfImpostoPct((document.getElementById('prodSt')||{}).value), // v115.2150
+    fiscal:pfFiscalColetar(), // v115.3238
     linha:document.getElementById('prodLinha').value||'',
     unidade:document.getElementById('prodUnidade').value||'',
     grupo:document.getElementById('prodGrupo').value||'',
@@ -49067,6 +49103,7 @@ var PF_FUNCOES=[
   {a:'dono',i:'📈',n:'O tamanho do PF',o:'Os números do PartsFlow: versões publicadas, linhas de código, funções, gráficos de crescimento e comparação com sistemas famosos (Linux, Doom, Photoshop, Apollo 11), mais quanto tempo e dinheiro custaria fazer do jeito tradicional.',p:'Ter noção do tamanho do que foi construído e lembrar disso nos dias difíceis.',w:'Ferramentas → 📈 O tamanho do PF (atualiza toda segunda)',v:'115.2908',ir:'ferr:O tamanho do PF',d:1},
   {a:'vendas',i:'🚚',n:'Saída do carro',o:'Pedido que precisa sair no nosso carro (Guarulhos 14:00, Centro e Bairro 17:00, pela região da transportadora) fica vigiado: o vendedor recebe aviso 🟡 1 h antes, 🟠 30 min antes e 🔴 quando passou do horário de liberar o crédito ou de faturar.',p:'Não esquecer o pedido que tem que sair hoje: cobrar o financeiro, pedir prioridade ou avisar o cliente a tempo.',w:'Ao abrir um chamado (🚚 Precisa sair no carro?) · pedidos com transportadora de uma região · barra de notificações 🚚 · horários em Logística → Separação → 🚚 Horários do carro',v:'2878',ir:'js:pfSaidaCfgAbrir()'},
   {a:'cadastros',i:'🔧',n:'Troca de motor — periféricos',o:'Lista, pra cada motor e cada máquina, dos periféricos: o que o cliente reaproveita do motor antigo, o que precisa de adaptação e o que já vem no motor novo, com observação e código.',p:'Não esquecer de avisar o cliente do que pode não ser compatível na troca do motor — e mandar a lista pronta pelo WhatsApp.',w:'Data Sheet do motor → 🔧 Na troca de motor · Máquinas → página da máquina → linha do Motor → 🔧 troca de motor · etiqueta na cotação e no Alt+B',v:'2778',ir:'at:Guia Perkins'},
+  {a:'cadastros',i:'🧾',n:'Dados fiscais do produto',o:'Bloco Fiscal na ficha do produto: origem da mercadoria, CEST, exceção da TIPI, CST do ICMS, CST e alíquota de PIS/COFINS, monofásico e peso líquido/bruto.',p:'Deixar a ficha com os mesmos dados fiscais do ERP, pra preencher aos poucos e usar no futuro.',w:'Cadastros → Produtos → ficha do item → 🧾 Fiscal',v:'v115.3238',ir:'cad:produtos'},
   {a:'cadastros',i:'📋',n:'Aplicação pelo print',o:'Cola o print do catálogo da montadora (CAT SIS e outros), de um catálogo ou da plaqueta e a IA lê a máquina (marca, modelo, tipo, série, ano) e os componentes (motor, transmissão, eixos). Você confere e grava.',p:'Cadastrar onde a peça vai em segundos: a aplicação entra na ficha da peça e a máquina já é criada ou completada em Máquinas, com série, ano e componentes.',w:'Ficha do produto → 🔧 Aplicações → 📋 Colar print / ⬆ Carregar arquivo · Máquinas → página da máquina → 📋 Colar print',v:'2777',ir:"at:Máquinas"},
   {a:'cadastros',i:'📄',n:'Data Sheet do produto',o:'A ficha técnica do fabricante (potência, medidas, peso, o que vem junto, garantia) e o PDF original, guardados no produto e no componente. Sobe o PDF ou o print e a IA preenche. Ao abrir a ficha do produto, ele já preenche o que está vazio: descrição resumida e completa, unidade, grupo e as observações com as especificações. Dá pra subir fotos e vídeos (ou link do YouTube) e mandar só as fotos pro cliente.',p:'Responder o cliente na hora e mandar o PDF certo pelo WhatsApp, sem procurar o arquivo.',w:'Ficha do produto → 📄 Data Sheet · Alt+B · etiqueta 📄 na cotação · 🚜 Máquinas (componente) · Área Técnica → 📖 Guia Perkins → 📄 Data Sheets',v:'2847',ir:'at:Guia Perkins'},
   {a:'vendas',i:'🧾',n:'Faturar por Matriz SP ou Filial SC',o:'Na cotação, escolhe se a nota sai pela Matriz SP ou pela Filial SC e já mostra o preço pela outra (pela SC o ICMS pra São Paulo é 12% em vez de 18%, então o preço fica uns 10% menor com a mesma margem).',p:'Cotar mais barato pros clientes que podem ser faturados pela filial, sem conta de cabeça.',w:'Cotação → faixa 🧾 Faturar por · Cadastro do cliente → Faturar por',v:'2770',ir:'vendas:cotacoes'},

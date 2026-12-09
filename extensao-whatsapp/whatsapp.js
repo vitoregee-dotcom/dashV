@@ -6038,9 +6038,17 @@
     return '<div class="ab-maisbx">' + AB_MAIS.concat(x.desenho && x.desenho.catId ? [['cat', '📖', 'Abrir no catálogo', x.desenho.nome || 'desenho com a peça marcada']] : []).map(function (f) { return '<div class="ab-mi" data-ab="' + f[0] + '" data-i="' + i + '" data-c="' + esc(x.cod) + '"><span>' + f[1] + '</span><div><b>' + esc(f[2]) + '</b>' + (f[3] ? '<i>' + esc(f[3]) + '</i>' : '') + '</div></div>'; }).join('') + '</div>';
   }
   function abBlobDu(bl, cb) { var r = new FileReader(); r.onload = function () { cb(r.result); }; r.readAsDataURL(bl); }
+  function abColarExec() { return new Promise(function (ok) { try {
+    var d = document.createElement('div'); d.contentEditable = 'true'; d.style.cssText = 'position:fixed;left:-9999px;top:0;width:10px;height:10px;opacity:0'; document.body.appendChild(d);
+    var fim = function (v) { try { d.remove(); } catch (e) { } ok(v); }, feito = false;
+    d.addEventListener('paste', function (e) { var it = Array.prototype.find.call((e.clipboardData && e.clipboardData.items) || [], function (y) { return /^image\//.test(y.type); }); e.preventDefault(); e.stopPropagation(); feito = true;
+      if (it) { var f = it.getAsFile(); if (f) { abBlobDu(f, fim); return; } } fim(null); }, true);
+    d.focus(); var r = document.execCommand('paste'); setTimeout(function () { if (!feito) { var im = d.querySelector('img'); fim(im && /^data:image/.test(im.src) ? im.src : null); } }, r ? 400 : 50);
+  } catch (e) { ok(null); } }); }
   async function abFotoDoClipboard(i) {
     var semImg = false; // 19.9 - nao le a area de transferencia: pede Ctrl+V (antes abria a janela de escolher arquivo)
     try { var its = await navigator.clipboard.read(); for (var k = 0; k < its.length; k++) { var t = its[k].types.find(function (y) { return /^image\//.test(y); }); if (t) { abBlobDu(await its[k].getType(t), function (du) { abFotoEnviar(i, du); }); return; } } semImg = true; } catch (e) { }
+    if (!semImg) { var du2 = await abColarExec(); if (du2) { abFotoEnviar(i, du2); return; } } // 20.1 - o WhatsApp barra o navigator.clipboard.read: cola por execCommand('paste') (permissao clipboardRead)
     var b = AB.querySelector('[data-ab="fotocolar"][data-i="' + i + '"]');
     if (b) b.innerHTML = semImg ? '⚠ Não tem foto copiada' : '⌨ Aperte Ctrl+V agora';
     cmToast(semImg ? '📋 Copie a foto (ou o print) primeiro e clique de novo' : '📋 O WhatsApp não deixou eu ler a foto copiada — deixe o mouse no cartão e aperte Ctrl+V');

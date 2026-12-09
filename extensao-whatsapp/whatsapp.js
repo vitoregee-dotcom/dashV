@@ -687,7 +687,7 @@
       '<div class="pfwa-cfgbtns"><button data-acao="importar" class="pfwa-cfgb verde" title="Lê a lista de conversas do WhatsApp Web e traz pro PF">📥 Importar meus contatos</button>' +
       '<button data-acao="listaMassa" class="pfwa-cfgb" title="Abre cada conversa de cliente do PF que ainda NÃO está em nenhuma lista do WhatsApp (pula as não lidas) e põe na lista Cliente PF — assim aparece a 3ª linha com grupo e tipo. Clique de novo pra parar.">' + (lmRodando ? '⏸ Parar' : '🏷️ Pôr os clientes na lista Cliente PF') + '</button>' +
       '<button data-acao="numeros" class="pfwa-cfgb pfwa-num" title="Abre cada conversa dos contatos salvos sem número, lê o número e grava no PF (só lê, não manda nada). Clique de novo pra parar.">' + (numRodando ? '⏸ Parar' : '📞 Buscar números que faltam') + '</button>' +
-      '<button data-acao="crmVarrer" class="pfwa-cfgb" title="Lê o histórico das conversas (pelo motor) e põe na ficha dos clientes, com a data certa, o que não tinha entrado. Pode rodar de novo depois de mudar as frases — não duplica.">' + (crmVarRodando ? '⏸ Parar' : '🔄 Varrer as conversas antigas pro CRM') + '</button></div><div class="pfwa-tarefa-lugar"></div>'; // 4.59 - andamento/resumo aqui
+      '<button data-acao="crmVarrer" class="pfwa-cfgb" title="Lê o histórico das conversas (pelo motor) e põe na ficha dos clientes, com a data certa, o que não tinha entrado. Pode rodar de novo depois de mudar as frases — não duplica.">' + (crmVarRodando ? '⏸ Parar' : '🔄 Varrer as conversas antigas pro CRM') + '</button><button data-acao="resTeste" class="pfwa-cfgb verde" title="Resume com a IA só as conversas que você escolher pelo nome — pra ver como fica e quanto custa">🧪 Testar em 2 clientes</button><button data-acao="resTodas" class="pfwa-cfgb" title="Resume com a IA, dia por dia, as conversas de cliente que o WhatsApp tem. Mostra o custo antes; dia que já tem resumo não é lido de novo.">' + (resRodando ? '⏸ Parar' : '🧠 Resumir todas as conversas') + '</button></div><div class="pfwa-tarefa-lugar"></div>'; // 4.59 - andamento/resumo aqui
     return h;
   }
   function cfgTog(k) {
@@ -932,6 +932,7 @@
     if (ac === 'crmHoje') { crmHojeAbrir(); return; } // 9.3 - 📒 relatório do CRM
     if (ac === 'crmDesf') { crmDesf(b, arg); return; }
     if (ac === 'crmVarrer') { crmVarrer(b); return; }
+    if (ac === 'resTeste' || ac === 'resTodas') { var bb = (P && P.querySelector('button[data-acao="' + ac + '"]')) || b; resVarrer(bb, ac === 'resTeste'); return; }
     if (ac === 'tarefaFechar') { if (TAREFA_EL) TAREFA_EL.innerHTML = ''; pinta(); return; } // 18.5 - A pedido do Vitor ("como fecha essa janelinha?")
     if (ac === 'autoGrpModo') { AUTO.grpModo = arg; autoGravar(); pinta(); return; } // 4.57 - grupos que recebem automática
     if (ac === 'autoGrp') { var gl = AUTO.grpSel || (AUTO.grpSel = []), gi = gl.indexOf(arg); if (gi >= 0) gl.splice(gi, 1); else gl.push(arg); autoGravar(); pinta(); return; }
@@ -3433,6 +3434,7 @@
         var mr = await motor('msgs', { id: c.id, n: 80 }, 20000); if (!mr || mr.erro || !Array.isArray(mr.l)) continue;
         var at = atdCalcular(mr.l, autos).filter(function (a) { return a.ini >= agora - 7 * 86400000; });
         if (at.length) lote.push({ nome: c.nome, tel: c.tel || '', at: at });
+        try { msg({ t: 'acao', acao: 'resumoConv', arg: { nome: c.nome, tel: c.tel || '', msgs: resMsgs(mr.l) } }); } catch (e) { } // 20.5 - 🧠 resumo do dia (o PF decide quando ler)
       }
       if (lote.length) { var g = await msg({ t: 'acao', acao: 'atendGravar', arg: { lote: lote } }); if (!g || g.ok === false) return; }
       chrome.storage.local.set({ atdUlt: agora });
@@ -3816,14 +3818,27 @@
     }
     return best ? { r: best, sd: { left: colL + 8, right: colR - 8, top: sr.top } } : (bq ? { r: null, sd: { left: colL + 8, right: colR - 8, top: sr.top }, bq: bq } : null);
   }
+  // 20.5 - A pedido do Vitor ("já arruma esse botão" — print: o 🗂 Grupo em cima dos botões do próprio WhatsApp e o ⏳/📦 passando pra cima da conversa):
+  // os filtros ficam no espaço LIVRE entre o título e os botões do WhatsApp (novo chat, ⋮…) e nunca passam da coluna da lista.
+  function menuBotoesWaEsq(cy, ini, dir) {
+    var m = dir; document.querySelectorAll('[data-icon],button,[role="button"]').forEach(function (el) {
+      if (el.closest('#pane-side') || el.closest('#main') || el.closest('[id^="pfwa"]')) return;
+      var r = el.getBoundingClientRect(); if (!r.width || r.width > 80 || Math.abs(r.top + r.height / 2 - cy) > 16) return;
+      if (r.left > ini && r.left < m) m = r.left; });
+    return m;
+  }
   function menuPosTit() {
-    if (!MENU || !menuLig) return; var T = menuTituloEl(), sr, left, cy;
-    if (T && T.r) { var r = T.r; sr = T.sd; left = r.right + 12; cy = r.top + r.height / 2; }
+    if (!MENU || !menuLig) return; var T = menuTituloEl(), sr, left, cy, temTit = false;
+    if (T && T.r) { var r = T.r; sr = T.sd; left = r.right + 12; cy = r.top + r.height / 2; temTit = true; }
     else if (T && T.bq) { sr = T.sd; left = sr.left + 130; cy = T.bq.top - 30; }
     else { var sd = document.querySelector('#side'); sr = sd ? sd.getBoundingClientRect() : { left: 64, right: 420, top: 0 }; left = sr.left + 130; cy = sr.top + 30; }
     if (cy < 14) cy = 14;
-    var lim = sr.right - 96; MENU.classList.remove('pfm-cmp'); MENU.style.left = Math.round(left) + 'px';
+    var lim = Math.min(sr.right - 8, menuBotoesWaEsq(cy, temTit ? left - 4 : sr.left + 60, sr.right) - 8);
+    MENU.classList.remove('pfm-cmp'); MENU.style.left = Math.round(left) + 'px';
     if (left + MENU.scrollWidth > lim) MENU.classList.add('pfm-cmp');
+    if (left + MENU.scrollWidth > lim) left = Math.max(sr.left + 8, lim - MENU.scrollWidth);
+    MENU.style.left = Math.round(left) + 'px';
+    MENU.style.maxWidth = Math.max(60, Math.round(lim - left)) + 'px';
     MENU.style.top = Math.round(cy - ((MENU.querySelector('.pfm-gb') || MENU).offsetHeight || 28) / 2) + 'px';
   }
   setInterval(function () { try { menuPosTit(); } catch (e) { } }, 1500);
@@ -3863,7 +3878,7 @@
     var gSel = menuFiltro.indexOf('g:') === 0 ? menuFiltro.slice(2) : (menuFiltro === 'semg' ? 'semg' : '');
     var h = '<span class="pfm-logo" title="PartsFlow">PF</span>';
     if (gSel) h += '<span class="pfm-gb on" data-acao="menuDD" title="Trocar o grupo">' + (gSel === 'semg' ? '❔' : '<i class="pfm-dot" style="background:' + esc(gCor[gSel] || '#8a96a8') + '"></i>') + '<span class="pfm-tx">' + (gSel === 'semg' ? 'Sem grupo' : esc(gSel)) + '</span> <b>' + (gSel === 'semg' ? nSemG : (gN[gSel] || 0)) + '</b></span><span class="pfm-gx" data-acao="menuFiltro" data-arg="" title="Ver todas as conversas">✕</span>';
-    else h += '<span class="pfm-gb" data-acao="menuDD" title="Ver só as conversas de um grupo">🗂<span class="pfm-tx"> Grupo</span> ▾</span>';
+    else h += '<span class="pfm-gb" data-acao="menuDD" title="Ver só as conversas de um grupo"><svg class="pfm-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg><span class="pfm-tx"> Grupo</span> ▾</span>';
     if (nPend) h += '<span class="pfm-gb pfm-emit' + (menuFiltro === 'pend' ? ' on' : '') + '" data-acao="menuFiltro" data-arg="pend" title="Conversas que você marcou com pendência">⏳ <b>' + nPend + '</b></span>';
     if (nEmit) h += '<span class="pfm-gb pfm-emit' + (menuFiltro === 'emitir' ? ' on' : '') + '" data-acao="menuFiltro" data-arg="emitir" title="Pedidos que você precisa emitir/mandar">📦 <b>' + nEmit + '</b></span>';
     if (menuDDab) {
@@ -5214,6 +5229,8 @@
       return C('🔔 Avisos e lembretes automáticos', cfgLinhasHtml(ks)) +
         C('📒 O que vai pro CRM', '<div class="pfwa-cfgl" data-acao="extCfgAbrir"><span class="pfwa-cfgi">📒</span><div><b>O que vai pro CRM</b><br><small>Liga/desliga cada tipo (pedido a emitir, vou verificar, promessas, ofertas), frases que contam e que NÃO contam, caixa de teste. Fica no PF — vale pra equipe toda.</small></div><span class="pfwa-link">ajustar no PF ›</span></div>' +
           '<div class="pfwa-cfgl" data-acao="crmHoje"><span class="pfwa-cfgi">📊</span><div><b>Ver o que foi pro CRM</b><br><small>Relatório hoje / 7 / 30 dias / tudo.</small></div><span class="pfwa-link">abrir ›</span></div>' +
+          '<div class="pfwa-cfgl" data-acao="resTeste"><span class="pfwa-cfgi">🧪</span><div><b>Resumo pela IA: testar em 2 clientes</b><br><small>Você escreve o nome das conversas; a IA resume dia por dia e põe na ficha. Mostra quanto custou.</small></div><span class="pfwa-link">testar ›</span></div>' +
+          '<div class="pfwa-cfgl" data-acao="resTodas"><span class="pfwa-cfgi">🧠</span><div><b>Resumir todas as conversas passadas</b><br><small>Mostra o custo estimado antes. Dia já resumido não é lido de novo. Para no teto do mês.</small></div><span class="pfwa-link">' + (resRodando ? 'parar' : 'começar ›') + '</span></div>' +
           '<div class="pfwa-cfgl" data-acao="crmVarrer"><span class="pfwa-cfgi">🔄</span><div><b>Varrer as conversas antigas</b><br><small>Põe na ficha, com a data certa, o que não tinha entrado. Rode de novo depois de mudar as frases — não duplica.</small></div><span class="pfwa-link">' + (crmVarRodando ? 'parar' : 'começar ›') + '</span></div>' + tarefaCopiaHtml());
     }
     if (sec === 'audio') return C('🎤 Áudios', cfgLinhasHtml(CFG_SEC_AUDIO) + '<div class="pfwa-cfgl" data-acao="cfgStt"><span class="pfwa-cfgi">🔑</span><div><b>Chave do serviço de transcrição</b><br><small>Fica em 🔑 Minhas Chaves no PF.</small></div><span class="pfwa-link">abrir no PF ›</span></div>');
@@ -5851,6 +5868,51 @@
       (Object.keys(tot.tipos).length ? '<br>' + Object.keys(tot.tipos).map(function (t) { return (nm[t] || t) + ': ' + tot.tipos[t]; }).join(' · ') : '') +
       '<br><small>Foi como histórico, com a data da mensagem. Mudou as frases no ⚙️ O que vai pro CRM? É só rodar de novo.</small></div></div>' +
       '<div class="pfwa-cfgbtns" style="margin-top:6px"><button class="pfwa-cfgb" data-acao="crmHoje">📒 Ver o relatório</button></div>';
+  }
+  // ═══ 20.5 - 🧠 RESUMO DA CONVERSA PELA IA ═══ (A pedido do Vitor: "muito sem contexto o que tá indo pro CRM… a IA faz uma leitura… salvar o resumo" +
+  // "já quero que faça em todas conversas passadas" + "faz um teste… só em 2 clientes: rogerio 1525, adailton"). Ao vivo vai junto do ⏱️ Atendimento
+  // (atdTick); aqui é a varredura do histórico: 🧪 Testar em algumas conversas (pelo nome) ou 🧠 Resumir todas — mostra o custo antes e o gasto ao vivo.
+  var resRodando = false, resParar = false;
+  function resMsgs(l) { return (l || []).filter(function (x) { return x && x.t && (x.txt || x.tipo || x.arq); }).map(function (x) { return { eu: !!x.eu, t: x.t, txt: String(x.txt || '').slice(0, 900), tipo: x.tipo || '', arq: x.arq || '' }; }); }
+  function resNorm(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+  async function resVarrer(b, teste) {
+    var st = tarefaEl();
+    if (resRodando) { resParar = true; b.textContent = 'Parando…'; return; }
+    if (!(motorOk || await motorChecar())) { st.textContent = '⚠ Precisa do ⚙️ motor ligado (ele lê o histórico sem abrir as conversas).'; return; }
+    var filtro = null;
+    if (teste) { var q = prompt('🧪 Testar o resumo em quais conversas?\nEscreva um pedaço do nome de cada uma, separado por vírgula.\nEx.: rogerio 1525, adailton', 'rogerio 1525, adailton'); if (q == null) return; filtro = q.split(',').map(function (x) { return resNorm(x).split(' ').filter(Boolean); }).filter(function (x) { return x.length; }); if (!filtro.length) return; }
+    progSet(st, '🧠 Procurando as conversas…', 0, 0);
+    var r = await motor('recentes', { desde: Date.now() - 400 * 864e5 }, 180000);
+    var lista = (r && Array.isArray(r.l)) ? r.l : [];
+    if (filtro) lista = lista.filter(function (c) { var n = resNorm(c.nome); return filtro.some(function (ws) { return ws.every(function (w) { return n.indexOf(w) >= 0; }); }); });
+    if (!lista.length) { st.textContent = '⚠ Não achei ' + (filtro ? 'conversa com esse nome' : 'conversas pelo motor') + '.'; return; }
+    var est = await msg({ t: 'acao', acao: 'resumoEst', arg: { lista: lista.map(function (c) { return { nome: c.nome || '', tel: c.tel || '' }; }) } });
+    if (!est || est.erro) { st.textContent = '⚠ Abra o PF (versão nova, F5) numa aba deste Chrome.'; return; }
+    if (!est.temChave) { st.textContent = '⚠ Esse navegador não tem a chave da IA no PF (🔑 Minhas Chaves).'; return; }
+    if (!est.on) { st.textContent = '⚠ O resumo está desligado no PF (📒 O que vai pro CRM → 🧠).'; return; }
+    var g = est.gasto || {}, dias = filtro ? 15 : 6, prev = est.nCli * dias * (est.porLeitura || 0.0025);
+    var brl = function (v) { return 'R$ ' + (+v || 0).toFixed(v < 1 ? 3 : 2).replace('.', ','); };
+    if (!est.nCli) { st.textContent = '⚠ Nenhuma dessas conversas é de cliente do PF.'; return; }
+    if (!confirm('🧠 Resumir ' + (filtro ? 'essas conversas' : 'as conversas passadas') + '\n\n' + est.nCli + ' conversa(s) de cliente.\nCusto estimado: cerca de ' + brl(prev) + ' (cada dia de conversa ~' + brl(est.porLeitura) + ').\nGasto deste mês até agora: ' + brl(g.brl) + ' de ' + brl(g.teto) + ' (o teto).\n\nDia que já tem resumo não é lido de novo. Você pode parar quando quiser.')) return;
+    resRodando = true; resParar = false; b.textContent = '⏸ Parar';
+    var tot = { conv: 0, feitos: 0, usd: 0, ign: 0, err: 0, cli: [] }, erro = '';
+    for (var i = 0; i < lista.length && !resParar; i++) {
+      var c = lista[i];
+      progSet(st, '🧠 Resumindo as conversas', i, lista.length, tot.feitos + ' dias resumidos · gasto ' + brl(tot.usd * 5.5));
+      var m = await motor('msgs', { id: c.id, n: 300 }, 40000);
+      if (!m || m.erro || !Array.isArray(m.l)) { tot.err++; continue; }
+      var x = await msg({ t: 'acao', acao: 'resumoConv', arg: { nome: c.nome || '', tel: c.tel || '', msgs: resMsgs(m.l), varr: 1 } });
+      if (!x || x.erro && !x.k) { tot.err++; erro = (x && x.erro) || 'sem resposta do PF'; continue; }
+      if (x.pulou) continue;
+      tot.conv++; tot.feitos += x.feitos || 0; tot.usd += x.usd || 0; tot.ign += x.ign || 0; if (x.erros) { tot.err += x.erros; erro = x.erro || erro; } if (x.feitos) tot.cli.push(x.cli);
+      if (x.parou === 'teto') { erro = 'bateu o teto do mês — aumente no PF (📒 O que vai pro CRM → 🧠) pra continuar'; break; }
+      if (/chave/.test(x.erro || '')) { erro = x.erro; break; }
+    }
+    resRodando = false; b.textContent = teste ? '🧪 Testar em 2 clientes' : '🧠 Resumir todas as conversas';
+    st.innerHTML = '<div class="pfwa-prog"><div class="pfwa-progt"><b>' + (resParar ? '⏸ Parado' : '✔ Resumo pronto') + '</b></div>' +
+      '<div class="pfwa-progs" style="line-height:1.5"><b>' + tot.feitos + '</b> dias de conversa resumidos em <b>' + tot.conv + '</b> clientes' + (tot.ign ? ' (' + tot.ign + ' só cumprimento, sem resumo na ficha)' : '') + ' · <b>gasto ' + brl(tot.usd * 5.5) + '</b>' +
+      (tot.cli.length ? '<br>' + esc(tot.cli.slice(0, 6).join(' · ')) : '') + (tot.err ? '<br>⚠ ' + tot.err + ' com erro' + (erro ? ': ' + esc(erro) : '') : (erro ? '<br>⚠ ' + esc(erro) : '')) +
+      '<br><small>Abra a ficha do cliente no PF (CRM) e veja na linha do tempo, no 📋 Básico.</small></div></div>';
   }
   // ═══ 4.92 - 🔗 MONTA COM ═══ (A pedido do Vitor: "dá pra bolar um monta c/ aqui… que vou selecionando"; prévia docs/referencias/whatsapp-montacom/previa.png):
   // botão direito no código (ou na mensagem) → janelinha com as peças que montam com ele, por tipo, Spicer na frente; vai marcando (marca e qtd) e manda

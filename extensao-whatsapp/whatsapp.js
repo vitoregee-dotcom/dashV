@@ -5999,6 +5999,12 @@
           : x.desenho ? '<div class="ab-des" data-ab="desenho" data-i="' + i + '" title="Ampliar o desenho"><img src="' + esc(x.desenho.img) + '"><div class="ab-desl">📐 Sem foto — desenho do catálogo' + (x.desenho.marcado ? ' (no anel laranja)' : '') + '<br><small>' + esc(x.desenho.nome) + '</small></div></div>' + (x.desenho.catId ? '<div class="ab-catl" data-ab="cat" data-i="' + i + '" style="font-size:12px;font-weight:700;color:#1F4E79;cursor:pointer;margin:4px 0 2px">📖 Abrir no catálogo ›</div>' : '') +
             ((x.cc || tem) ? abFotoBtsHtml(i, 'Pôr a foto') : '') // 17.8 / 18.2
           : ((x.cc || tem) ? abFotoBtsHtml(i, 'Sem foto') : '')) + // 16.3 / 18.2
+        // 20.3 - A pedido do Vitor ("não está informando que essa engrenagem vai no kit 452093" + "em qual eixo está aplicado… imagem de outros catálogos tbm")
+        ((x.kitDe && x.kitDe.length) ? '<div class="ab-kitde">🧰 Vem dentro do ' + x.kitDe.map(function (k) { return '<b>CJ ' + esc(k.cod) + '</b>' + (k.desc ? ' <small>' + esc(k.desc) + '</small>' : ''); }).join(' e do ') + '</div>' : '') +
+        ((x.desenhos && (x.desenhos.length > 1 || (x.fotos && x.fotos.length))) ? '<div class="ab-apl"><div class="ab-aplt">📖 Aplicado em ' + x.desenhos.length + (x.desenhos.length === 1 ? ' catálogo' : ' desenhos de catálogo') + '</div>' +
+          x.desenhos.map(function (d, k) { return '<div class="ab-apli"><img src="' + esc(d.img) + '" data-ab="desenhos" data-i="' + i + '" data-k="' + k + '" title="Ampliar"><div><b>' + esc(d.cat) + '</b>' + (d.ref ? ' <small>ref. ' + esc(d.ref) + '</small>' : '') +
+            '<br><span>' + esc(d.grupo) + ' · nº ' + esc(d.n) + '</span>' + ((d.kitDe && d.kitDe.length) ? '<br><span class="ab-aplk">↳ dentro do CJ ' + d.kitDe.map(function (z) { return esc(z.cod); }).join(' / ') + '</span>' : '') +
+            '<br><span class="ab-apll" data-ab="cat" data-i="' + i + '" data-k="' + k + '">abrir no catálogo ›</span></div></div>'; }).join('') + '</div>' : '') +
 
         (tem ? x.marcas.map(function (m) { return '<div class="ab-mar ' + (m.saldo > 0 ? 'ok' : 'zero') + '"><span>' + esc(m.marca || '—') + '</span><span>' + (m.saldo > 0 ? 'saldo ' + esc(m.saldo) : 'sem saldo') + '</span><b>' + (m.preco ? reais(m.preco) : '') + '</b></div>'; }).join('')
           : '<div class="ab-nada">' + (x.cc ? 'Não está no estoque — está no catálogo dos Componentes Cardan. <u data-ab="ligar" data-i="' + i + '" style="cursor:pointer;color:#1e6b33;font-weight:600">🔗 Ligar a um código do estoque</u>' : (x.parec && x.parec.length ? 'Nenhum código igual — achei estes parecidos:' : 'Não achei no PF.')) + '</div>');
@@ -6078,7 +6084,8 @@
     var a = el.getAttribute('data-ab'), c = el.getAttribute('data-c') || '';
     if (a === 'x') { AB.style.display = 'none'; return; }
     if (a === 'desenho') { var xd = abR && abR.itens && abR.itens[+el.getAttribute('data-i')]; if (xd && xd.desenho) fvAbrir([xd.desenho.img], 0, xd.cod + ' (desenho)'); return; }
-    if (a === 'cat') { abMaisAb = -1; var xk = abR && abR.itens && abR.itens[+el.getAttribute('data-i')]; if (xk && xk.desenho) msg({ t: 'acao', acao: 'altbCat', focar: true, arg: { catId: xk.desenho.catId, gid: xk.desenho.gid, n: xk.desenho.n } }); return; } // 19.2 - abre o catálogo do PF no desenho
+    if (a === 'desenhos') { var xs = abR && abR.itens && abR.itens[+el.getAttribute('data-i')]; if (xs && xs.desenhos) fvAbrir(xs.desenhos.map(function (d) { return d.img; }), +el.getAttribute('data-k') || 0, xs.cod + ' (desenhos)'); return; } // 20.3
+    if (a === 'cat') { abMaisAb = -1; var xk = abR && abR.itens && abR.itens[+el.getAttribute('data-i')], dk = xk && (el.hasAttribute('data-k') && xk.desenhos ? xk.desenhos[+el.getAttribute('data-k')] : (xk.desenho || (xk.desenhos || [])[0])); if (dk) msg({ t: 'acao', acao: 'altbCat', focar: true, arg: { catId: dk.catId, gid: dk.gid, n: dk.n } }); return; } // 19.2 - abre o catálogo do PF no desenho
     if (a === 'foto') { var xf = abR && abR.itens && abR.itens[+el.getAttribute('data-i')]; if (xf) fvAbrir(xf.fotos || [], +el.getAttribute('data-k') || 0, xf.cod); return; }
     if (a === 'fotoarq') { abFotoArq(+el.getAttribute('data-i')); return; } // 16.3
     if (a === 'ligar') { var xl = abR && abR.itens && abR.itens[+el.getAttribute('data-i')]; if (!xl || !xl.cc) return; // 16.4 - liga a peça do catálogo ao código do estoque

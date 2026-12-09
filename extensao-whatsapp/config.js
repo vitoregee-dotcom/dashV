@@ -77,6 +77,9 @@ $('corpo').addEventListener('click', async function (e) {
   b.style.opacity = '.55';
   var r = await falar({ op: 'acao', ac: ac, arg: arg, ok: ok });
   mostrar(r); if (r) avisoSalvo();
+  // 20.8 - A pedido do Vitor ("só ficou buscando" — teste do resumo): com a aba do WhatsApp escondida o Chrome quase para ela e a leitura das conversas trava.
+  // Tarefa longa começada aqui traz o WhatsApp pra frente (o andamento aparece no painel do PF dele).
+  if (r && waTab && /^(resTeste|resTodas|crmVarrer|importar|listaMassa|numeros)$/.test(ac) && !/Parar/.test(b.textContent)) { try { var tb = await chrome.tabs.update(waTab, { active: true }); await chrome.windows.update(tb.windowId, { focused: true }); } catch (e2) { } }
 });
 function campo(el, redesenhar) {
   falar({ op: 'campo', k: el.getAttribute('data-au'), v: el.value, tag: el.tagName, tipo: el.type, checked: el.checked }).then(function (r) {

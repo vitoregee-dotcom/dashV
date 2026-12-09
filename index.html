@@ -2091,7 +2091,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3227</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3228</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2253,7 +2253,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3227</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3228</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -67202,9 +67202,9 @@ async function pfFerIA(cids){var key=localStorage.getItem('anthropic_key')||'';i
     'Responda SOMENTE com um JSON, sem texto antes ou depois:\n{"cidades":[{"cidade":"Nome","uf":"UF","feriados":[{"dia":"dd/mm","nome":"nome do feriado","fonte":"https://..."}]}]}';
   var hdr=pfAnthropicHeaders(key);hdr['anthropic-beta']='server-side-fallback-2026-07-01';
   var msgs=[{role:'user',content:prompt}],txt='',data=null;
-  for(var tent=0;tent<4;tent++){var ctrl=new AbortController(),to=setTimeout(function(){ctrl.abort();},240000);
-    try{var r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:hdr,signal:ctrl.signal,body:JSON.stringify({model:'claude-opus-5-5',max_tokens:12000,fallbacks:'default',
-        tools:[{type:'web_search_20260209',name:'web_search',max_uses:Math.min(16,cids.length*2)}],messages:msgs})});data=await r.json();}
+  for(var tent=0;tent<2;tent++){var ctrl=new AbortController(),to=setTimeout(function(){ctrl.abort();},240000); /* v115.3228 - A pedido do Vitor ("ta certo gastar tanto assim com a busca de feriados?" — cada chamada gastava 200–660 mil tokens no Opus): Sonnet, 3 cidades por vez, 1 pesquisa por cidade, no máx. 2 voltas */
+    try{var r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:hdr,signal:ctrl.signal,body:JSON.stringify({model:'claude-sonnet-5-5',max_tokens:3000,fallbacks:'default',
+        tools:[{type:'web_search_20260209',name:'web_search',max_uses:Math.min(4,cids.length+1)}],messages:msgs})});data=await r.json();}
     catch(e){throw new Error(e.name==='AbortError'?'A pesquisa demorou demais.':'Falha de rede ao chamar a IA: '+e.message);}finally{clearTimeout(to);}
     if(data.error)throw new Error(data.error.message||'Erro na IA');
     try{if(data.usage&&typeof pfLogUsoIA==='function')pfLogUsoIA('Feriados municipais',data.usage);}catch(e){}
@@ -67225,12 +67225,13 @@ function pfFerStatusLinha(){try{var C=pfFerCidades(),O=pfFerLoad(),nC=Object.key
   return '<div style="font-size:12px;color:#6b7a8c;text-align:center;padding:2px 4px 4px;line-height:1.35">'+pfEscHtml(t)+'</div>';}catch(e){return '';}}
 function pfFerAutoTick(){try{if(!(typeof pfEhVitorGmail==='function'&&pfEhVitorGmail()))return;if(!localStorage.getItem('anthropic_key'))return;
   var hj=new Date().toDateString();if(localStorage.getItem('pf_fer_auto')===hj)return;
-  pfFerPesquisarFaltam(null).then(function(ok){if(ok)localStorage.setItem('pf_fer_auto',hj);});}catch(e){}}
+  localStorage.setItem('pf_fer_auto',hj);pfFerPesquisarFaltam(null,PF_FER_AUTO_MAX); /* v115.3228 - automático: 1x por dia (erro NÃO tenta de novo no mesmo dia) e no máx. PF_FER_AUTO_MAX cidades por dia */}catch(e){}}
+var PF_FER_AUTO_MAX=6;
 setTimeout(function(){pfFerAutoTick();setInterval(pfFerAutoTick,1800000);},45000); /* v115.3206 - A pedido do Vitor ("a IA que tem que confirmar"): pesquisa sozinha, sem botão */
-async function pfFerPesquisarFaltam(btn){if(window._pfFerPesq)return false;window._pfFerPesq=1;var C=pfFerCidades(),O=pfFerLoad(),falta=Object.keys(C).filter(function(k){var r=O.por[k];return !(r&&r.pesqEm&&Date.now()-r.pesqEm<330*86400000);}).map(function(k){return C[k];});
-  falta.sort(function(a,b){return b.n-a.n;});var st=function(t){var e=document.getElementById('pfFerStatus');if(e)e.innerHTML=t;};if(btn)btn.disabled=true;var feitas=0,erros=0;
-  try{for(var i=0;i<falta.length;i+=8){var lote=falta.slice(i,i+8);st('⏳ Pesquisando '+(i+1)+'–'+(i+lote.length)+' de '+falta.length+' cidades… (pode fechar esta janela, continua sozinho)');window._pfFerProg={a:(i+1)+'–'+(i+lote.length),tot:falta.length};try{pfPainelTarefasRender();}catch(e){}
-      var res=null;try{res=await pfFerIA(lote);}catch(e){erros++;st('⚠ '+pfEscHtml(e.message));try{var Oe=pfFerLoad();Oe.ult={em:Date.now(),erro:e.message};pfFerSave(Oe);}catch(e2){}if(/chave/i.test(e.message))break;continue;}
+async function pfFerPesquisarFaltam(btn,lim){if(window._pfFerPesq)return false;window._pfFerPesq=1;var C=pfFerCidades(),O=pfFerLoad(),falta=Object.keys(C).filter(function(k){var r=O.por[k];return !(r&&r.pesqEm&&Date.now()-r.pesqEm<330*86400000);}).map(function(k){return C[k];});
+  falta.sort(function(a,b){return b.n-a.n;});if(lim)falta=falta.slice(0,lim);var st=function(t){var e=document.getElementById('pfFerStatus');if(e)e.innerHTML=t;};if(btn)btn.disabled=true;var feitas=0,erros=0;
+  try{for(var i=0;i<falta.length;i+=3){var lote=falta.slice(i,i+3);st('⏳ Pesquisando '+(i+1)+'–'+(i+lote.length)+' de '+falta.length+' cidades… (pode fechar esta janela, continua sozinho)');window._pfFerProg={a:(i+1)+'–'+(i+lote.length),tot:falta.length};try{pfPainelTarefasRender();}catch(e){}
+      var res=null;try{res=await pfFerIA(lote);}catch(e){erros++;st('⚠ '+pfEscHtml(e.message));try{var Oe=pfFerLoad();Oe.ult={em:Date.now(),erro:e.message};pfFerSave(Oe);}catch(e2){}break;} /* v115.3228 - deu erro = para (não gasta mais) */
       O=pfFerLoad();lote.forEach(function(x){var achou=(res||[]).filter(function(c){return pfFerChave(c.cidade,c.uf)===x.k;})[0];var r=O.por[x.k]||{lista:[]};
         var velhos=(r.lista||[]).filter(function(f){return f.conf&&!f.ia;});
         ((achou&&achou.feriados)||[]).forEach(function(f){var dm=String(f.dia||'').match(/(\d{1,2})\s*\/\s*(\d{1,2})/);if(!dm)return;var d=String(dm[2]).padStart(2,'0')+'-'+String(dm[1]).padStart(2,'0');

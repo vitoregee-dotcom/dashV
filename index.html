@@ -2091,7 +2091,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3226</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3227</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2253,7 +2253,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3226</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3227</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -40908,7 +40908,7 @@ var mapaEstadoId = null;
 
 // ── SYNC GENÉRICO (user_sync) ─────────────────────────────────────────
 // Chaves sincronizadas entre dispositivos (excluindo dados de sessão/device)
-var PF_SYNC_KEYS = ['desc_substituicoes_v1', 'pfCatKitAprende_v1', 'pfPesqCli_v1', 'pfMeuDiaTirados_v1', 'pfMpAvanc_v1', 'pfMpOcultos_v1', 'pfPecaGrupos_v1', 'pfCotCabPrefs_v1', 'pfOrbPrefs_v1', 'pfPainelPrefs_v1', 'pfTimerEstado_v1', 'pfModoApresPrefs_v1', 'pfSolicNF_v1', 
+var PF_SYNC_KEYS = ['pf_stt_cfg_v1', 'desc_substituicoes_v1', 'pfCatKitAprende_v1', 'pfPesqCli_v1', 'pfMeuDiaTirados_v1', 'pfMpAvanc_v1', 'pfMpOcultos_v1', 'pfPecaGrupos_v1', 'pfCotCabPrefs_v1', 'pfOrbPrefs_v1', 'pfPainelPrefs_v1', 'pfTimerEstado_v1', 'pfModoApresPrefs_v1', 'pfSolicNF_v1', 
   // v115.1525 - A pedido do Vitor: chave da Anthropic passa a sincronizar
   // DIRETO entre aparelhos, sem senha nem criptografia (antes só existia
   // criptografada em "Minhas Chaves"/pfChavesDevEnc, e só ia pro
@@ -42604,6 +42604,11 @@ async function pfSyncPull(){
         if(row.chave==='anthropic_key'||row.chave==='anthropic_workspace_id'){
           var remotoChave=(val||'').trim();
           if(remotoChave && remotoChave!==(localStorage.getItem(row.chave)||''))localStorage.setItem(row.chave,remotoChave);
+          return;
+        }
+        if(row.chave==='pf_stt_cfg_v1'){ // v115.3227 - chave da transcrição de áudio da conta: vai sozinha pro celular (o mais novo com chave vence)
+          try{var rs=JSON.parse(val||'{}')||{},ls=JSON.parse(localStorage.getItem('pf_stt_cfg_v1')||'{}')||{};
+            if(rs.chave&&(!ls.chave||(rs.ts||0)>(ls.ts||0)))localStorage.setItem('pf_stt_cfg_v1',JSON.stringify(rs));}catch(e){}
           return;
         }
         if(row.chave==='pfModoApresPrefs_v1'){ // v115.2257 - Modo Apresentação 🎓 salvo por conta: o mais novo vence
@@ -84434,7 +84439,9 @@ function pfExtAcao(acao,arg){
 // A extensão pega o áudio da conversa (blob) → manda em dataURL (acao transcreverAudio) → aqui vai pro serviço → volta o texto.
 var PF_STT_PROV={groq:{url:'https://api.groq.com/openai/v1/audio/transcriptions',modelo:'whisper-large-v3',nome:'Groq (Whisper)',dica:'Crie a chave em console.groq.com/keys (tem faixa grátis).'},openai:{url:'https://api.openai.com/v1/audio/transcriptions',modelo:'whisper-1',nome:'OpenAI (Whisper)',dica:'Crie a chave em platform.openai.com/api-keys (pago por minuto de áudio).'}};
 function pfSttCfg(){try{var c=JSON.parse(pfSafeGetItem('pf_stt_cfg_v1')||'{}');return {provedor:c.provedor||'groq',chave:c.chave||'',modelo:c.modelo||'',ts:c.ts||0};}catch(e){return {provedor:'groq',chave:'',modelo:''};}}
-function pfSttCfgSet(c){try{pfSafeSetItem('pf_stt_cfg_v1',JSON.stringify(Object.assign(pfSttCfg(),c,{ts:Date.now()})));}catch(e){}}
+function pfSttCfgSet(c){try{pfSafeSetItem('pf_stt_cfg_v1',JSON.stringify(Object.assign(pfSttCfg(),c,{ts:Date.now()})));}catch(e){}
+  try{if(typeof pfSyncPush==='function')pfSyncPush(['pf_stt_cfg_v1']).catch(function(){});}catch(e){}} /* v115.3227 - A pedido do Vitor ("pediu api… do celular?"): a chave sobe pra conta e chega sozinha no celular */
+setTimeout(function(){try{if(pfSttCfg().chave&&typeof pfSyncPush==='function'&&typeof sbUser!=='undefined'&&sbUser)pfSyncPush(['pf_stt_cfg_v1']).catch(function(){});}catch(e){}},20000); /* v115.3227 - a chave que já estava só no computador sobe 1x */
 function pfSttDataUrlBlob(d){try{var i=String(d).indexOf(',');if(i<0)return null;var meta=d.slice(0,i),b64=d.slice(i+1);var mime=(meta.match(/data:([^;]+)/)||[])[1]||'audio/ogg';var bin=atob(b64),u=new Uint8Array(bin.length);for(var k=0;k<bin.length;k++)u[k]=bin.charCodeAt(k);return new Blob([u],{type:mime});}catch(e){return null;}}
 async function pfExtTranscreverAudio(arg){
   var cfg=pfSttCfg();
@@ -84458,7 +84465,7 @@ function pfSttCfgAbrir(){
   ov.innerHTML='<div style="background:#fff;border-radius:12px;max-width:460px;width:92%;box-shadow:0 10px 40px rgba(0,0,0,.3);overflow:hidden">'+
     '<div style="background:var(--pf-painel-bg,#1c2940);color:#fff;padding:12px 16px;font-weight:800;display:flex;justify-content:space-between;align-items:center">🎤 Transcrição de áudio <button id="pfSttX" style="background:none;border:0;cursor:pointer;padding:0">'+pfXGlossyHtml(20)+'</button></div>'+
     '<div style="padding:16px;font-size:13px;color:#1a2332;line-height:1.5">'+
-      '<p style="margin:0 0 10px">Pra descrever os áudios do WhatsApp o PF usa um serviço de transcrição (o Claude não escuta áudio). Escolha o serviço e cole a chave — ela fica <b>só neste navegador</b>.</p>'+
+      '<p style="margin:0 0 10px">Pra descrever os áudios do WhatsApp o PF usa um serviço de transcrição (o Claude não escuta áudio). Escolha o serviço e cole a chave — ela fica guardada na <b>sua conta</b> (vale no computador e no celular).</p>'+
       '<p style="margin:0 0 10px;font-size:11.5px;color:#5a6b80;background:#f4f7fb;border:1px solid #e3ebf4;border-radius:7px;padding:7px 10px">💡 Essa chave também aparece em <b>Ferramentas → 🔑 Minhas Chaves</b>, junto com as outras. Se você salvar por lá, ela fica <b>criptografada</b> e vai pros seus outros aparelhos (aqui fica só neste navegador).</p>'+ // v115.2668
       '<label style="font-weight:700;display:block;margin-bottom:4px">Serviço</label>'+
       '<select id="pfSttProv" style="width:100%;padding:8px;border:1px solid #cfd8e3;border-radius:8px;margin-bottom:12px">'+Object.keys(PF_STT_PROV).map(function(k){return '<option value="'+k+'"'+(cfg.provedor===k?' selected':'')+'>'+PF_STT_PROV[k].nome+'</option>';}).join('')+'</select>'+
@@ -115773,13 +115780,13 @@ function pfVisParar(){var S=window._pfVis;return new Promise(function(ok){if(!S.
   try{r.stop();}catch(e){ok(null);}clearInterval(S.tmr);try{S.stream.getTracks().forEach(function(t){t.stop();});}catch(e){}try{S.ac&&S.ac.close();}catch(e){}S.rec=null;S.an=null;S.ac=null;});}
 async function pfVisTerminar(){var S=window._pfVis,v=S.v;var blob=await pfVisParar();v.fim=Date.now();v.durSeg=S.seg;S.audio=blob;
   S.tela='rel';S.proc='Transcrevendo o áudio…';pfVisRender();
-  try{var tr=await pfVisTranscrever(blob);if(tr.erro){S.proc='';S.erro=tr.msg;v.transcricao='';pfVisRender();return;}v.transcricao=tr.texto;
+  try{var tr=await pfVisTranscrever(blob);if(tr.erro){S.proc='';S.erro=tr.msg;S.erroChave=!!tr.semChave;v.transcricao='';pfVisRender();return;}v.transcricao=tr.texto;
     S.proc='Montando o relatório…';pfVisRender();await pfVisIA(v);S.proc='';pfVisRender();}
   catch(e){S.proc='';S.erro='Não consegui montar o relatório: '+((e&&e.message)||e)+'. Você pode escrever à mão embaixo.';pfVisRender();}}
 function pfVisSemAudio(){var S=window._pfVis,v=S.v;v.fim=Date.now();v.semAudio=1;S.audio=null;v.resumo='';v.respostas=v.roteiro.map(function(r){return {q:r.q,r:''};});S.tela='rel';S.proc='';pfVisRender();}
 async function pfVisTranscrever(blob){
   if(!blob||!blob.size)return {erro:1,msg:'O áudio ficou vazio. Tente gravar de novo ou escreva à mão.'};
-  var cfg=pfSttCfg();if(!cfg.chave)return {erro:1,msg:'Falta a chave do serviço de transcrição de áudio (Ferramentas → 🔑 Minhas Chaves). Sem ela, escreva o relatório à mão embaixo.'};
+  var cfg=pfSttCfg();if(!cfg.chave)return {erro:1,semChave:1,msg:'Falta a chave do serviço de transcrição de áudio (Groq — grátis em console.groq.com). Toque em 🔑 Pôr a chave aqui — ela fica guardada na sua conta e vale no computador e no celular. Ou escreva o relatório à mão embaixo.'};
   var prov=PF_STT_PROV[cfg.provedor]||PF_STT_PROV.groq,t=blob.type||'',ext=/mp4|m4a|aac/.test(t)?'m4a':/ogg/.test(t)?'ogg':/wav/.test(t)?'wav':/mpeg|mp3/.test(t)?'mp3':'webm';
   try{var fd=new FormData();fd.append('file',blob,'visita.'+ext);fd.append('model',cfg.modelo||prov.modelo);fd.append('language','pt');fd.append('response_format','json');
     var r=await fetch(prov.url,{method:'POST',headers:{'Authorization':'Bearer '+cfg.chave},body:fd});
@@ -115804,7 +115811,7 @@ async function pfVisIA(v){
 function pfVisTelaRel(){var S=window._pfVis,v=S.v;if(!v)return '';
   var h='<div class="pvHd"><div style="flex:1;min-width:0"><b>📝 Relatório da visita</b><small>'+pfVisEh(v.cli)+(v.durSeg?' · áudio de '+pfVisTempo(v.durSeg):v.semAudio?' · escrito à mão':'')+' · confira e aprove</small></div></div><div style="flex:1;overflow:auto"><div class="pvW">';
   if(S.proc)return h+'<div class="pvC" style="padding:30px 12px;text-align:center"><div style="font-size:30px">⏳</div><div style="font-weight:700;margin-top:6px">'+pfVisEh(S.proc)+'</div><div class="pvSub">Pode levar uns segundos.</div></div></div></div>';
-  if(S.erro){h+='<div class="pvC" style="border-left:4px solid #b42318"><div class="pvR" style="color:#b42318">⚠ '+pfVisEh(S.erro)+'</div>'+(S.audio?'<div class="pvR"><button class="pfBtn pfBtnClaro" style="padding:5px 10px;font-size:12.5px" onclick="pfVisTentarDeNovo()">🔁 Tentar de novo</button></div>':'')+'</div>';S.erro='';
+  if(S.erro){h+='<div class="pvC" style="border-left:4px solid #b42318"><div class="pvR" style="color:#b42318">⚠ '+pfVisEh(S.erro)+'</div>'+((S.audio||S.erroChave)?'<div class="pvR" style="display:flex;gap:6px;flex-wrap:wrap">'+(S.erroChave?'<button class="pfBtn pfBtnVerde" style="padding:5px 10px;font-size:12.5px" onclick="pfSttCfgAbrir()">🔑 Pôr a chave aqui</button>':'')+(S.audio?'<button class="pfBtn pfBtnClaro" style="padding:5px 10px;font-size:12.5px" onclick="pfVisTentarDeNovo()">🔁 Tentar de novo</button>':'')+'</div>':'')+'</div>';S.erro='';S.erroChave=false; /* v115.3227 */
     if(!v.respostas)v.respostas=v.roteiro.map(function(r){return {q:r.q,r:''};});}
   var dur=v.fim&&v.ini?((v.fim-v.ini)/3600000).toFixed(2).replace('.',','):'';
   var f=function(r,val,on){return '<div class="pvR" style="display:flex;gap:8px;align-items:center"><span style="width:92px;color:#778;font-size:12.5px;flex:none">'+r+'</span><div style="flex:1">'+(on||'<b>'+pfVisEh(val)+'</b>')+'</div></div>';};
@@ -115826,7 +115833,7 @@ function pfVisTelaRel(){var S=window._pfVis,v=S.v;if(!v)return '';
 function pfVisCampo(p,val){var v=window._pfVis.v;if(!v)return;var a=p.split('.');
   if(a[0]==='resp'){v.respostas[+a[1]].r=val;return;}if(a.length===2){v[a[0]]=v[a[0]]||{};v[a[0]][a[1]]=val;}else v[p]=val;}
 async function pfVisTentarDeNovo(){var S=window._pfVis;var b=S.audio;S.proc='Transcrevendo o áudio…';pfVisRender();
-  var tr=await pfVisTranscrever(b);if(tr.erro){S.proc='';S.erro=tr.msg;pfVisRender();return;}S.v.transcricao=tr.texto;S.proc='Montando o relatório…';pfVisRender();
+  var tr=await pfVisTranscrever(b);if(tr.erro){S.proc='';S.erro=tr.msg;S.erroChave=!!tr.semChave;pfVisRender();return;}S.v.transcricao=tr.texto;S.proc='Montando o relatório…';pfVisRender();
   try{await pfVisIA(S.v);}catch(e){S.erro='A IA não respondeu: '+((e&&e.message)||e);}S.proc='';pfVisRender();}
 function pfVisDescartar(){pfConfirm('Descartar esta visita? O áudio e o relatório se perdem.',function(){var S=window._pfVis;S.v=null;S.audio=null;S.anexos=[];S.tela='lista';pfVisRender();});}
 function pfVisTextoCrm(v){var L=[];if(v.falou&&v.falou.nome)L.push('Falou com '+v.falou.nome+(v.falou.cargo?' ('+v.falou.cargo+')':'')+'.');if(v.resumo)L.push(v.resumo);

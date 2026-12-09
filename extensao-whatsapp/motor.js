@@ -81,9 +81,12 @@
     },
     // 6.9 - ⏱️ tempo de atendimento: conversas de pessoa com mensagem nova desde `desde` (ms)
     recentes: async function (a) {
-      var l = await W().chat.list({ onlyUsers: true }), out = [], d = (a.desde || 0) / 1000;
+      var l = await W().chat.list({ onlyUsers: true }), out = [], d = (a.desde || 0) / 1000, F = Array.isArray(a.filtro) && a.filtro.length ? a.filtro : null;
+      var nz = function (t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); };
       for (var i = 0; i < l.length; i++) { var c = l[i], id = ser(c.id); if (!id || /@g\.us|@broadcast|@newsletter/.test(id)) continue; if ((c.t || 0) < d) continue;
-        out.push({ id: id, nome: c.formattedTitle || c.name || (c.contact && (c.contact.name || c.contact.pushname)) || '', t: (c.t || 0) * 1000, tel: await telDe(c.id) }); }
+        var nm = c.formattedTitle || c.name || (c.contact && (c.contact.name || c.contact.pushname)) || '';
+        if (F) { var n = nz(nm); if (!F.some(function (ws) { return ws.every(function (w) { return n.indexOf(w) >= 0; }); })) continue; } // 20.7 - teste pelo nome
+        out.push({ id: id, nome: nm, t: (c.t || 0) * 1000, tel: await telDe(c.id) }); }
       return { l: out };
     },
     // 11.7 - 📄 ver os itens sem abrir: acha a conversa pelo nome que aparece na lista (sem abrir nem marcar como lida)

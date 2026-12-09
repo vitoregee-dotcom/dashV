@@ -3595,7 +3595,12 @@
     var pane = $('#pane-side');
     if (!ativo || !pane || document.documentElement.classList.contains('pfwa-coberto')) { if (FL) FL.style.display = 'none'; flSig = ''; return; }
     if (!FL) { FL = document.createElement('div'); FL.id = 'pfwa-fl'; document.body.appendChild(FL);
-      FL.addEventListener('click', function (e) { var it = e.target.closest('[data-flnome]'); if (it) { flAbrir(it.getAttribute('data-flnome'), it.getAttribute('data-flid')); return; } if (e.target.closest('[data-flsair]')) { menuFiltro = ''; chrome.storage.local.set({ menuFiltro: '' }); pintarMenu(); } }); }
+      FL.addEventListener('click', function (e) { var ok1 = e.target.closest('[data-flok]'), okT = e.target.closest('[data-flokall]'); /* 20.7 - A pedido do Vitor ("como eu zero isso?"): ✔ resolver a pendência direto daqui */
+        if (ok1 || okT) { e.stopPropagation(); var nms = ok1 ? [ok1.getAttribute('data-flok')] : Array.prototype.map.call(FL.querySelectorAll('[data-flok]'), function (x) { return x.getAttribute('data-flok'); });
+          if (okT && !confirm('✔ Resolver a pendência das ' + nms.length + ' conversas? (o ⏳ some de todas)')) return;
+          (async function () { var n = 0; for (var i = 0; i < nms.length; i++) { var rq = await msg({ t: 'acao', acao: 'pendTirar', arg: { nome: nms[i] } }); if (rq && rq.ok) { n++; var sp = sitCache[nms[i]] || {}; sp.pend = ''; sitCache[nms[i]] = sp; } }
+            cmToast(n ? '✔ ' + n + ' pendência(s) resolvida(s)' : naoDeu()); sitSig = ''; flSig = ''; try { badgesRender(); carregarSituacoes(); pintarMenu(); aplicarFiltro(); } catch (e2) { } })(); return; }
+        var it = e.target.closest('[data-flnome]'); if (it) { flAbrir(it.getAttribute('data-flnome'), it.getAttribute('data-flid')); return; } if (e.target.closest('[data-flsair]')) { menuFiltro = ''; chrome.storage.local.set({ menuFiltro: '' }); pintarMenu(); } }); }
     var rc = pane.getBoundingClientRect();
     // 4.70 - BUG (Vitor: 'esse filtro não tá funcionando'): z-index 40 ficava por baixo da lista do WhatsApp real; agora na camada do menu do PF
     FL.style.cssText = 'display:block;position:fixed;left:' + rc.left + 'px;top:' + rc.top + 'px;width:' + rc.width + 'px;height:' + rc.height + 'px;z-index:9990';
@@ -3606,13 +3611,13 @@
     var sig = titulo + '|' + L.map(function (x) { return x.nome + (x.unread ? '*' : '') + x.hora; }).join('|') + '|' + tituloConversa();
     if (sig === flSig) return; flSig = sig;
     var atual = tituloConversa();
-    var h = '<div class="pfwa-flcab"><b>' + esc(titulo) + '</b> <span>' + L.length + ' conversa(s)' + (grpLista ? '' : ' carregada(s) — ligue o motor pra ver todas') + '</span><span class="pfwa-flx" data-flsair="1" title="Mostrar todas as conversas">✕ ver todas</span></div>';
+    var h = '<div class="pfwa-flcab"><b>' + esc(titulo) + '</b> <span>' + L.length + ' conversa(s)' + (grpLista ? '' : ' carregada(s) — ligue o motor pra ver todas') + '</span>' + (menuFiltro === 'pend' && L.length ? '<span class="pfwa-flx" data-flokall="1" title="Tirar o ⏳ de todas" style="color:#1e8a4c">✔ resolver todas</span>' : '') + '<span class="pfwa-flx" data-flsair="1" title="Mostrar todas as conversas">✕ ver todas</span></div>';
     if (!L.length) h += '<div class="pfwa-flvz">Nenhuma conversa desse grupo' + (grpLista ? '' : ' na parte da lista que o WhatsApp carregou') + '.</div>';
     L.forEach(function (x) { var s = x.s || {}, loc = [s.cid, s.uf].filter(Boolean).join('-'), gs = audGruposDe(s);
       h += '<div class="pfwa-flit' + (x.nome === atual ? ' on' : '') + '" data-flnome="' + esc(x.nome) + '" data-flid="' + esc(x.id || '') + '">' +
         '<div class="pfwa-flav">' + esc((x.nome || '?').trim().charAt(0).toUpperCase()) + '</div><div class="pfwa-flmid"><div class="pfwa-flnm">' + esc(x.nome) + '</div>' +
         '<div class="pfwa-flsub">' + (loc ? '📍 ' + esc(loc) : '') + (gs.length ? (loc ? ' · ' : '') + esc(gs.join(', ')) : '') + (s.tpc ? ' · ' + esc(s.tpc) : '') + '</div></div>' +
-        '<div class="pfwa-flr">' + (x.hora ? '<small>' + esc(x.hora) + '</small>' : '') + (x.unread ? '<i>' + (x.unread > 1 ? x.unread : '') + '</i>' : '') + '</div></div>'; });
+        '<div class="pfwa-flr">' + (menuFiltro === 'pend' ? '<span data-flok="' + esc(x.nome) + '" title="Resolvi — tirar o ⏳' + (typeof s.pend === 'string' ? ': ' + esc(s.pend) : '') + '" style="cursor:pointer;color:#1e8a4c;font-weight:800;border:1px solid #bfe3cd;border-radius:8px;padding:1px 7px;margin-right:4px">✔</span>' : '') + (x.hora ? '<small>' + esc(x.hora) + '</small>' : '') + (x.unread ? '<i>' + (x.unread > 1 ? x.unread : '') + '</i>' : '') + '</div></div>'; });
     FL.innerHTML = h;
   }
   async function flAbrir(nome, id) {
@@ -5260,6 +5265,7 @@
         else if (m.ac === 'cfgStt') { msg({ t: 'acao', acao: 'sttConfig', focar: true }); }
         else {
           if (m.ok) window.confirm = function () { return true; }; // a página já perguntou
+          window._pfwaCfgOk = !!m.ok; // 20.7 - o resumo pela IA pergunta depois de esperar o motor; o confirm trocado já tinha voltado → a pergunta ficava escondida na aba do WhatsApp
           var el = document.createElement('span'); el.setAttribute('data-acao', m.ac); el.setAttribute('data-arg', m.arg || '');
           await clique({ target: el, preventDefault: function () { }, stopPropagation: function () { } });
         }
@@ -5881,13 +5887,15 @@
   function resMsgs(l) { return (l || []).filter(function (x) { return x && x.t && (x.txt || x.tipo || x.arq); }).map(function (x) { return { eu: !!x.eu, t: x.t, txt: String(x.txt || '').slice(0, 900), tipo: x.tipo || '', arq: x.arq || '' }; }); }
   function resNorm(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
   async function resVarrer(b, teste, nomesArg) {
+    var jaOk = !!window._pfwaCfgOk; window._pfwaCfgOk = false; // 20.7
     var st = tarefaEl();
     if (resRodando) { resParar = true; b.textContent = 'Parando…'; return; }
     if (!(motorOk || await motorChecar())) { st.textContent = '⚠ Precisa do ⚙️ motor ligado (ele lê o histórico sem abrir as conversas).'; return; }
     var filtro = null;
     if (teste) { var q = nomesArg ? String(nomesArg) : prompt('🧪 Testar o resumo em quais conversas?\nEscreva um pedaço do nome de cada uma, separado por vírgula.\nEx.: rogerio 1525, adailton', 'rogerio 1525, adailton'); if (q == null) return; filtro = q.split(',').map(function (x) { return resNorm(x).split(' ').filter(Boolean); }).filter(function (x) { return x.length; }); if (!filtro.length) return; }
     progSet(st, '🧠 Procurando as conversas…', 0, 0);
-    var r = await motor('recentes', { desde: Date.now() - 400 * 864e5 }, 180000);
+    var r = await motor('recentes', { desde: Date.now() - 400 * 864e5, filtro: filtro }, filtro ? 60000 : 300000); /* 20.7 - no teste só busca o telefone das conversas com o nome */
+    if (r && r.erro) { st.textContent = '⚠ O motor demorou demais pra listar as conversas' + (r.erro === 'tempo' ? '' : ' (' + r.erro + ')') + '. Tente de novo.'; return; }
     var lista = (r && Array.isArray(r.l)) ? r.l : [];
     if (filtro) lista = lista.filter(function (c) { var n = resNorm(c.nome); return filtro.some(function (ws) { return ws.every(function (w) { return n.indexOf(w) >= 0; }); }); });
     if (!lista.length) { st.textContent = '⚠ Não achei ' + (filtro ? 'conversa com esse nome' : 'conversas pelo motor') + '.'; return; }
@@ -5898,7 +5906,7 @@
     var g = est.gasto || {}, dias = filtro ? 15 : 6, prev = est.nCli * dias * (est.porLeitura || 0.0025);
     var brl = function (v) { return 'R$ ' + (+v || 0).toFixed(v < 1 ? 3 : 2).replace('.', ','); };
     if (!est.nCli) { st.textContent = '⚠ Nenhuma dessas conversas é de cliente do PF.'; return; }
-    if (!confirm('🧠 Resumir ' + (filtro ? 'essas conversas' : 'as conversas passadas') + '\n\n' + est.nCli + ' conversa(s) de cliente.\nCusto estimado: cerca de ' + brl(prev) + ' (cada dia de conversa ~' + brl(est.porLeitura) + ').\nGasto deste mês até agora: ' + brl(g.brl) + ' de ' + brl(g.teto) + ' (o teto).\n\nDia que já tem resumo não é lido de novo. Você pode parar quando quiser.')) return;
+    if (!jaOk && !confirm('🧠 Resumir ' + (filtro ? 'essas conversas' : 'as conversas passadas') + '\n\n' + est.nCli + ' conversa(s) de cliente.\nCusto estimado: cerca de ' + brl(prev) + ' (cada dia de conversa ~' + brl(est.porLeitura) + ').\nGasto deste mês até agora: ' + brl(g.brl) + ' de ' + brl(g.teto) + ' (o teto).\n\nDia que já tem resumo não é lido de novo. Você pode parar quando quiser.')) return;
     resRodando = true; resParar = false; b.textContent = '⏸ Parar';
     var tot = { conv: 0, feitos: 0, usd: 0, ign: 0, err: 0, cli: [] }, erro = '';
     for (var i = 0; i < lista.length && !resParar; i++) {

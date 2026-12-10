@@ -6131,7 +6131,7 @@
       '<div class="ab-msx">O código vira conversão na ficha do ' + esc(x.cod) + ' (todas as marcas). Da próxima vez que o cliente mandar ele, o PF já acha esta peça.</div>' +
       '<div class="ab-msb"><button data-ab="convx" data-i="' + i + '">Cancelar</button><button class="v" data-ab="convok" data-i="' + i + '">✔ Gravar conversão</button></div></div>';
     if (abMaisAb !== i) return '';
-    return '<div class="ab-maisbx">' + AB_MAIS.concat(x.desenho && x.desenho.catId ? [['cat', '📖', 'Abrir no catálogo', x.desenho.nome || 'desenho com a peça marcada']] : []).map(function (f) { return '<div class="ab-mi" data-ab="' + f[0] + '" data-i="' + i + '" data-c="' + esc(x.cod) + '"><span>' + f[1] + '</span><div><b>' + esc(f[2]) + '</b>' + (f[3] ? '<i>' + esc(f[3]) + '</i>' : '') + '</div></div>'; }).join('') + '</div>';
+    return '<div class="ab-maisbx">' + AB_MAIS.concat(x.desenho && x.desenho.catId ? [['cat', '📖', 'Abrir no catálogo', x.desenho.nome || 'desenho com a peça marcada']] : []).concat((x.marcas || []).some(function (mm) { return /PERKINS/i.test(mm.marca || ''); }) ? [['perkins', '🔎', 'Procurar foto no site da Perkins', 'abre o shop.perkins.com já pesquisando — a foto vai só pra ficha Perkins']] : []).map(function (f) { return '<div class="ab-mi" data-ab="' + f[0] + '" data-i="' + i + '" data-c="' + esc(x.cod) + '"><span>' + f[1] + '</span><div><b>' + esc(f[2]) + '</b>' + (f[3] ? '<i>' + esc(f[3]) + '</i>' : '') + '</div></div>'; }).join('') + '</div>';
   }
   function abBlobDu(bl, cb) { var r = new FileReader(); r.onload = function () { cb(r.result); }; r.readAsDataURL(bl); }
   function abColarExec() { return new Promise(function (ok) { try {
@@ -6174,6 +6174,7 @@
     if (a === 'ficha') { abMaisAb = -1; var xi = abR && abR.itens && abR.itens[+el.getAttribute('data-i')], m1 = xi && ((xi.marcas || []).find(function (m) { return m.saldo > 0; }) || (xi.marcas || [])[0]);
       msg({ t: 'acao', acao: 'altbFicha', focar: true, arg: { cod: c, marca: m1 ? m1.marca : '' } }); return; }
     if (a === 'pasta') { abMaisAb = -1; abPinta(abTx); msg({ t: 'abrirUrl', url: PASTA_URL + '#pfcod=' + encodeURIComponent(c) }); cmToast('📂 Abrindo a pasta de fotos da Encopel…'); return; } // 20.4
+    if (a === 'perkins') { abMaisAb = -1; abPinta(abTx); msg({ t: 'abrirUrl', url: 'https://shop.perkins.com/#pfcod=' + encodeURIComponent(c) }); cmToast('🔎 Abrindo o site da Perkins…'); return; } // 20.9
     if (a === 'convx') { abConvAb = -1; abPinta(abTx); return; }
     if (a === 'convok') { var xc = abR && abR.itens && abR.itens[+el.getAttribute('data-i')], bx = el.closest('.ab-maisbx'); if (!xc || !bx) return;
       var rf = (bx.querySelector('.ab-cvref').value || '').trim(), lnv = (bx.querySelector('.ab-cvln').value || '').trim(); if (!rf) { bx.querySelector('.ab-cvref').focus(); return; }

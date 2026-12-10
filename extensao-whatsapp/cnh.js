@@ -91,6 +91,49 @@
     var e = r && r.erro, t = e === 'semPF' ? 'O PartsFlow não está aberto neste navegador — abra numa aba (e faça o login)' : e === 'pfF5' ? 'Dê F5 na aba do PartsFlow' : e === 'recarregar' ? 'A extensão foi atualizada — dê F5 nesta página' : ((r && r.msg) || 'Não deu — confira se o PartsFlow está aberto');
     pinta('⚠ ' + t, [bt('Tentar de novo', null, mandar)]);
   }
+  // 21.0 - A pedido do Vitor ("botão da CNH no Alt+B igual ao da Perkins"): o Alt+B abre a loja com #pfcod=<código>. Aqui escreve o código na
+  // caixa de pesquisa do site e, achando a peça com esse código na lista, entra nela — lá aparece o "📷 Mandar pro PF" de sempre.
+  function N(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^0+(?=.)/, ''); }
+  function codPedido() {
+    var m = location.hash.match(/pfcod=([^&]+)/); if (m) { var c = decodeURIComponent(m[1]); try { sessionStorage.setItem('pfcnh_cod', c); sessionStorage.removeItem('pfcnh_busquei'); sessionStorage.setItem('pfcnh_ts', String(Date.now())); } catch (e) { } return c; }
+    try { var ts = +sessionStorage.getItem('pfcnh_ts') || 0; if (Date.now() - ts > 10 * 60000) return ''; return sessionStorage.getItem('pfcnh_cod') || ''; } catch (e) { return ''; }
+  }
+  function caixaBusca() {
+    var l = document.querySelectorAll('input[type="search"], input[name="text"], input[name*="search" i], input[name="q"], input[id*="search" i], input[placeholder*="search" i], input[placeholder*="pesquis" i], input[placeholder*="buscar" i], input[placeholder*="peça" i], input[placeholder*="part" i], input[aria-label*="search" i], input[aria-label*="pesquis" i]');
+    for (var i = 0; i < l.length; i++) { var r = l[i].getBoundingClientRect(); if (r.width > 40 && r.height > 10) return l[i]; }
+    return l[0] || null;
+  }
+  async function pesquisar(cod) {
+    var inp = null; for (var t = 0; t < 40 && !inp; t++) { inp = caixaBusca(); if (!inp) await esp(300); }
+    if (!inp) return false;
+    try { inp.focus(); var set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(inp, cod); inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) { inp.value = cod; }
+    await esp(300);
+    ['keydown', 'keypress', 'keyup'].forEach(function (ty) { inp.dispatchEvent(new KeyboardEvent(ty, { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true })); });
+    await esp(500);
+    var f = inp.closest('form'); if (f && !/search/i.test(location.pathname + location.search)) { try { if (f.requestSubmit) f.requestSubmit(); else f.submit(); } catch (e) { } }
+    return true;
+  }
+  function linkDaPeca(cod) {
+    var nc = N(cod), achou = null;
+    Array.prototype.some.call(document.querySelectorAll('a[href*="/p/"]'), function (a) {
+      if (a.closest('#pfcnh')) return false; var m = a.href.match(/\/p\/([^/?#]+)/i);
+      if (m && N(decodeURIComponent(m[1])) === nc) { achou = a.href.split('#')[0]; return true; } return false;
+    });
+    return achou;
+  }
+  var procurando = false;
+  async function procurar() {
+    var cod = codPedido(); if (!cod || procurando || infoUrl()) return; procurando = true;
+    try {
+      pinta('🔎 PartsFlow · procurando <b>' + cod + '</b> no site da CNH…', [bt('✕ Parar', '#fff', parar)]);
+      var lk = null; for (var t = 0; t < 6 && !lk; t++) { lk = linkDaPeca(cod); if (!lk) await esp(500); }
+      if (lk) { location.href = lk; return; }
+      var ja = ''; try { ja = sessionStorage.getItem('pfcnh_busquei') || ''; } catch (e) { }
+      if (ja !== cod) { try { sessionStorage.setItem('pfcnh_busquei', cod); } catch (e) { } if (await pesquisar(cod)) { for (var u = 0; u < 20 && !lk; u++) { await esp(600); lk = linkDaPeca(cod); } if (lk) { location.href = lk; return; } } }
+      pinta('⚠ Não achei a peça <b>' + cod + '</b> sozinho. Escolha na lista do site (ou pesquise em outra loja: CASE / New Holland) — quando abrir a peça aparece o 📷 Mandar pro PF.', [bt('Fechar', '#fff', parar)]);
+    } finally { procurando = false; }
+  }
+  function parar() { try { sessionStorage.removeItem('pfcnh_cod'); sessionStorage.removeItem('pfcnh_busquei'); } catch (e) { } if (BOX) BOX.remove(); BOX = null; }
   var ultUrl = '';
-  setInterval(function () { if (location.href !== ultUrl) { ultUrl = location.href; if (!indo) inicio(); } }, 800);
+  setInterval(function () { if (location.href !== ultUrl) { ultUrl = location.href; if (!indo) { if (infoUrl()) { try { sessionStorage.removeItem('pfcnh_cod'); } catch (e) { } inicio(); } else if (codPedido()) procurar(); else inicio(); } } }, 800);
 })();

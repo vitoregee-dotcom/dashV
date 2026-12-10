@@ -4150,3 +4150,4 @@
   liberado pra www.mycnhstore.com). `cnh.js`: com o `#pfcod` (guardado 10 min no sessionStorage `pfcnh_cod`) escreve o código na caixa de pesquisa do site, acha o link `/p/<código>` (só letras+números, sem zeros
   na frente) e entra na peça → aparece o "📷 Mandar pro PF" de sempre (acao `fotoSite`). Não achou = aviso pra escolher na lista. Testado em página falsa; o site real NÃO abre daqui (403) e o shop.perkins.com
   é bloqueado pela rede do servidor — conferir as fotos da Perkins (v115.3251) e da CNH no Chrome do Vitor.
+- v115.3253 ("coloca um copiar todas" — 📷 Mandar fotos/vídeos pro cliente do Data Sheet): botão "📋 Copiar todas" (`pfDsEnvCopiarTodas`): o navegador só guarda UMA imagem na área de transferência, então junta as fotos marcadas numa imagem só (grade 900×700 por foto, fundo branco) e copia pra colar na conversa.

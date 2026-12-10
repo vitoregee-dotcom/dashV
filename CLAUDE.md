@@ -35,6 +35,8 @@
   gigante colorido, emoji solto no lugar de ícone, texto saindo do card, cores misturadas, alturas diferentes na mesma linha, tela que só funciona larga.
   ANTES de publicar: tirar captura (Playwright) e conferir alinhamento, tamanho e se está igual às telas vizinhas — se ficou "amador", arrumar antes de mandar.
   Mexeu numa tela antiga que está fora do padrão = aproveitar e trazer pro padrão (avisando o que mudou).
+- **🙈 NUNCA mandar o NOSSO CÓDIGO pro cliente** (Vitor, 10/12/2026: "esse código aqui a gente prefere nunca mandar, quando for algo pra envio pro cliente. Seja ficha técnica ou qualquer outra coisa que seja criado depois"):
+  tudo que sai pro cliente (WhatsApp, link, PDF, foto, nome de arquivo, texto copiado) vai SEM o código interno da peça (ex.: RR60131) — fica só modelo/marca/descrição. Vale pra coisa nova também.
 - **⭐ PRINCÍPIO "MAIS USADOS PRIMEIRO"** (Vitor, 02/12/2026: "e se a primeira aba fosse os mais utilizados e fosse mudando de acordo com o uso. Guarde esse princípio"): todo menu/lista de
   ações com muitas opções (PF e extensão) abre numa aba/bloco "⭐ Mais usados" que se ordena sozinho pelos cliques DAQUELE usuário (últimos 30 dias); as outras abas/grupos ficam FIXAS
   (a função sempre no mesmo lugar). Sem uso ainda = lista padrão. Contador de uso por usuário (não compartilhado). 1º lugar: menu do botão direito do WhatsApp (abas, prévia aprovada).
@@ -4151,3 +4153,6 @@
   na frente) e entra na peça → aparece o "📷 Mandar pro PF" de sempre (acao `fotoSite`). Não achou = aviso pra escolher na lista. Testado em página falsa; o site real NÃO abre daqui (403) e o shop.perkins.com
   é bloqueado pela rede do servidor — conferir as fotos da Perkins (v115.3251) e da CNH no Chrome do Vitor.
 - v115.3253 ("coloca um copiar todas" — 📷 Mandar fotos/vídeos pro cliente do Data Sheet): botão "📋 Copiar todas" (`pfDsEnvCopiarTodas`): o navegador só guarda UMA imagem na área de transferência, então junta as fotos marcadas numa imagem só (grade 900×700 por foto, fundo branco) e copia pra colar na conversa.
+- v115.3254 (Data Sheet: "esse código aqui a gente prefere nunca mandar… quando for pro cliente" + "alguns periféricos precisam ser utilizados do motor antigo, a depender da máquina"): cópia do PDF e das fotos SEM o código
+  (`data/datasheets/perkins-1104a-44.pdf` com o RR60131 apagado de dentro + `perkins-1104a-44-fotos/`; caminho antigo vira o novo pelo `pfDsSemCod`); Mandar pro cliente, Copiar especificações, fotos/links e nome dos arquivos baixados sem `d.cods`;
+  Data Sheet de MOTOR leva o aviso `pfDsNotaPerif` (periféricos do motor antigo reaproveitados/adaptados conforme a máquina). 🔧 Troca de motor (texto e observação da cotação) sem o código dos periféricos. Regra geral no topo deste arquivo.

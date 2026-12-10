@@ -6022,8 +6022,28 @@
       var i = el.querySelector('.ab-in'); i.focus(); i.onkeydown = function (ev) { if (ev.key === 'Enter') abAbrir(i.value.trim()); ev.stopPropagation(); }; return;
     }
     el.innerHTML = AB_CAB + '<div class="ab-car">Procurando no PF…</div>';
-    var r = await msg({ t: 'acao', acao: 'altb', arg: { texto: texto, k: resp && resp.k } });
-    abR = r; abTx = texto; abPinta(texto);
+    // 21.5 - A pedido do Vitor ("alt+b da extensão esta demorando muito… não resolveu nada"): 1º o PF manda só os dados (rápido) e o cartão já aparece;
+    // fotos e desenhos chegam num 2º pedido. Embaixo do cartão: quanto tempo levou (total × dentro do PF) pra achar onde está a demora.
+    var t0 = Date.now(), meu = (abSeq = (abSeq || 0) + 1);
+    var r = await msg({ t: 'acao', acao: 'altb', arg: { texto: texto, k: resp && resp.k, rapido: true } });
+    if (meu !== abSeq) return;
+    var t1 = Date.now();
+    abR = r; abTx = texto; abPinta(texto); abTempo(t1 - t0, r, 'carregando fotos e desenhos…');
+    if (!r || r.erro || !Array.isArray(r.itens) || !r.itens.length) return;
+    var r2 = await msg({ t: 'acao', acao: 'altb', arg: { texto: texto, k: resp && resp.k } });
+    if (meu !== abSeq || abR !== r || !r2 || r2.erro || !Array.isArray(r2.itens)) { abTempo(t1 - t0, r, ''); return; }
+    var sc = el.querySelector('.ab-corpo'), top = sc ? sc.scrollTop : 0;
+    abR = r2; abPinta(texto); sc = el.querySelector('.ab-corpo'); if (sc) sc.scrollTop = top;
+    abTempo(t1 - t0, r, '', Date.now() - t1, r2);
+  }
+  var abSeq = 0;
+  function abTempo(ms, r, falta, ms2, r2) {
+    var el = abEl(), d = el.querySelector('.ab-tempo'); if (!d) { d = document.createElement('div'); d.className = 'ab-tempo'; d.style.cssText = 'font-size:10.5px;color:#8a94a3;padding:4px 12px 6px;text-align:right'; el.appendChild(d); }
+    var s = function (x) { return (Math.round((x || 0) / 100) / 10).toString().replace('.', ',') + ' s'; };
+    var t = '⏱ achou em ' + s(ms) + (r && r._ms != null ? ' (no PF ' + s(r._ms) + ')' : '');
+    if (ms2 != null) t += ' · fotos/desenhos ' + s(ms2) + (r2 && r2._ms != null ? ' (no PF ' + s(r2._ms) + ')' : '');
+    if (falta) t += ' · ' + falta;
+    d.textContent = t;
   }
   var abTx = '', RM = null;
   // 15.3 - A pedido do Vitor ("um retentor… ver a medida e procurar também por medida, pro caso de ter de outro fabricante que não esteja convertido"):
@@ -6054,6 +6074,7 @@
   function abPinta(texto) {
     var el = abEl(), r = abR;
     if (!r || r.erro) { el.innerHTML = AB_CAB + '<div class="ab-car">' + (r && r.erro === 'semPF' ? 'Abra o PartsFlow numa aba deste Chrome.' : 'O PF não respondeu. Dê F5 na aba do PartsFlow.') + '</div>'; return; }
+    if (r.semPlanilha) { el.innerHTML = AB_CAB + '<div class="ab-car">' + esc(r.msg || 'A planilha do estoque ainda não carregou no PF.') + '</div>'; return; } // 21.5
     if (!Array.isArray(r.itens)) { el.innerHTML = AB_CAB + '<div class="ab-car">' + esc(r.msg || 'O PF respondeu, mas não entendeu o pedido — a aba do PartsFlow está numa versão antiga.') + ' Dê F5 na aba do PartsFlow e tente de novo.</div>'; return; } // 4.53
     // 4.68 - A pedido do Vitor ("tudo que tiver no Alt+B do PF quero que tenha na extensão"): máquinas, componentes e códigos parecidos também
     var ex = r.extras || {}, nEx = (ex.maqs || []).length + (ex.comps || []).length;

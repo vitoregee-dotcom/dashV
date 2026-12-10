@@ -2094,7 +2094,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3250</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3251</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2277,7 +2277,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3250</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3251</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -82800,6 +82800,50 @@ async function pfExtFotoPasta(a){try{a=a||{};var A=pfFotoPastaAcha(a.cod);
   if(a.nome){var L=cadLoad(PROD_KEY)||[],nc=pfFpzN(A.cod),n=0;L.forEach(function(p){if(!p||p.del||pfFpzN(p.codigo)!==nc)return;p.fotosPasta=Array.isArray(p.fotosPasta)?p.fotosPasta:[];if(p.fotosPasta.indexOf(a.nome)<0){p.fotosPasta.push(a.nome);p.tsMod=Date.now();n++;}});
     if(n){cadSave(PROD_KEY,L);try{pfSyncPush();}catch(e){}}}
   return {ok:true,cod:A.cod,onde:r.onde};}catch(e){return {ok:false,msg:String(e.message||e)};}}
+/* v115.3251 - A pedido do Vitor (prints do shop.perkins.com: "a gente consegue pegar fotos de itens PERKINS. no mesmo esquema daquele da encopel… puxar a foto qnd eu quiser"
+   → opção B "vamos de B" + "entra só na Perkins"): botão "🔎 Procurar foto no site da Perkins" no Alt+B (PF e extensão) abre o shop.perkins.com com #pfcod=<código>;
+   a extensão (perkins.js) pesquisa, entra no produto, mostra as fotos e manda as escolhidas aqui (acao fotoPerkins). A foto entra SÓ na ficha da marca/linha
+   PERKINS daquele código (outra marca com o mesmo número não é mexida); sem ficha Perkins e com a peça Perkins no estoque = cria a ficha. */
+var PF_PERKINS_URL='https://shop.perkins.com/';
+function pfPerkEh(p){return /PERKINS/i.test(String((p&&p.marca)||'')+' '+String((p&&(p.linha||p.idLinha))||''));}
+function pfPerkAcha(cod){var nc=pfFpzN(cod);if(!nc)return null;var L=cadLoad(PROD_KEY)||[];
+  var todas=L.filter(function(p){return p&&!p.del&&pfFpzN(p.codigo)===nc;}),fs=todas.filter(pfPerkEh);
+  var outras=todas.filter(function(p){return !pfPerkEh(p);}).map(function(p){return p.marca||'';});
+  if(fs.length)return {cod:String(fs[0].codigo),fichas:fs,outras:outras};
+  var tent=[String(cod).trim(),nc];for(var z=nc.length;z<8;z++)tent.push(new Array(z-nc.length+1).join('0')+nc);
+  for(var i=0;i<tent.length;i++){var fe=[];try{fe=vendasBuscarItem(tent[i],{semEquiv:true,silencioso:true})||[];}catch(e){}
+    fe=fe.filter(function(f){return f&&pfFpzN(f.codigo||tent[i])===nc&&/PERKINS/i.test(String(f.marca||''));});
+    if(fe.length)return {cod:String(fe[0].codigo||tent[i]),fichas:[],estoque:fe,outras:outras};}
+  return {nada:true,outras:outras};}
+function pfPerkTem(cod){try{var A=pfPerkAcha(cod);return !!(A&&!A.nada);}catch(e){return false;}}
+function pfPerkAbrir(cod){var c=String(cod||'').trim();if(!c)return;
+  if(!pfExtTem||!pfExtTem()){pfAlert('Pra procurar a foto no site da Perkins precisa da extensão do PartsFlow no Chrome (a mesma do WhatsApp, a partir da 20.9) — ela é quem pesquisa no site e mostra as fotos.');}
+  window.open(PF_PERKINS_URL+'#pfcod='+encodeURIComponent(c),'pfFotosPerkins');}
+function pfPerkBtnHtml(cod){if(!cod||!pfPerkTem(cod))return '';return '<div style="margin-top:8px"><button class="pfBtn pfBtnClaro" style="width:100%;padding:8px 0;font-size:14px" title="Abre o site da Perkins (shop.perkins.com) já pesquisando esta peça — você escolhe as fotos e elas vão só pra ficha Perkins" onclick="event.stopPropagation();pfPerkAbrir(\''+pfEscJs(cod)+'\')">🔎 Procurar foto no site da Perkins</button></div>';}
+async function pfExtFotoPerkins(a){try{a=a||{};var A=pfPerkAcha(a.cod);
+  if(!a.img&&!a.url){if(!A||A.nada)return {ok:true,achou:false,cod:pfFpzN(a.cod),outras:(A&&A.outras)||[]};
+    var fs=A.fichas||[],ja={};fs.forEach(function(p){(p.fotosPerkins||[]).forEach(function(n){ja[n]=1;});});
+    var d=(fs[0]&&fs[0].descricao)||((A.estoque||[])[0]&&((A.estoque[0].desc)||A.estoque[0].descricao))||'';
+    return {ok:true,achou:true,cod:A.cod,desc:d,n:fs.length,marcas:fs.map(function(p){return p.marca||'';}),comFoto:fs.filter(function(p){return (Array.isArray(p.fotos)&&p.fotos.length)||p.foto;}).length,soEstoque:!fs.length,ja:Object.keys(ja),outras:A.outras||[]};}
+  if(!A||A.nada)return {ok:false,msg:'esse código não tem ficha Perkins no PF nem peça Perkins no estoque'};
+  var u=a.url||'',nc=pfFpzN(A.cod);
+  if(a.img){var du=a.img;try{du=await pfComprimirImagemDataUrl(du,1200,0.85);}catch(e){}
+    var bl=await (await fetch(du)).blob(),path='fotos-site/perkins_'+nc+'_'+Date.now()+'.jpg',up=null;
+    try{up=await pfStorageSubir('ferramentas-arquivos',path,bl,bl.type||'image/jpeg');}catch(e){}
+    if(up&&up.ok)u=SB_URL+'/storage/v1/object/public/ferramentas-arquivos/'+(up.path||path);
+    else if(!u)return {ok:false,msg:'não consegui subir a foto pro servidor (conexão ou login) — tente de novo'};}
+  var L=cadLoad(PROD_KEY)||[],n=0,criou=false,nome=String(a.nome||u);
+  if(!L.some(function(p){return p&&!p.del&&pfFpzN(p.codigo)===nc&&pfPerkEh(p);})){
+    var fe=(A.estoque||[]).slice().sort(function(p,q){return (parseFloat(q.saldo)||0)-(parseFloat(p.saldo)||0);}),vistas={};
+    fe.forEach(function(f){var m=String(f.marca||'PERKINS').trim();if(vistas[m])return;vistas[m]=1;
+      L.push({id:'p_'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),codigo:String(A.cod).toUpperCase(),marca:m,descricao:String(f.desc||f.descricao||a.desc||'').toUpperCase(),unidade:'PÇ',fotos:[],criadoDe:'site-perkins',tsMod:Date.now()});});
+    criou=true;}
+  L.forEach(function(p){if(!p||p.del||pfFpzN(p.codigo)!==nc||!pfPerkEh(p))return;p.fotos=Array.isArray(p.fotos)?p.fotos:(p.foto?[p.foto]:[]);
+    if(p.fotos.indexOf(u)<0){if(a.subst&&p.fotos.length)p.fotos[0]=u;else p.fotos.push(u);}
+    p.fotosPerkins=Array.isArray(p.fotosPerkins)?p.fotosPerkins:[];if(p.fotosPerkins.indexOf(nome)<0)p.fotosPerkins.push(nome);
+    if(!p.descricao&&a.desc)p.descricao=String(a.desc).toUpperCase();p.fotoSite=a.pagina||p.fotoSite||'';p.tsMod=Date.now();n++;});
+  if(n){cadSave(PROD_KEY,L);try{pfSyncPush();}catch(e){}try{window._pfAltbCache=null;}catch(e){}}
+  return {ok:true,cod:A.cod,n:n,criou:criou};}catch(e){return {ok:false,msg:String(e.message||e)};}}
 async function pfExtPlaqueta(a){try{a=a||{};if(!a.img)return {ok:false,msg:'não consegui pegar a imagem'};
   var bl=await (await fetch(a.img)).blob(),f=new File([bl],'plaqueta.'+(((bl.type||'').split('/')[1])||'jpg'),{type:bl.type||'image/jpeg'});
   var du=await new Promise(function(ok){var r=new FileReader();r.onload=function(){ok(r.result);};r.onerror=function(){ok('');};r.readAsDataURL(bl);});
@@ -84789,6 +84833,7 @@ function pfExtAcao(acao,arg){
   if(acao==='plaqVarAbrir'){try{pfVarAbrir(arg&&arg.key);}catch(e){}return {ok:true};}
   if(acao==='fotoSite')return pfExtFotoSite(arg||{}); // v115.3006
   if(acao==='fotoPasta')return pfExtFotoPasta(arg||{}); // v115.3234
+  if(acao==='fotoPerkins')return pfExtFotoPerkins(arg||{}); /* v115.3251 */
   if(acao==='jbAbrir')return pfExtJbAbrir();
   if(acao==='leitor')return pfExtLeitor(arg||{}); // v115.2793
   if(acao==='maqPecas')return pfExtMaqPecas(arg||{}); // v115.3230
@@ -86226,7 +86271,7 @@ function pfExtBaixarZip(){
 function pfExtBaixarZipSimples(){var a=document.createElement('a');a.href=PF_EXT_ZIP;a.download='partsflow-whatsapp.zip';document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},200);}
 // v115.2601 - A pedido do Vitor ("tá atualizada a extensão?" — estava na 1.5 com a 1.9 publicada): versão mais nova = a do manifest.
 // Subiu a "version" do extensao-whatsapp/manifest.json → subir aqui também.
-var PF_EXT_VER_NOVA='20.8'; /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
+var PF_EXT_VER_NOVA='20.9'; /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
  var _pfExtVerAnt='4.75'; // v115.2760 - manifest 4.75 (quem mandou a última mensagem) · // v115.2757 - manifest 4.74 (ler PDF da conversa) · v115.2756 - manifest 4.73 (mensagem só com código conta como pedido) · // v115.2745 - manifest 4.71 · v115.2739 - manifest 4.67 (📦 Pedido a emitir + card de ajustes no PF)
 function pfExtVerMenor(a,b){a=String(a||'0').split('.').map(Number);b=String(b||'0').split('.').map(Number);for(var i=0;i<Math.max(a.length,b.length);i++){var x=a[i]||0,y=b[i]||0;if(x!==y)return x<y;}return false;}
 function pfExtInstalarAbrir(){
@@ -115177,6 +115222,7 @@ function pfItemCardAbrir(p,irmaos,forcarEstoque){
         (function(){try{return pfRetAltbHtml(p.codigo,p.descricao||p.desc||'');}catch(e){return '';}})()+ /* v115.3084 - 📏 medida do retentor */
         pfItemCardMcBtnHtml(p.codigo)+ // v115.2671
         '<div style="margin-top:8px">'+pfFotoPastaBtnHtml(p.codigo).replace('margin-top:6px','width:100%;padding:8px 0;font-size:14px')+'</div>'+ /* v115.3234 - 📂 foto na pasta da Encopel */
+        (function(){try{return pfPerkBtnHtml(p.codigo);}catch(e){return '';}})()+ /* v115.3251 - 🔎 foto no site da Perkins */
         pfDsAltbHtml(p.codigo)+ // v115.2772 - 📄 Data Sheet
         (function(){try{return pfSfHistHtml(p.codigo);}catch(e){return '';}})()+ /* v115.3160 - 📜 cotado antes de ter ficha */
       '</div>'+

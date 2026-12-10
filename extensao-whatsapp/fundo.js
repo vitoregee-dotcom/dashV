@@ -114,6 +114,10 @@ chrome.runtime.onMessage.addListener(function (m, sender, send) {
   if (m.t === 'souPF') { if (sender.tab) { guardar({ pfTab: sender.tab.id }); pfUrlGuardar(sender.tab.url); } send({ ok: 1 }); return; }
   // 6.4 - ⚙️ página de configurações em aba própria (abre ou volta pra ela)
   if (m.t === 'abrirUrl' && /^https:\/\/encopelgtxe-my\.sharepoint\.com\//.test(String(m.url || ''))) { chrome.tabs.create({ url: m.url }); send({ ok: 1 }); return; } // 20.4 - pasta de fotos da Encopel
+  if (m.t === 'abrirUrl' && /^https:\/\/shop\.perkins\.com\//.test(String(m.url || ''))) { chrome.tabs.create({ url: m.url }); send({ ok: 1 }); return; } // 20.9 - fotos do site da Perkins
+  if (m.t === 'baixarImg' && /^https:\/\/([a-z0-9-]+\.)*(perkins|cat)\.com\//i.test(String(m.url || ''))) { // 20.9 - foto do site da Perkins que a página não deixa baixar
+    fetch(m.url).then(function (r) { return r.ok ? r.blob() : null; }).then(function (bl) { if (!bl || !/^image\//.test(bl.type)) { send({ erro: 1 }); return; } var fr = new FileReader(); fr.onload = function () { send({ data: fr.result }); }; fr.onerror = function () { send({ erro: 1 }); }; fr.readAsDataURL(bl); }).catch(function () { send({ erro: 1 }); });
+    return true; }
   if (m.t === 'abrirConfig') { abrirConfig(m.sec); send({ ok: 1 }); return; }
   if (m.t === 'lote') {
     (async function () {

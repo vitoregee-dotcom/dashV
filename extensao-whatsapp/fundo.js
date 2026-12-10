@@ -113,7 +113,7 @@ chrome.runtime.onMessage.addListener(function (m, sender, send) {
   if (m.t === 'pfStatus') { (async function () { var id = await acharPF(); send({ ok: !!id, temAba: _pfTemAba }); })(); return true; }
   if (m.t === 'souPF') { if (sender.tab) { guardar({ pfTab: sender.tab.id }); pfUrlGuardar(sender.tab.url); } send({ ok: 1 }); return; }
   // 6.4 - ⚙️ página de configurações em aba própria (abre ou volta pra ela)
-  if (m.t === 'abrirUrl' && /^https:\/\/encopelgtxe-my\.sharepoint\.com\//.test(String(m.url || ''))) { chrome.tabs.create({ url: m.url }); send({ ok: 1 }); return; } // 20.4 - pasta de fotos da Encopel
+  if (m.t === 'abrirUrl' && /^https:\/\/encopelgtxe-my\.sharepoint\.com\//.test(String(m.url || ''))) { var pc = String(m.url).match(/pfcod=([^&]+)/); if (pc) chrome.storage.local.set({ pfodPend: { cod: decodeURIComponent(pc[1]), ts: Date.now() } }); /* 21.1 - a Microsoft apaga o #pfcod ao abrir: o código fica guardado aqui */ chrome.tabs.create({ url: m.url }); send({ ok: 1 }); return; } // 20.4 - pasta de fotos da Encopel
   if (m.t === 'abrirUrl' && /^https:\/\/www\.mycnhstore\.com\//.test(String(m.url || ''))) { chrome.tabs.create({ url: m.url }); send({ ok: 1 }); return; } // 21.0 - fotos do site da CNH
   if (m.t === 'abrirUrl' && /^https:\/\/shop\.perkins\.com\//.test(String(m.url || ''))) { chrome.tabs.create({ url: m.url }); send({ ok: 1 }); return; } // 20.9 - fotos do site da Perkins
   if (m.t === 'baixarImg' && /^https:\/\/([a-z0-9-]+\.)*(perkins|cat)\.com\//i.test(String(m.url || ''))) { // 20.9 - foto do site da Perkins que a página não deixa baixar

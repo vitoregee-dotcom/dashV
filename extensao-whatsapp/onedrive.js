@@ -130,7 +130,19 @@
     if (a === 'enviar') { enviar(); return; }
     if (a === 'voltar') { telaFotos(); return; }
   }
+  // 21.1 - A pedido do Vitor ("abre aqui na Encopel, mas não puxa a foto"): a Microsoft apaga o #pfcod quando a página carrega. O código agora também
+  // vem guardado pela extensão (pfodPend, vale 3 min) e, em qualquer pasta do OneDrive, fica o botão "📂 Fotos pro PF" pra digitar o código na mão.
+  function pend() { try { chrome.storage.local.get('pfodPend', function (r) { var p = r && r.pfodPend; if (p && p.cod && Date.now() - p.ts < 180000) { chrome.storage.local.remove('pfodPend'); try { sessionStorage.setItem('pfod_cod', p.cod); } catch (e) { } if (p.cod !== ultCod) { ultCod = p.cod; buscar(p.cod); } } }); } catch (e) { } }
+  function lancador() {
+    if ((BOX && document.body.contains(BOX)) || !pasta()) { var l0 = document.getElementById('pfod-l'); if (l0) l0.remove(); return; }
+    if (document.getElementById('pfod-l')) return;
+    var b = document.createElement('button'); b.id = 'pfod-l'; b.textContent = '📂 Fotos pro PF';
+    b.title = 'Procurar as fotos de uma peça nesta pasta e pôr na ficha do PartsFlow';
+    b.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:2147483600;background:#1c2940;color:#fff;border:0;border-radius:12px;padding:10px 14px;font:700 13px Arial,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.25);cursor:pointer';
+    b.onclick = function () { b.remove(); S.cod = ''; pinta('<div class="row">Digite o código da peça e clique em 🔎 Procurar.</div>'); var q = BOX.querySelector('.pfod-in'); if (q) q.focus(); };
+    document.body.appendChild(b);
+  }
   var ultCod = null; // cada código que chega pelo Alt+B abre 1 vez (fechar não reabre; outro código abre de novo)
-  function vigiar() { if (!document.body) return; var c = codDaUrl(); if (c && c !== ultCod) { ultCod = c; buscar(c); } }
+  function vigiar() { if (!document.body) return; var c = codDaUrl(); if (c && c !== ultCod) { ultCod = c; buscar(c); } else if (!c) pend(); lancador(); }
   setInterval(vigiar, 1000); setTimeout(vigiar, 1500);
 })();

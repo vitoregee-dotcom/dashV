@@ -15,10 +15,11 @@
   }
   function ehProduto() { return /\/product\//i.test(location.pathname); }
   function titulo() { var h = document.querySelector('h1'); return h ? h.textContent.replace(/\s+/g, ' ').trim() : ''; }
-  function skuDaPagina() { // "SKU 4115R612" na página, senão o endereço /product/perkins-4115r612-…
-    var t = (document.body && document.body.innerText) || '', m = t.match(/\b(?:SKU|Part\s*(?:No\.?|Number)|N[ºo°]\.?\s*da\s*pe[çc]a)\s*:?\s*([A-Z0-9][A-Z0-9\-\/.]{3,24})/i);
-    if (m) return m[1];
-    var u = location.pathname.match(/\/product\/(?:perkins-)?([a-z0-9]+)/i); return u ? u[1].toUpperCase() : '';
+  function skuDaPagina() { // v115.3257 - A pedido do Vitor ("fotos Perkins · search"): o código tem que ter número — "Part number search" do menu virava o código
+    var u = location.pathname.match(/\/product\/(?:perkins-)?([a-z0-9]*\d[a-z0-9]*)/i); if (u) return u[1].toUpperCase();
+    var t = (document.querySelector('main') || document.body || {}).innerText || '', re = /\b(?:SKU|Part\s*(?:No\.?|Number)|N[ºo°]\.?\s*da\s*pe[çc]a)\s*:?\s*([A-Z0-9][A-Z0-9\-\/.]{3,24})/ig, m;
+    while ((m = re.exec(t))) { if (/\d/.test(m[1])) return m[1].toUpperCase(); }
+    return '';
   }
   // ---- busca: escreve o código na caixa de pesquisa do site (o endereço da busca não é fixo, a caixa sempre existe)
   function caixaBusca() {

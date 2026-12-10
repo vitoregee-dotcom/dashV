@@ -25,22 +25,52 @@
     if (LISTA) return LISTA;
     var P = pasta(); if (!P) throw new Error('abra a pasta de fotos (o endereço não tem a pasta)');
     var ck = 'pfod_lista|' + P.path; try { var c = JSON.parse(sessionStorage.getItem(ck) || 'null'); if (c && Date.now() - c.t < 30 * 60000) return (LISTA = c.l); } catch (e) { }
-    var url = P.web + "/_api/web/GetFolderByServerRelativePath(decodedurl='" + encodeURIComponent(P.path.replace(/'/g, "''")) + "')/Files?$select=Name,ServerRelativeUrl&$top=5000", L = [];
-    for (var g = 0; url && g < 20; g++) {
-      var r = await fetch(url, { credentials: 'include', headers: { Accept: 'application/json;odata=nometadata' } });
-      if (!r.ok) throw new Error('a Microsoft não deixou listar a pasta (' + r.status + ')');
-      var j = await r.json(); (j.value || []).forEach(function (f) { if (/\.(png|jpe?g|webp)$/i.test(f.Name)) L.push({ n: f.Name, u: f.ServerRelativeUrl }); });
-      url = j['odata.nextLink'] || j['@odata.nextLink'] || '';
+    var url = P.web + "/_api/web/GetFolderByServerRelativePath(decodedurl='" + encodeURIComponent(P.path.replace(/'/g, "''")) + "')/Files?$select=Name,ServerRelativeUrl&$top=5000", L = [], st = 0;
+    try {
+      for (var g = 0; url && g < 20; g++) {
+        var r = await fetch(url, { credentials: 'include', headers: { Accept: 'application/json;odata=nometadata' } });
+        if (!r.ok) { st = r.status; throw new Error('x'); }
+        var j = await r.json(); (j.value || []).forEach(function (f) { if (/\.(png|jpe?g|webp)$/i.test(f.Name)) L.push({ n: f.Name, u: f.ServerRelativeUrl }); });
+        url = j['odata.nextLink'] || j['@odata.nextLink'] || '';
+      }
+    } catch (e) {
+      // v115.3256 - A pedido do Vitor: pasta muito grande (+5 mil fotos) = a lista simples dá erro 500 → lê pela lista paginada do SharePoint
+      L = await listarStream(P).catch(function () { return null; });
+      if (!L) throw new Error('a Microsoft não deixou listar a pasta (' + (st || '?') + ')');
     }
     try { sessionStorage.setItem(ck, JSON.stringify({ t: Date.now(), l: L })); } catch (e) { }
     return (LISTA = L);
   }
+  async function digest(P) {
+    var r = await fetch(P.web + '/_api/contextinfo', { method: 'POST', credentials: 'include', headers: { Accept: 'application/json;odata=nometadata' } });
+    if (!r.ok) throw new Error('digest ' + r.status); var j = await r.json(); return j.FormDigestValue || (j.d && j.d.GetContextWebInformation && j.d.GetContextWebInformation.FormDigestValue) || '';
+  }
+  async function listarStream(P) { // RenderListDataAsStream: anda de 5 mil em 5 mil, não tem o limite da lista simples
+    var dg = await digest(P), raiz = P.path.split('/').slice(0, 4).join('/'), L = [], extra = '';
+    var base = P.web + "/_api/web/GetListUsingPath(DecodedUrl=@a1)/RenderListDataAsStream?@a1='" + encodeURIComponent(raiz.replace(/'/g, "''")) + "'";
+    var vx = '<View><Query><OrderBy><FieldRef Name="ID"/></OrderBy></Query><ViewFields><FieldRef Name="FileLeafRef"/><FieldRef Name="FileRef"/></ViewFields><RowLimit Paged="TRUE">5000</RowLimit></View>';
+    for (var g = 0; g < 30; g++) {
+      var r = await fetch(base + extra, { method: 'POST', credentials: 'include', headers: { Accept: 'application/json;odata=nometadata', 'Content-Type': 'application/json;odata=nometadata', 'X-RequestDigest': dg }, body: JSON.stringify({ parameters: { RenderOptions: 2, FolderServerRelativeUrl: P.path, ViewXml: vx } }) });
+      if (!r.ok) throw new Error('stream ' + r.status);
+      var j = await r.json(); (j.Row || []).forEach(function (f) { var n = f.FileLeafRef || ''; if (/\.(png|jpe?g|webp)$/i.test(n)) L.push({ n: n, u: f.FileRef }); });
+      if (!j.NextHref) break; extra = '&' + String(j.NextHref).replace(/^\?/, '');
+    }
+    return L;
+  }
+  async function porBusca(cod) { // reserva 2: pesquisa da Microsoft pelo código, dentro da pasta
+    var P = pasta(); if (!P) return [];
+    var q = cod + ' path:"' + location.origin + P.path + '"';
+    var r = await fetch(P.web + "/_api/search/query?querytext='" + encodeURIComponent(q.replace(/'/g, "''")) + "'&rowlimit=200&selectproperties='Path,FileName'", { credentials: 'include', headers: { Accept: 'application/json;odata=nometadata' } });
+    if (!r.ok) return [];
+    var j = await r.json(), rows = (((j.PrimaryQueryResult || {}).RelevantResults || {}).Table || {}).Rows || [], L = [];
+    rows.forEach(function (row) { var c = {}; (row.Cells || []).forEach(function (x) { c[x.Key] = x.Value; }); var n = c.FileName || String(c.Path || '').split('/').pop(); if (!/\.(png|jpe?g|webp)$/i.test(n || '')) return; try { L.push({ n: n, u: decodeURI(new URL(c.Path).pathname) }); } catch (e) { } });
+    return L.filter(function (f) { return N(baseNome(f.n)) === cod; });
+  }
   function daTela(cod) { // reserva: os nomes que a página mostra (sem a lista da Microsoft)
     var P = pasta(), vis = {}, L = [];
-    Array.prototype.forEach.call(document.querySelectorAll('button, span, a, div[title]'), function (e) {
-      var t = (e.getAttribute('title') || e.textContent || '').trim(); if (!/^[\w .()\-]+\.(png|jpe?g|webp)$/i.test(t) || vis[t]) return; vis[t] = 1;
-      if (P) L.push({ n: t, u: P.path + '/' + t });
-    });
+    var add = function (t) { t = String(t || '').trim(); if (!/^[\w .()\-]+\.(png|jpe?g|webp)$/i.test(t) || vis[t]) return; vis[t] = 1; if (P) L.push({ n: t, u: P.path + '/' + t }); };
+    Array.prototype.forEach.call(document.querySelectorAll('[title],[aria-label]'), function (e) { if (e.closest && e.closest('#pfod')) return; add(e.getAttribute('title')); add(e.getAttribute('aria-label')); });
+    var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), n; while ((n = w.nextNode())) { var pe = n.parentElement; if (pe && pe.closest && pe.closest('#pfod')) continue; add(n.nodeValue); }
     return L.filter(function (f) { return N(baseNome(f.n)) === cod; });
   }
   function ordem(a, b) { var na = +(String(a.n).match(/\((\d+)\)/) || [0, 1])[1], nb = +(String(b.n).match(/\((\d+)\)/) || [0, 1])[1]; return na - nb; }
@@ -93,6 +123,8 @@
     var achadas = [], aviso = '';
     try { achadas = (await listar()).filter(function (f) { return N(baseNome(f.n)) === nc; }); }
     catch (e) { aviso = String(e.message || e); achadas = daTela(nc); }
+    if (!achadas.length) { var pb = await porBusca(nc).catch(function () { return []; }); if (pb.length) { achadas = pb; aviso = ''; } }
+    if (!achadas.length && aviso) { var dt = daTela(nc); if (dt.length) achadas = dt; }
     achadas.sort(ordem);
     if (!achadas.length) { pinta('<div class="row"><span class="warn">Não achei foto de ' + esc(cod) + ' nesta pasta.</span>' + (aviso ? '<br><span style="font-size:12px;color:#607080">(' + esc(aviso) + ' — procurei só no que a página mostra)</span>' : '') + '</div>'); return; }
     var r = await msg({ t: 'acao', acao: 'fotoPasta', arg: { cod: cod } });

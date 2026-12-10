@@ -2094,7 +2094,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3258</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3259</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2277,7 +2277,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3258</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3259</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -82794,8 +82794,16 @@ function pfFlSave(o){o.ts=Date.now();try{localStorage.setItem(PF_FL_KEY,JSON.str
 function pfForaLinhaDe(cods){var o=pfFlLoad(),ks=(cods||[]).filter(Boolean).map(function(c){return pfBuscaAN(c);});if(!ks.length)return null;
   for(var k in o.por){var r=o.por[k];if(!r||r.del)continue;var todos=[k].concat((r.com||[]).map(function(c){return pfBuscaAN(c);}));if(ks.some(function(x){return todos.indexOf(x)>=0;}))return r;}return null;}
 function pfForaLinhaMarcar(cod,com,obs){var o=pfFlLoad(),k=pfBuscaAN(cod);if(!k)return null;var u=(typeof sbUser!=='undefined'&&sbUser)||{};
-  o.por[k]={cod:String(cod).toUpperCase(),com:(com||[]).filter(function(c){return c&&pfBuscaAN(c)!==k;}).map(function(c){return String(c).toUpperCase();}),por:u.email||'',porNome:(typeof pfNomeUsuario==='function'?pfNomeUsuario(u.email):'')||u.email||'',em:Date.now(),obs:obs||''};pfFlSave(o);return o.por[k];}
-function pfForaLinhaTirar(cods){var o=pfFlLoad(),r=pfForaLinhaDe(cods);if(!r)return false;var k=pfBuscaAN(r.cod);o.por[k]={cod:r.cod,del:true,em:Date.now()};pfFlSave(o);return true;}
+  o.por[k]={cod:String(cod).toUpperCase(),com:(com||[]).filter(function(c){return c&&pfBuscaAN(c)!==k;}).map(function(c){return String(c).toUpperCase();}),por:u.email||'',porNome:(typeof pfNomeUsuario==='function'?pfNomeUsuario(u.email):'')||u.email||'',em:Date.now(),obs:obs||''};pfFlSave(o);try{pfForaLinhaFicha(cod,true);}catch(e){}return o.por[k];}
+/* v115.3259 - A pedido do Vitor ("talvez seja bom criar uma ficha… depois da descrição (INATIVO)… pelo menos sai nas cotações, pra entender a demanda e ver se vale importar TX"):
+   marcar fora de linha põe " (INATIVO)" no FIM da descrição das fichas do código e, sem ficha, cria uma (marca SPICER, descrição do catálogo/estoque). Desmarcar tira o "(INATIVO)". */
+function pfForaLinhaFicha(cod,ligar){try{var F=vendasConvIncFichas(cod),prods=F.prods,ag=Date.now(),mud=0,tira=function(d){return String(d||'').replace(/\s*\(INATIVO\)\s*/gi,' ').trim();};
+  F.cad.forEach(function(ix){var p=prods[ix],d0=String(p.descricao||''),d=ligar?(/\(INATIVO\)\s*$/i.test(d0)?d0:(tira(d0)+' (INATIVO)').trim()):tira(d0);if(d!==d0){p.descricao=d;p.descMao=1;p.tsMod=ag;mud++;}});
+  if(ligar&&!F.cad.length){var ds='';try{var cc=pfItemCardCcAcha(cod);ds=(cc&&cc.desc)||'';}catch(e){}if(!ds&&F.est.length)ds=F.est[0].desc||'';
+    prods.push({id:'p_'+ag+'_'+Math.random().toString(36).slice(2),codigo:vendasCodNorm(cod),descricao:(ds||'PEÇA').toUpperCase()+' (INATIVO)',marca:(F.est[0]&&F.est[0].marca)||'SPICER',linha:'',ncm:'',grupo:'',subgrupo:'',unidade:'PÇ',obs:'Fora de linha na Spicer/Dana (marcado no PF) — ficha criada pra medir a procura nas cotações.',foto:'',desenho:'',conversoes:[],criadoDe:'fora-de-linha',tsMod:ag});mud++;}
+  if(mud){cadSave(PROD_KEY,prods);try{window._vendasConjIdx=null;window._pfAltbIdx=null;window._pfAltbCache=null;window._vendasProdImpIdx=null;}catch(e){}try{pfSyncPush&&pfSyncPush([PROD_KEY]);}catch(e){}}
+  return mud;}catch(e){return 0;}}
+function pfForaLinhaTirar(cods){var o=pfFlLoad(),r=pfForaLinhaDe(cods);if(!r)return false;var k=pfBuscaAN(r.cod);o.por[k]={cod:r.cod,del:true,em:Date.now()};pfFlSave(o);try{pfForaLinhaFicha(r.cod,false);}catch(e){}return true;}
 function pfForaLinhaTxt(r){if(!r)return '';var d=new Date(r.em||0);return '⛔ '+r.cod+' INATIVO na Spicer/Dana (fora de linha)'+(r.porNome?' · marcado por '+r.porNome:'')+(r.em?' em '+d.toLocaleDateString('pt-BR'):'')+(r.obs?' · '+r.obs:'');}
 function pfForaLinhaEtqHtml(it){try{var r=pfForaLinhaDe([it.codigo,it.codigoOriginal]);if(!r)return '';return '<span title="'+pfEscHtml(pfForaLinhaTxt(r))+'" style="display:inline-block;font-size:11px;font-weight:700;color:#fff;background:#B42318;border-radius:5px;padding:1px 6px;margin:1px 3px 1px 0">⛔ fora de linha</span>';}catch(e){return '';}}
 function pfForaLinhaAltbHtml(cod,codCli){var r=pfForaLinhaDe([cod,codCli]),c=pfEscJs(cod),cc=pfEscJs(codCli||'');

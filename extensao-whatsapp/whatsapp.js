@@ -6068,6 +6068,7 @@
       var h = '<div class="ab-it"><div class="ab-cod"><b>' + esc(x.cod) + '</b>' + (x.qtd > 1 ? ' <span class="ab-q2">× ' + esc(x.qtd) + '</span>' : '') + '<span class="ab-cp" data-ab="copiar" data-c="' + esc(x.cod) + '" title="Copiar o código">📋</span>' +
         (x.codCli ? ' <small>(achado por ' + esc(x.codCli) + ')</small>' : '') + '</div>' +
         (x.desc ? '<div class="ab-desc">' + esc(x.desc) + '</div>' : '') +
+        (x.foraLinha ? '<div style="margin:6px 0;padding:7px 9px;border-radius:9px;background:#FEF3F2;border:1px solid #F5C2BC;color:#B42318;font-size:12.5px;font-weight:700">' + esc(x.foraLinha) + '</div>' : '') + // 21.4
         // 13.0 - A pedido do Vitor ("se tiver foto o item, quero poder ampliá-la para mandar para o cliente")
         ((x.fotos && x.fotos.length) ? '<div class="ab-fotos">' + x.fotos.map(function (u, k) { return '<img src="' + esc(u) + '" data-ab="foto" data-i="' + i + '" data-k="' + k + '" title="Ampliar">'; }).join('') +
           ((x.cc || tem) ? '<div class="ab-fmais" data-ab="fotocolar" data-i="' + i + '" title="Pôr mais uma foto (Ctrl+V com o mouse aqui, ou clique)">📷<b>+</b></div>' : '') + '</div>'
@@ -6121,7 +6122,7 @@
   }
   // 18.3 - A pedido do Vitor ("um botão para inserir conversão por aqui… um botão múltiplo pra depois a gente ir incluindo funções"): ⋯ Mais no Alt+B
   // abre a lista de funções (🔁 Incluir conversão, 💲 preço do concorrente…). Função nova do Alt+B → linha no AB_MAIS.
-  var AB_MAIS = [['ficha', '📝', 'Abrir a ficha do item', 'cadastro do produto no PF'], ['conv', '🔁', 'Incluir conversão', 'código de outra marca/montadora que é esta peça'], ['pcnovo', '💲', 'Guardar preço do concorrente', ''], ['pasta', '📂', 'Procurar foto na pasta da Encopel', 'abre a pasta do OneDrive já procurando esta peça']]; // 20.4
+  var AB_MAIS = [['ficha', '📝', 'Abrir a ficha do item', 'cadastro do produto no PF'], ['conv', '🔁', 'Incluir conversão', 'código de outra marca/montadora que é esta peça'], ['pcnovo', '💲', 'Guardar preço do concorrente', ''], ['pasta', '📂', 'Procurar foto na pasta da Encopel', 'abre a pasta do OneDrive já procurando esta peça'], ['inativo', '⛔', 'Marcar inativo na Spicer/Dana', 'fora de linha — avisa no Alt+B e na cotação (de novo = desmarca)']]; // 20.4 · 21.4
   var PASTA_URL = 'https://encopelgtxe-my.sharepoint.com/shared?listurl=https%3A%2F%2Fencopelgtxe%2Dmy%2Esharepoint%2Ecom%2Fpersonal%2Fcamila%5Fvieira%5Fencopelrolamentos%5Fcom%5Fbr%2FDocuments&id=%2Fpersonal%2Fcamila%5Fvieira%5Fencopelrolamentos%5Fcom%5Fbr%2FDocuments%2FMaterial%20de%20Apoio%2E%2D%20Marketing%2FTriex%2FProdutos%20Triex%2FProdutos%20Sem%20Marca%20%2D%201500x1500';
   var abMaisAb = -1, abConvAb = -1;
   function abMaisHtml(i, x) {
@@ -6178,6 +6179,10 @@
       msg({ t: 'abrirUrl', url: 'https://www.mycnhstore.com/br/pt/' + lj + '#pfcod=' + encodeURIComponent(c) }); cmToast('🔎 Abrindo o site da CNH…'); return; } // 21.0
     if (a === 'perkins') { abMaisAb = -1; abPinta(abTx); msg({ t: 'abrirUrl', url: 'https://shop.perkins.com/#pfcod=' + encodeURIComponent(c) }); cmToast('🔎 Abrindo o site da Perkins…'); return; } // 20.9
     if (a === 'convx') { abConvAb = -1; abPinta(abTx); return; }
+    if (a === 'inativo') { abMaisAb = -1; var xn = (abR && abR.itens && abR.itens[+el.getAttribute('data-i')]) || {}; // 21.4 - A pedido do Vitor: item INATIVO na Spicer/Dana (fora de linha)
+      if (xn.foraLinha) { if (!confirm('Tirar a marca de fora de linha do ' + c + '?')) return; msg({ t: 'acao', acao: 'foraLinha', arg: { cod: c, codCli: xn.codCli || '', tirar: 1 } }).then(function () { cmToast('Marca tirada'); abAbrir(abTx); }); return; }
+      var ob = prompt('Marcar ' + (xn.codCli || c) + ' como INATIVO na Spicer/Dana (fora de linha)?\nObservação (opcional):', ''); if (ob === null) return;
+      msg({ t: 'acao', acao: 'foraLinha', arg: { cod: xn.codCli || c, codCli: c, obs: ob } }).then(function (r) { if (r && r.ok) { cmToast('⛔ Marcado como fora de linha'); abAbrir(abTx); } else cmToast(naoDeu()); }); return; }
     if (a === 'convok') { var xc = abR && abR.itens && abR.itens[+el.getAttribute('data-i')], bx = el.closest('.ab-maisbx'); if (!xc || !bx) return;
       var rf = (bx.querySelector('.ab-cvref').value || '').trim(), lnv = (bx.querySelector('.ab-cvln').value || '').trim(); if (!rf) { bx.querySelector('.ab-cvref').focus(); return; }
       el.textContent = 'Gravando…';

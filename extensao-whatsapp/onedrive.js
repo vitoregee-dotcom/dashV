@@ -38,7 +38,7 @@
       L = await listarStream(P).catch(function () { return null; });
       if (!L) throw new Error('a Microsoft não deixou listar a pasta (' + (st || '?') + ')');
     }
-    try { sessionStorage.setItem(ck, JSON.stringify({ t: Date.now(), l: L })); } catch (e) { }
+    if (L.length) { try { sessionStorage.setItem(ck, JSON.stringify({ t: Date.now(), l: L })); } catch (e) { } }
     return (LISTA = L);
   }
   async function digest(P) {
@@ -72,6 +72,17 @@
     Array.prototype.forEach.call(document.querySelectorAll('[title],[aria-label]'), function (e) { if (e.closest && e.closest('#pfod')) return; add(e.getAttribute('title')); add(e.getAttribute('aria-label')); });
     var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), n; while ((n = w.nextNode())) { var pe = n.parentElement; if (pe && pe.closest && pe.closest('#pfod')) continue; add(n.nodeValue); }
     return L.filter(function (f) { return N(baseNome(f.n)) === cod; });
+  }
+  // v115.3266 - A pedido do Vitor (125616 não achado com a foto na pasta): tenta o ARQUIVO direto pelo nome (125616.png, 125616 (2).png…)
+  async function direto(cod) {
+    var P = pasta(); if (!P) return [];
+    var bases = [cod]; if (bases.indexOf(N(cod)) < 0) bases.push(N(cod));
+    var tenta = function (nm) { var u = P.path + '/' + nm; return fetch(location.origin + encodeURI(u).replace(/#/g, '%23'), { method: 'HEAD', credentials: 'include' }).then(function (r) { return r.ok ? { n: nm, u: u } : null; }).catch(function () { return null; }); };
+    var nomes = []; bases.forEach(function (b) { ['png', 'jpg', 'jpeg', 'webp', 'PNG', 'JPG'].forEach(function (x) { nomes.push(b + '.' + x); }); });
+    var achou = (await Promise.all(nomes.map(tenta))).filter(Boolean); if (!achou.length) return [];
+    var ext = achou[0].n.split('.').pop(), b0 = baseNome(achou[0].n), mais = [];
+    for (var k = 2; k <= 10; k++) mais.push(b0 + ' (' + k + ').' + ext);
+    var vis = {}; return achou.concat((await Promise.all(mais.map(tenta))).filter(Boolean)).filter(function (f) { var k = f.n.toUpperCase(); if (vis[k]) return false; vis[k] = 1; return true; });
   }
   function ordem(a, b) { var na = +(String(a.n).match(/\((\d+)\)/) || [0, 1])[1], nb = +(String(b.n).match(/\((\d+)\)/) || [0, 1])[1]; return na - nb; }
   async function blobDe(f) { var r = await fetch(location.origin + encodeURI(f.u).replace(/#/g, '%23'), { credentials: 'include' }); if (!r.ok) throw new Error('não consegui baixar ' + f.n); return r.blob(); }
@@ -124,9 +135,12 @@
     try { achadas = (await listar()).filter(function (f) { return N(baseNome(f.n)) === nc; }); }
     catch (e) { aviso = String(e.message || e); achadas = daTela(nc); }
     if (!achadas.length) { var pb = await porBusca(nc).catch(function () { return []; }); if (pb.length) { achadas = pb; aviso = ''; } }
-    if (!achadas.length && aviso) { var dt = daTela(nc); if (dt.length) achadas = dt; }
+    var diag = [];
+    if (!achadas.length) { diag.push(aviso ? 'lista: ' + aviso : 'lista: ' + ((LISTA || []).length) + ' fotos lidas'); var dr = await direto(cod).catch(function () { return []; }); if (dr.length) achadas = dr; else diag.push('arquivo direto: não'); }
+    if (!achadas.length) { var dt = daTela(nc); if (dt.length) achadas = dt; else diag.push('busca/tela: não'); }
+    if (!achadas.length) aviso = diag.join(' · ');
     achadas.sort(ordem);
-    if (!achadas.length) { pinta('<div class="row"><span class="warn">Não achei foto de ' + esc(cod) + ' nesta pasta.</span>' + (aviso ? '<br><span style="font-size:12px;color:#607080">(' + esc(aviso) + ' — procurei só no que a página mostra)</span>' : '') + '</div>'); return; }
+    if (!achadas.length) { pinta('<div class="row"><span class="warn">Não achei foto de ' + esc(cod) + ' nesta pasta.</span>' + (aviso ? '<br><span style="font-size:12px;color:#607080">(' + esc(aviso) + ')</span>' : '') + '</div>'); return; }
     var r = await msg({ t: 'acao', acao: 'fotoPasta', arg: { cod: cod } });
     if (!r || r.erro || r.ok === false) { erro(r); return; }
     S.info = r; S.fotos = achadas.map(function (f) { return { n: f.n, u: f.u }; });

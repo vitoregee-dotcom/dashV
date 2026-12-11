@@ -703,6 +703,9 @@
     pinta();
   }
   var AJUDA = [
+    ['Novo (21.8)', [
+      ['📂', 'Foto procurada em segundo plano', 'Alt+B → ⋯ → Procurar foto na pasta da Encopel / no site da Perkins: a guia abre ESCONDIDA e você continua no WhatsApp. Um cartão mostra que está procurando (rodinha e segundos) e, achando, as fotos pra marcar e 📷 Pôr na ficha. Se pedir login ou demorar, "Abrir a guia" mostra a página.']
+    ]],
     ['Novo (15.7)', [
       ['📋', 'Faixa do PF embaixo do nome', 'Logo embaixo do nome da conversa: SITUAÇÃO (ex.: 14 dias sem comprar), 💰 CRÉDITO que ele tem pra abater, PRA FAZER (📦 a emitir, 📨 mandar, 📌 verificar, ⏳ pendência) e as ações (🧭 perguntas, 👤 salvar). Clique em cada parte = abre. O botão do fim troca pra só ícones (passe o mouse pra ver o nome).']
     ]],
@@ -5290,6 +5293,73 @@
     if (m.sec === 'disparo' || m.sec === 'stauto') await dspCarregar(); // 8.3
     return { ok: 1, html: cfgSecHtml(m.sec), auto: !!AUTO.on, status: (function () { try { var a = autoAusente(); return a ? autoInfo(a).join(' ') : ''; } catch (e) { return ''; } })() };
   }
+  // 21.8 - A pedido do Vitor ("dá pra abrir a guia e fazer a busca da foto sem sair da guia do WhatsApp? … o aviso aparecer na janela que estou" + "bom colocar um loading"):
+  // a guia da Encopel/Perkins abre ESCONDIDA; este cartão mostra o "procurando…" com os segundos, depois as fotos pra marcar e "📷 Pôr na ficha".
+  var FBG = null, FBGS = null; // FBGS = {site, cod, url, tab, ini, fase: busca|fotos|indo|fim, txt, fotos, info, sel, trocar}
+  var FBG_NOME = { encopel: 'pasta da Encopel', perkins: 'site da Perkins' };
+  function fbgCss() { if (document.getElementById('pfwa-fbg-css')) return; var st = document.createElement('style'); st.id = 'pfwa-fbg-css'; st.textContent =
+    '#pfwa-fbg{position:fixed;right:24px;bottom:24px;z-index:2147483000;width:340px;max-height:78vh;display:flex;flex-direction:column;background:#fff;color:#1a2332;border:1px solid #dfe5ec;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.2);font:13px/1.4 Inter,Segoe UI,Arial,sans-serif;overflow:hidden}' +
+    '#pfwa-fbg .hd{background:#1c2940;color:#fff;padding:10px 12px;font-weight:700;display:flex;align-items:center;gap:8px}#pfwa-fbg .hd .x{margin-left:auto;cursor:pointer;opacity:.85;font-size:15px}' +
+    '#pfwa-fbg .md{padding:10px 12px;overflow:auto}#pfwa-fbg .row{background:#f3f5f8;border-radius:10px;padding:8px 10px;margin:4px 0}' +
+    '#pfwa-fbg .ld{display:flex;align-items:center;gap:10px}#pfwa-fbg .sp{width:20px;height:20px;border:3px solid #dfe5ec;border-top-color:#1e8a4c;border-radius:50%;animation:pfwaFbgGira .8s linear infinite;flex:none}@keyframes pfwaFbgGira{to{transform:rotate(360deg)}}' +
+    '#pfwa-fbg .bar{height:4px;background:#eef2f6;border-radius:4px;overflow:hidden;margin-top:8px}#pfwa-fbg .bar i{display:block;height:100%;width:40%;background:#1e8a4c;border-radius:4px;animation:pfwaFbgBar 1.4s ease-in-out infinite}@keyframes pfwaFbgBar{0%{margin-left:-40%}100%{margin-left:100%}}' +
+    '#pfwa-fbg .ok{color:#1e8a4c;font-weight:700}#pfwa-fbg .warn{color:#c06a00;font-weight:700}#pfwa-fbg .sub{font-size:11.5px;color:#607080}' +
+    '#pfwa-fbg .gr{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}#pfwa-fbg .ft{position:relative;border:2px solid #dfe5ec;border-radius:10px;overflow:hidden;cursor:pointer;background:#fff}#pfwa-fbg .ft.on{border-color:#1e8a4c}' +
+    '#pfwa-fbg .ft img{width:100%;aspect-ratio:1;object-fit:contain;display:block}#pfwa-fbg .ft b{position:absolute;right:4px;top:4px;width:18px;height:18px;border-radius:50%;background:#fff;border:2px solid #cfd8e3;font-size:11px;line-height:14px;text-align:center;color:#fff}#pfwa-fbg .ft.on b{background:#1e8a4c;border-color:#1e8a4c}' +
+    '#pfwa-fbg .ft i{position:absolute;left:4px;bottom:4px;background:#1e8a4c;color:#fff;border-radius:6px;font:700 10px Arial;padding:1px 5px;font-style:normal}' +
+    '#pfwa-fbg .ft-b{display:flex;gap:8px;padding:10px 12px;border-top:1px solid #eef2f6}#pfwa-fbg .ft-b button{flex:1;height:36px;border-radius:10px;border:1px solid #cfd8e3;background:#fff;color:#1F4E79;font:700 12.5px Inter,Arial;cursor:pointer}' +
+    '#pfwa-fbg .ft-b button.v{background:#1e8a4c;border-color:#1e8a4c;color:#fff}#pfwa-fbg .ft-b button:disabled{opacity:.5;cursor:default}#pfwa-fbg a.lk{color:#1F4E79;font-weight:700;cursor:pointer;text-decoration:underline}';
+    document.head.appendChild(st); }
+  async function fbgIniciar(site, cod, url) {
+    if (FBGS && FBGS.tab) msg({ t: 'bgFechar', tab: FBGS.tab });
+    FBGS = { site: site, cod: cod, url: url, tab: 0, ini: Date.now(), fase: 'busca', txt: 'Abrindo a ' + FBG_NOME[site] + '…', fotos: [], sel: {}, trocar: false }; fbgPinta();
+    var r = await msg({ t: 'abrirUrl', url: url, bg: 1 });
+    if (!FBGS || FBGS.cod !== cod) return;
+    if (!r || !r.tab) { FBGS = null; fbgFechar(); msg({ t: 'abrirUrl', url: url }); cmToast('Abrindo a ' + FBG_NOME[site] + ' numa guia…'); return; } // extensão antiga no fundo = jeito de antes
+    FBGS.tab = r.tab; fbgPinta(); fbgVigia();
+  }
+  function fbgVigia() { clearInterval(fbgVigia.t); fbgVigia.t = setInterval(function () { if (!FBGS) { clearInterval(fbgVigia.t); return; }
+    if (FBGS.fase === 'busca' || FBGS.fase === 'indo') { var s = Math.round((Date.now() - FBGS.ini) / 1000); var e = FBG && FBG.querySelector('.seg'); if (e) e.textContent = s + ' s';
+      if (FBGS.fase === 'busca' && s >= 75) { FBGS.fase = 'fim'; FBGS.ok = false; FBGS.txt = 'Demorou demais e não respondeu — pode ser que precise entrar na conta (login) nessa guia.'; fbgPinta(); } } }, 1000); }
+  function fbgFechar() { if (FBG) FBG.remove(); FBG = null; }
+  function fbgPinta() {
+    if (!FBGS) { fbgFechar(); return; } fbgCss();
+    if (!FBG || !document.body.contains(FBG)) { FBG = document.createElement('div'); FBG.id = 'pfwa-fbg'; document.body.appendChild(FBG); FBG.addEventListener('click', fbgClique); }
+    var S = FBGS, nome = FBG_NOME[S.site], meio = '', rod = '', i = S.info || {};
+    if (S.fase === 'busca' || S.fase === 'indo') {
+      meio = '<div class="row ld"><span class="sp"></span><div style="flex:1;min-width:0"><b>' + (S.fase === 'indo' ? 'Pondo na ficha do PF…' : 'Procurando foto de ' + esc(S.cod) + '…') + '</b><div class="sub">' + esc(S.txt || '') + '</div></div><span class="seg sub">' + Math.round((Date.now() - S.ini) / 1000) + ' s</span></div><div class="bar"><i></i></div>' +
+        '<div class="sub" style="margin-top:8px">A ' + nome + ' está aberta escondida — pode continuar no WhatsApp. ' + (S.tab ? '<a class="lk" data-f="abrir">ver a guia</a>' : '') + '</div>';
+      rod = '<button data-f="x">Cancelar</button>';
+    } else if (S.fase === 'fotos') {
+      var n = Object.keys(S.sel).filter(function (k) { return S.sel[k]; }).length;
+      meio = (!i.achou ? '<div class="row"><span class="warn">⚠ Essa peça não tem ficha ' + (S.site === 'perkins' ? 'Perkins ' : '') + 'no PF pra pôr a foto.</span></div>'
+          : '<div class="row"><b>' + esc(i.cod || S.cod) + '</b> · ' + esc(i.desc || '') + '<br>' + (i.soEstoque ? '<span class="warn">Sem ficha ainda — o PF cria com a marca do estoque.</span>' : i.comFoto ? '<span class="warn">A ficha já tem foto.</span>' : '<span class="ok">A ficha está sem foto.</span>') + '</div>') +
+        '<div class="sub">' + S.fotos.length + ' foto(s) na ' + nome + ' — clique pra marcar.</div><div class="gr">' + S.fotos.map(function (f, k) { var ja = (i.ja || []).indexOf(f.n) >= 0;
+          return '<div class="ft' + (S.sel[k] ? ' on' : '') + '" data-f="sel" data-k="' + k + '" title="' + esc(f.n) + '"><img src="' + esc(f.du || '') + '" alt=""><b>✓</b>' + (ja ? '<i>já na ficha</i>' : '') + '</div>'; }).join('') + '</div>' +
+        (i.achou && i.comFoto ? '<label style="display:block;margin-top:8px;font-size:12px"><input type="checkbox" data-f="trocar"' + (S.trocar ? ' checked' : '') + '> Trocar a 1ª foto da ficha pela 1ª marcada</label>' : '');
+      rod = '<button data-f="x">Fechar</button><button class="v" data-f="por"' + (!i.achou || !n ? ' disabled' : '') + '>📷 Pôr ' + n + ' na ficha</button>';
+    } else {
+      meio = '<div class="row">' + (S.ok ? '<span class="ok">' + esc(S.txt) + '</span><div class="sub" style="margin-top:4px">Já aparece no Alt+B, na cotação e aqui no WhatsApp.</div>' : '<span class="warn">' + esc(S.txt || 'Não achei foto.') + '</span>') + '</div>';
+      rod = S.ok ? '<button class="v" data-f="x">Fechar</button>' : (S.tab ? '<button data-f="abrir">Abrir a guia</button>' : '') + '<button class="v" data-f="x">Fechar</button>';
+    }
+    FBG.innerHTML = '<div class="hd">' + (S.site === 'perkins' ? '🔎' : '📂') + ' Foto da peça · ' + esc(S.cod) + '<span class="x" data-f="x" title="Fechar">✕</span></div><div class="md">' + meio + '</div><div class="ft-b">' + rod + '</div>';
+  }
+  function fbgClique(e) {
+    var el = e.target.closest('[data-f]'); if (!el || !FBGS) return; var a = el.getAttribute('data-f');
+    if (a === 'x') { if (FBGS.tab) msg({ t: 'bgFechar', tab: FBGS.tab }); FBGS = null; fbgFechar(); return; }
+    if (a === 'abrir') { if (FBGS.tab) msg({ t: 'bgAbrir', tab: FBGS.tab }); FBGS = null; fbgFechar(); return; }
+    if (a === 'sel') { var k = +el.getAttribute('data-k'); FBGS.sel[k] = !FBGS.sel[k]; fbgPinta(); return; }
+    if (a === 'trocar') { FBGS.trocar = el.checked; return; }
+    if (a === 'por') { var ks = Object.keys(FBGS.sel).filter(function (k) { return FBGS.sel[k]; }).map(Number); if (!ks.length) return;
+      FBGS.fase = 'indo'; FBGS.ini = Date.now(); FBGS.txt = 'Mandando ' + ks.length + ' foto(s)…'; fbgPinta(); msg({ t: 'bgEnviar', tab: FBGS.tab, sel: ks, trocar: FBGS.trocar }); return; }
+  }
+  chrome.runtime.onMessage.addListener(function (m) {
+    if (!m || m.t !== 'fotoBg' || !FBGS || m.tab !== FBGS.tab) return; var S = FBGS;
+    if (m.ev === 'bgEst') { if (S.fase === 'busca' || S.fase === 'indo') { S.txt = m.txt; fbgPinta(); } return; }
+    if (m.ev === 'bgFotos') { if (S.fase === 'indo') return; S.fase = 'fotos'; S.fotos = m.fotos || []; S.info = m.info || {}; S.sel = {}; S.fotos.forEach(function (f, k) { S.sel[k] = !!f.sel; }); fbgPinta(); return; }
+    if (m.ev === 'bgFim') { S.fase = 'fim'; S.ok = !!m.ok; S.txt = m.txt; if (m.ok) S.tab = 0; fbgPinta(); return; }
+    if (m.ev === 'bgFechou') { if (S.fase !== 'fim') { S.fase = 'fim'; S.ok = false; S.txt = 'A guia da busca foi fechada.'; } S.tab = 0; fbgPinta(); }
+  });
   chrome.runtime.onMessage.addListener(function (m, s, send) {
     if (!m || m.t !== 'cfgRemoto') return;
     cfgRemoto(m).then(send, function () { send({ ok: 0 }); });
@@ -6206,10 +6276,10 @@
     if (a === 'conv') { abConvAb = +el.getAttribute('data-i'); abMaisAb = -1; abPinta(abTx); setTimeout(function () { var q = AB.querySelector('.ab-cvref'); if (q) q.focus(); }, 30); return; }
     if (a === 'ficha') { abMaisAb = -1; var xi = abR && abR.itens && abR.itens[+el.getAttribute('data-i')], m1 = xi && ((xi.marcas || []).find(function (m) { return m.saldo > 0; }) || (xi.marcas || [])[0]);
       msg({ t: 'acao', acao: 'altbFicha', focar: true, arg: { cod: c, marca: m1 ? m1.marca : '' } }); return; }
-    if (a === 'pasta') { abMaisAb = -1; abPinta(abTx); msg({ t: 'abrirUrl', url: PASTA_URL + '#pfcod=' + encodeURIComponent(c) }); cmToast('📂 Abrindo a pasta de fotos da Encopel…'); return; } // 20.4
+    if (a === 'pasta') { abMaisAb = -1; abPinta(abTx); fbgIniciar('encopel', c, PASTA_URL + '#pfcod=' + encodeURIComponent(c)); return; } // 20.4 · 21.8 em segundo plano
     if (a === 'cnh') { abMaisAb = -1; abPinta(abTx); var mc = ((abR && abR.itens && abR.itens[+el.getAttribute('data-i')]) || {}).marcas || [], mm = (mc.find(function (m) { return /CASE|NEW\s*HOLLAND|CNH|FPT/i.test(m.marca || ''); }) || {}).marca || '', lj = /CASE\s*IH/i.test(mm) ? 'caseih' : /NEW\s*HOLLAND/i.test(mm) ? 'newhollandag' : /FPT/i.test(mm) ? 'fpt' : 'casece';
       msg({ t: 'abrirUrl', url: 'https://www.mycnhstore.com/br/pt/' + lj + '#pfcod=' + encodeURIComponent(c) }); cmToast('🔎 Abrindo o site da CNH…'); return; } // 21.0
-    if (a === 'perkins') { abMaisAb = -1; abPinta(abTx); msg({ t: 'abrirUrl', url: 'https://shop.perkins.com/#pfcod=' + encodeURIComponent(c) }); cmToast('🔎 Abrindo o site da Perkins…'); return; } // 20.9
+    if (a === 'perkins') { abMaisAb = -1; abPinta(abTx); fbgIniciar('perkins', c, 'https://shop.perkins.com/#pfcod=' + encodeURIComponent(c)); return; } // 20.9 · 21.8 em segundo plano
     if (a === 'convx') { abConvAb = -1; abPinta(abTx); return; }
     if (a === 'inativo') { abMaisAb = -1; var xn = (abR && abR.itens && abR.itens[+el.getAttribute('data-i')]) || {}; // 21.4 - A pedido do Vitor: item INATIVO na Spicer/Dana (fora de linha)
       if (xn.foraLinha) { if (!confirm('Tirar a marca de fora de linha do ' + c + '?')) return; msg({ t: 'acao', acao: 'foraLinha', arg: { cod: c, codCli: xn.codCli || '', tirar: 1 } }).then(function () { cmToast('Marca tirada'); abAbrir(abTx); }); return; }

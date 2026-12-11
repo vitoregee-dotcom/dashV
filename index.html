@@ -2094,7 +2094,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3274</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3275</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2277,7 +2277,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3274</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3275</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -26892,6 +26892,99 @@ async function sbFetch(path,opts){
   }
   return resp;
 }
+
+/* v115.3275 - A pedido do Vitor: "criar algo separado pra Triex, pra eu mostrar o teste" (testetriex.vercel.app).
+   Modo teste = mesmo sistema, dados de cliente/CRM/prospect/visita SEPARADOS no banco (chave com "tt__" na frente)
+   e a Área Técnica lendo os dados de verdade ("área técnica vai com tudo") — o teste NUNCA grava nos dados reais.
+   Liga sozinho no endereço testetriex.*; pra testar em outro endereço: ?pfteste=1 (desliga com ?pfteste=0). */
+var PF_TESTE=(function(){try{var h=String(location.hostname||'');if(/^testetriex\./i.test(h))return true;var q=String(location.search||'');if(/[?&]pfteste=1/.test(q))localStorage.setItem('pf_teste','1');if(/[?&]pfteste=0/.test(q))localStorage.removeItem('pf_teste');return localStorage.getItem('pf_teste')==='1';}catch(e){return false;}})();
+/* Chaves que o teste LÊ do real (Área Técnica + aparência). Escrita nelas é ignorada no teste. O resto vira "tt__chave". */
+var PF_TESTE_REAL={};['componentes_cardan_v1','prod_aplicacoes_v1','cad_produtos_v1','ficha_tecnica_v1','retentores_v1','timken_interchange_v1','cc_desenhos_v1','cc_vinculos_estoque_v1','rel_decisoes_v1','rel_regras_v1','ref_fabricantes_eixos_transmissoes_v1','candidatos_carraro_ficha_tecnica_v1','medida_pecas_v1','pfAplicDesenhos_v1','pfCatEnv_v1','pfLubModelos_v1','pfPecasMaq_v1','pfKits_v1','pfDataSheets_v1','pfMotorTroca_v1','pfMaqSerieComp_v1','pfMaqCompConf_v1','pfMaqFoto_v1','pfGuiaGruposExtra','pfSpicerCodNotas','pfOrigLinhas_v1','catpdf_traducoes_v1','desc_substituicoes_v1','pfCatKitAprende_v1','pfPecaGrupos_v1','pfForaLinha_v1','pfIconOverrides','pfIconeCor','pfEmojiTroca_v1','pfTemaCores','pfCardsOcultosTodos','pfCardGruposCfg_v1','pfCardSetor_v1','pfNoticiasSetor','pfNoticiasSetorAtualizadoEm','pfNoticiasMarcasAtualizadoEm','pfNoticiasMarcasHistorico','pfMarcaMidia_v1','pfVideos_v1','pfGruposExtra_v1','pfVisRoteiros_v1','pfFeriados_v1','pfOrbCfg','pfPerfilCfg'].forEach(function(k){PF_TESTE_REAL[k]=1;});
+/* Tabelas: liberadas / só leitura / bloqueadas (vazias) no teste */
+var PF_TESTE_TAB_LIVRE={profiles:1,pf_cargos:1,pf_admin_config:1,pf_sessoes:1,pf_cliques:1,pf_auditoria:1,rpc:1};
+var PF_TESTE_TAB_LER={user_planilhas:1,cad_catalogos_pdf:1,user_cadastros:1};
+function pfTesteChave(k){k=String(k||'');return PF_TESTE_REAL[k]?k:(k.indexOf('tt__')===0?k:'tt__'+k);}
+function pfTesteResp(txt,st){return new Response(txt==null?'[]':txt,{status:st||200,headers:{'Content-Type':'application/json'}});}
+function pfTesteFiltro(path){
+  /* chave=eq.X  →  chave=eq.tt__X ; chave=in.(a,b) → in.("tt__a","tt__b") */
+  return path.replace(/([?&]chave=eq\.)([^&]*)/,function(m,a,v){var k;try{k=decodeURIComponent(v);}catch(e){k=v;}return a+encodeURIComponent(pfTesteChave(k));})
+    .replace(/([?&]chave=in\.\()([^)]*)(\))/,function(m,a,v,c){var l=String(v).split(',').map(function(t){var x;try{x=decodeURIComponent(t);}catch(e){x=t;}x=x.replace(/^"|"$/g,'');return encodeURIComponent('"'+pfTesteChave(x)+'"');});return a+l.join(',')+c;});
+}
+async function pfTesteSbFetch(real,path,opts){
+  opts=opts||{};var met=String(opts.method||'GET').toUpperCase();var p=String(path||'');
+  var mt=p.match(/^\/rest\/v1\/([a-z_]+)/);if(!mt)return real(path,opts); /* auth, storage, functions */
+  var tab=mt[1];
+  if(PF_TESTE_TAB_LIVRE[tab])return real(path,opts);
+  if(tab!=='user_sync'){
+    if(PF_TESTE_TAB_LER[tab]&&met==='GET')return real(path,opts);
+    return met==='GET'?pfTesteResp('[]'):pfTesteResp('[]',201);
+  }
+  /* user_sync */
+  var mEq=p.match(/[?&]chave=eq\.([^&]*)/);var kEq=null;if(mEq){try{kEq=decodeURIComponent(mEq[1]);}catch(e){kEq=mEq[1];}}
+  if(met!=='GET'){
+    if(kEq&&PF_TESTE_REAL[kEq])return pfTesteResp('[]',met==='DELETE'?204:200);
+    var o2=Object.assign({},opts);
+    if(o2.body&&typeof o2.body==='string'){try{var b=JSON.parse(o2.body);var arr=Array.isArray(b)?b:[b];var fica=arr.filter(function(r){return !(r&&r.chave&&PF_TESTE_REAL[r.chave]);}).map(function(r){if(r&&r.chave)r.chave=pfTesteChave(r.chave);return r;});if(!fica.length)return pfTesteResp('[]',201);o2.body=JSON.stringify(Array.isArray(b)?fica:fica[0]);}catch(e){}}
+    return real(pfTesteFiltro(p),o2);
+  }
+  var r=await real(pfTesteFiltro(p),opts);
+  if(!r||!r.ok)return r;
+  try{var j=await r.json();if(!Array.isArray(j))return pfTesteResp(JSON.stringify(j),r.status);
+    var out=j.filter(function(x){if(!x||x.chave==null)return true;var c=String(x.chave);if(c.indexOf('tt__')===0){x.chave=c.slice(4);return true;}return !!PF_TESTE_REAL[c];});
+    return pfTesteResp(JSON.stringify(out),r.status);
+  }catch(e){return pfTesteResp('[]');}
+}
+if(PF_TESTE){
+  window._pfSbFetchReal=sbFetch;
+  sbFetch=function(path,opts){return pfTesteSbFetch(window._pfSbFetchReal,path,opts);};
+  (function(){
+    var css='body.pfTeste #pfNav .pf-nav-item:not(#navAreaTecnica):not(#navTesteCli):not(#navTesteVis){display:none!important}'+
+      '#pfTesteSelo{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:10px;background:#E67E22;color:#fff;font-size:11px;font-weight:800;letter-spacing:.3px;margin-left:4px}';
+    var st=document.createElement('style');st.id='pfTesteCss';st.textContent=css;(document.head||document.documentElement).appendChild(st);
+    function ligar(){
+      document.body.classList.add('pfTeste');
+      try{document.title='Triex · teste';}catch(e){}
+      var nav=document.getElementById('pfNav');
+      if(nav&&!document.getElementById('navTesteCli')){
+        var mk=function(id,ic,nome,fn){var d=document.createElement('div');d.className='pf-nav-item';d.id=id;d.title=nome;d.style.display='flex';d.onclick=fn;d.innerHTML='<div style="font-size:22px;line-height:1">'+ic+'</div><span class="pf-nav-label">'+nome+'</span>';return d;};
+        nav.appendChild(mk('navTesteCli','👥','Clientes',function(){pfTesteAbrirClientes();}));
+        nav.appendChild(mk('navTesteVis','📍','Visitas',function(){try{pfVisAbrir();}catch(e){}}));
+      }
+      var vb=document.getElementById('pfVersionBadge');
+      if(vb&&!document.getElementById('pfTesteSelo')){var s=document.createElement('span');s.id='pfTesteSelo';s.textContent='TESTE';s.title='Ambiente de teste: os dados de clientes, CRM, prospects e visitas daqui são separados';vb.parentNode.insertBefore(s,vb.nextSibling);}
+    }
+    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ligar);else ligar();
+    setInterval(function(){try{if(!document.getElementById('navTesteCli')||!document.getElementById('pfTesteSelo'))ligar();}catch(e){}},3000);
+  })();
+}
+function pfTesteAbrirClientes(){
+  try{pfNavigate('cadastros');}catch(e){}
+  setTimeout(function(){try{cadGoTab('clientes');}catch(e){}},300);
+}
+/* Código Triex no cadastro: cliente NOVO no teste + código que existe no PF de verdade = completa sozinho (só o cadastro). */
+var _pfTesteCliReal=null,_pfTesteCliRealTs=0;
+async function pfTesteClientesReais(){
+  if(_pfTesteCliReal&&Date.now()-_pfTesteCliRealTs<300000)return _pfTesteCliReal;
+  try{var r=await window._pfSbFetchReal('/rest/v1/user_sync?chave=eq.cad_clientes_v1&select=dados,updated_at&order=updated_at.desc&limit=1');if(!r.ok)return [];
+    var j=await r.json();var d=j&&j[0]&&j[0].dados;if(typeof d==='string'){var dd=pfDecompress(d);d=dd?JSON.parse(dd):[];}
+    _pfTesteCliReal=Array.isArray(d)?d.filter(function(c){return c&&!c.del&&!c.demo;}):[];_pfTesteCliRealTs=Date.now();return _pfTesteCliReal;
+  }catch(e){return [];}
+}
+function pfTesteCodN(v){return String(v==null?'':v).replace(/\D/g,'').replace(/^0+/,'');}
+async function pfTesteCodTriex(inp){
+  if(!PF_TESTE||!inp)return;
+  var raz=document.getElementById('clieRazao');if(raz&&String(raz.value||'').trim())return; /* só cadastro novo */
+  var cod=pfTesteCodN(inp.value);if(!cod)return;
+  var l=await pfTesteClientesReais();
+  var c=l.find(function(x){return pfTesteCodN(x.codJboss)===cod;});
+  if(!c)return;
+  var n=JSON.parse(JSON.stringify(c));
+  ['id','codigo','vendedorEmail','representanteEmail','soDono','anotacoes','restauradoDe','codigosAntigos','leads','conhecerRespostas','tsMod','ts','criadoDe'].forEach(function(k){delete n[k];});
+  n.codJboss=c.codJboss;
+  try{cadFormCliente(n,-1);}catch(e){console.warn('pfTesteCodTriex',e);}
+}
+document.addEventListener('change',function(e){var t=e.target;if(PF_TESTE&&t&&t.id==='clieCodJboss')pfTesteCodTriex(t);},true);
+
 async function doLogin(){
   const email=(document.getElementById('loginEmail').value||'').trim();
   const pass=document.getElementById('loginPass').value||'';

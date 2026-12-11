@@ -98,9 +98,24 @@
     BOX = document.createElement('div'); BOX.id = 'pfpk'; document.body.appendChild(BOX); BOX.addEventListener('click', clique);
     return BOX;
   }
+
+  // 21.8 - busca em SEGUNDO PLANO (guia escondida aberta pelo WhatsApp): o andamento, as fotos e o fim vão pro WhatsApp; "Pôr na ficha" volta pra cá
+  var BG = null, bgT = null, bgUlt = '';
+  try { chrome.runtime.sendMessage({ t: 'bgSou' }, function (r) { void chrome.runtime.lastError; if (r && r.job) BG = r.job; }); } catch (e) { }
+  function bgSend(m) { try { chrome.runtime.sendMessage(m, function () { void chrome.runtime.lastError; }); } catch (e) { } }
+  function bgTxt(h) { var d = document.createElement('div'); d.innerHTML = h || ''; return d.textContent.replace(/\s+/g, ' ').trim(); }
+  function bgPinta(meio, rod) { if (!BG) return;
+    if (/data-a="enviar"/.test(String(rod || ''))) { clearTimeout(bgT); bgT = setTimeout(bgFotos, 1500); return; }
+    var t = bgTxt(meio); if (!t || t === bgUlt) return; bgUlt = t;
+    if (/⏳|abrindo|pesquisando|procurando/i.test(t)) bgSend({ t: 'bgEst', txt: t }); else { clearTimeout(bgT); bgSend({ t: 'bgFim', txt: t, ok: /^✔ \d+ foto/.test(t) }); } }
+  async function bgFotos() { var fs = []; for (var k = 0; k < S.fotos.length; k++) { var f = S.fotos[k]; if (!f.du) { try { f.du = await BGDU(f); } catch (e) { f.du = ''; } } fs.push({ n: f.n, du: f.du || '', sel: !!S.sel[k] }); }
+    bgSend({ t: 'bgFotos', fotos: fs, info: S.info, cod: S.cod }); }
+  try { chrome.runtime.onMessage.addListener(function (m) { if (!m || m.t !== 'bgEnviar' || !BG) return; S.sel = {}; (m.sel || []).forEach(function (k) { S.sel[k] = true; }); S.trocar = !!m.trocar; bgUlt = ''; enviar(); }); } catch (e) { }
+  var BGDU = function (f) { return dataDe(f); };
   function pinta(meio, rodape) {
     var B = caixa();
     B.innerHTML = '<div class="hd">🔎 PartsFlow · fotos Perkins' + (S.cod ? ' · ' + esc(S.cod) : '') + '<span data-a="x" title="Fechar">✕</span></div><div class="md">' + (meio || '') + '</div>' + (rodape ? '<div class="bts">' + rodape + '</div>' : '');
+    bgPinta(meio, rodape);
   }
   function fechar() { if (BOX) BOX.remove(); BOX = null; try { sessionStorage.removeItem('pfpk_cod'); sessionStorage.removeItem('pfpk_busquei'); } catch (e) { } }
   function telaFotos() {

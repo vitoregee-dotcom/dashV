@@ -106,6 +106,11 @@ chrome.alarms.onAlarm.addListener(async function (a) {
   if (s.atual) resultado({ id: s.atual.id, ok: false, erro: 'O WhatsApp demorou demais pra abrir a conversa' });
 });
 
+// 21.8 - guias de busca de foto em segundo plano: tabId -> {origem (aba do WhatsApp), cod, site} (guardado na sessão: o fundo pode dormir no meio)
+var BGJ = {}, _bgOk = false;
+function bgCarregar(cb) { if (_bgOk) { cb(); return; } try { chrome.storage.session.get('bgj', function (r) { BGJ = Object.assign((r && r.bgj) || {}, BGJ); _bgOk = true; cb(); }); } catch (e) { _bgOk = true; cb(); } }
+function bgGuardar() { try { chrome.storage.session.set({ bgj: BGJ }); } catch (e) { } }
+chrome.tabs.onRemoved.addListener(function (id) { bgCarregar(function () { var j = BGJ[id]; if (!j) return; delete BGJ[id]; bgGuardar(); chrome.tabs.sendMessage(j.origem, { t: 'fotoBg', ev: 'bgFechou', tab: id }, function () { void chrome.runtime.lastError; }); }); });
 chrome.runtime.onMessage.addListener(function (m, sender, send) {
   // 4.53 - espera feita aqui (o Chrome quase para os relógios da aba do WhatsApp quando ela está em outra tela/aba)
   if (m.t === 'dormir') { setTimeout(function () { try { send({ ok: 1 }); } catch (e) { } }, Math.min(+m.ms || 0, 20000)); return true; }
@@ -113,6 +118,21 @@ chrome.runtime.onMessage.addListener(function (m, sender, send) {
   if (m.t === 'pfStatus') { (async function () { var id = await acharPF(); send({ ok: !!id, temAba: _pfTemAba }); })(); return true; }
   if (m.t === 'souPF') { if (sender.tab) { guardar({ pfTab: sender.tab.id }); pfUrlGuardar(sender.tab.url); } send({ ok: 1 }); return; }
   // 6.4 - ⚙️ página de configurações em aba própria (abre ou volta pra ela)
+  // 21.8 - A pedido do Vitor ("dá pra abrir a guia e fazer a busca da foto sem sair da guia do WhatsApp? … o aviso aparecer na janela que estou" + "um loading"):
+  // busca de foto em SEGUNDO PLANO — a guia abre escondida (active:false), a página da Encopel/Perkins avisa aqui o andamento e as fotos, e isso vai pro WhatsApp
+  if (m.t === 'bgSou') { bgCarregar(function () { var j = sender.tab && BGJ[sender.tab.id]; send({ job: j || null }); }); return true; }
+  if (m.t === 'bgEst' || m.t === 'bgFotos' || m.t === 'bgFim') { bgCarregar(function () { var tid = sender.tab && sender.tab.id, j = BGJ[tid]; if (!j) { send({ ok: 0 }); return; }
+      var o = Object.assign({}, m, { t: 'fotoBg', ev: m.t, tab: tid, site: j.site, cod: j.cod }); chrome.tabs.sendMessage(j.origem, o, function () { void chrome.runtime.lastError; });
+      if (m.t === 'bgFim' && m.ok) { delete BGJ[tid]; bgGuardar(); chrome.tabs.remove(tid, function () { void chrome.runtime.lastError; }); }
+      send({ ok: 1 }); }); return true; }
+  if (m.t === 'bgEnviar') { chrome.tabs.sendMessage(m.tab, { t: 'bgEnviar', sel: m.sel || [], trocar: !!m.trocar }, function () { void chrome.runtime.lastError; }); send({ ok: 1 }); return; }
+  if (m.t === 'bgAbrir') { bgCarregar(function () { delete BGJ[m.tab]; bgGuardar(); chrome.tabs.update(m.tab, { active: true }, function (t) { void chrome.runtime.lastError; if (t) chrome.windows.update(t.windowId, { focused: true }, function () { void chrome.runtime.lastError; }); }); send({ ok: 1 }); }); return true; }
+  if (m.t === 'bgFechar') { bgCarregar(function () { if (BGJ[m.tab]) { delete BGJ[m.tab]; bgGuardar(); chrome.tabs.remove(m.tab, function () { void chrome.runtime.lastError; }); } send({ ok: 1 }); }); return true; }
+  if (m.t === 'abrirUrl' && m.bg && sender.tab && /^https:\/\/(encopelgtxe-my\.sharepoint\.com|shop\.perkins\.com)\//.test(String(m.url || ''))) {
+    var pcb = String(m.url).match(/pfcod=([^&]+)/), cb = pcb ? decodeURIComponent(pcb[1]) : '', site = /perkins/.test(m.url) ? 'perkins' : 'encopel';
+    if (site === 'encopel' && cb) chrome.storage.local.set({ pfodPend: { cod: cb, ts: Date.now() } });
+    chrome.tabs.create({ url: m.url, active: false, windowId: sender.tab.windowId }, function (t) { bgCarregar(function () { BGJ[t.id] = { origem: sender.tab.id, cod: cb, site: site, ts: Date.now() }; bgGuardar(); send({ ok: 1, tab: t.id }); }); });
+    return true; }
   if (m.t === 'abrirUrl' && /^https:\/\/encopelgtxe-my\.sharepoint\.com\//.test(String(m.url || ''))) { var pc = String(m.url).match(/pfcod=([^&]+)/); if (pc) chrome.storage.local.set({ pfodPend: { cod: decodeURIComponent(pc[1]), ts: Date.now() } }); /* 21.1 - a Microsoft apaga o #pfcod ao abrir: o código fica guardado aqui */ chrome.tabs.create({ url: m.url }); send({ ok: 1 }); return; } // 20.4 - pasta de fotos da Encopel
   if (m.t === 'abrirUrl' && /^https:\/\/www\.mycnhstore\.com\//.test(String(m.url || ''))) { chrome.tabs.create({ url: m.url }); send({ ok: 1 }); return; } // 21.0 - fotos do site da CNH
   if (m.t === 'abrirUrl' && /^https:\/\/shop\.perkins\.com\//.test(String(m.url || ''))) { chrome.tabs.create({ url: m.url }); send({ ok: 1 }); return; } // 20.9 - fotos do site da Perkins

@@ -2094,7 +2094,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3280</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3281</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2277,7 +2277,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3280</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3281</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -84214,8 +84214,8 @@ async function pfExtAviseMeDoc(a){try{a=a||{};if(!a.img)return {ok:false,msg:'n�
 }catch(e){return {ok:false,msg:e&&e.message||String(e)};}}
 // 🚜 máquina/componente citado pelo cliente consumidor → perguntar se entra na frota
 var PF_FR_COMP_RE=/\b(TRANSMISS|CAMBIO|EIXO|DIFERENCIA|MOTOR|CONVERSOR|REDUTOR|BOMBA)/;
-function pfFrDetIdx(){var c=window._pfFrDetIdx;if(c&&Date.now()-c.t<120000)return c;
-  var I=null;try{I=maqIndice();}catch(e){}var maqs=[],comps=[],cont={};
+function pfFrDetIdx(forcar){var c=window._pfFrDetIdx;if(!forcar&&c&&Date.now()-c.t<120000)return c;
+  var I=null;try{I=(window._maqIdx&&Date.now()-window._maqIdx.t<600000)?window._maqIdx:maqIndice();}catch(e){}var maqs=[],comps=[],cont={};
   if(I&&I.M)Object.keys(I.M).forEach(function(k){var x=I.M[k],an=maqAN(x.modelo);if(an.length<2)return;cont[an]=(cont[an]||0)+1;
     maqs.push({chave:k,marca:x.marca,modelo:x.modelo,tipo:x.tipo||'',an:an,mk:maqAN(x.marca)});});
   if(I&&I.G)Object.keys(I.G).forEach(function(gk){var g=I.G[gk],an=maqAN(g.modelo);if(an.length<4)return;var mc=Object.keys(g.marcas||{}).sort(function(p,q){return (g.marcas[q]||0)-(g.marcas[p]||0);});
@@ -84693,8 +84693,18 @@ function pfCcCfgAdd(){var t=(document.getElementById('pfCcNT').value||'').trim()
   var C=pfCcCfg();C.extras.push({id:'g_'+Date.now().toString(36),t:t,tipos:tp?[tp]:[],opcoes:op,pg:pg,ativo:true,p:2,por:(typeof sbUser!=='undefined'&&sbUser&&sbUser.email)||'',em:Date.now()});pfCcCfgSet(C);pfCcCfgRender();}
 function pfCcCfgLiga(id){var C=pfCcCfg();C.extras.forEach(function(x){if(x.id===id)x.ativo=x.ativo===false;});pfCcCfgSet(C);pfCcCfgRender();}
 function pfCcCfgTira(id){var C=pfCcCfg();C.extras.forEach(function(x){if(x.id===id)x.del=true;});pfCcCfgSet(C);pfCcCfgRender();}
-function pfExtFrotaDetectar(a){
-  a=a||{};var c=a.k?pfExtClienteCad(a.k):null;if(!c)return {ok:true,l:[]};var cad=c.cad||{};
+/* v115.3281 - A pedido do Vitor (log: "extensão pediu frotaDetectar e o PF travou 61874 ms"): mede cada parte (console "⏱ frotaDetectar …" quando passa de 0,5 s),
+   guarda a resposta 10 min pelo cliente + texto (a extensão pergunta de novo a cada conversa) e não monta o índice das máquinas na hora (monta depois, fora do pedido). */
+function pfExtFrotaDetectar(a){a=a||{};var t0=Date.now();window._pfFrTm={};
+  var txt=(a.msgs||[]).filter(function(m){return m&&!m.eu;}).slice(-8).map(function(m){return m.t||'';}).join(' \n ');
+  var ch=(a.k||'')+'|'+txt,C=window._pfFrDetMemo=window._pfFrDetMemo||{};if(C[ch]&&Date.now()-C[ch].t<600000)return C[ch].r;
+  var r;try{r=pfExtFrotaDetectarReal(a);}catch(e){r={ok:true,l:[]};}
+  if(!r||!r._semIdx){C[ch]={t:Date.now(),r:r};var ks=Object.keys(C);if(ks.length>300)delete C[ks[0]];}
+  var ms=Date.now()-t0;if(ms>500)try{console.log('⏱ frotaDetectar levou '+ms+' ms: '+Object.keys(window._pfFrTm).map(function(k){return k+' '+window._pfFrTm[k]+' ms';}).join(' · '));}catch(e){}
+  return r;}
+function pfFrTm(k,t){try{window._pfFrTm[k]=(window._pfFrTm[k]||0)+(Date.now()-t);}catch(e){}}
+function pfExtFrotaDetectarReal(a){
+  a=a||{};var _t=Date.now();var c=a.k?pfExtClienteCad(a.k):null;pfFrTm("cliente",_t);if(!c)return {ok:true,l:[]};var cad=c.cad||{};
   if(pfTipoCli(cad)==='revenda'||cad.revPerfil==='concessionaria')return {ok:true,l:[],rev:true}; // revenda não tem frota
   /* v115.3103 - A pedido do Vitor (Maximus Cardans perguntou "pôr na frota?"): só pergunta se o cliente é CONSUMIDOR ou RENTAL (tipo principal ou um dos "também é"); sem tipo, serviço, revenda = não pergunta */
   try{var _tt=[pfTipoCliX(cad)].concat(pfExtTiposCliDe(cad,pfTipoCliX(cad))||[]).map(function(t){return String(t||'').toLowerCase();});if(!_tt.some(function(t){return t==='consumo'||t==='rental';}))return {ok:true,l:[],rev:true};}catch(e){return {ok:true,l:[],rev:true};}
@@ -84703,8 +84713,12 @@ function pfExtFrotaDetectar(a){
   var txt=(a.msgs||[]).filter(function(m){return m&&!m.eu;}).slice(-8).map(function(m){return m.t||'';}).join(' \n ');if(!txt.trim())return {ok:true,l:[]};
   var N=pmN(txt),tk=N.split(/[^A-Z0-9]+/).filter(Boolean),S={};
   for(var i=0;i<tk.length;i++){S[tk[i]]=1;if(i+1<tk.length)S[tk[i]+tk[i+1]]=1;if(i+2<tk.length)S[tk[i]+tk[i+1]+tk[i+2]]=1;}
-  var cods={};try{pfExtLerPedido([{t:txt,eu:false}]).itens.forEach(function(x){var c=maqAN(x.cod);try{if((pfExtFichasDo(x.cod)||[]).length)cods[c]=1;}catch(e){}});}catch(e){} // só é peça (não máquina) se o código existe no estoque
-  var D=pfFrDetIdx(),ja={},nao=pfFrNaoLoad();(cad.frotaLista||[]).forEach(function(x){ja[maqAN(x.marca)+'|'+maqAN(x.modelo)]=1;ja['|'+maqAN(x.modelo)]=1;});
+  _t=Date.now();var cods={};try{pfExtLerPedido([{t:txt,eu:false}]).itens.forEach(function(x){var c=maqAN(x.cod);try{if((pfExtFichasDo(x.cod)||[]).length)cods[c]=1;}catch(e){}});}catch(e){} // só é peça (não máquina) se o código existe no estoque
+  pfFrTm('codigos',_t);
+  if(!(window._pfFrDetIdx&&Date.now()-window._pfFrDetIdx.t<120000)&&!(window._maqIdx&&Date.now()-window._maqIdx.t<600000)){
+    if(!window._pfFrIdxAg){window._pfFrIdxAg=1;setTimeout(function(){window._pfFrIdxAg=0;var t1=Date.now();try{pfFrDetIdx(true);}catch(e){}console.log('🚜 índice das máquinas montado pro frotaDetectar em '+(Date.now()-t1)+' ms');},4000);}
+    return {ok:true,l:[],_semIdx:true};}
+  _t=Date.now();var D=pfFrDetIdx(),ja={},nao=pfFrNaoLoad();pfFrTm('indice',_t);(cad.frotaLista||[]).forEach(function(x){ja[maqAN(x.marca)+'|'+maqAN(x.modelo)]=1;ja['|'+maqAN(x.modelo)]=1;});
   var temMarca=function(mk){if(!mk)return false;if(S[mk])return true;return (D.al[mk]||[]).some(function(a2){return S[a2];});};
   var out=[],vis={};
   D.maqs.forEach(function(x){if(!S[x.an]||cods[x.an])return;var mOk=temMarca(x.mk),alfa=/[A-Z]/.test(x.an)&&/\d/.test(x.an);

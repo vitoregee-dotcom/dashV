@@ -2094,7 +2094,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3279</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3280</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2277,7 +2277,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3279</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3280</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -94039,7 +94039,10 @@ function ccSpMedAplicar(){
       var rec={id:'spmed_'+ccNormCod(x.L.codigo),codigo:x.L.codigo,linha:'SPICER',descricao:(CC_SPMED_DESC[x.fam]||'PEÇA')+tipo,veiculos:[],especificacoes:x.esp.slice(),fotos:[],origem:'Catálogo Spicer — Dimensões das peças',ts:agora,tsMod:agora};
       Object.keys(x.campos).forEach(function(k){rec[k]=x.campos[k];});
       var kSp=ccChaveSpicerExistente(arr,rec.codigo);if(kSp&&ccNormCod(kSp)!==ccNormCod(rec.codigo))rec.similar=kSp;
-      arr.push(rec);nN++;return;
+      arr.push(rec);nN++;
+      /* v115.3280 - A pedido do Vitor: peça de outra marca com o MESMO número (escrito diferente, ex. 6-5-53-51) entra no card da Spicer, em vez de virar 2 cards */
+      try{if(x.ex&&x.ex.fam===x.fam&&x.ex.it){var chA=ccChaveGrupoCC(x.ex.it);if(chA&&ccNormCod(chA)===ccNormCod(rec.codigo))ccRechavearGrupoSpicer(arr,chA,rec.codigo);}}catch(e){}
+      return;
     }
     var e=x.ex.it;ccSpMedJuntarEsp(e,x.esp);
     if(!x.outraFam&&x.muda.length){e.medAntesSpicer=e.medAntesSpicer||{};x.muda.forEach(function(d){if(d.de)e.medAntesSpicer[d.k]=d.de;e[d.k]=d.para;});}
@@ -95137,6 +95140,7 @@ function ccRender(){
   ccCorrigirTerminaisAcessorios(); // v115.2222
   ccFotosLng2026(); // v115.2559
   ccPontMedidasArrumar(); // v115.2876
+  ccJuntarMesmoNumSpicer(); // v115.3280
   ccCorrigirMontaComEstrias(); // v115.2210
   ccPontDescAplicar(); // v115.2203 - tipo da ponteira escrito na descrição
   if(!_ccFamiliaAtual){
@@ -96877,6 +96881,23 @@ var PF_CC_LNG_FOTOS_2026=['41-568','41-862','41-720','41-803','41-829','41-653',
    Peça que está no catálogo Spicer de medidas: A/B/C/D/E/F voltam pelos números do catálogo; as outras: o B errado sai. O antigo fica em medAntesFix. */
 function ccPontMedRuim(o){var b=ccSpMedNum(String(o.B==null?'':o.B).replace(/[^0-9,.]/g,'')),e=ccSpMedNum(String(o.E==null?'':o.E).replace(/[^0-9,.]/g,''));
   if(b==null)return false;return b>120||(e!=null&&b>e);}
+/* v115.3280 - A pedido do Vitor ("essas duas ponteiras com o mesmo código" — 6.5-53-51 Spicer × 6-5-53-51 REI/Sorocard/LNG): o 📏 Medidas Spicer criou card Spicer separado
+   quando o número já existia escrito diferente noutra marca. Junta: card de outra marca cuja chave é o MESMO número (só letras+números) de uma peça Spicer da família passa a ter a Spicer como principal. */
+function ccJuntarMesmoNumSpicer(){
+  if(window._ccJuntaSpFix)return;window._ccJuntaSpFix=1;
+  try{var data=ccLoad();if(!data)return;var n=0;
+    Object.keys(CC_NOME_SINGULAR).forEach(function(fam){var arr=data[fam];if(!Array.isArray(arr))return;
+      var sp={};arr.forEach(function(o){if(o&&ccEhLinhaSpicer(o.linha)&&o.codigo&&!o.similar&&!o.substitui)sp[ccNormCod(o.codigo)]=o.codigo;});
+      var feitas={};arr.forEach(function(o){if(!o||ccEhLinhaSpicer(o.linha))return;var ch=ccChaveGrupoCC(o);if(!ch||feitas[ch])return;
+        var cs=sp[ccNormCod(ch)];if(!cs||cs===ch)return;feitas[ch]=1;
+        var antes=arr.filter(function(z){return z&&!ccEhLinhaSpicer(z.linha)&&ccChaveGrupoCC(z)===ch;});
+        ccRechavearGrupoSpicer(arr,ch,cs);antes.forEach(function(z){z.tsMod=Date.now();});n+=antes.length;});
+    });
+    if(!n)return;ccSave(data);if(typeof pfSyncPush==='function')try{pfSyncPush([CC_KEY]);}catch(e){}
+    window._vendasCcRelCache=null;window._pfCodMarcasIdx=null;window._ccCodIdxCache=null;window._maqCcCache=null;
+    console.log('🔗 Componentes Cardan: '+n+' peças juntadas no card Spicer de mesmo número');
+  }catch(e){console.warn('ccJuntarMesmoNumSpicer',e);}
+}
 async function ccPontMedidasArrumar(){
   if(window._ccPontMedFix)return;window._ccPontMedFix=1;
   try{var data=ccLoad(),lista=(data&&data.ponteiras)||[];if(!lista.some(ccPontMedRuim))return;

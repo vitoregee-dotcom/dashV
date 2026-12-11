@@ -2094,7 +2094,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3277</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3278</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2277,7 +2277,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3277</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3278</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -26974,6 +26974,27 @@ async function pfTesteClientesReais(){
 /* v115.3277 - A pedido do Vitor ("na Triex, preciso que os clientes que estejam com algum vendedor externo como representante também apareçam lá"):
    no teste, os clientes REAIS cujo representante é um usuário com cargo vendedor_externo entram na lista de clientes do teste (cópia; o que mexer fica só no teste).
    Roda depois do login e a cada 10 min; cliente que já está no teste (mesmo id) não é trocado. */
+/* v115.3278 - A pedido do Vitor (print do testetriex com a Órbita vazia): a Órbita só mostra quem comprou no último ano — junto dos clientes do representante externo
+   vêm também os PEDIDOS e as COTAÇÕES reais deles (cópia, 1x por abertura). */
+async function pfTesteRepHist(reps){
+  try{if(window._pfTesteHistOk||!reps||!reps.length)return;window._pfTesteHistOk=1;
+    var AN=function(v){return String(v==null?'':v).toUpperCase().replace(/[^A-Z0-9]/g,'');},N=function(v){return String(v==null?'':v).replace(/\D/g,'').replace(/^0+/,'');};
+    var idx={};reps.forEach(function(c){[N(c.codigo),N(c.codJboss),N(c.cnpj)].forEach(function(x){if(x)idx['n:'+x]=1;});[AN(c.razao),AN(c.fantasia)].forEach(function(x){if(x&&x.length>=6)idx['a:'+x]=1;});});
+    var bate=function(o){if(!o)return false;var cs=[o.clienteCodigo,o.erpCliCod,o.clienteCnpj,o.cnpj];var ns=[o.clienteRazao,o.clienteNome,o.razao];
+      var c=o.cliente;if(c&&typeof c==='object'){cs.push(c.codigo,c.codJboss,c.cnpj);ns.push(c.razao,c.fantasia);}else ns.push(c);
+      var co=o.clienteObj;if(co&&typeof co==='object'){cs.push(co.codigo,co.codJboss,co.cnpj);ns.push(co.razao,co.fantasia);}
+      return cs.some(function(x){x=N(x);return x&&idx['n:'+x];})||ns.some(function(x){x=AN(x);return x&&x.length>=6&&idx['a:'+x];});};
+    var traz=async function(k){var r=await window._pfSbFetchReal('/rest/v1/user_sync?chave=eq.'+k+'&select=dados&order=updated_at.desc&limit=3');if(!r.ok)return 0;
+      var j=await r.json(),all={};(j||[]).forEach(function(row){var d=row&&row.dados;if(typeof d==='string'){try{var dd=pfDecompress(d);d=dd?JSON.parse(dd):JSON.parse(d);}catch(e){d=[];}}
+        (Array.isArray(d)?d:[]).forEach(function(x){if(x&&!x.del&&!x.demo&&bate(x)){var id=x.id||('n'+x.num+'|'+x.numero);if(!all[id])all[id]=x;}});});
+      var loc=[];try{loc=JSON.parse(pfSafeGetItem(k)||'[]')||[];}catch(e){}var ids={};loc.forEach(function(x){if(x)ids[x.id||('n'+x.num+'|'+x.numero)]=1;});
+      var nov=Object.keys(all).filter(function(id){return !ids[id];}).map(function(id){return all[id];});if(!nov.length)return 0;
+      window._pfPullGravando=true;try{pfSafeSetItem(k,JSON.stringify(loc.concat(nov)));}finally{window._pfPullGravando=false;}return nov.length;};
+    var nP=await traz('partsflow_pedidos_venda_v1'),nC=await traz('partsflow_cotacoes_v1');
+    window._pfDadosRev=(window._pfDadosRev||0)+1;window._pfOrbDadosMemo=null;window._pfOrbUlt=0;
+    console.log('🧪 teste: '+nP+' pedidos e '+nC+' cotações dos clientes do representante externo');
+  }catch(e){console.warn('pfTesteRepHist',e);}
+}
 async function pfTesteRepTrazer(){
   try{if(!PF_TESTE||typeof sbUser==='undefined'||!sbUser||typeof cadLoad!=='function')return;
     var rp=await window._pfSbFetchReal('/rest/v1/profiles?select=email,cargo');if(!rp.ok)return;
@@ -26983,6 +27004,7 @@ async function pfTesteRepTrazer(){
     if(!reps.length)return;
     var loc=cadLoad(CLIE_KEY)||[];var ids={};loc.forEach(function(c){if(c&&c.id)ids[c.id]=1;});
     var novos=reps.filter(function(c){return c.id&&!ids[c.id];}).map(function(c){var o=JSON.parse(JSON.stringify(c));o.daTriex=1;return o;});
+    pfTesteRepHist(reps);
     if(!novos.length)return;
     window._pfPullGravando=true;try{pfSafeSetItem(CLIE_KEY,JSON.stringify(loc.concat(novos)));}finally{window._pfPullGravando=false;}
     window._pfDadosRev=(window._pfDadosRev||0)+1;window._pfOrbDadosMemo=null;window._pfOrbUlt=0;
@@ -67392,7 +67414,7 @@ function pfPainelTarefasAtualizarVisibilidade(){
   // v115.2798 - A pedido do Vitor ("a cotação foi aberta. mas ficou com isso na frente" — cotação aberta pela extensão do WhatsApp com a tela inicial atrás):
   // a cotação é janela por cima da tela inicial (currentView continua 'home') — com ela aberta e não minimizada, o painel some.
   try{ var _vm=document.getElementById('vendasModal'); if(naHome&&_vm&&!window._vendasMinimized&&_vm.style.display!=='none'&&getComputedStyle(_vm).display!=='none'&&_vm.offsetWidth>0) naHome=false; }catch(e){}
-  el.style.setProperty('display',naHome?'flex':'none','important');
+  el.style.setProperty('display',(naHome&&!document.body.classList.contains('pfTeste'))?'flex':'none','important'); /* v115.3278 - no testetriex o painel some (só a Órbita) */
   // v115.1723 - BUG DE RAIZ achado (a pedido do Vitor, 2 prints seguidos
   // "não tá vendo esse espaço" -- a faixa cinza continuava do lado do
   // pfAvisosRail em Vendas mesmo com o painel escondido): esconder o
@@ -69491,7 +69513,7 @@ function pfOrbDadosReal(){
    até 7 · 7–15 · 15–30 · 30–60 · +60/nunca (pfOrbProDiasPseudo põe nas mesmas faixas da outra órbita); anéis = motivos do potencial (PF_ORB_PRO_MOT, sempre à vista); tamanho = potencial;
    etapa do funil automática (pfOrbProEtapa: lead → contato → qualificado → cotou → negociando); origem do lead (cad.origemLead, PF_ORB_ORIGENS, escolhida no balão = vai pro cadastro + nota no CRM).
    1ª venda = tem pedido = sai daqui e aparece na Órbita de clientes. Fundo próprio com "PROSPECTS" bem clarinho (pfOrbFundoUrlPro). */
-function pfOrbModoPro(){if(window._pfOrbModo==null){var p=pfOrbPrefs();window._pfOrbModo=p.modo==='pro'?'pro':'cli';}return window._pfOrbModo==='pro';}
+function pfOrbModoPro(){if(window._pfOrbModo==null){var p=pfOrbPrefs();window._pfOrbModo=(p.modo==='pro'&&!(typeof PF_TESTE!=='undefined'&&PF_TESTE))?'pro':'cli';} /* v115.3278 - no teste abre sempre em Clientes */return window._pfOrbModo==='pro';}
 function pfOrbModoSet(m){m=m==='pro'?'pro':'cli';if(window._pfOrbModo===m)return;window._pfOrbModo=m;pfOrbPrefsSet('modo',m);
   ['_pfOrbFiltro','_pfOrbDest','_pfOrbBusca','_pfOrbBuscaNome','_pfOrbProEtapa','_pfOrbProMot','_pfOrbProOrig'].forEach(function(k){window[k]='';});
   window._pfOrbAba='tempo';try{localStorage.setItem('pf_orb_aba','tempo');}catch(e){}window._pfOrbResumo=false;window._pfOrbTipFixo=null;

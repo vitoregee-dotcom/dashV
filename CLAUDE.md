@@ -43,8 +43,8 @@
   3) Filtros com muitas opções = lista na COLUNA DA ESQUERDA ou select, nunca dezenas de etiquetas coloridas; contagem do lado em cinza; escolhido = fundo verde clarinho.
   4) Caixinha de marcar = checkbox nativo com `accent-color:#1e8a4c` (check de verdade), nunca quadrado pintado.
   5) Modelo pronto pra copiar: busca Série/modelo da cotação (`pfSerieCssGarantir`, classes `.pfSr*`) e o card do Alt+B da extensão (`#pfwa-ab .ab-mq/.ab-cr`).
-  **Telas ainda fora do padrão (pra ir arrumando uma por vez, com prévia):** Componentes Cardan (busca geral/família, roxo), ☀️ Meu dia, 🛒 Mesa do comprador, cabeçalho da cotação,
-  painel lateral da extensão, Nova RMA, Lembrete, 📈 O tamanho do PF / ficha da tela, Modo TV da Gestão, Guia Perkins, Reativação de cadastro (histórico), Importar aplicações (preencher todos), Uso da IA.
+  **Telas ainda fora do padrão (pra ir arrumando uma por vez, com prévia):** ☀️ Meu dia, 🛒 Mesa do comprador, cabeçalho da cotação, painel lateral da extensão, Nova RMA, Lembrete
+  (o roxo de todo o sistema saiu na v115.3292 — ficou roxo só onde é cor de categoria: gráficos, Órbita, grupos, Kanban, óleos).
   Mexeu numa tela antiga que está fora do padrão = aproveitar e trazer pro padrão (avisando o que mudou).
 - **🙈 NUNCA mandar o NOSSO CÓDIGO pro cliente** (Vitor, 10/12/2026: "esse código aqui a gente prefere nunca mandar, quando for algo pra envio pro cliente. Seja ficha técnica ou qualquer outra coisa que seja criado depois"):
   tudo que sai pro cliente (WhatsApp, link, PDF, foto, nome de arquivo, texto copiado) vai SEM o código interno da peça (ex.: RR60131) — fica só modelo/marca/descrição. Vale pra coisa nova também.
@@ -4219,3 +4219,4 @@
   **De onde é o filtro** `pfFiltroOrigemDe`: à mão **`pfFiltroOrigem_v1`** > `pfFiltroOrigemAuto` (`PF_FILTRO_ORIGENS` motor/hidráulico/transmissão/cabine/outros). As 2 chaves nas 3 listas da sync. Extensão 23.0: no Alt+B, as variações da mesma máquina (CASE W20E, W20E 12-08 a 12-16,
   W20E Reforçada) viram 1 cartão com "também:" (`.ab-mq`), componente = linha com "Peças ›" (`.ab-cr`); na lista de peças (Monta com / peças da máquina, `#pfwa-mc`) campo **Cliente: nome ou código (PF ou JBoss)** (`mcCliHtml`/`mcCliBuscar` → acao `clientesSugerir`) → "Cotação de X" =
   `cotHoje('',itens,k)` (vazio = o cliente da conversa, como antes).
+- v115.3292 ("ja vamos fazendo essas outras" — telas fora do padrão): o ROXO (#7B2D8B/#8E44AD) saiu das telas do sistema (80 linhas): botão roxo = verde #1e8a4c, cabeçalho/selo roxo = #1c2940, texto roxo = link #1F5FA8, fundo lilás = #f6f8fa — Componentes Cardan (busca geral, família, colar print, Spicer), Cadastro/Reativação e histórico, Uso da IA, Importar aplicações, 📈 O tamanho do PF, Modo TV, Meu dia, lembrete, Dashboard (Mandar pro mapa), Permissões, Comparar séries. Continua roxo só onde é COR DE CATEGORIA (paletas de gráfico/grupos/Órbita, etapa do Kanban/Meus pedidos, óleo, card de Ferramentas). Captura `docs/referencias/serie-modelo-padrao/feito-roxo-*.png`.

@@ -66,6 +66,21 @@
       var data = await new Promise(function (ok) { var fr = new FileReader(); fr.onload = function () { ok(fr.result); }; fr.onerror = function () { ok(null); }; fr.readAsDataURL(bl); });
       return data ? { data: data, mime: m.mimetype || bl.type || '', nome: m.filename || '' } : { erro: 'naoBaixou' };
     },
+    // 22.0 - A pedido do Vitor ("botão direito na foto/álbum → mandar as fotos pra ficha da peça"): as fotos do MESMO álbum da mensagem clicada
+    // (mesmo remetente, seguidas, até 2 min entre uma e outra) — devolve os ids pra baixar a original de cada uma.
+    album: async function (a) {
+      var ch = W().chat.getActiveChat(); if (!ch) return { erro: 'semConversa' };
+      var l = await W().chat.getMessages(ser(ch.id), { count: 120 }) || [], ix = -1;
+      for (var i = 0; i < l.length; i++) if (ser(l[i].id) === a.id) { ix = i; break; }
+      if (ix < 0) return { erro: 'naoAchou' };
+      var m0 = l[ix], eu0 = !!(m0.id && m0.id.fromMe), ok = function (m) { return m && /image/.test(m.type || '') && (!!(m.id && m.id.fromMe)) === eu0; };
+      if (!ok(m0)) return { l: [] };
+      var ini = ix, fim = ix;
+      while (ini > 0 && ok(l[ini - 1]) && Math.abs((l[ini].t || 0) - (l[ini - 1].t || 0)) <= 120) ini--;
+      while (fim < l.length - 1 && ok(l[fim + 1]) && Math.abs((l[fim + 1].t || 0) - (l[fim].t || 0)) <= 120) fim++;
+      var out = []; for (var k = ini; k <= fim && out.length < 12; k++) out.push({ id: ser(l[k].id), leg: l[k].caption || '' });
+      return { l: out };
+    },
     // 4.78 - 📎 mandar um arquivo (portfólio, catálogo…) na conversa aberta, direto
     enviarArq: async function (a) {
       var ch = W().chat.getActiveChat(); if (!ch) return { erro: 'semConversa' };

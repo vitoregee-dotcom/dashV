@@ -221,6 +221,7 @@ function cmCriar() {
       mk({ id: 'img_ped', parentId: 'pf', title: '🧾 Ler como pedido de compra', contexts: ['image'] }); // 8.0
       mk({ id: 'img_fp', parentId: 'pf', title: '💰 Lançar preço do fornecedor', contexts: ['image'] }); // 17.4
       mk({ id: 'img_mapa', parentId: 'pf', title: '📥 Lançar no mapa (resposta do fornecedor)', contexts: ['image'] });
+      mk({ id: 'img_ff', parentId: 'pf', title: '📷 Pôr as fotos na ficha da peça', contexts: ['image'] }); // 22.0
       mk({ id: 'img_plaqp', parentId: 'pf', title: '🔎 Ler a plaqueta e ver as peças', contexts: ['image'] }); // 13.1
       mk({ id: 'img_plaq', parentId: 'pf', title: '🏷️ Mandar a plaqueta pra Máquinas', contexts: ['image'] }); // 4.91
       mk({ id: 'img_pc', parentId: 'pf', title: '💲 Cotação do concorrente (ler com IA)', contexts: ['image'] }); // 4.93

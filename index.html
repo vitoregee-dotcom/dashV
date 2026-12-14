@@ -2094,7 +2094,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3289</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3290</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2277,7 +2277,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3289</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3290</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -60109,6 +60109,12 @@ function vendasSerieConferirAplic(){
   // aba já aberta: o pfAtAbrir só troca pra ela -- redesenha com o filtro novo
   setTimeout(function(){var el=document.getElementById('atAplicBody');if(el)try{cadRenderAplicacoes(el);}catch(e){}},250);
 }
+/* v115.3290 - A pedido do Vitor ("travou aqui"): se a busca Série/modelo passar de 1 s, o console diz quanto cada parte levou. */
+var PF_SERIE_TM_FNS=['aplicBuscar','vendasCcBuscarPorVeiculo','pfVarCotHtml','pfKitsCotHtml','vendasSerieAgruparHtml','pfCatEnvNumEtqHtml','vendasKitInfo','vendasSerieVaiEmHtml','vendasSerieTipoPeca','pfCatEnvIdx','maqIndice'];
+setTimeout(function(){try{var _real=window.vendasBuscarPorSerieInput;if(!_real||_real._tm)return;var f=function(){var t0=Date.now(),tm={},orig={};
+  PF_SERIE_TM_FNS.forEach(function(n){var o=window[n];if(typeof o!=='function')return;orig[n]=o;window[n]=function(){var a=Date.now();try{return o.apply(this,arguments);}finally{tm[n]=(tm[n]||0)+(Date.now()-a);}};});
+  try{return _real.apply(this,arguments);}finally{Object.keys(orig).forEach(function(n){window[n]=orig[n];});var tot=Date.now()-t0;if(tot>1000)console.log('⏱ busca Série/modelo levou '+tot+' ms: '+Object.keys(tm).sort(function(a,b){return tm[b]-tm[a];}).map(function(n){return n+' '+tm[n]+' ms';}).join(' · '));}};
+  f._tm=1;window.vendasBuscarPorSerieInput=f;}catch(e){}},3000);
 function vendasBuscarPorSerieInput(){
   var inp=document.getElementById('vendasSerieInput');
   var box=document.getElementById('vendasSerieResultados');
@@ -109244,10 +109250,13 @@ function pfCatEnvCotarMarcados(){
 // cotação com a peça acesa (e dá pra adicionar outras peças do desenho nesta cotação). Se a peça vem num kit, a etiqueta
 // diz qual (🧰 kit nº X · código · saldo) e, sem saldo avulso, destaca o kit em laranja.
 function pfCatEnvIdx(){
-  var o=pfCatEnvLoad(),c=window._pfCatEnvIdxCache;if(c&&c.ts===o.ts)return c.m;
+  /* v115.3290 - A pedido do Vitor ("travou aqui" — busca Série/modelo da cotação levou 75 s com 887 peças): cada peça da lista chamava
+     pfCatEnvIdx, que relia e convertia o catálogo inteiro (~700 KB) só pra conferir se mudou. Agora confere pelo texto guardado (sem converter). */
+  var _raw='';try{_raw=pfSafeGetItem(PF_CATENV_KEY,'{}')||'';}catch(e){}var c=window._pfCatEnvIdxCache;if(c&&c.raw===_raw)return c.m;
+  var o=pfCatEnvLoad();
   var m={};Object.keys(o.por).forEach(function(cid){var cat=o.por[cid];(cat.grupos||[]).forEach(function(g){(g.itens||[]).forEach(function(x,i){
     var k=pfAlimNorm(x.codigo).replace(/^0+(?=\d)/,'');if(!k)return;(m[k]=m[k]||[]).push({cat:cat,g:g,x:x});});});});
-  window._pfCatEnvIdxCache={ts:o.ts,m:m};return m;
+  window._pfCatEnvIdxCache={ts:o.ts,raw:_raw,m:m};return m;
 }
 // v115.3092 - A pedido do Vitor ("vamos deixar CJ" + "a imagem do desenho de fácil acesso na cotação" + prévias docs/referencias/kits-cj/ +
 // "vamos usar esse ícone"): item que É um CJ (conjunto) ou que vem dentro de um CJ ganha o ícone 🧩 (icons/cj-kit.png) fixo ao lado do código

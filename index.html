@@ -2094,7 +2094,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3288</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3289</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2277,7 +2277,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3288</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3289</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -85128,7 +85128,7 @@ function pfResContexto(k,dia){var out=[];try{var c=pfCrmCliente(k);if(c){var t0=
   if(ant)out.push('Resumo da conversa anterior ('+pfCrmDataBR(ant.dia)+'): '+(ant.res.assunto||'')+(ant.res.pendente?' — pendente: '+ant.res.pendente:''));}catch(e){}
   return out.join('\n');}
 function pfResPrompt(cli,dia,ms,ctx,nomes){nomes=nomes||{};
-  var linhas=ms.map(function(m){var tp=String(m.tipo||''),a=m.arq?' [arquivo: '+m.arq+']':(/image/.test(tp)?' [foto]':/video/.test(tp)?' [vídeo]':/ptt|audio/.test(tp)?' [áudio]':/document/.test(tp)?' [arquivo]':'');
+  var linhas=ms.map(function(m){var tp=String(m.tipo||''),a=m.arq?' [arquivo: '+m.arq+']':(/image/.test(tp)?' [foto]':/video/.test(tp)?' [vídeo]':/ptt|audio/.test(tp)?(m.txt?' [áudio — o texto acima é a transcrição do que foi FALADO]':' [áudio]'):/document/.test(tp)?' [arquivo]':'');
     return pfResHH(m.t)+' '+(m.eu?'VENDEDOR':'CLIENTE')+': '+String(m.txt||'').replace(/\s+/g,' ').slice(0,900)+a;});
   var txt=linhas.join('\n');if(txt.length>14000)txt='(…começo cortado…)\n'+txt.slice(-14000);
   return 'Você resume a conversa de WhatsApp de UM DIA entre um vendedor de autopeças (Triex) e um cliente, pra ficha do cliente no CRM. Português do Brasil, curto e direto.\n'+
@@ -85165,6 +85165,21 @@ async function pfResProcDia(k,cli,dia,ms,opc){opc=opc||{};
 function pfResFila(fn){var p=(window._pfResChain||Promise.resolve()).then(fn,fn);window._pfResChain=p.catch(function(){});return p;}
 function pfResPendLer(){try{return JSON.parse(localStorage.getItem(PF_RES_PEND_KEY)||'{}')||{};}catch(e){return {};}}
 function pfResPendGravar(o){try{localStorage.setItem(PF_RES_PEND_KEY,JSON.stringify(o));}catch(e){}}
+// v115.3289 - 🎤 transcrições dos áudios do WhatsApp (por id da mensagem), guardadas neste navegador
+var PF_AUD_TX_KEY='pf_aud_tx',PF_AUD_TX_MAX=25;
+function pfAudTxLer(){try{return JSON.parse(localStorage.getItem(PF_AUD_TX_KEY)||'{}')||{};}catch(e){return {};}}
+function pfAudTxGravar(id,t){if(!id)return;var o=pfAudTxLer();o[id]={t:String(t||'').slice(0,3000),ts:Date.now()};
+  var ks=Object.keys(o);if(ks.length>3000)ks.sort(function(x,y){return (o[x].ts||0)-(o[y].ts||0);}).slice(0,ks.length-3000).forEach(function(x){delete o[x];});
+  try{localStorage.setItem(PF_AUD_TX_KEY,JSON.stringify(o));}catch(e){}}
+// acao 'audioTx': {id, dataUrl} = transcreve e guarda · {id, texto} = guarda o que já foi descrito na mão · {id, falhou} = não tenta de novo
+async function pfAudTx(a){a=a||{};if(!a.id)return {erro:'sem id'};
+  if(a.texto!=null){pfAudTxGravar(a.id,a.texto);return {ok:true};}
+  if(a.falhou||!a.dataUrl){pfAudTxGravar(a.id,'');return {ok:true};}
+  if(String(a.dataUrl).length>34e6){pfAudTxGravar(a.id,'');return {ok:true,pulou:'grande'};}
+  var r=await pfExtTranscreverAudio({dataUrl:a.dataUrl});
+  if(r&&r.ok){pfAudTxGravar(a.id,r.texto||'');return {ok:true,texto:r.texto||''};}
+  if(r&&r.erro==='http'&&!/ 401/.test(r.msg||''))return {erro:r.msg}; // 429/500 = tenta de novo depois
+  pfAudTxGravar(a.id,'');return {erro:(r&&r.msg)||'não transcreveu'};}
 // acao 'resumoConv' da extensão: {nome, tel, msgs:[{eu,t,txt,tipo,arq}], varr}. Agrupa por dia; dia passado = resume; hoje = varredura resume, ao vivo espera esfriar.
 function pfResConv(a){a=a||{};var o=pfResCfg();if(!o.on)return Promise.resolve({ok:true,pulou:'desligado'});
   var r0=null;try{r0=pfExtAcharK(a.nome||'',a.tel||'');}catch(e){}
@@ -85174,6 +85189,12 @@ function pfResConv(a){a=a||{};var o=pfResCfg();if(!o.on)return Promise.resolve({
   try{if(pfExtLigadoColega(a.nome||'',a.tel||''))return Promise.resolve({ok:true,pulou:'colega'});var _us=(window._pfTrUs&&window._pfTrUs.l)||[],_nk=pfBuscaAN(String(r0.k).replace(/^r:/,'')),_np=pfBuscaAN(String(a.nome||'').split(/\s+-\s+/)[0]);
     if(/^r:/.test(r0.k)&&_us.some(function(u){var n=pfBuscaAN(u.nome||'');return n&&n.length>=5&&(n===_nk||n===_np);}))return Promise.resolve({ok:true,pulou:'colega'});}catch(e){}
   var k=r0.k,cli=r0.titulo||a.nome||k,hoje=pfCrmHojeISO(),dias={};
+  /* v115.3289 - A pedido do Vitor ("áudios tbm estão indo para o CRM? se estão sendo analisados para ver se é importante"): o áudio entra no resumo com o que foi FALADO.
+     Áudio sem transcrição guardada → devolve a lista pra extensão baixar e mandar (acao audioTx); ela chama o resumoConv de novo. */
+  try{var _tx=pfAudTxLer(),_falta=[],_nd={};(a.msgs||[]).forEach(function(m){if(m&&+m.t){var dd=pfResDia(+m.t);_nd[dd]=(_nd[dd]||0)+1;}});(a.msgs||[]).forEach(function(m){if(!m||!/ptt|audio/.test(String(m.tipo||''))||!m.id)return;var c=_tx[m.id];
+      if(c){if(c.t&&!m.txt)m.txt=c.t;return;}
+      var d=pfResDia(+m.t);if(!a.varr&&d===hoje){_falta.push(m.id);return;}var f=pfResDoDia(k,d);if(!f.length||(f[0].n||0)<(_nd[d]||0))_falta.push(m.id);});
+    if(_falta.length&&a.aud&&!a.semAudio&&pfSttCfg().chave)return Promise.resolve({ok:true,audios:_falta.slice(0,PF_AUD_TX_MAX)});}catch(eA){}
   (a.msgs||[]).filter(function(m){return m&&+m.t&&(m.txt||m.tipo||m.arq);}).sort(function(x,y){return x.t-y.t;}).forEach(function(m){var d=pfResDia(m.t);(dias[d]=dias[d]||[]).push(m);});
   var ds=Object.keys(dias).sort();
   if(!a.varr&&dias[hoje]){var P=pfResPendLer();P[k]={nome:a.nome||'',cli:cli,msgs:dias[hoje].slice(-200),ult:dias[hoje][dias[hoje].length-1].t,dia:hoje};pfResPendGravar(P);}
@@ -85367,7 +85388,8 @@ function pfExtAcao(acao,arg){
   if(acao==='crmHoje')return pfCrmWaHoje(arg||{});
   if(acao==='crmDesfazer')return pfCrmWaDesfazer(arg&&arg.ch||arg);
   if(acao==='crmVarrer')return pfCrmVarrer(arg||{});
-  if(acao==='resumoConv')return pfResConv(arg||{}); /* v115.3236 - 🧠 resumo da conversa */
+  if(acao==='resumoConv')return pfResConv(arg||{});
+  if(acao==='audioTx')return pfAudTx(arg||{}); /* v115.3289 */ /* v115.3236 - 🧠 resumo da conversa */
   if(acao==='resumoEst')return pfResEstimar(arg||{});
   if(acao==='crmCfg')return pfCrmCfg();
   if(acao==='regrasCli')return pfExtRegrasCli(arg||{}); /* v115.3108 - 🤖 regras do cliente no WhatsApp */
@@ -86908,7 +86930,7 @@ function pfExtBaixarZip(){
 function pfExtBaixarZipSimples(){var a=document.createElement('a');a.href=PF_EXT_ZIP;a.download='partsflow-whatsapp.zip';document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},200);}
 // v115.2601 - A pedido do Vitor ("tá atualizada a extensão?" — estava na 1.5 com a 1.9 publicada): versão mais nova = a do manifest.
 // Subiu a "version" do extensao-whatsapp/manifest.json → subir aqui também.
-var PF_EXT_VER_NOVA='22.2'; /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
+var PF_EXT_VER_NOVA='22.3'; /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
  var _pfExtVerAnt='4.75'; // v115.2760 - manifest 4.75 (quem mandou a última mensagem) · // v115.2757 - manifest 4.74 (ler PDF da conversa) · v115.2756 - manifest 4.73 (mensagem só com código conta como pedido) · // v115.2745 - manifest 4.71 · v115.2739 - manifest 4.67 (📦 Pedido a emitir + card de ajustes no PF)
 function pfExtVerMenor(a,b){a=String(a||'0').split('.').map(Number);b=String(b||'0').split('.').map(Number);for(var i=0;i<Math.max(a.length,b.length);i++){var x=a[i]||0,y=b[i]||0;if(x!==y)return x<y;}return false;}
 function pfExtInstalarAbrir(){

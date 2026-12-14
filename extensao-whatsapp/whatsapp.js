@@ -605,7 +605,7 @@
   var PE = null, peR = null, peSig = '', peCfg = null, peCfgTs = 0, peReMim = null, peReCli = null;
   var VERIF_RE = /\bvou (anotar|verificar|conferir|checar|ver\b|dar uma (olhada|conferida)|confirmar|olhar|pesquisar|te retornar|te dar)|deixa eu (ver|verificar|conferir|checar|dar uma olhada|olhar)|preciso (verificar|conferir|ver no|checar)|j[aá] (te )?(retorno|verifico|confiro)|vou (te )?(retornar|dar) (o|um|a)/i;
   chrome.storage.local.get(['ofIgn'], function (s) { ofIgn = s.ofIgn || {}; });
-  var BOTOES = [['curta', '🏷️', 'Resposta curta'], ['avise', '🔔', 'Avise-me'], ['saldo', '📦', 'Saldo'], ['ficha', '🤝', 'CRM'], ['audio', '🎤', 'Descrever áudio'], ['lemb', '⏰', 'Lembrete'], ['prontas', '⚡', 'Atalhos de Texto'], ['assist', '🤖', 'Assistente'], ['pdf', '📤', 'PDF']];
+  var BOTOES = [['curta', '🏷️', 'Resposta curta'], ['avise', '🔔', 'Avise-me'], ['ficha', '🤝', 'CRM'], ['lemb', '⏰', 'Lembrete'], ['prontas', '⚡', 'Atalhos de Texto'], ['assist', '🤖', 'Assistente']]; // 22.2 - A pedido do Vitor ("algumas coisas estão inúteis aqui" → "pode tirar"): saíram 🎤 Descrever áudio (cada áudio já tem o botão; liga/desliga em ⚙️), 📦 Saldo (Alt+B) e 📤 PDF (painel da cotação)
   // 4.96 - A pedido do Vitor ("vamos melhorar esse estilo de ícone?" → "os 3 ficam legal" + "quando eu mudar o ícone lá, muda aqui também?"):
   // os botões da coluna ganharam 3 jeitos de ícone (⚙️ Configurações → 🎨 Ícones dos botões, por navegador, padrão = azuis do PF):
   // 'traco' = traço fino estilo WhatsApp, 'azul' = ícones redondos azul-marinho do PF, 'cor' = ícones coloridos do PF (+ 'emoji' = o antigo).
@@ -658,7 +658,7 @@
     ['ofertas', '💡', 'Guardar ofertas e respostas', 'Quando você oferece algo, o cartão pra salvar a oferta e a resposta do cliente no CRM.'],
     ['ja', '⚠️', '"Você já ofereceu" enquanto digita', 'Aviso em cima da caixa de texto quando você vai oferecer algo que já ofereceu.'],
     ['sug', '💡', 'Sugestões pra oferecer', 'Na aba Cliente: o que clientes parecidos compram e ele não. Na aba Cotação: o que costuma ir junto com as peças pedidas.'],
-    ['audio', '🎤', 'Descrever áudios', 'Embaixo de cada áudio aparece "📝 Descrever este áudio". Clique e a descrição (o que a pessoa falou) aparece ali mesmo. O 🎤 da coluna liga/desliga.'],
+    ['audio', '🎤', 'Descrever áudios', 'Embaixo de cada áudio aparece "📝 Descrever este áudio". Clique e a descrição (o que a pessoa falou) aparece ali mesmo. Liga/desliga em ⚙️ Configurações.'],
     ['audioBotoes', '💬', 'Botões na descrição do áudio', 'Mostra Pôr na conversa, Copiar e Cotar no PF embaixo da descrição. Vem desligado.'],
     ['frota', '🚜', 'Máquina citada → frota do cliente', 'Quando o cliente (que não é revenda) fala o modelo de uma máquina ou componente, o PF pergunta se põe na frota dele.'],
     ['mat', '📎', 'Mandar o portfólio na hora', 'Quando você escreve que vai mandar o portfólio/catálogo/tabela, o PF acha o arquivo nos Atalhos de Texto e pergunta se manda agora.'],
@@ -756,7 +756,6 @@
       ['📄', 'Cotar no PF', 'Lê os códigos e quantidades que o cliente mandou depois da sua última mensagem (se ele mandar mais, vai somando; pedido antigo = clique no selo 📄 do balão), mostra saldo e preço (com a margem dele) e monta a resposta. "Pôr na conversa" escreve na caixa; você confere e manda.'],
       ['🏷️', 'Marca e quantidade do pedido', 'Quando o cliente escreve a marca ("5-275x 03pcs spicer c/graxeira", "01pc spicer 01pc TX"), cada marca vira um item com a quantidade dele. "c/graxeira" procura a cruzeta com graxeira (ex.: 5-275X → 5-275XS). Marca que não temos aparece em vermelho com as marcas que temos embaixo — clique numa pra trocar.'],
       ['🔄', 'Atualizar a cotação que já existe', 'Se você já cotou pra esse cliente nos últimos 3 dias, o "Criar cotação no PF" pergunta se atualiza aquela cotação: as quantidades viram as do pedido, os preços que você passou ficam e os itens pedidos já vêm marcados pro Pedido de Venda.'],
-      ['📦', 'Saldo', 'Selecione um código na conversa e clique: mostra o saldo de cada marca.'],
       ['🤝', 'CRM', 'Abre o CRM do cliente no PF.'],
       ['💡', 'Sugestões pra oferecer', 'Aba Cliente: até 3 coisas que clientes parecidos compram e ele não (🔎 peças, 💬 Oferecer escreve uma frase pronta na caixa, 🚫 = não tem demanda). Aba Cotação: o que costuma ir junto com as peças pedidas, com ➕ Pôr na cotação.'],
       ['🎤', 'Descrever áudios', 'Embaixo de cada áudio aparece "📝 Descrever este áudio": clique e o texto do que a pessoa falou aparece ali mesmo. O 🎤 da coluna liga/desliga. Botões Pôr na conversa/Copiar/Cotar: ligue em ⚙️. Precisa da chave do serviço de transcrição (configura no PF, uma vez só).'],
@@ -765,7 +764,6 @@
       ['🔤', 'Variáveis', 'No atalho de texto do PF, escreva {saudacao}, {nome}, {empresa}, {cidade}, {cnpj}, {codigo}, {condicao}, {cotacao}, {vendedor}… e o PF troca pelos dados do cliente da conversa. "🔤 Variáveis" na lista mostra todas e o valor de cada uma.'],
       ['➕', 'Salvar como resposta', 'Escreveu uma mensagem boa? Na lista ⚡, "Salvar o que escrevi como resposta" guarda nos Atalhos de Texto do PF (o nome do cliente vira {nome}, pra servir pra todos).'],
       ['🤖', 'Assistente', 'Abre as regras do Assistente de Vendas desse cliente (margem, marca que não cota, avisos).'],
-      ['📤', 'PDF', 'Abre a cotação no PF e baixa o PDF pra você anexar.'],
       ['🗂️', 'Quadro de vendas', 'Na coluna da esquerda: abre no PF o quadro com as cotações em colunas (cotando, proposta enviada, negociando, fechou). O cartão abre a conversa.'],
       ['–', 'Esconder', 'O "–" (ou "‹") recolhe os botões num só "PF".'],
       ['A D', 'Visual', 'No cabeçalho: A = coluna ao lado das mensagens · D = barra embaixo.']]],

@@ -5190,8 +5190,8 @@
     var r = await msg({ t: 'acao', acao: 'cotar', arg: { k: resp && resp.k, contato: resp && resp.contato, msgs: [{ t: t, eu: false }] } });
     cotando = false; if (!r || r.erro) cotErro = 'O PF não respondeu. Dê F5 na aba do PartsFlow.'; else cot = r; pintaCorpo();
   }
-  async function cotHoje(t, itens) {
-    var r = await msg({ t: 'acao', acao: 'cotHoje', focar: true, arg: { k: resp && resp.k, contato: resp && resp.contato, pessoa: pessoaComprador(), texto: String(t || ''), itens: itens || null } });
+  async function cotHoje(t, itens, kOutro) {
+    var r = await msg({ t: 'acao', acao: 'cotHoje', focar: true, arg: kOutro ? { k: kOutro, texto: String(t || ''), itens: itens || null } : { k: resp && resp.k, contato: resp && resp.contato, pessoa: pessoaComprador(), texto: String(t || ''), itens: itens || null } }); // 23.0 - cliente escolhido na lista
     if (!r || r.erro) cmToast('O PF não respondeu — dê F5 na aba do PartsFlow');
     else if (r.ok === false) cmToast(r.msg || 'Não achei código no que você selecionou');
   }
@@ -6074,6 +6074,24 @@
     if (r.ok === false) { el.innerHTML = MC_CAB + '<div class="mc-dica">' + esc(r.msg || 'Não achei') + '</div>'; return; }
     r.base = r.base || []; mcR = r; mcAba = (r.abas || [])[0] || ''; mcPinta();
   }
+  // 23.0 - A pedido do Vitor ("selecionei alguns itens… quero já abrir a cotação colocando nome ou código do cliente, tanto do PF como JBoss"):
+  // campo CLIENTE no rodapé da lista de peças (Monta com / peças da máquina). Vazio = o cliente da conversa, como antes.
+  var MC_CLI = null, MC_CLS = [], mcCliT = null, mcCliQ = '';
+  function mcCliHtml() {
+    if (MC_CLI) return '<span class="mc-cli on">👤 ' + esc(MC_CLI.nome) + ' <i data-mc="clix" title="Tirar — volta pro cliente da conversa">✕</i></span>';
+    return '<span class="mc-cli"><input data-mccli placeholder="Cliente: nome ou código (PF ou JBoss)" value="' + esc(mcCliQ) + '">' +
+      (MC_CLS.length ? '<span class="mc-cls">' + MC_CLS.map(function (c, i) { return '<i data-mc="cli" data-i="' + i + '"><b>' + esc(c.curto || c.razao) + '</b><small>' + esc([c.codigo ? 'PF ' + c.codigo : '', c.codJb ? 'JBoss ' + c.codJb : '', c.cidade].filter(Boolean).join(' · ')) + '</small></i>'; }).join('') + '</span>' : '') + '</span>';
+  }
+  function mcCliBuscar(q) {
+    mcCliQ = q; clearTimeout(mcCliT);
+    mcCliT = setTimeout(async function () {
+      var r = null; try { r = await msg({ t: 'acao', acao: 'clientesSugerir', arg: { q: q } }); } catch (e) { }
+      if (mcCliQ !== q) return; MC_CLS = (r && r.l) || [];
+      var sp = MC && MC.querySelector('.mc-cli'); if (!sp) return;
+      var old = sp.querySelector('.mc-cls'); if (old) old.remove();
+      if (MC_CLS.length) sp.insertAdjacentHTML('beforeend', '<span class="mc-cls">' + MC_CLS.map(function (c, i) { return '<i data-mc="cli" data-i="' + i + '"><b>' + esc(c.curto || c.razao) + '</b><small>' + esc([c.codigo ? 'PF ' + c.codigo : '', c.codJb ? 'JBoss ' + c.codJb : '', c.cidade].filter(Boolean).join(' · ')) + '</small></i>'; }).join('') + '</span>');
+    }, 300);
+  }
   function mcEl() { if (!MC) { MC = document.createElement('div'); MC.id = 'pfwa-mc'; document.body.appendChild(MC); MC.addEventListener('click', mcClique); MC.addEventListener('change', mcMuda); MC.addEventListener('input', mcMuda);
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && MC && MC.style.display === 'block') { e.stopPropagation(); e.preventDefault(); MC.style.display = 'none'; } }, true); } return MC; }
   var MC_CAB = '<div class="mc-cab"><div>🔗 Monta com<small>peças que montam com o código selecionado</small></div><span class="mc-x" data-mc="x" title="Fechar (Esc)">✕</span></div>';
@@ -6109,7 +6127,7 @@
     });
     var nSel = Object.keys(mcSel).length, nPc = 0; Object.keys(mcSel).forEach(function (k) { nPc += +mcSel[k].q || 1; });
     h += '<div class="mc-ft"><span>' + (nSel ? nSel + ' marcada' + (nSel > 1 ? 's' : '') + ' · ' + nPc + ' peça' + (nPc > 1 ? 's' : '') : 'Marque as peças que quer') + ' · marca = a que tem saldo (Spicer primeiro), dá pra trocar</span>' +
-      '<button class="v" data-mc="cot"' + (nSel ? '' : ' disabled') + '>➕ Pôr na cotação de hoje</button><button data-mc="conv"' + (nSel ? '' : ' disabled') + '>💬 Pôr na conversa</button><button data-mc="cop"' + (nSel ? '' : ' disabled') + '>📋 Copiar</button></div>';
+      mcCliHtml() + '<button class="v" data-mc="cot"' + (nSel ? '' : ' disabled') + '>➕ ' + (MC_CLI ? 'Cotação de ' + esc(MC_CLI.nome) : 'Pôr na cotação de hoje') + '</button><button data-mc="conv"' + (nSel ? '' : ' disabled') + '>💬 Pôr na conversa</button><button data-mc="cop"' + (nSel ? '' : ' disabled') + '>📋 Copiar</button></div>';
     var sc = el.querySelector('.mc-corpo'), top = sc ? sc.scrollTop : 0;
     el.innerHTML = h.replace(CAB, CAB + '<div class="mc-corpo">').replace('<div class="mc-ft">', '</div><div class="mc-ft">');
     var sc2 = el.querySelector('.mc-corpo'); if (sc2) sc2.scrollTop = top;
@@ -6119,6 +6137,7 @@
     if ((k = t.getAttribute('data-mck')) != null) { if (t.checked) { var x = mcLinhas().find(function (l) { return l.k === k; }); mcSel[k] = { m: x ? x.x.esc : 0, q: 1 }; } else delete mcSel[k]; mcPinta(); return; }
     if ((k = t.getAttribute('data-mcb')) != null) { if (t.checked) mcSel['b' + k] = { q: 1, base: 1 }; else delete mcSel['b' + k]; mcPinta(); return; }
     if ((k = t.getAttribute('data-mcm')) != null) { mcSel[k] = mcSel[k] || { q: 1 }; mcSel[k].m = +t.value; mcPinta(); return; }
+    if (t.hasAttribute('data-mccli') && e.type === 'input') { mcCliBuscar(t.value); return; } // 23.0
     if ((k = t.getAttribute('data-mcq')) != null && e.type === 'change') { var q = Math.max(1, parseInt(t.value) || 1); if (!mcSel[k]) { var x2 = mcLinhas().find(function (l) { return l.k === k; }); mcSel[k] = { m: x2 ? x2.x.esc : 0 }; } mcSel[k].q = q; mcPinta(); }
   }
   function mcEscolhidos() {
@@ -6133,12 +6152,14 @@
     var el = e.target.closest('[data-mc]'); if (!el || el.disabled) return; e.preventDefault(); e.stopPropagation();
     var a = el.getAttribute('data-mc');
     if (a === 'x') { MC.style.display = 'none'; return; }
+    if (a === 'cli') { var c = MC_CLS[+el.getAttribute('data-i')]; if (c) MC_CLI = { k: c.k, nome: c.curto || c.razao }; MC_CLS = []; mcPinta(); return; } // 23.0
+    if (a === 'clix') { MC_CLI = null; MC_CLS = []; mcPinta(); return; }
     if (a === 'aba') { mcAba = el.getAttribute('data-a') || ''; mcPinta(); var sc = MC.querySelector('.mc-corpo'); if (sc) sc.scrollTop = 0; return; }
     if (a === 'volta') { MC.style.display = 'none'; abAbrir(mcVolta); return; }
     if (a === 'pf') { if (!mcR) return; MC.style.display = 'none'; if (mcR.gk) msg({ t: 'acao', acao: 'altbSerie', focar: true, arg: { gk: mcR.gk } }); else msg({ t: 'acao', acao: 'altbMaq', focar: true, arg: { chave: mcR.chave } }); return; }
     var L = mcEscolhidos(); if (!L.length) return;
     var txt = L.map(function (x) { return (x.qtd > 1 ? x.qtd + ' - ' : '') + x.cod + (x.desc ? ' - ' + x.desc : '') + (x.marca ? ' - ' + x.marca : ''); }).join('\n');
-    if (a === 'cot') { cotHoje('', L.map(function (x) { return { cod: x.cod, qtd: x.qtd, marca: x.marca }; })); el.textContent = '✔ Mandei pro PF'; return; }
+    if (a === 'cot') { cotHoje('', L.map(function (x) { return { cod: x.cod, qtd: x.qtd, marca: x.marca }; }), MC_CLI && MC_CLI.k); el.textContent = '✔ Mandei pro PF'; return; }
     if (a === 'conv') { if (escreverNaCaixa(txt)) { MC.style.display = 'none'; cmToast('💬 Escrevi na caixa — confira e envie'); } else cmToast('Abra uma conversa primeiro'); return; }
     if (a === 'cop') { try { navigator.clipboard.writeText(txt); el.textContent = '✓ Copiado'; setTimeout(function () { el.textContent = '📋 Copiar'; }, 1500); } catch (er) { } return; }
   }
@@ -6216,8 +6237,21 @@
     var itens = r.itens.filter(function (x) { return nEx === 0 || (x.marcas && x.marcas.length) || x.cc || (x.mc && x.mc.length) || (x.parec && x.parec.length); });
     if (!itens.length && !nEx) { el.innerHTML = AB_CAB + '<div class="ab-car">Não achei código em "' + esc(String(texto || '').slice(0, 60)) + '".</div>'; return; }
     var exH = '';
-    if ((ex.maqs || []).length) exH += '<div class="ab-mct">🚜 Máquinas (' + ex.maqs.length + ')</div>' + ex.maqs.map(function (m) { return '<div class="ab-mc" data-ab="maq" data-c="' + esc(m.chave) + '" title="Ver as peças desta máquina aqui"><b>' + (m.rod ? '🚚 ' : '🚜 ') + esc(m.nome) + '</b><span>' + esc(m.sub || '') + '</span><i class="s">ver peças ›</i><i class="ab-pfl" data-ab="maqpf" data-c="' + esc(m.chave) + '" title="Abrir a página da máquina no PF">PF ›</i></div>'; }).join('');
-    if ((ex.comps || []).length) exH += '<div class="ab-mct">⚙️ Componentes (' + ex.comps.length + ')</div>' + ex.comps.map(function (c) { return '<div class="ab-mc" data-ab="' + (c.gk ? 'serie' : 'maq') + '" data-c="' + esc(c.gk || c.maq) + '" title="' + (c.gk ? 'Ver as peças dessa série no PF' : 'Abrir a máquina no PF') + '"><b>' + esc(c.tit) + '</b><span>' + esc(c.sub || '') + '</span><i class="s">ver peças ›</i><i class="ab-pfl" data-ab="' + (c.gk ? 'seriepf' : 'maqpf') + '" data-c="' + esc(c.gk || c.maq) + '" title="Abrir no PF">PF ›</i></div>'; }).join('');
+    // 23.0 - A pedido do Vitor (prévia docs/referencias/serie-modelo-padrao/ → "extensão vou na B"): variações da mesma máquina
+    // (CASE W20E, W20E 12-08 a 12-16, W20E Reforçada) viram UM cartão com as outras escritas embaixo; cada componente = 1 linha com "Peças ›".
+    var _bon = function (t) { t = String(t || '').trim(); if (!t || t.length <= 3) return t; return t.charAt(0).toUpperCase() + t.slice(1).toLowerCase(); };
+    var _tit = function (t) { var p = String(t || '').split(' · '); return p.map(function (x, k) { return k === 0 ? _bon(x) : x.replace(/\b([A-ZÀ-Ú]{4,})\b/g, function (w) { return _bon(w); }); }).join(' · '); };
+    if ((ex.maqs || []).length) {
+      var ms = ex.maqs.slice().sort(function (a, b) { return String(a.nome).length - String(b.nome).length; }), fams = [];
+      ms.forEach(function (m) { var n = String(m.nome || '').toUpperCase(), f = fams.find(function (F) { return n.indexOf(F.base) === 0 && (n.length === F.base.length || /^[\s\-]/.test(n.slice(F.base.length))); });
+        if (f) f.outras.push(m); else fams.push({ base: n, m: m, outras: [] }); });
+      exH += '<div class="ab-mct">' + (fams.length === 1 ? 'Máquina' : 'Máquinas (' + fams.length + ')') + '</div>' + fams.map(function (F) { var m = F.m;
+        return '<div class="ab-mq" data-ab="maq" data-c="' + esc(m.chave) + '" title="Ver as peças desta máquina aqui"><div class="ab-mqt"><b>' + (m.rod ? '🚚 ' : '🚜 ') + esc(m.nome) + '</b><i class="ab-pfl" data-ab="maqpf" data-c="' + esc(m.chave) + '" title="Abrir a página da máquina no PF">PF ›</i></div>' +
+          '<span class="ab-mqs">' + esc(_bon(m.sub || '')) + '</span>' +
+          (F.outras.length ? '<div class="ab-mqo">também: ' + F.outras.map(function (o) { return '<i data-ab="maq" data-c="' + esc(o.chave) + '" title="Ver as peças desta variação">' + esc(String(o.nome).slice(F.base.length).replace(/^[\s\-]+/, '') || o.nome) + '</i>'; }).join('') + '</div>' : '') + '</div>'; }).join('');
+    }
+    if ((ex.comps || []).length) exH += '<div class="ab-mct">Componentes (' + ex.comps.length + ')</div>' + ex.comps.map(function (c) { var sb = String(c.sub || '').split(' · vai em')[0];
+      return '<div class="ab-cr" data-ab="' + (c.gk ? 'serie' : 'maq') + '" data-c="' + esc(c.gk || c.maq) + '" title="' + esc((c.gk ? 'Ver as peças dessa série' : 'Abrir a máquina') + (c.sub ? ' — ' + c.sub : '')) + '"><span class="ab-crt"><b>' + esc(_tit(c.tit)) + '</b><small>' + esc(_bon(sb)) + '</small></span><i class="ab-crp">Peças ›</i><i class="ab-pfl" data-ab="' + (c.gk ? 'seriepf' : 'maqpf') + '" data-c="' + esc(c.gk || c.maq) + '" title="Abrir no PF">PF</i></div>'; }).join('');
     el.innerHTML = AB_CAB + '<div class="ab-corpo">' + (exH ? '<div class="ab-it">' + exH + '</div>' : '') + itens.map(function (x, i) {
       i = r.itens.indexOf(x);
       var tem = x.marcas && x.marcas.length;

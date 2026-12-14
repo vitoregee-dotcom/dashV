@@ -253,6 +253,7 @@
     if (!r) { falha('Abra o PartsFlow numa aba deste Chrome.'); return; }
     if (r.erro) { falha(r.msg || 'Não deu pra descrever o áudio.', r.erro === 'sem_chave'); return; }
     b._pfAud = { st: 'ok', txt: r.texto || '(não reconheci fala no áudio)' }; if (d.isConnected) audPinta(b, d);
+    try { var _aid = msgIdDe(b); if (_aid) msg({ t: 'acao', acao: 'audioTx', arg: { id: _aid, texto: r.texto || '' } }); } catch (e) { } // 22.3 - o descrito na mão entra no resumo do CRM
     try { if (r.texto) audPedido(b, r.texto); } catch (e) { } // 4.87
   }
   // 4.87 - A pedido do Vitor ("isso foi uma confirmação de pedido. na descrição do áudio"): o que o áudio diz passa pelas mesmas regras do 📦 Pedido a emitir
@@ -3459,7 +3460,7 @@
         var mr = await motor('msgs', { id: c.id, n: 80 }, 20000); if (!mr || mr.erro || !Array.isArray(mr.l)) continue;
         var at = atdCalcular(mr.l, autos).filter(function (a) { return a.ini >= agora - 7 * 86400000; });
         if (at.length) lote.push({ nome: c.nome, tel: c.tel || '', at: at });
-        try { msg({ t: 'acao', acao: 'resumoConv', arg: { nome: c.nome, tel: c.tel || '', msgs: resMsgs(mr.l) } }); } catch (e) { } // 20.5 - 🧠 resumo do dia (o PF decide quando ler)
+        try { resEnviar({ nome: c.nome, tel: c.tel || '', msgs: resMsgs(mr.l) }); } catch (e) { } // 20.5 - 🧠 resumo do dia (o PF decide quando ler)
       }
       if (lote.length) { var g = await msg({ t: 'acao', acao: 'atendGravar', arg: { lote: lote } }); if (!g || g.ok === false) return; }
       chrome.storage.local.set({ atdUlt: agora });
@@ -6003,7 +6004,20 @@
   // "já quero que faça em todas conversas passadas" + "faz um teste… só em 2 clientes: rogerio 1525, adailton"). Ao vivo vai junto do ⏱️ Atendimento
   // (atdTick); aqui é a varredura do histórico: 🧪 Testar em algumas conversas (pelo nome) ou 🧠 Resumir todas — mostra o custo antes e o gasto ao vivo.
   var resRodando = false, resParar = false;
-  function resMsgs(l) { return (l || []).filter(function (x) { return x && x.t && (x.txt || x.tipo || x.arq); }).map(function (x) { return { eu: !!x.eu, t: x.t, txt: String(x.txt || '').slice(0, 900), tipo: x.tipo || '', arq: x.arq || '' }; }); }
+  function resMsgs(l) { return (l || []).filter(function (x) { return x && x.t && (x.txt || x.tipo || x.arq); }).map(function (x) { return { eu: !!x.eu, t: x.t, txt: String(x.txt || '').slice(0, 900), tipo: x.tipo || '', arq: x.arq || '', id: /ptt|audio/.test(x.tipo || '') ? (x.id || '') : '' }; }); }
+  // 22.3 - A pedido do Vitor ("áudios tbm estão indo para o CRM?"): o PF pede os áudios que ainda não têm transcrição; baixo pelo motor, mando, e peço o resumo de novo
+  async function resEnviar(arg) {
+    arg.aud = 1; var x = await msg({ t: 'acao', acao: 'resumoConv', arg: arg });
+    for (var volta = 0; volta < 4 && x && x.audios && x.audios.length; volta++) {
+      for (var i = 0; i < x.audios.length; i++) {
+        var id = x.audios[i], m = null; try { m = motorOk ? await motor('midia', { id: id }, 40000) : null; } catch (e) { }
+        await msg({ t: 'acao', acao: 'audioTx', arg: (m && m.data) ? { id: id, dataUrl: m.data } : { id: id, falhou: 1 } });
+      }
+      x = await msg({ t: 'acao', acao: 'resumoConv', arg: arg });
+    }
+    if (x && x.audios) { arg.semAudio = 1; x = await msg({ t: 'acao', acao: 'resumoConv', arg: arg }); }
+    return x;
+  }
   function resNorm(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
   async function resVarrer(b, teste, nomesArg) {
     var jaOk = !!window._pfwaCfgOk; window._pfwaCfgOk = false; // 20.7
@@ -6033,7 +6047,7 @@
       progSet(st, '🧠 Resumindo as conversas', i, lista.length, tot.feitos + ' dias resumidos · gasto ' + brl(tot.usd * 5.5));
       var m = await motor('msgs', { id: c.id, n: 300 }, 40000);
       if (!m || m.erro || !Array.isArray(m.l)) { tot.err++; continue; }
-      var x = await msg({ t: 'acao', acao: 'resumoConv', arg: { nome: c.nome || '', tel: c.tel || '', msgs: resMsgs(m.l), varr: 1 } });
+      var x = await resEnviar({ nome: c.nome || '', tel: c.tel || '', msgs: resMsgs(m.l), varr: 1 });
       if (!x || x.erro && !x.k) { tot.err++; erro = (x && x.erro) || 'sem resposta do PF'; continue; }
       if (x.pulou) continue;
       tot.conv++; tot.feitos += x.feitos || 0; tot.usd += x.usd || 0; tot.ign += x.ign || 0; if (x.erros) { tot.err += x.erros; erro = x.erro || erro; } if (x.feitos) tot.cli.push(x.cli);

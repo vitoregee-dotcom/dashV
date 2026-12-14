@@ -2124,6 +2124,7 @@
       '<div class="sv-k">' + (svK && r && r.titulo ? '🔗 ligado a <b>' + esc(r.titulo) + '</b>' : '') + '</div>' +
       '<div class="sv-bts"><button class="sv-ok" data-acao="svSalvar">💾 Salvar no PF</button><button class="sv-wa" data-acao="svWa" title="Só renomeia/salva o contato no WhatsApp (e no celular) — nada vai pro PF">📱 Só no WhatsApp</button></div>' +
       '<div class="sv-st"></div></div>';
+    SV._c = { nome: c.nome, tel: c.tel, grupo: c.grupo }; SV._cid = ''; try { Promise.resolve(motorOk ? motor('ativoId', {}, 4000) : null).then(function (x) { if (x && x.id && SV._c && contatoAt && contatoAt.nome === SV._c.nome) SV._cid = x.id; }).catch(function () { }); } catch (e) { } // 23.1 - guarda a conversa em que o cartão foi aberto
     svVendCarregar((resp && resp.vend) || ''); SV.style.display = 'flex'; svAberto = true; SV._movido = false; svPos(); svPrev(); svMarcaRender(); svPqCarregar(false); // 4.26 - mostra a marca se já vier Concessionária
     setTimeout(svLeadPinta, 0); // 21.7
     if (!svK && cod && svModo !== 'forn' && svModo !== 'colega') setTimeout(function () { svBuscar(cod); }, 50); // 14.1 - o código JBoss do nome já procura o cliente
@@ -2219,7 +2220,7 @@
     }, ms || 1600);
   }
   async function svSalvar(b, criar, comLink) {
-    var c = contatoAt; if (!c) return; var nomeFull = svMontar(); if (!nomeFull) { flash(b, 'Escreva o nome'); return; }
+    var c = (SV && SV._c) || contatoAt; if (!c) return; /* 23.1 - a conversa em que o cartão foi ABERTO, não a aberta agora */ var nomeFull = svMontar(); if (!nomeFull) { flash(b, 'Escreva o nome'); return; }
     var v = function (k) { return (SV.querySelector('.' + k) || {}).value || ''; };
     if (svModo === 'forn') return svSalvarForn(b, c, nomeFull, v); // 4.60
     if (svModo === 'colega') return svSalvarColega(b, c, nomeFull, v); // 4.91
@@ -2245,7 +2246,7 @@
       // 4.7 - A pedido do Vitor ("quando eu salvar aqui, tem que salvar o contato no WhatsApp também, do jeito que coloquei no nome"): já abre o
       // salvar/editar contato do próprio WhatsApp com o nome montado e aperta Salvar.
       if (comLink) { var _kL = r.k || svK; if (_kL) { svAberto = false; SV.style.display = 'none'; conhLinkPor(_kL); return; } st.innerHTML += '<br><span style="color:#9A6B00">Pra mandar o link, escolha a empresa do PF ou ➕ crie o cliente.</span>'; }
-      if (!criar) Promise.resolve(waSalvarNome(nomeFull, st)).then(function () { return dormir(900); }).then(function () { if (r.k) return waEtiquetar([nomeFull, c.nome], st); }).catch(function () { }).then(function () { if (r.cli) svFecharDepois(st); });
+      if (!criar) Promise.resolve(waSalvarNome(nomeFull, st)).then(function () { return dormir(900); }).then(function () { if (r.k && contatoAt && contatoAt.nome === c.nome) return waEtiquetar([nomeFull, c.nome], st); }).catch(function () { }).then(function () { if (r.cli) svFecharDepois(st); });
     }
     else st.textContent = 'Não deu — abra o PartsFlow numa aba.';
   }
@@ -2490,12 +2491,16 @@
     } catch (e) { aviso('🏷️ Não deu pra pôr a etiqueta: ' + esc(String(e && e.message || e))); return false; }
   }
   async function waSalvarNome(nomeFull, st) {
-    var c = contatoAt; if (!c || !nomeFull) return;
+    var c = (svAberto && SV && SV._c) || contatoAt; if (!c || !nomeFull) return;
+    // 23.1 - BUG (Vitor: "fui preencher a Vento Sul, mudei a janela e mudou o Chai Tractor"): trocou de conversa com o cartão aberto = o nome ia pro contato
+    // da conversa aberta AGORA. Agora usa a conversa em que o cartão foi aberto (pelo id, motor) e, sem o id, não mexe no WhatsApp.
+    var trocou = !!(contatoAt && c && contatoAt.nome !== c.nome);
     var dizer = function (h) { if (st) st.innerHTML += '<br>' + h; };
     try { navigator.clipboard.writeText(nomeFull); } catch (e) { }
     if (String(c.nome || '').trim() === nomeFull.trim()) { dizer('📱 No WhatsApp já está com esse nome.'); return; }
     // 12.3 - salva pelo motor do WhatsApp (sem clicar na tela; vale também pra conversa sem número). Não deu = o jeito antigo, clicando.
-    try { if (!motorOk) await motorChecar(); if (motorOk) { var rm = await motor('salvarContato', { nome: nomeFull }, 15000); if (rm && rm.ok) { dizer('📱 Salvo no WhatsApp (e no celular) como <b>' + esc(nomeFull) + '</b>.'); return; } } } catch (e) { }
+    try { if (!motorOk) await motorChecar(); if (motorOk && (!trocou || SV._cid)) { var rm = await motor('salvarContato', { nome: nomeFull, id: trocou ? SV._cid : (SV._cid || undefined) }, 15000); if (rm && rm.ok) { dizer('📱 Salvo no WhatsApp (e no celular) como <b>' + esc(nomeFull) + '</b>.'); return; } } } catch (e) { }
+    if (trocou) { dizer('📱 Você trocou de conversa — pra não mexer no contato errado, o nome NÃO foi salvo no WhatsApp. Volte na conversa de <b>' + esc(c.nome || '') + '</b> e salve de novo (o nome já está copiado).'); return; }
     var bt = waBotao(/adicionar aos contatos|add to contacts/i, $('#main'));
     var peloMenu = false;
     if (!bt) { if (await waPeloMenuMais()) peloMenu = true; }

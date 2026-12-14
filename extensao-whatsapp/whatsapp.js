@@ -605,7 +605,7 @@
   var PE = null, peR = null, peSig = '', peCfg = null, peCfgTs = 0, peReMim = null, peReCli = null;
   var VERIF_RE = /\bvou (anotar|verificar|conferir|checar|ver\b|dar uma (olhada|conferida)|confirmar|olhar|pesquisar|te retornar|te dar)|deixa eu (ver|verificar|conferir|checar|dar uma olhada|olhar)|preciso (verificar|conferir|ver no|checar)|j[aá] (te )?(retorno|verifico|confiro)|vou (te )?(retornar|dar) (o|um|a)/i;
   chrome.storage.local.get(['ofIgn'], function (s) { ofIgn = s.ofIgn || {}; });
-  var BOTOES = [['cot', '📄', 'Cotar no PF'], ['curta', '🏷️', 'Resposta curta'], ['avise', '🔔', 'Avise-me'], ['saldo', '📦', 'Saldo'], ['ficha', '🤝', 'CRM'], ['audio', '🎤', 'Descrever áudio'], ['lemb', '⏰', 'Lembrete'], ['prontas', '⚡', 'Prontas'], ['assist', '🤖', 'Assistente'], ['pdf', '📤', 'PDF']];
+  var BOTOES = [['curta', '🏷️', 'Resposta curta'], ['avise', '🔔', 'Avise-me'], ['saldo', '📦', 'Saldo'], ['ficha', '🤝', 'CRM'], ['audio', '🎤', 'Descrever áudio'], ['lemb', '⏰', 'Lembrete'], ['prontas', '⚡', 'Prontas'], ['assist', '🤖', 'Assistente'], ['pdf', '📤', 'PDF']];
   // 4.96 - A pedido do Vitor ("vamos melhorar esse estilo de ícone?" → "os 3 ficam legal" + "quando eu mudar o ícone lá, muda aqui também?"):
   // os botões da coluna ganharam 3 jeitos de ícone (⚙️ Configurações → 🎨 Ícones dos botões, por navegador, padrão = azuis do PF):
   // 'traco' = traço fino estilo WhatsApp, 'azul' = ícones redondos azul-marinho do PF, 'cor' = ícones coloridos do PF (+ 'emoji' = o antigo).
@@ -2206,6 +2206,19 @@
     svPqRender(r);
     if (r && r.info) { if (r.info.forca && r.info.tipoCli) { svTipo = ''; svTipos = []; } svAplicarCad(r.info); } // 13.9 - o que foi gravado já aparece marcado no card
   }
+  // v115.3285 - A pedido do Vitor (pendência): o 👤 Salvar contato FECHA SOZINHO depois de salvar (se nada deu aviso) e mostra um avisinho.
+  function svFecharDepois(st, ms) {
+    setTimeout(function () {
+      try {
+        if (!svAberto || !SV) return;
+        var t = (st && st.textContent) || '';
+        if (/⚠|não achei|não consegui|confira|não deu|não está no PF|escolha a empresa/i.test(t)) return;
+        svAberto = false; SV.style.display = 'none';
+        var d = document.createElement('div'); d.className = 'pfwa-svtoast'; d.textContent = (t.split('abrir o cadastro')[0].split('📱')[0].trim().slice(0, 140)) || '✔ Salvo';
+        document.body.appendChild(d); setTimeout(function () { d.remove(); }, 3500);
+      } catch (e) { }
+    }, ms || 1600);
+  }
   async function svSalvar(b, criar, comLink) {
     var c = contatoAt; if (!c) return; var nomeFull = svMontar(); if (!nomeFull) { flash(b, 'Escreva o nome'); return; }
     var v = function (k) { return (SV.querySelector('.' + k) || {}).value || ''; };
@@ -2233,7 +2246,7 @@
       // 4.7 - A pedido do Vitor ("quando eu salvar aqui, tem que salvar o contato no WhatsApp também, do jeito que coloquei no nome"): já abre o
       // salvar/editar contato do próprio WhatsApp com o nome montado e aperta Salvar.
       if (comLink) { var _kL = r.k || svK; if (_kL) { svAberto = false; SV.style.display = 'none'; conhLinkPor(_kL); return; } st.innerHTML += '<br><span style="color:#9A6B00">Pra mandar o link, escolha a empresa do PF ou ➕ crie o cliente.</span>'; }
-      if (!criar) Promise.resolve(waSalvarNome(nomeFull, st)).then(function () { return dormir(900); }).then(function () { if (r.k) return waEtiquetar([nomeFull, c.nome], st); }).catch(function () { });
+      if (!criar) Promise.resolve(waSalvarNome(nomeFull, st)).then(function () { return dormir(900); }).then(function () { if (r.k) return waEtiquetar([nomeFull, c.nome], st); }).catch(function () { }).then(function () { if (r.cli) svFecharDepois(st); });
     }
     else st.textContent = 'Não deu — abra o PartsFlow numa aba.';
   }
@@ -2249,7 +2262,7 @@
       st.innerHTML = '✔ Salvo como 👔 colega da empresa (' + esc(r.emp || 'Triex') + '). Ele não recebe mensagem automática.';
       if (resp) { resp.tipo = 'colega'; resp.achou = true; } sitCache[c.nome] = { tipo: 'colega', cargo: v('sv-cargo'), emp: r.emp };
       ultimo = ''; sitSig = ''; try { carregarSituacoes(); } catch (e) { }
-      Promise.resolve(waSalvarNome(nomeFull, st)).catch(function () { });
+      Promise.resolve(waSalvarNome(nomeFull, st)).catch(function () { }).then(function () { svFecharDepois(st); });
     } else st.textContent = 'Não deu — abra o PartsFlow numa aba.';
   }
   // 4.60 - grava como FORNECEDOR (cad_fornecedores_v1): razão + telefone + contato (cargo) + 🏭 Trabalha com + linhas + CNPJ + Código JBoss.
@@ -2264,7 +2277,7 @@
       svFornId = r.id || svFornId;
       st.innerHTML = '✔ ' + (r.novo ? 'Fornecedor <b>' + esc(r.forn) + '</b> criado no PF' + (r.codigo ? ' (cód. ' + esc(r.codigo) + ')' : '') : 'Contato salvo no fornecedor <b>' + esc(r.forn) + '</b>') + '. <span class="sv-lk" data-acao="svFornAbrir">abrir o cadastro ›</span>';
       ultimo = ''; sitSig = ''; try { carregarSituacoes(); } catch (e) { }
-      Promise.resolve(waSalvarNome(nomeFull, st)).catch(function () { });
+      Promise.resolve(waSalvarNome(nomeFull, st)).catch(function () { }).then(function () { svFecharDepois(st); });
     } else st.textContent = (r && r.msg) ? r.msg : 'Não deu — abra o PartsFlow numa aba.';
   }
   // 4.7 - salva/renomeia o contato no próprio WhatsApp: "Adicionar aos contatos" (número não salvo) ou abre os dados do contato → Editar;
@@ -2604,7 +2617,7 @@
     var r = main.getBoundingClientRect(), foot = main.querySelector('footer'), fh = foot ? foot.getBoundingClientRect().height : 62, hd = main.querySelector('header'), hh = hd ? hd.getBoundingClientRect().height : 60;
     B.className = (visual === 'D' ? 'pfwa-barra' : 'pfwa-coluna') + (botsMin ? ' pfwa-min' : ''); B.style.display = CFG.bots ? 'flex' : 'none';
     if (botsMin) { B.innerHTML = '<span data-acao="botsToggle" class="pri pfwa-botspf" title="Mostrar os bot\u00f5es do PF">' + logoSvg('#fff', '#0F1F35', 30) + '</span>'; }
-    else { var tog = '<span data-acao="botsToggle" class="pfwa-botsx" title="Esconder os bot\u00f5es do PF">' + (visual === 'D' ? '\u2039' : '\u25B4') + '</span>'; B.innerHTML = tog + BOTOES.map(function (b, i) { var off = b[0] === 'audio' && CFG.audio === false; var tt = b[0] === 'audio' ? ('Descrever áudios: ' + (off ? 'DESLIGADO — clique pra ligar' : 'ligado — clique pra desligar')) : b[2]; return '<span data-acao="b-' + b[0] + '" class="' + (i === 0 ? 'pri' : '') + (off ? ' pfwa-boff' : '') + '" title="' + tt + (b[0] === 'cot' ? '' : ' · botão direito: trocar o ícone') + '">' + (visual === 'D' ? b[1] + ' ' + b[2] : icoHtml(b[0], b[1])) + '</span>'; }).join(''); }
+    else { var tog = '<span data-acao="botsToggle" class="pfwa-botsx" title="Esconder os bot\u00f5es do PF">' + (visual === 'D' ? '\u2039' : '\u25B4') + '</span>'; B.innerHTML = tog + BOTOES.map(function (b, i) { var off = b[0] === 'audio' && CFG.audio === false; var tt = b[0] === 'audio' ? ('Descrever áudios: ' + (off ? 'DESLIGADO — clique pra ligar' : 'ligado — clique pra desligar')) : b[2]; return '<span data-acao="b-' + b[0] + '" class="' + (b[0] === 'cot' ? 'pri' : '') + (off ? ' pfwa-boff' : '') + '" title="' + tt + (b[0] === 'cot' ? '' : ' · botão direito: trocar o ícone') + '">' + (visual === 'D' ? b[1] + ' ' + b[2] : icoHtml(b[0], b[1])) + '</span>'; }).join(''); }
     marcaCot();
     // 3.5 - A pedido do Vitor ("esse PF aí, desbloqueia pra eu poder colocar ele pra cima ou pra baixo"): arrastar a coluna/barra (ou o PF minimizado)
     // muda a altura; guardada por navegador (chrome.storage.local botsDy) e presa dentro da conversa.

@@ -605,7 +605,7 @@
   var PE = null, peR = null, peSig = '', peCfg = null, peCfgTs = 0, peReMim = null, peReCli = null;
   var VERIF_RE = /\bvou (anotar|verificar|conferir|checar|ver\b|dar uma (olhada|conferida)|confirmar|olhar|pesquisar|te retornar|te dar)|deixa eu (ver|verificar|conferir|checar|dar uma olhada|olhar)|preciso (verificar|conferir|ver no|checar)|j[aá] (te )?(retorno|verifico|confiro)|vou (te )?(retornar|dar) (o|um|a)/i;
   chrome.storage.local.get(['ofIgn'], function (s) { ofIgn = s.ofIgn || {}; });
-  var BOTOES = [['curta', '🏷️', 'Resposta curta'], ['avise', '🔔', 'Avise-me'], ['saldo', '📦', 'Saldo'], ['ficha', '🤝', 'CRM'], ['audio', '🎤', 'Descrever áudio'], ['lemb', '⏰', 'Lembrete'], ['prontas', '⚡', 'Prontas'], ['assist', '🤖', 'Assistente'], ['pdf', '📤', 'PDF']];
+  var BOTOES = [['curta', '🏷️', 'Resposta curta'], ['avise', '🔔', 'Avise-me'], ['saldo', '📦', 'Saldo'], ['ficha', '🤝', 'CRM'], ['audio', '🎤', 'Descrever áudio'], ['lemb', '⏰', 'Lembrete'], ['prontas', '⚡', 'Atalhos de Texto'], ['assist', '🤖', 'Assistente'], ['pdf', '📤', 'PDF']];
   // 4.96 - A pedido do Vitor ("vamos melhorar esse estilo de ícone?" → "os 3 ficam legal" + "quando eu mudar o ícone lá, muda aqui também?"):
   // os botões da coluna ganharam 3 jeitos de ícone (⚙️ Configurações → 🎨 Ícones dos botões, por navegador, padrão = azuis do PF):
   // 'traco' = traço fino estilo WhatsApp, 'azul' = ícones redondos azul-marinho do PF, 'cor' = ícones coloridos do PF (+ 'emoji' = o antigo).
@@ -3972,7 +3972,7 @@
   }
   function rrPinta() {
     if (!RR || !rrAberto) return; RR.style.display = 'flex';
-    var D = rrDados || {}, h = '<div class="rr-cab"><b>⚡ Respostas rápidas</b>' + (D.cli ? '<small>com os dados de ' + esc(D.cli) + '</small>' : '<small>sem cliente do PF nesta conversa</small>') +
+    var D = rrDados || {}, h = '<div class="rr-cab"><b>⚡ Atalhos de Texto</b>' + (D.cli ? '<small>com os dados de ' + esc(D.cli) + '</small>' : '<small>sem cliente do PF nesta conversa</small>') +
       '<span class="rr-lk" data-rr="vars" title="Ver as variáveis e o valor delas nesta conversa">🔤 Variáveis</span><span class="rr-x" data-rr="fechar" title="Fechar (Esc)">✕</span></div>';
     if (D.erro) { RR.innerHTML = h + '<div class="rr-nada">' + (D.erro === 'pfF5' ? 'Dê F5 na aba do PartsFlow.' : 'Abra o PartsFlow numa aba deste Chrome.') + '</div>'; rrPos(); return; }
     if (rrModo === 'vars') {
@@ -3997,6 +3997,21 @@
     G.forEach(function (g) {
       h += '<div class="rr-gt">' + esc(g.t) + '</div>';
       if (!g.itens.length) { h += '<div class="rr-nada">' + esc(rrQ ? 'Nada com esse nome.' : (g.vazio || 'nenhuma')) + '</div>'; return; }
+      // 22.1 - A pedido do Vitor (Atalhos de Texto do PF "levar isso para a extensão" → opção A): aberto pelo ⚡ = GRADE de cards igual à do PF
+      // (ícone do card, ⬇ arquivo manda o arquivo, 🔗 link pro cliente preencher, 📄 preencher com a ficha); pelo "/" continua a lista com o texto.
+      if (!rrSlash) {
+        h += '<div class="rr-grid">';
+        g.itens.forEach(function (x) {
+          var i = rrLista.length; rrLista.push(x);
+          var ic = x.ico ? '<img src="' + esc(x.ico) + '" alt="">' : (x.arq ? '⬇️' : x.form ? '🚚' : /^crm/.test(x.id) ? '🤝' : '📋');
+          var tg = x.arq ? '<span class="rr-tg arq">arquivo</span>' : x.form ? '<span class="rr-tg form">abre no PF</span>' : '';
+          h += '<div class="rr-card' + (i === rrSel ? ' on' : '') + '" data-rr="usar" data-i="' + i + '" title="' + esc(x.txt) + '"><span class="rr-ci">' + ic + '</span><b>' + esc(x.t) + '</b>' + tg +
+            (x.falta && x.falta.length ? '<span class="rr-falta" title="Esse cliente não tem esse dado no cadastro — sai em branco">⚠</span>' : '') +
+            (x.link ? '<span class="rr-cb" data-rr="link" data-i="' + i + '" title="Mandar o link pro cliente preencher">🔗</span>' : '') +
+            (x.prench ? '<span class="rr-cb" data-rr="prench" data-i="' + i + '" title="Preencher com a ficha do cliente (abre no PF; se ele mandou foto ou PDF da ficha aqui, já lê)">📄</span>' : '') + '</div>';
+        });
+        h += '</div>'; return;
+      }
       g.itens.forEach(function (x) {
         var i = rrLista.length; rrLista.push(x);
         h += '<div class="rr-it' + (i === rrSel ? ' on' : '') + (x.form ? ' rr-form' : '') + '" data-rr="usar" data-i="' + i + '"><b>' + esc(x.t) + '</b>' +
@@ -4016,6 +4031,7 @@
   async function rrUsar(i) {
     var x = rrLista[i]; if (!x) return;
     if (x.form) { msg({ t: 'acao', acao: 'rrForm', arg: x.id, focar: true }); rrFechar(); return; }
+    if (x.arq) { rrFechar(); materialMandar({ id: x.id, nome: x.arqNome || x.t }); msg({ t: 'acao', acao: 'rrUsou', arg: x.id }); return; } // 22.1 - atalho de arquivo = manda o arquivo
     var ok = rrPor(x.txt); rrFechar();
     if (ok) msg({ t: 'acao', acao: 'rrUsou', arg: x.id });
   }
@@ -4024,6 +4040,12 @@
     e.preventDefault(); e.stopPropagation();
     if (a === 'fechar') { rrFechar(); return; }
     if (a === 'usar') { rrUsar(+el.getAttribute('data-i')); return; }
+    if (a === 'link') { var xl = rrLista[+el.getAttribute('data-i')]; if (!xl) return; el.textContent = '…'; // 22.1 - 🔗 link pro cliente preencher
+      var rl = await msg({ t: 'acao', acao: 'rrLink', arg: { id: xl.id, k: (resp && resp.k) || (rrDados && rrDados.k) || '', pessoa: pessoaComprador() || '' } });
+      if (rl && rl.ok && rl.msg) { rrFechar(); escreverNaCaixa(rl.msg); audToast('🔗 Link na caixa — confira e mande'); } else { el.textContent = '🔗'; audToast((rl && (rl.erro || rl.msg)) || naoDeu()); } return; }
+    if (a === 'prench') { var xp = rrLista[+el.getAttribute('data-i')]; if (!xp) return; rrFechar(); var arg = { id: xp.id }; // 22.1 - 📄 preencher com a ficha
+      var dc = docCliAchar(); if (dc) { audToast('📄 Pegando a ficha que ele mandou…'); try { if (dc.tipo === 'pdf') { var md = await midiaDaMsg(dc.b); if (md && md.pdf) { arg.data = md.pdf; arg.nome = md.nome; } else if (md && md.img) arg.data = md.img; } else { var fd = await fotoDados(dc.b, dc.src); if (fd) arg.data = fd; } } catch (e2) { } }
+      var rp = await msg({ t: 'acao', acao: 'rrPreencher', arg: arg, focar: true }); if (!rp || !rp.ok) audToast(naoDeu()); else audToast(arg.data ? '📄 Abri no PF e já estou lendo a ficha' : '📄 Abri no PF — cole a ficha do cliente lá'); return; }
     if (a === 'vars') { rrModo = rrModo === 'vars' ? '' : 'vars'; rrPinta(); return; }
     if (a === 'voltar') { rrModo = ''; rrPinta(); return; }
     if (a === 'var') { var v = el.getAttribute('data-v'); if (v) { rrSlash = false; escreverNaCaixa(v); } return; }

@@ -5542,6 +5542,10 @@
       if (!mdP || mdP.erro || !mdP.data) { cmToast('Não consegui baixar o PDF — baixe e use ⬆ Carregar arquivo no PF'); return; }
       pcMandar({ img: mdP.data, nome: mdP.nome, mime: mdP.mime }); return;
     }
+    if (id === 'img_ff') { // 22.0 - 📷 foto/álbum → ficha da peça
+      if (!src) { try { src = fotoMelhor(A.b); } catch (e) { } } if (!src && !A.b) { cmToast('Clique com o botão direito em cima da foto'); return; }
+      ffAbrir(A.b, src); return;
+    }
     if (id === 'img_plaqp') { // 13.1 - 🔎 Ler a plaqueta e ver as peças
       if (!src) { var imq = A.b && A.b.querySelector('img'); src = imq ? imq.getAttribute('src') : ''; } if (!src) { cmToast('Clique com o botão direito em cima da foto da plaqueta'); return; }
       var duq = await fotoDados(A.b, src); pqAbrir(duq); return;
@@ -5664,6 +5668,7 @@
     if (imgSrc) itens.push(['img_iamin', '⬇ Ler a foto e criar a cotação minimizada (PF)', imgSrc]); // 5.6
     if (imgSrc) itens.push(['img_ped', '🧾 Ler como pedido de compra (PF)', imgSrc]); // 8.0
     if (imgSrc) itens.push(['img_fp', '💰 Lançar preço do fornecedor (PF)', imgSrc]); // 17.4
+    if (imgSrc) itens.push(['img_ff', '📷 Pôr as fotos na ficha da peça (PF)', imgSrc]); // 22.0
     if (imgSrc) itens.push(['img_plaqp', '🔎 Ler a plaqueta e ver as peças (PF)', imgSrc]); // 13.1
     if (imgSrc) itens.push(['img_plaq', '🏷️ Mandar a plaqueta pra Máquinas (PF)', imgSrc]); // 4.91
     // 4.74 - A pedido do Vitor ("não consegui mandar o PDF pra já ler e fazer a cotação no PF"): mensagem com PDF = ler o PDF com IA e cotar
@@ -6060,10 +6065,12 @@
       h += '<div class="mc-fam">' + esc(String(g.fam).toUpperCase()) + ' (' + g.itens.length + ')</div>';
       g.itens.forEach(function (x, ii) {
         var k = gi + ':' + ii, s = mcSel[k], mi = s ? s.m : x.esc;
-        var sel = x.marcas.length ? '<select data-mcm="' + k + '">' + x.marcas.map(function (m, j) { return '<option value="' + j + '"' + (j === mi ? ' selected' : '') + '>' + esc((m.marca || '—') + ' · ' + m.saldo + (m.cod !== x.cod ? ' (' + m.cod + ')' : '')) + '</option>'; }).join('') + '</select>' : '<i class="z">sem cadastro</i>';
         var m0 = x.marcas[mi], sdz = m0 && m0.saldo <= 0;
-        h += '<label class="mc-it' + (s ? ' sel' : '') + '"><input type="checkbox" data-mck="' + k + '"' + (s ? ' checked' : '') + '><b>' + esc(x.cod) + '</b><span class="d">' + esc(x.desc + (x.outros && x.outros.length ? ' · também ' + x.outros.join(', ') : '')) + '</span>' + sel +
-          (sdz ? '<i class="z">sem saldo</i>' : '') + '<input class="mc-q" type="number" min="1" data-mcq="' + k + '" value="' + esc(s ? s.q : 1) + '"></label>';
+        var sel = x.marcas.length ? '<select data-mcm="' + k + '"' + (sdz ? ' class="z" title="sem saldo nessa marca"' : '') + '>' + x.marcas.map(function (m, j) { return '<option value="' + j + '"' + (j === mi ? ' selected' : '') + '>' + esc((m.marca || '—') + ' · ' + m.saldo + (m.cod !== x.cod ? ' (' + m.cod + ')' : '')) + '</option>'; }).join('') + '</select>' : '<i class="z">sem cadastro</i>';
+        /* 22.0 - A pedido do Vitor ("me parece estar desorganizado… por não seguir padrão, talvez por causa da informação sem saldo"): código e descrição um embaixo do outro,
+           a marca numa coluna de largura fixa (sem saldo = a própria caixa fica vermelha clarinha) e a quantidade sempre no mesmo lugar */
+        h += '<label class="mc-it' + (s ? ' sel' : '') + '"><input type="checkbox" data-mck="' + k + '"' + (s ? ' checked' : '') + '><span class="cd"><b>' + esc(x.cod) + '</b><span class="d" title="' + esc(x.desc) + '">' + esc(x.desc + (x.outros && x.outros.length ? ' · também ' + x.outros.join(', ') : '')) + '</span></span><span class="mm">' + sel + '</span>' +
+          '<input class="mc-q" type="number" min="1" data-mcq="' + k + '" value="' + esc(s ? s.q : 1) + '"></label>';
       });
     });
     var nSel = Object.keys(mcSel).length, nPc = 0; Object.keys(mcSel).forEach(function (k) { nPc += +mcSel[k].q || 1; });
@@ -6375,6 +6382,103 @@
     return PQ;
   }
   var PQ_CAB = function (t) { return '<div class="pq-cab"><b>🔎 ' + esc(t || 'Plaqueta') + '</b><span class="ab-x" data-pq="x" title="Fechar (Esc)">✕</span></div>'; };
+  // 22.0 - A pedido do Vitor ("botão direito na foto/álbum do WhatsApp → mandar as fotos pra ficha da peça" → opção A da prévia docs/referencias/whatsapp-foto-ficha/):
+  // janela própria: marca quais fotos do álbum, escolhe a peça (sugeridas pela legenda e pelas mensagens perto) e acrescenta ou troca a 1ª foto.
+  // Com o ⚙️ motor, cada foto vai na ORIGINAL (não a miniatura); sem ele, as da tela.
+  var FF = null, ffS = null;
+  function ffEl() {
+    if (FF) return FF; FF = document.createElement('div'); FF.id = 'pfwa-ff'; document.body.appendChild(FF);
+    FF.addEventListener('click', ffClique, true);
+    FF.addEventListener('pointerdown', function (e) { var cab = e.target.closest('.ff-cab'); if (!cab || e.target.closest('[data-ff]') || e.button !== 0) return;
+      var r = FF.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top; e.preventDefault(); FF.style.transform = 'none'; FF.style.left = r.left + 'px'; FF.style.top = r.top + 'px';
+      function mv(ev) { FF.style.left = Math.max(0, Math.min(window.innerWidth - 80, ev.clientX - dx)) + 'px'; FF.style.top = Math.max(0, Math.min(window.innerHeight - 40, ev.clientY - dy)) + 'px'; }
+      function up() { document.removeEventListener('pointermove', mv, true); document.removeEventListener('pointerup', up, true); }
+      document.addEventListener('pointermove', mv, true); document.addEventListener('pointerup', up, true); }, true);
+    FF.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.closest('.ff-cod')) { e.preventDefault(); ffBuscar(e.target.value); } e.stopPropagation(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && FF && FF.style.display === 'flex') { ffFechar(); e.stopPropagation(); } }, true);
+    return FF;
+  }
+  function ffFechar() { if (FF) FF.style.display = 'none'; ffS = null; }
+  var FF_CAB = function (t, sub) { return '<div class="ff-cab"><b>📷 ' + esc(t) + '</b><span>' + esc(sub || '') + '<span class="ab-x" data-ff="x" title="Fechar (Esc)">✕</span></span></div>'; };
+  async function ffFotosDo(b, src) {
+    var out = [], id = msgIdDe(b);
+    if (id) { try { if (!motorOk) await motorChecar(); if (motorOk) { var al = await motor('album', { id: id }, 30000);
+      if (al && al.l && al.l.length) { var dd = await Promise.all(al.l.map(function (x) { return motor('midia', { id: x.id }, 60000).catch(function () { return null; }); }));
+        dd.forEach(function (d, i) { if (d && d.data && /^data:image/.test(d.data)) out.push({ du: d.data, leg: al.l[i].leg || '' }); }); } } } catch (e) { } }
+    if (out.length) return out;
+    // sem motor: as fotos da tela (álbum = várias imagens na mesma linha); foto sozinha tenta a grande pelo visualizador
+    var vistos = {}, tela = [];
+    try { (b ? b.querySelectorAll('img') : []).forEach(function (im) { var s = im.getAttribute('src') || ''; if (!/^blob:|^data:image/.test(s) || vistos[s]) return; if ((im.naturalWidth || im.width) < 60) return; vistos[s] = 1; tela.push(s); }); } catch (e) { }
+    if (tela.length <= 1) { var du = await fotoDados(b, src || tela[0] || ''); if (du) out.push({ du: du, leg: '' }); return out; }
+    for (var k = 0; k < tela.length && k < 12; k++) { var d2 = await urlParaDataUrl(tela[k]); if (d2) out.push({ du: d2, leg: '' }); }
+    return out;
+  }
+  async function ffAbrir(b, src) {
+    var el = ffEl(); el.style.display = 'flex'; el.style.transform = ''; el.style.left = ''; el.style.top = '';
+    ffS = { fotos: [], sel: {}, cods: [], cod: '', info: null, marca: '', modo: 'add', k: resp && resp.k || '', quem: String(ultimo || (resp && resp.contato) || '').split('|').pop() };
+    el.innerHTML = FF_CAB('Pôr fotos na ficha', ffS.quem) + '<div class="ff-corpo"><div class="ff-car">⏳ Pegando as fotos…</div></div>';
+    var fotos = await ffFotosDo(b, src); if (!ffS) return;
+    if (!fotos.length) { el.innerHTML = FF_CAB('Pôr fotos na ficha', ffS.quem) + '<div class="ff-corpo"><div class="ff-car">Não consegui pegar a foto. Abra a foto no WhatsApp e tente de novo (ou ligue o ⚙️ motor).</div></div>'; return; }
+    ffS.fotos = fotos; fotos.forEach(function (f, i) { ffS.sel[i] = 1; });
+    var txt = fotos.map(function (f) { return f.leg; }).join('\n') + '\n' + (b ? txtUtil(b) : '') + '\n' + lerMensagens().slice(-8).map(function (m) { return m.t; }).join('\n');
+    ffPinta('⏳ Procurando os códigos da conversa no PF…');
+    var r = await msg({ t: 'acao', acao: 'fotoFichaPrep', arg: { texto: txt, k: ffS.k } }); if (!ffS) return;
+    if (!r || r.erro) { ffPinta(naoDeu()); return; }
+    ffS.cods = (r.itens || []).filter(function (x) { return x.achou; });
+    if (ffS.cods.length) ffEscolher(ffS.cods[0]); else ffPinta('');
+  }
+  function ffEscolher(x) { ffS.cod = x.cod; ffS.info = x; ffS.marca = ''; ffPinta(''); }
+  async function ffBuscar(cod) {
+    cod = String(cod || '').trim().toUpperCase(); if (!cod || !ffS) return; ffPinta('⏳ Procurando ' + cod + ' no PF…');
+    var r = await msg({ t: 'acao', acao: 'fotoFichaPrep', arg: { cods: [cod], k: ffS.k } }); if (!ffS) return;
+    var x = r && r.itens && r.itens[0];
+    if (!x) { ffPinta(naoDeu()); return; }
+    if (!ffS.cods.some(function (c) { return c.cod === x.cod; }) && x.achou) ffS.cods.push(x);
+    ffS.cod = x.cod; ffS.info = x; ffS.marca = ''; ffPinta('');
+  }
+  function ffPinta(aviso) {
+    var el = ffEl(), S = ffS; if (!S) return;
+    var n = Object.keys(S.sel).filter(function (k) { return S.sel[k]; }).length, h = '';
+    h += '<div class="ff-lb">QUAIS FOTOS (' + S.fotos.length + (S.fotos.length > 1 ? ' no álbum' : '') + ')</div><div class="ff-th">';
+    S.fotos.forEach(function (f, i) { h += '<div class="ff-ft' + (S.sel[i] ? ' on' : '') + '" data-ff="foto" data-i="' + i + '"><img src="' + esc(f.du) + '">' + (S.sel[i] ? '<span class="ff-ck">✔</span>' : '') + '</div>'; });
+    h += '</div><div class="ff-lb">DE QUAL PEÇA</div><div class="ff-chips">';
+    S.cods.forEach(function (c) { h += '<span class="ff-chip' + (c.cod === S.cod ? ' on' : '') + '" data-ff="cod" data-c="' + esc(c.cod) + '">' + esc(c.cod) + '</span>'; });
+    h += '<input class="ff-cod" placeholder="ou digite o código e Enter" value=""><span class="ff-chip" data-ff="buscar">🔎</span></div>';
+    h += '<div class="ff-dica">' + (S.cods.length ? 'sugeridos pela legenda e pelas mensagens perto da foto' : 'não achei código da peça na conversa — digite o código') + '</div>';
+    if (aviso) h += '<div class="ff-row">' + esc(aviso) + '</div>';
+    var x = S.info;
+    if (x && !aviso) {
+      if (!x.achou) h += '<div class="ff-row ff-ruim">⚠ ' + esc(x.cod) + ' não está no estoque, no cadastro nem nos Componentes Cardan do PF</div>';
+      else {
+        h += '<div class="ff-row ff-ok"><b>✔ ' + esc(x.desc || x.cod) + '</b>' + (String(x.desc || '').toUpperCase().indexOf(x.cod) >= 0 ? '' : ' · ' + esc(x.cod)) + (x.ondeTxt ? ' · ' + esc(x.ondeTxt) : '') + (x.nFotos ? ' · <b>já tem ' + x.nFotos + ' foto' + (x.nFotos > 1 ? 's' : '') + '</b>' : ' · ainda sem foto') + '</div>';
+        if (x.marcas && x.marcas.length > 1) { h += '<div class="ff-lb">EM QUAL MARCA</div><div class="ff-chips"><span class="ff-chip' + (!S.marca ? ' on' : '') + '" data-ff="marca" data-m="">Todas</span>';
+          x.marcas.forEach(function (m) { h += '<span class="ff-chip' + (S.marca === m.marca ? ' on' : '') + '" data-ff="marca" data-m="' + esc(m.marca) + '">' + esc(m.marca || 'sem marca') + (m.saldo ? ' · ' + m.saldo : '') + '</span>'; }); h += '</div>'; }
+        h += '<div class="ff-lb">FAZER O QUÊ</div><div class="ff-chips"><span class="ff-chip' + (S.modo === 'add' ? ' on' : '') + '" data-ff="modo" data-m="add">➕ Acrescentar</span><span class="ff-chip' + (S.modo === 'trocar' ? ' on' : '') + '" data-ff="modo" data-m="trocar">🔁 Trocar a 1ª foto</span></div>';
+        if (x.criar) h += '<div class="ff-dica">essa peça está no estoque mas não tem ficha — o PF cria a ficha com a foto</div>';
+      }
+    }
+    var pode = x && x.achou && n > 0 && !aviso;
+    el.innerHTML = FF_CAB('Pôr fotos na ficha', S.quem) + '<div class="ff-corpo">' + h + '</div><div class="ff-rod"><button type="button" data-ff="x">Cancelar</button><button type="button" class="v" data-ff="gravar"' + (pode ? '' : ' disabled') + '>📷 Pôr ' + n + ' foto' + (n === 1 ? '' : 's') + ' na ficha</button></div>';
+  }
+  async function ffGravar() {
+    var S = ffS; if (!S || !S.info || !S.info.achou) return;
+    var imgs = S.fotos.filter(function (f, i) { return S.sel[i]; }).map(function (f) { return f.du; }); if (!imgs.length) return;
+    var bt = FF.querySelector('[data-ff="gravar"]'); if (bt) { bt.disabled = true; bt.textContent = '⏳ Subindo ' + imgs.length + ' foto' + (imgs.length > 1 ? 's' : '') + '…'; }
+    var r = await msg({ t: 'acao', acao: 'fotoFicha', arg: { cod: S.cod, marca: S.marca, imgs: imgs, modo: S.modo, cc: S.info.cc || null } });
+    if (!r || r.erro || !r.ok) { cmToast((r && r.msg) ? '⚠ ' + r.msg : naoDeu()); if (bt) { bt.disabled = false; bt.textContent = '📷 Tentar de novo'; } return; }
+    cmToast('✔ ' + r.n + ' foto' + (r.n > 1 ? 's' : '') + ' na ficha de ' + S.cod + (r.onde ? ' (' + r.onde + ')' : '')); ffFechar();
+  }
+  function ffClique(e) {
+    var t = e.target.closest('[data-ff]'); if (!t) return; e.preventDefault(); e.stopPropagation(); var a = t.getAttribute('data-ff'), S = ffS;
+    if (a === 'x') { ffFechar(); return; }
+    if (!S) return;
+    if (a === 'foto') { var i = t.getAttribute('data-i'); S.sel[i] = S.sel[i] ? 0 : 1; ffPinta(''); return; }
+    if (a === 'cod') { var c = t.getAttribute('data-c'), x = S.cods.filter(function (z) { return z.cod === c; })[0]; if (x) ffEscolher(x); return; }
+    if (a === 'buscar') { var inp = FF.querySelector('.ff-cod'); ffBuscar(inp && inp.value); return; }
+    if (a === 'marca') { S.marca = t.getAttribute('data-m') || ''; ffPinta(''); return; }
+    if (a === 'modo') { S.modo = t.getAttribute('data-m') || 'add'; ffPinta(''); return; }
+    if (a === 'gravar') { ffGravar(); return; }
+  }
   async function pqAbrir(img) {
     var el = pqEl(); el.style.display = 'flex'; pqImg = img || ''; pqR = null; pqSel = {}; pqK = resp && resp.k || '';
     el.innerHTML = PQ_CAB('Lendo a plaqueta…') + '<div class="pq-corpo"><div class="pq-car">' + (pqImg ? '<img src="' + esc(pqImg) + '" class="pq-fotog">' : '') + '<div>⏳ A IA está lendo a plaqueta e o PF está procurando as peças…</div></div></div>';

@@ -637,7 +637,7 @@
   var ajuda = false;
   // 3.4 - ⚙️ Configurações (A pedido do Vitor: "coloca botão de eu ligar ou desligar essas configurações. igual no Watidy"):
   // cada função da extensão liga/desliga aqui; guardado por navegador (chrome.storage.local 'cfg'). Menu e aviso de cotação usam as chaves que já existiam.
-  var config = false, CFG = { frota: true, mat: true, bots: true, etq: true, salvar: true, ofertas: true, ja: true, verif: true, audio: true, audioBotoes: false, resumoSempre: false, sug: true, waEtqOff: true, rrselo: true, mp: true, apr: true, faixa: true, faixaC2: false };
+  var config = false, CFG = { frota: true, mat: true, bots: true, etq: true, salvar: true, ofertas: true, ja: true, verif: true, audio: true, audioBotoes: false, resumoSempre: false, sug: true, waEtqOff: true, rrselo: true, mp: true, apr: true, faixa: true, faixaC2: false, listaMeio: true };
   var CFG_LISTA = [
     ['resumo', '📋', 'Resumo do cliente', 'Etiqueta ao lado do nome quando o cliente preocupa (sumido, atrasado, perfil fora do normal, título vencido) e o cartão do resumo na aba Cliente. Clique na etiqueta = o resumo.'],
     ['resumoSempre', '✔', 'Etiqueta do resumo sempre', 'Mostra a etiqueta também quando está tudo normal (✔ em dia). Vem desligado.'],
@@ -654,6 +654,7 @@
     ['rrselo', '⚡', 'Resposta rápida no balão', 'Quando o cliente pergunta algo que você tem como resposta rápida (endereço, PIX, horário…), aparece o ⚡ no balão. Clique = ver a resposta e enviar.'],
     ['rfselo', '📥', 'Resposta do fornecedor no balão', 'Quando o fornecedor responde um mapa, aparece "📥 lançar no mapa" no balão dele e o PF avisa na barra de notificações. Clique = o PF lê o preço e o prazo e mostra pra você conferir.'],
     ['barra', '⚡', 'Respostas rápidas com "/"', 'Digitar / no começo da caixa de texto abre as respostas rápidas (o botão ⚡ continua funcionando).'],
+    ['listaMeio', '●', 'Lista de conversas só com a bolinha da linha', 'Na lista do WhatsApp, cliente do PF ganha só uma bolinha da cor da linha antes da mensagem (cidade, linha e tipo ficam no cabeçalho da conversa e ao passar o mouse). Desligada = cidade, grupo e tipo escritos na lista.'],
     ['faixa', '📋', 'Faixa do PF embaixo do nome', 'Situação, crédito, o que tem pra fazer e as ações do cliente numa faixa fininha logo embaixo do nome da conversa (o botão do fim troca entre com nomes e só ícones). Desligada = os selos soltos ao lado do nome.'],
     ['salvar', '👤', 'Botão Salvar contato', 'O botão verde ao lado do nome da conversa.'],
     ['ofertas', '💡', 'Guardar ofertas e respostas', 'Quando você oferece algo, o cartão pra salvar a oferta e a resposta do cliente no CRM.'],
@@ -3516,8 +3517,9 @@
   // sem etiqueta do WhatsApp, o tipo vai só no title da linha. O "📄 cot. N" saiu.
   function filhoQueTem(anc, el) { var x = el; while (x && x.parentElement !== anc) x = x.parentElement; return x; }
   function ancComum(a, b) { var x = a; while (x && !x.contains(b)) x = x.parentElement; return x; }
+  function listaMeio() { return CFG.listaMeio !== false; } // 24.2 - lista "meio-termo" (padrão); desligar em ⚙️ = volta cidade/grupo/tipo na lista
   function rowLimpar(r) {
-    r.querySelectorAll('.pfwa-rowb,.pfwa-rowbar,.pfwa-rowln,.pfwa-rowtp,.pfwa-rowgp,.pfwa-rowown,.pfwa-gueri,.pfwa-fatsp,.pfwa-row3,.pfwa-emch,.pfwa-pdch').forEach(function (e) { e.remove(); });
+    r.querySelectorAll('.pfwa-mdot,.pfwa-rowb,.pfwa-rowbar,.pfwa-rowln,.pfwa-rowtp,.pfwa-rowgp,.pfwa-rowown,.pfwa-gueri,.pfwa-fatsp,.pfwa-row3,.pfwa-emch,.pfwa-pdch').forEach(function (e) { e.remove(); });
     r.querySelectorAll('.pfwa-row3u').forEach(function (e) { e.classList.remove('pfwa-row3u'); }); // v115.2697 - a linha da etiqueta nativa volta ao normal
     r.querySelectorAll('[data-pfwa-esc]').forEach(function (e) { e.style.display = ''; e.removeAttribute('data-pfwa-esc'); });
   }
@@ -3578,11 +3580,12 @@
         tp = s.tpc || '';
       } else if (s.tipo === 'fornecedor') { txt = '🏭 fornecedor' + (s.mapa ? ' · mapa ' + esc(s.mapa) : ''); txtFull = txt; }
       else if (s.tipo === 'colega') { txt = '👔 colega' + (s.cargo ? ' · ' + esc(s.cargo) : ''); txtFull = txt; } // 4.91
-      var sig = txt + '|' + gh + '|' + bar + '|' + tp + '|' + (s.gueri ? 'G' : '') + (s.fatPor || (s.fatSp ? 'SP' : '')) + FAT_EST + (s.emitir ? 'E' : '') + (s.pend ? 'P' : '') + '|' + (CFG.waEtqOff !== false ? 1 : 0) + '|' + (x.unread ? 1 : 0);
+      var _meio = listaMeio() && (s.tipo === 'cliente' || s.tipo === 'contato') && !!prev; // 24.2
+      var sig = txt + '|' + gh + '|' + bar + '|' + tp + '|' + (s.gueri ? 'G' : '') + (s.fatPor || (s.fatSp ? 'SP' : '')) + FAT_EST + (listaMeio() ? 'M' : '') + (s.emitir ? 'E' : '') + (s.pend ? 'P' : '') + '|' + (CFG.waEtqOff !== false ? 1 : 0) + '|' + (x.unread ? 1 : 0);
       // 24.0 / v115.3310 - A pedido do Vitor ("pq uns contatos são exibidos diferente dos outros?"): quando chega mensagem nova o WhatsApp redesenha a linha
       // da etiqueta e da mensagem, mas a assinatura continuava igual — a conversa ficava com as etiquetas do WhatsApp à vista e sem a nossa linha
       // (cidade, grupo, tipo). Agora só pula se o que pusemos continua lá e nenhuma etiqueta nativa voltou a aparecer.
-      if (r.getAttribute('data-pfwa-sig') === sig && (!txt || r.querySelector('.pfwa-rowln')) && !rowPrecisaRefazer(r, tit, prev, s, gh, tp)) return;
+      if (r.getAttribute('data-pfwa-sig') === sig && (!txt || r.querySelector(_meio ? '.pfwa-mdot' : '.pfwa-rowln')) && !rowPrecisaRefazer(r, tit, prev, s, gh, tp)) return;
       rowLimpar(r); r.setAttribute('data-pfwa-sig', sig); r.removeAttribute('title');
       // 4.49 - A pedido do Vitor ("está com as etiquetas do whats" — cliente SEM grupo/tipo e conversas fora do PF ainda mostravam a etiqueta "CARDAN"):
       // a linha da etiqueta nativa (a que vem DEPOIS da linha da mensagem) fica escondida em TODA conversa, não só na de cliente com grupo.
@@ -3617,6 +3620,17 @@
           el.setAttribute('data-pfwa-esc', '1'); el.style.display = 'none';
         });
       } catch (e) { } }
+      // 24.2 - A pedido do Vitor (prévia whatsapp-cab-info → "na conversa, acho que esse estilo fica melhor" = meio-termo): na lista só uma bolinha da cor da
+      // linha antes da mensagem — cidade, grupo e tipo saíram da lista (cidade e linha agora ficam embaixo do nome, no cabeçalho da conversa). Tudo no title.
+      if (_meio) {
+        var md = document.createElement('span'); md.className = 'pfwa-mdot';
+        var cs = (gl.length ? gl : []).map(function (g) { return g.c || '#1F4E79'; });
+        if (cs.length > 1) md.style.background = 'conic-gradient(' + cs.map(function (c, k) { return c + ' ' + (k * 100 / cs.length) + '% ' + ((k + 1) * 100 / cs.length) + '%'; }).join(',') + ')';
+        else if (cs.length) md.style.background = cs[0]; else md.classList.add('vz');
+        r.title = [gl.map(function (g) { return g.l; }).join(' + '), [s.cid, s.uf].filter(Boolean).join(' - '), tp].filter(Boolean).join(' · ') || 'Cliente do PF';
+        if (prev.parentNode) prev.parentNode.insertBefore(md, prev);
+        return;
+      }
       // faixa da cor
       if (bar) {
         if (getComputedStyle(r).position === 'static') r.style.position = 'relative';
@@ -6124,7 +6138,7 @@
   function mcCab() { if (mcR && mcR.titulo) return '<div class="mc-cab"><div>' + (mcVolta != null && mcVolta !== '' ? '<span class="mc-vol" data-mc="volta" title="Voltar pra busca">‹</span> ' : '') + esc(mcR.titulo) + '<small>' + esc(mcR.sub || (mcR.tipo === 'serie' ? 'peças dessa série' : 'peças desta máquina')) + ' · <span class="mc-pf" data-mc="pf">abrir no PF ›</span></small></div><span class="mc-x" data-mc="x" title="Fechar (Esc)">✕</span></div>'; return MC_CAB; }
   async function mcAbrirMaq(arg, volta) {
     var el = mcEl(); el.style.display = 'block'; mcSel = {}; mcR = null; mcAba = ''; mcVolta = volta || '';
-    el.innerHTML = MC_CAB.replace('🔗 Monta com', arg.gk ? '⚙️ Peças da série' : '🚜 Peças da máquina') + '<div class="mc-dica">Procurando no PF…</div>';
+    el.innerHTML = MC_CAB.replace('🔗 Monta com', arg.veic ? '🔩 Cardan pelo veículo' : arg.gk ? '⚙️ Peças da série' : '🚜 Peças da máquina') + '<div class="mc-dica">Procurando no PF…</div>';
     var r = await msg({ t: 'acao', acao: 'maqPecas', arg: arg });
     if (!r || r.erro) { el.innerHTML = MC_CAB + '<div class="mc-dica">' + esc(naoDeu()) + '</div>'; return; }
     if (r.ok === false) { el.innerHTML = MC_CAB + '<div class="mc-dica">' + esc(r.msg || 'Não achei') + '</div>'; return; }
@@ -6212,7 +6226,7 @@
     if (a === 'clix') { MC_CLI = null; MC_CLS = []; mcPinta(); return; }
     if (a === 'aba') { mcAba = el.getAttribute('data-a') || ''; mcPinta(); var sc = MC.querySelector('.mc-corpo'); if (sc) sc.scrollTop = 0; return; }
     if (a === 'volta') { MC.style.display = 'none'; abAbrir(mcVolta); return; }
-    if (a === 'pf') { if (!mcR) return; MC.style.display = 'none'; if (mcR.gk) msg({ t: 'acao', acao: 'altbSerie', focar: true, arg: { gk: mcR.gk } }); else msg({ t: 'acao', acao: 'altbMaq', focar: true, arg: { chave: mcR.chave } }); return; }
+    if (a === 'pf') { if (!mcR) return; MC.style.display = 'none'; if (mcR.veic) { msg({ t: 'acao', acao: 'ccVeicPF', focar: true, arg: { veic: mcR.veic } }); return; } if (mcR.gk) msg({ t: 'acao', acao: 'altbSerie', focar: true, arg: { gk: mcR.gk } }); else msg({ t: 'acao', acao: 'altbMaq', focar: true, arg: { chave: mcR.chave } }); return; }
     var L = mcEscolhidos(); if (!L.length) return;
     var txt = L.map(function (x) { return (x.qtd > 1 ? x.qtd + ' - ' : '') + x.cod + (x.desc ? ' - ' + x.desc : '') + (x.marca ? ' - ' + x.marca : ''); }).join('\n');
     if (a === 'cot') { cotHoje('', L.map(function (x) { return { cod: x.cod, qtd: x.qtd, marca: x.marca }; }), MC_CLI && MC_CLI.k); el.textContent = '✔ Mandei pro PF'; return; }
@@ -6309,10 +6323,13 @@
     if (r.semPlanilha) { el.innerHTML = AB_CAB + '<div class="ab-car">' + esc(r.msg || 'A planilha do estoque ainda não carregou no PF.') + '</div>'; return; } // 21.5
     if (!Array.isArray(r.itens)) { el.innerHTML = AB_CAB + '<div class="ab-car">' + esc(r.msg || 'O PF respondeu, mas não entendeu o pedido — a aba do PartsFlow está numa versão antiga.') + ' Dê F5 na aba do PartsFlow e tente de novo.</div>'; return; } // 4.53
     // 4.68 - A pedido do Vitor ("tudo que tiver no Alt+B do PF quero que tenha na extensão"): máquinas, componentes e códigos parecidos também
-    var ex = r.extras || {}, nEx = (ex.maqs || []).length + (ex.comps || []).length;
+    var ex = r.extras || {}, nEx = (ex.maqs || []).length + (ex.comps || []).length + (ex.ccv ? 1 : 0); // 24.2 - + peças de cardan pelo veículo
     var itens = r.itens.filter(function (x) { return nEx === 0 || (x.marcas && x.marcas.length) || x.cc || (x.mc && x.mc.length) || (x.parec && x.parec.length); });
     if (!itens.length && !nEx) { el.innerHTML = AB_CAB + '<div class="ab-car">Não achei código em "' + esc(String(texto || '').slice(0, 60)) + '".</div>'; return; }
     var exH = '';
+    // 24.2 - A pedido do Vitor ("antes eu não conseguia ver pelo alt+b as peças de cardan por modelo de veículo?" + "quero puxar pelo veículo" — print da busca 🚚 Veículo dos
+    // Componentes Cardan com DAILY): peças do Cardan com o texto digitado na APLICAÇÃO → abre a lista aqui (por tipo de peça, Spicer primeiro, saldo e marcas)
+    if (ex.ccv) exH += '<div class="ab-cr ab-ccv" data-ab="veic" data-c="' + esc(String(texto || '').trim()) + '" title="Ver as peças de cardan que têm isso na aplicação"><span class="ab-crt"><b>🔩 Peças de cardan pra “' + esc(String(texto || '').trim().toUpperCase()) + '”</b><small>' + ex.ccv + ' peça' + (ex.ccv > 1 ? 's' : '') + ' com isso na aplicação (Componentes Cardan)</small></span><i class="ab-crp">Peças ›</i></div>';
     // 23.0 - A pedido do Vitor (prévia docs/referencias/serie-modelo-padrao/ → "extensão vou na B"): variações da mesma máquina
     // (CASE W20E, W20E 12-08 a 12-16, W20E Reforçada) viram UM cartão com as outras escritas embaixo; cada componente = 1 linha com "Peças ›".
     var _bon = function (t) { t = String(t || '').trim(); if (!t || t.length <= 3) return t; return t.charAt(0).toUpperCase() + t.slice(1).toLowerCase(); };
@@ -6322,7 +6339,7 @@
       ms.forEach(function (m) { var n = String(m.nome || '').toUpperCase(), f = fams.find(function (F) { return n.indexOf(F.base) === 0 && (n.length === F.base.length || /^[\s\-]/.test(n.slice(F.base.length))); });
         if (f) f.outras.push(m); else fams.push({ base: n, m: m, outras: [] }); });
       exH += '<div class="ab-mct">' + (fams.length === 1 ? 'Máquina' : 'Máquinas (' + fams.length + ')') + '</div>' + fams.map(function (F) { var m = F.m;
-        return '<div class="ab-mq" data-ab="maq" data-c="' + esc(m.chave) + '" title="Ver as peças desta máquina aqui"><div class="ab-mqt"><b>' + (m.rod ? '🚚 ' : '🚜 ') + esc(m.nome) + '</b><i class="ab-pfl" data-ab="maqpf" data-c="' + esc(m.chave) + '" title="Abrir a página da máquina no PF">PF ›</i></div>' +
+        return '<div class="ab-mq" data-ab="maq" data-c="' + esc(m.chave) + '" title="Ver as peças desta máquina aqui"><div class="ab-mqt"><b>' + (m.rod ? '🚚 ' : '🚜 ') + esc(m.nome) + '</b><i class="ab-crp">Peças ›</i><i class="ab-pfl" data-ab="maqpf" data-c="' + esc(m.chave) + '" title="Abrir a página da máquina no PF">PF</i></div>' + // 24.2 - "Peças ›" à vista (clicar no cartão já abria, mas não dava pra saber)
           '<span class="ab-mqs">' + esc(_bon(m.sub || '')) + '</span>' +
           (F.outras.length ? '<div class="ab-mqo">também: ' + F.outras.map(function (o) { return '<i data-ab="maq" data-c="' + esc(o.chave) + '" title="Ver as peças desta variação">' + esc(String(o.nome).slice(F.base.length).replace(/^[\s\-]+/, '') || o.nome) + '</i>'; }).join('') + '</div>' : '') + '</div>'; }).join('');
     }
@@ -6464,6 +6481,7 @@
     if (a === 'mc') { msg({ t: 'acao', acao: 'ccAbrirFam', focar: true, arg: { fam: el.getAttribute('data-f'), cod: c } }); return; }
     if (a === 'maq') { AB.style.display = 'none'; mcAbrirMaq({ chave: c }, abTx); return; } // 20.2 - abre as peças aqui no WhatsApp
     if (a === 'serie') { AB.style.display = 'none'; mcAbrirMaq({ gk: c }, abTx); return; }
+    if (a === 'veic') { AB.style.display = 'none'; mcAbrirMaq({ veic: c }, abTx); return; } // 24.2
     if (a === 'maqpf') { msg({ t: 'acao', acao: 'altbMaq', focar: true, arg: { chave: c } }); return; }
     if (a === 'seriepf') { msg({ t: 'acao', acao: 'altbSerie', focar: true, arg: { gk: c } }); return; }
     if (a === 'par') { abAbrir(c); return; }
@@ -7115,7 +7133,11 @@
     if (CFG.orb !== false && resp && resp.achou && resp.tipo === 'cliente' && resp.k && ((resp.resumo && resp.resumo.nivel >= 1) || CFG.orbSempre)) partes.push(['ÓRBITA', fxChip('orb', '🪐', '', 'onde ele está', 'dark', 'Ver onde esse cliente está na Órbita e o que ele comprava', '')]);
     if (typeof ccAtivo === 'function' && ccAtivo()) partes.push(['PERGUNTAS', fxChip('cc', '🧭', '', CC.lista.length + ' perguntas', 'dark', 'Conhecer o cliente: falta saber ' + CC.lista.length + ' coisa(s) — clique pra responder', CC.lista.length)]);
     var h = '';
-    partes.forEach(function (p) { h += c2 ? '<span class="fxg">' + p[1] + '</span>' : '<span class="fxg"><span class="fxt">' + p[0] + '</span><span class="fxr">' + p[1] + '</span></span>'; });
+    // 24.2 - A pedido do Vitor (prévia whatsapp-cab-info/previa2 B → "por hora, prefiro assim"): cada parte vira um cartãozinho com a cor do lado
+    // (verde = bom, laranja = conferir, vermelho = problema, azul = ação, cinza = só informação)
+    var _cor = function (p) { var t = p[0], h0 = p[1]; if (/CR[ÉE]DITO/.test(t)) return 'k-gn'; if (/PRA FAZER/.test(t)) return 'k-or'; if (/[ÓO]RBITA/.test(t)) return 'k-vi';
+      if (/SITUA/.test(t)) return /ruim/.test(h0) ? 'k-rd' : /warn/.test(h0) ? 'k-or' : 'k-gn'; return 'k-bl'; };
+    partes.forEach(function (p) { h += c2 ? '<span class="fxg">' + p[1] + '</span>' : '<span class="fxg fxk ' + _cor(p) + '"><span class="fxt">' + p[0] + '</span><span class="fxr">' + p[1] + '</span></span>'; });
     /* 15.8 - o botão de trocar C3/C2 diz o que faz (antes só ▤/☰, parecia não mudar quando só tinha o salvar) */
     h += '<span class="fxg fxac">' + (c2 ? '' : '<span class="fxt">&nbsp;</span>') + '<span class="fxr"><span class="fxc fxmodo" data-fx="modo" title="' + (c2 ? 'Mostrar com os nomes (C3)' : 'Deixar só os ícones (C2)') + '">' + (c2 ? '☰ com nomes' : '▤ só ícones') + '</span></span></span>';
     return h;
@@ -7123,7 +7145,7 @@
   function fxVigiar() {
     var de = document.documentElement, hd = document.querySelector('#main header');
     var mostra = fxLigada() && hd && contatoAt && !contatoAt.grupo;
-    if (!mostra) { if (FX && FX.parentNode) FX.parentNode.removeChild(FX); de.classList.remove('pfwa-fxon'); return; }
+    if (!mostra) { if (FX && FX.parentNode) FX.parentNode.removeChild(FX); de.classList.remove('pfwa-fxon'); try { hdVigiar(); } catch (e) { } return; }
     // 16.9 - BUG (Vitor: "a barrinha embaixo do nome sobe e desce e some a janela de anexar"): com algo por cima (menu de anexar) a faixa era TIRADA da tela,
     // a conversa subia, o menu fechava e a faixa voltava (vai e volta). Agora ela fica no lugar, só invisível — nada se mexe.
     if (!FX) {
@@ -7136,6 +7158,56 @@
     FX.style.visibility = de.classList.contains('pfwa-coberto') ? 'hidden' : '';
     var h = fxHtml(); if (h !== fxSig) { FX.innerHTML = h; fxSig = h; }
     de.classList.add('pfwa-fxon');
+    try { hdVigiar(); } catch (e) { } // 24.2
+  }
+  // 24.2 - A pedido do Vitor ("um escudo do logo ao lado do código do cliente" → placa esmaltada A, logos centralizados; "cidade, estado e a bolinha
+  // colorida… bem embaixo do nome"): placa da marca da concessionária logo depois do nome e "● Linha · Cidade - UF" embaixo dele. Os dois flutuam
+  // por cima (nada é colocado dentro do WhatsApp); o "clique para mostrar os dados…" é coberto, "online"/"digitando…" continuam e o nosso vai do lado.
+  var HDP = null, HDL = null, hdSig = '';
+  var PLACA_IDS = [[/CASE\s*IH/, 'caseih'], [/\bCAT\b|CATERPILLAR/, 'cat'], [/MASSEY|^MF$/, 'mf'], [/^CASE/, 'case'], [/VALTRA/, 'valtra'], [/JOHN\s*DEERE|^JD$/, 'johndeere'],
+    [/KOMATSU/, 'komatsu'], [/\bJCB\b/, 'jcb'], [/VOLVO/, 'volvo'], [/SCANIA/, 'scania'], [/IVECO/, 'iveco'], [/PERKINS/, 'perkins']];
+  function placaHtml(marca) {
+    var M = String(marca || '').toUpperCase().trim(), id = ''; PLACA_IDS.some(function (p) { if (p[0].test(M)) { id = p[1]; return true; } return false; });
+    if (id) return '<img class="hdp-img" src="' + chrome.runtime.getURL('icones/marcas/' + id + '.png') + '" alt="' + esc(M) + '" title="Concessionária ' + esc(M) + '">';
+    return '<span class="hdp-txt" title="Concessionária ' + esc(M) + '"><span>' + esc(M.length > 12 ? M.slice(0, 11) + '…' : M) + '</span></span>';
+  }
+  function hdTextoRect(el) { try { var r = document.createRange(); r.selectNodeContents(el); var b = r.getBoundingClientRect(), e = el.getBoundingClientRect(); return { left: e.left, top: e.top, bottom: e.bottom, right: Math.min(b.right, e.right), h: e.height }; } catch (x) { return null; } }
+  function hdSubEl(nome) {
+    var box = nome.closest('[role="button"]') || nome.parentElement && nome.parentElement.parentElement; if (!box) return null;
+    var rn = nome.getBoundingClientRect(), best = null;
+    box.querySelectorAll('span,div').forEach(function (e) { if (best || e === nome || e.contains(nome) || nome.contains(e)) return; if (e.closest('[id^="pfwa"]')) return; var t = (e.textContent || '').trim(); if (!t || e.children.length > 2) return;
+      var r = e.getBoundingClientRect(); if (r.height && r.top >= rn.bottom - 3 && r.top < rn.bottom + 26) best = e; });
+    return best;
+  }
+  function hdVigiar() {
+    var de = document.documentElement, nome = nomeEl(), C = resp && resp.achou && resp.tipo === 'cliente' && resp.cab;
+    var mostra = fxLigada() && nome && C && contatoAt && !contatoAt.grupo && !de.classList.contains('pfwa-coberto');
+    if (!mostra) { if (HDP) HDP.style.display = 'none'; if (HDL) HDL.style.display = 'none'; return; }
+    if (!HDP) { HDP = document.createElement('div'); HDP.id = 'pfwa-hdp'; document.body.appendChild(HDP); HDL = document.createElement('div'); HDL.id = 'pfwa-hdl'; document.body.appendChild(HDL); }
+    var tr = hdTextoRect(nome); if (!tr || !tr.h) return;
+    var hd = document.querySelector('#main header'), hr = hd.getBoundingClientRect(), DIR = typeof pfwaDireita === 'function' ? pfwaDireita(hr) : hr.right;
+    // placa
+    var conc = (C.conc || [])[0];
+    if (conc) { var ph = placaHtml(conc); if (HDP._h !== ph) { HDP.innerHTML = ph; HDP._h = ph; }
+      HDP.style.display = 'block'; var w = HDP.offsetWidth || 70, hh = HDP.offsetHeight || 26, y0 = Math.round(tr.top + tr.h / 2 - hh / 2), sg = Math.round(tr.right) + '|' + y0 + '|' + Math.round(DIR) + '|' + ultimo, x = null;
+      if (HDP._sg === sg) x = HDP._x; else { var info = nome.closest('[role="button"]');
+        for (var xx = Math.round(tr.right + 8); xx + w <= DIR - 4; xx += 6) { var ok = true; try { ok = pfwaCaixaLivre(xx, y0, w, hh, info, []); } catch (e) { } if (ok) { x = xx; break; } }
+        HDP._sg = sg; HDP._x = x; }
+      if (x === null) HDP.style.display = 'none'; else { HDP.style.left = x + 'px'; HDP.style.top = y0 + 'px'; } }
+    else HDP.style.display = 'none';
+    // linha · cidade embaixo do nome
+    var lin = (C.linhas || []), loc = [C.cid, C.uf].filter(Boolean).join(' - ');
+    if (!lin.length && !loc) { HDL.style.display = 'none'; return; }
+    var lh = '<span class="hdl-dots">' + (lin.length ? lin.map(function (l) { return '<i style="background:' + esc(l.c || '#7a8596') + '"></i>'; }).join('') : '') + '</span>' +
+      esc([lin.map(function (l) { return l.l; }).join(' + '), loc].filter(Boolean).join(' · '));
+    if (HDL._h !== lh) { HDL.innerHTML = lh; HDL._h = lh; }
+    var sub = hdSubEl(nome), st = sub ? (sub.textContent || '').trim() : '', gen = !st || /clique|click|dados do contato|contact info/i.test(st);
+    var bg = getComputedStyle(hd).backgroundColor, cor = sub ? getComputedStyle(sub).color : getComputedStyle(nome).color;
+    HDL.style.color = cor; HDL.style.background = bg; HDL.style.display = 'flex';
+    var y, x2;
+    if (sub && !gen) { var sr = hdTextoRect(sub) || sub.getBoundingClientRect(); x2 = Math.round(sr.right + 8); y = Math.round(sr.top + sr.h / 2 - HDL.offsetHeight / 2); HDL.classList.add('sep'); }
+    else { x2 = Math.round(tr.left); y = sub ? Math.round(sub.getBoundingClientRect().top) : Math.round(tr.bottom + 1); HDL.classList.remove('sep'); }
+    HDL.style.left = x2 + 'px'; HDL.style.top = y + 'px'; HDL.style.maxWidth = Math.max(80, DIR - x2 - 8) + 'px';
   }
   function fxClique(ev) {
     var a = ev.target.closest('[data-fx]'); if (!a) return; ev.preventDefault(); ev.stopPropagation();

@@ -918,6 +918,7 @@
     if (ac === 'svPesq') { svPqCarregar(true); return; } // 13.0
     if (ac === 'svPqDec') { var _pp = String(arg || '').split('|'); svPqDecidir(_pp[0], _pp[1], _pp[2]); return; } // 13.0
     if (ac === 'svCriar') { svSalvar(b, true); return; }
+    if (ac === 'cadAbrirK') { if (arg) msg({ t: 'acao', acao: 'irTela', arg: { tela: 'cadcliK', k: arg } }); return; } // 23.3
     if (ac === 'svCadAbrir') { if (svK) msg({ t: 'acao', acao: 'irTela', arg: { tela: 'cadcliK', k: svK } }); return; }
     if (ac === 'svModo') { svModoSet(arg); return; } // 4.60 - 🤝 Cliente | 🏭 Fornecedor
     if (ac === 'svFTipo') { var _ti = svFornTipos.indexOf(arg); if (_ti >= 0) svFornTipos.splice(_ti, 1); else svFornTipos.push(arg); svFornChipsRender(); return; } // 4.60
@@ -1414,6 +1415,8 @@
     try { if (r.tipo === 'cliente' && CFG.resumo !== false && r.resumo) (r.resumo.etq || []).forEach(function (e) { ch.push('<span class="' + (e.c === 'r' ? 'r' : e.c === 'g' ? 'g' : 'o') + '"' + (e.title ? ' title="' + esc(e.title) + '"' : '') + '>' + esc(e.t) + '</span>'); }); } catch (e) { }
     var av = (r.avisos || []).length; if (r.tipo === 'cliente' && av && aba !== 'cli') ch.push('<span class="r pfwa-cl" data-acao="aba" data-arg="cli">⚠ ' + av + ' aviso' + (av > 1 ? 's' : '') + '</span>');
     if (aba === 'cot' && cot && cot.margem != null) ch.push('<span>margem ' + cot.margem + '%</span>');
+    // 23.3 - A pedido do Vitor ("um atalho aqui, que leve direto para o cadastro da entidade… ver ou mudar alguma coisa"): ✏️ Cadastro abre o cadastro no PF
+    if (r.tipo === 'cliente' && r.k) ch.push('<span class="pfwa-cl pfwa-cad" data-acao="cadAbrirK" data-arg="' + esc(r.k) + '" title="Abrir o cadastro deste cliente no PF">✏️ Cadastro ›</span>');
     if (ch.length) h += '<div class="pfwa-chips">' + ch.join('') + '</div>';
     return h;
   }

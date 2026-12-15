@@ -4248,3 +4248,6 @@
   com o resumo (fabricante + modelo) e a etiqueta ✔ confirmado / conferir / + preencher, abrem os campos + plaqueta do componente; tudo repintado a cada 0,6 s (`ftCfLigar`/`ftCfPintar`: IA, rascunho e tradução escrevem direto). Rodapé Cancelar / ✔ Salvar.
   Cabeçalho de Máquinas: Voltar/botões 32 px cantos 10, Cards|Lista segmentado, ⋯ Mais (`maqCabMais`: Colocar peças, Tabela das fichas, Grupos e tipos, Tour) e só + Nova máquina verde (tour ajustado).
   Junto (extensão 23.3, "um atalho aqui, que leve direto para o cadastro da entidade"): etiqueta "✏️ Cadastro ›" na faixa escura do cliente no painel do WhatsApp (`cadAbrirK` → irTela `cadcliK`); o `cadcliK` acha também pela razão/fantasia (chave r:) e avisa quando não tem cadastro.
+- v115.3304 + extensão **23.4** BUG (print: "ta em cima da caixa de texto" — menu de anexar do WhatsApp (Documento, Fotos e vídeos, Câmera…) com a coluna de botões do PF por cima):
+  `botsCobertos()` (300 ms) — menu/lista pequena do WhatsApp (role menu/listbox/application ou data-animate-dropdown, menor que 460 px e 75% da altura, sem mensagens dentro) ou popup com 2+ itens do menu de anexar
+  embaixo da coluna `#pfwa-bots` → `html.pfwa-botsoff` (visibility hidden só na coluna); fechou o menu, volta. Testado no simulador com um menu de mentira.

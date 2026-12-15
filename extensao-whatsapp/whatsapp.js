@@ -1741,6 +1741,28 @@
     return false;
   }
   function marcarCoberta() { var cob = conversaCoberta(); document.documentElement.classList.toggle('pfwa-coberto', cob); return cob; }
+  // 23.4 - BUG (Vitor: menu de anexar do WhatsApp — Documento, Fotos e vídeos, Câmera… — aberto e a coluna de botões do PF por cima): menu/lista
+  // pequena do WhatsApp (anexar, emoji, menu ⋮ da mensagem) que fica embaixo da coluna esconde só a coluna (html.pfwa-botsoff), sem mexer no resto.
+  function botsCobertos() {
+    var bt = document.getElementById('pfwa-bots'); if (!bt || bt.style.display === 'none') return false;
+    var b = bt.getBoundingClientRect(); if (b.width < 5 || b.height < 5) return false;
+    var vh = window.innerHeight, popOk = function (e) { if (!e || e.closest(MEUS)) return false; var q = e.getBoundingClientRect(); return q.width >= 20 && q.height >= 20 && q.width < 460 && q.height < vh * 0.75 && !e.querySelector('[data-pre-plain-text],[role="row"],.message-in,.message-out'); }; // a lista de mensagens (role=application) não conta
+    var pop = document.querySelectorAll('[role="menu"],[role="listbox"],[role="application"],[data-animate-dropdown-item],[data-animate-dropdown],ul[role]');
+    for (var i = 0; i < pop.length; i++) { var e = pop[i]; if (!popOk(e)) continue; var q = e.getBoundingClientRect();
+      if (q.right > b.left - 6 && q.left < b.right + 6 && q.bottom > b.top && q.top < b.bottom) return true; }
+    var xs = [b.left + b.width / 2, b.left + 4, b.right - 4];
+    for (var y = b.top + 6; y < b.bottom; y += 24) for (var k = 0; k < xs.length; k++) {
+      var els = document.elementsFromPoint(xs[k], y) || [], el = els.find(function (x) { return !x.closest(MEUS) && x !== document.documentElement && x !== document.body; });
+      if (!el) continue;
+      if (popOk(el.closest('[role="menu"],[role="listbox"],[role="application"],[data-animate-dropdown-item],[data-animate-dropdown]'))) return true;
+      // menu de anexar: algum ancestor pequeno (popup) com 2+ itens com os nomes do menu
+      var re = /^(Documento|Document|Fotos e v[ií]deos|Photos (&|and) videos|C[aâ]mera|Camera|[ÁA]udio|Contato|Contact|Enquete|Poll|Evento|Event|Nova figurinha|New sticker|Cat[aá]logo|Catalog|Resposta r[aá]pida|Quick repl(y|ies)|Pix)$/i;
+      for (var up = el, nv = 0; up && nv < 6 && up !== document.body; up = up.parentElement, nv++) { if (!popOk(up)) continue; var fs = up.querySelectorAll('span,div,li,button'), hits = 0;
+        if (fs.length > 200) break; for (var z = 0; z < fs.length && hits < 2; z++) { if (fs[z].childElementCount === 0 && re.test((fs[z].textContent || '').trim())) hits++; } if (hits >= 2) return true; }
+    }
+    return false;
+  }
+  setInterval(function () { try { document.documentElement.classList.toggle('pfwa-botsoff', botsCobertos()); } catch (e) { } }, 300);
   setInterval(marcarCoberta, 400);
   // 3.2 - aviso de conectado ("vamos colocar algum aviso de conectado"): pergunta ao fundo se a aba do PF responde (a cada 10 s e ao voltar pra aba)
   var conEst = '';

@@ -2107,7 +2107,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3304</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3305</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2290,7 +2290,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3304</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3305</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -85121,7 +85121,15 @@ function pfPqTipoChave(v){var n=pfBuscaN(Array.isArray(v)?v.join(' '):String(v||
 /* v115.3054 - tipo aprovado antes da correção (não tinha ido pro cadastro): vai agora, só se o cadastro está sem tipo */
 function pfPqTipoReparar(k){var cad=pfPqCadDe(k);if(!cad||String(cad.tipo||'').trim())return;var it=null;pfPqLoadAll().forEach(function(x){if(x&&x.k===k)(x.itens||[]).forEach(function(y){if(y.campo==='tipo'&&y.dec==='ok')it=y;});});
   if(!it)return;var cl=cadLoad(CLIE_KEY)||[],c2=cl.find(function(c){return c===cad||(c&&c.id&&c.id===cad.id);})||cad;if(pfExtTipoAplicar(c2,pfPqTipoChave(it.valor))){c2.tsMod=Date.now();cadSave(CLIE_KEY,cl);window._pfExtCliCache=null;try{pfSyncPush([CLIE_KEY]);}catch(e){}}}
-function pfPqCadDe(k){if(!k)return null;var cl=cadLoad(CLIE_KEY)||[];return cl.find(function(c){return c&&!c.del&&('c:'+String(c.codigo||c.razao||'').toUpperCase())===k;})||null;}
+function pfPqCadDe(k,nome){return pfPqCadAcha(cadLoad(CLIE_KEY)||[],k,nome);}
+/* v115.3305 - A pedido do Vitor ("eu aceitei todos. mas não preencheu nada. pq?"): a pesquisa só achava o cadastro pela chave "c:CÓDIGO" — cliente ligado pelo nome (chave "r:RAZÃO", pedidos do JBoss) dava erro e nada era gravado. Agora acha pelo código (sem zeros), pela razão/fantasia só letras+números e pelo nome da pesquisa. */
+function pfPqCadAcha(cl,k,nome){k=String(k||'');var vivo=function(c){return c&&!c.del;},kd=function(c){return 'c:'+String(c.codigo||c.razao||'').toUpperCase();};
+  var f=k?cl.find(function(c){return vivo(c)&&kd(c)===k;}):null;if(f)return f;
+  var m=k.match(/^c:(.+)$/);if(m){var cn=m[1].replace(/^0+/,'');f=cl.find(function(c){return vivo(c)&&c.codigo&&String(c.codigo).toUpperCase().replace(/^0+/,'')===cn;});if(f)return f;}
+  var an=function(x){return typeof pfBuscaAN==='function'?pfBuscaAN(x||''):String(x||'').toUpperCase().replace(/[^A-Z0-9]/g,'');};
+  var nomes=[];if(/^[rc]:/.test(k))nomes.push(k.slice(2));if(nome)nomes.push(nome);
+  for(var i=0;i<nomes.length;i++){var n=an(nomes[i]);if(n.length<4)continue;var l=cl.filter(function(c){return vivo(c)&&(an(c.razao)===n||an(c.fantasia)===n);});if(l.length)return l.sort(function(a,b){return (b.cnpj?1:0)-(a.cnpj?1:0);})[0];}
+  return null;}
 function pfPqValTxt(it){var v=it.valor;if(Array.isArray(v))v=v.join(', ');v=String(v==null?'':v);
   if(it.campo==='tipo')return PF_PQ_TIPOS[v]||v;
   if(it.campo==='linhas')return String(v).split(/\s*,\s*/).map(function(x){var g=(typeof pfGrupoInfo==='function')&&pfGrupoInfo(x);return g?g.label:x;}).join(', ');
@@ -85192,7 +85200,9 @@ function pfPqDecidir(id,i,dec,k){var a=pfPqLoadAll(),rec=a.find(function(x){retu
   if(k&&!rec.k)rec.k=k;var eu=(typeof pfNomeUsuario==='function'&&pfNomeUsuario())||'';
   var its=i==='todos'?(rec.itens||[]).filter(function(x){return !x.dec;}):(i==='resumo'?[]:(rec.itens||[]).filter(function(x){return String(x.i)===String(i);}));
   if(i==='resumo'){if(dec==='ok'&&rec.k&&!rec.resumoCrm){pfCrmAdd({k:rec.k,tipo:'nota',texto:'🔎 Pesquisa na internet: '+rec.resumo,origem:'pesquisa'});rec.resumoCrm=Date.now();}rec.resumoDec=dec;}
-  if(dec==='ok'&&its.length){var cl=cadLoad(CLIE_KEY)||[],cad=cl.find(function(c){return c&&!c.del&&('c:'+String(c.codigo||c.razao||'').toUpperCase())===rec.k;});
+  if(dec==='ok'&&its.length){var cl=cadLoad(CLIE_KEY)||[],cad=pfPqCadAcha(cl,rec.k||k,rec.nome);
+    if(!cad&&(rec.k||rec.nome)&&typeof pfExtCadDoCli==='function'){try{var _nn=String(rec.k||'').replace(/^r:/,'')||rec.nome;if(!/^c:/.test(rec.k||'')){var _x=pfExtCadDoCli({k:rec.k,razao:_nn},{nomeWa:rec.nomeWa||''});if(_x&&_x.cad){cl=cadLoad(CLIE_KEY)||[];cad=pfPqCadAcha(cl,_x.k,_nn);}}}catch(e){}} /* v115.3305 - cliente só dos pedidos do JBoss ganha a ficha mínima (igual ao Salvar contato) */
+    if(cad){var _kk='c:'+String(cad.codigo||cad.razao||'').toUpperCase();if(rec.k!==_kk)rec.k=_kk;}
     if(!cad)return {ok:false,msg:'Esse cliente ainda não está no cadastro do PF — salve o cliente primeiro (a pesquisa continua guardada).'};
     its.forEach(function(it){try{pfPqAplicarItem(cad,it);}catch(e){}});cadSave(CLIE_KEY,cl);window._pfExtCliCache=null;try{if(typeof pfSyncPush==='function')pfSyncPush([CLIE_KEY]);}catch(e){}}
   its.forEach(function(it){it.dec=dec;it.decEm=Date.now();it.decPor=eu;});pfPqGravarRec(rec);return {ok:true,rec:rec};}
@@ -85881,7 +85891,7 @@ function pfExtAcao(acao,arg){
   if(acao==='cotar')return pfExtCotar(arg||{});
   if(acao==='cotarIA')return pfExtCotarIA(arg||{}); // v115.2627 - 🧠 pedido solto
   if(acao==='pesqCli')return pfExtPesqCli(arg||{}); // v115.3039 - 🔎 pesquisar o cliente na internet
-  if(acao==='pesqDec'){var _a=arg||{},_r=pfPqDecidir(_a.id,_a.i,_a.dec,_a.k);if(_r&&_r.ok===false)return _r;var _kk=_a.k||(_r.rec&&_r.rec.k);return pfExtPesqCli({k:_kk,emp:_a.emp}).then(function(R){try{if(_a.dec==='ok'){var _cd=pfPqCadDe(_kk);if(_cd){R.info=pfExtSvInfo(_cd);R.info.forca=1;}}}catch(e){}return R;});} /* v115.3054 - o card do Salvar contato já marca o que foi gravado */
+  if(acao==='pesqDec'){var _a=arg||{},_r=pfPqDecidir(_a.id,_a.i,_a.dec,_a.k);if(_r&&_r.ok===false)return _r;var _kk=(_r.rec&&_r.rec.k)||_a.k;return pfExtPesqCli({k:_kk,emp:_a.emp}).then(function(R){try{if(_a.dec==='ok'){var _cd=pfPqCadDe(_kk);if(_cd){R.info=pfExtSvInfo(_cd);R.info.forca=1;}}}catch(e){}return R;});} /* v115.3054 - o card do Salvar contato já marca o que foi gravado */
   if(acao==='resumir')return pfExtResumir(arg||{}); // v115.2627 - 📝 resumo pra ficha
   if(acao==='fornRespondeu')return pfFornRespAviso(arg||{}); // v115.2722
   if(acao==='respForn'){setTimeout(function(){pfExtRespForn(arg||{}).catch(function(e){console.warn('respForn',e);});},50);return {ok:true};} // v115.2627
@@ -87374,7 +87384,7 @@ function pfExtBaixarZip(){
 function pfExtBaixarZipSimples(){var a=document.createElement('a');a.href=PF_EXT_ZIP;a.download='partsflow-whatsapp.zip';document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},200);}
 // v115.2601 - A pedido do Vitor ("tá atualizada a extensão?" — estava na 1.5 com a 1.9 publicada): versão mais nova = a do manifest.
 // Subiu a "version" do extensao-whatsapp/manifest.json → subir aqui também.
-var PF_EXT_VER_NOVA='23.4'; /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
+var PF_EXT_VER_NOVA='23.5'; /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
  var _pfExtVerAnt='4.75'; // v115.2760 - manifest 4.75 (quem mandou a última mensagem) · // v115.2757 - manifest 4.74 (ler PDF da conversa) · v115.2756 - manifest 4.73 (mensagem só com código conta como pedido) · // v115.2745 - manifest 4.71 · v115.2739 - manifest 4.67 (📦 Pedido a emitir + card de ajustes no PF)
 function pfExtVerMenor(a,b){a=String(a||'0').split('.').map(Number);b=String(b||'0').split('.').map(Number);for(var i=0;i<Math.max(a.length,b.length);i++){var x=a[i]||0,y=b[i]||0;if(x!==y)return x<y;}return false;}
 function pfExtInstalarAbrir(){

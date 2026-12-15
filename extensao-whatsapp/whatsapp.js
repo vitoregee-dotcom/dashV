@@ -2679,6 +2679,7 @@
     var grupo = !!main.querySelector('[data-id*="@g.us"]');
     return { nome: nome, tel: tel, grupo: grupo };
   }
+  var QUEM_CACHE = {}; // 24.3
   async function vigiar() {
     montar();
     var s = await chrome.storage.local.get(['lote']); var L = s.lote, lt = '';
@@ -2697,8 +2698,12 @@
     ultimo = chave; cot = null; cotErro = ''; saldoR = null; ofPend = []; ofSig = ''; jaR = null; digAnt = ''; jaFechado = ''; vfR = null; vfSig = ''; peR = null; peSig = ''; askL = []; askSig = { fr: '', mat: '' }; if (QK) QK.style.display = 'none'; askPinta(); pintaOferta(); pintaJa(); pintaVf(); pintaPe();
     if (!c) { resp = null; pinta(); pintaAviso(0); return; }
     if (c.grupo) { resp = { grupo: 1 }; pinta(); return; }
-    resp = null; pinta();
+    // 24.3 - A pedido do Vitor ("qnd mudo de uma conversa para outra demora para carregar"): a faixa e o painel esperavam o PF responder "quem é" toda vez.
+    // Agora a última resposta de cada conversa fica guardada (até 60 conversas, 20 min): ao voltar nela aparece na hora e o PF atualiza por trás.
+    var _qc = QUEM_CACHE[chave]; resp = (_qc && Date.now() - _qc.ts < 1200000) ? _qc.r : null; window._pfwaQuemEsp = !resp; pinta();
     var r = await msg({ t: 'quem', tel: c.tel, nome: c.nome });
+    window._pfwaQuemEsp = false;
+    if (r && !r.erro) { QUEM_CACHE[chave] = { r: r, ts: Date.now() }; var _ks = Object.keys(QUEM_CACHE); if (_ks.length > 60) _ks.sort(function (x, y) { return QUEM_CACHE[x].ts - QUEM_CACHE[y].ts; }).slice(0, _ks.length - 60).forEach(function (k) { delete QUEM_CACHE[k]; }); }
     if (chave !== ultimo) return; resp = r || { erro: 'semResposta' }; // 4.71 - resposta vazia não é "PF fechado" (o selo diz se está conectado)
     if (aba === 'cli' && resp.tipo !== 'cliente' && resp.tipo !== 'fornecedor') aba = 'cot';
     pinta(); pintaAviso(nCod); ofertasVigiar();
@@ -7105,6 +7110,8 @@
   function fxHtml() {
     var c2 = !!CFG.faixaC2, partes = [];
     /* 15.8 - A pedido do Vitor ("o botão de salvar… mais intuitivo de baixo do nome"): o 👤 salvar abre a faixa, logo embaixo do nome (verde = salvar, azul = já está no PF) */
+    // 24.3 - esperando o PF responder (conversa nova): um só "carregando…" no lugar de mostrar "salvar" e depois trocar
+    if (window._pfwaQuemEsp && !resp && contatoAt && !contatoAt.grupo) return '<span class="fxg fxk k-bl"><span class="fxt">PF</span><span class="fxr">' + fxChip('', '⏳', '', 'carregando…', '', 'Buscando este contato no PF', '…') + '</span></span>';
     if (CFG.salvar && contatoAt && !contatoAt.grupo) {
       var ok = resp && resp.achou && resp.tipo !== 'colega', col = resp && resp.tipo === 'colega';
       partes.push(['CONTATO', fxChip('sv', col ? '👔' : '👤', '', ok ? 'no PF' : col ? 'colega' : 'salvar', 'fxsv' + (ok || col ? ' ok' : ''), ok ? 'Contato já ligado no PF — clique pra conferir ou mudar' : 'Salvar este contato no PF', ok ? '✔' : '+')]);

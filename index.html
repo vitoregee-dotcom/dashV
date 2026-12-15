@@ -2107,7 +2107,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3311</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3312</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2290,7 +2290,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3311</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3312</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -43191,6 +43191,7 @@ async function pfSyncPull(){
     try{if(typeof pfExtContResgatarSombra==='function')pfExtContResgatarSombra();}catch(e){}
     try{if(typeof pfExtContAntigosArrumar==='function')setTimeout(pfExtContAntigosArrumar,4000);}catch(e){} // v115.3027
     try{if(typeof pfCliJuntarDuplicados==='function')setTimeout(pfCliJuntarDuplicados,3000);}catch(e){} // v115.3028
+    try{if(typeof pfFornJuntarDuplicados==='function')setTimeout(pfFornJuntarDuplicados,3500);}catch(e){} // v115.3312
     try{if(typeof pfRepTeste3201==='function')setTimeout(pfRepTeste3201,9000);}catch(e){} // v115.3201
     try{if(typeof pfExtDuplicadosArrumar==='function'&&typeof pfModoDemoAtivo==='function'&&!pfModoDemoAtivo())pfExtDuplicadosArrumar();}catch(e){} // v115.2676
     if(!window._pfContWhatsSubiu){try{var _cw=JSON.parse(pfSafeGetItem('pfContatosWhats_v1')||'[]');if(Array.isArray(_cw)&&_cw.length&&typeof pfSyncPush==='function'){window._pfContWhatsSubiu=true;setTimeout(function(){try{pfSyncPush(['pfContatosWhats_v1']);}catch(e){}},1500);}}catch(e){}}
@@ -87233,6 +87234,36 @@ function pfExtFornSugerir(q){try{q=String(q||'').trim();if(q.length<2&&!/^\d{2,}
     var bate=(qd&&(cod===qd.replace(/^0+/,'')||cj.indexOf(qd)>=0))||nome.indexOf(qn)>=0;
     if(bate)out.push({id:f.id||'',razao:f.razao||f.nome||'',curto:f.fantasia||f.razao||f.nome||'',codigo:f.codigo||'',cidade:f.cidade||''});});
   return {l:out.slice(0,8)};}catch(e){return {l:[]};}}
+// v115.3312 - A pedido do Vitor ("pq tudo isso de Md power?"): o 🏭 Salvar contato como fornecedor da extensão só achava o
+// fornecedor pelo nome IGUAL — "MD POWER PERKINS MOTOR", "MD POWER MOTOR"… viravam fornecedores novos. Agora nome que começa com
+// o de um fornecedor que já existe (2+ palavras, sem LTDA/ME…) é o mesmo; e pfFornJuntarDuplicados junta os que já foram criados.
+function pfFornNomeBase(s){var N=typeof pfBuscaN==='function'?pfBuscaN(s||''):String(s||'').toUpperCase();
+  return N.replace(/[^A-Z0-9 ]+/g,' ').split(/\s+/).filter(function(w){return w&&!/^(LTDA|ME|EPP|EIRELI|SA|S|A|DE|DA|DO|E|COMERCIO|COM|IMPORTACAO|EXPORTACAO|PECAS|PECA)$/.test(w);}).join(' ');}
+function pfFornParecido(fl,razao){try{var b=pfFornNomeBase(razao);if(!b)return null;
+  var c=(fl||[]).filter(function(x){if(!x||x.del)return false;var nm=[x.razao,x.fantasia,x.nome].map(pfFornNomeBase).filter(Boolean);
+    return nm.some(function(n){var cu=n.length<=b.length?n:b,lo=n.length<=b.length?b:n;return cu.split(' ').length>=2&&(lo===cu||lo.indexOf(cu+' ')===0);});});
+  if(!c.length)return null;
+  c.sort(function(a,b2){var ca=pfExtCnpjDig(a.cnpj)?0:1,cb=pfExtCnpjDig(b2.cnpj)?0:1;if(ca!==cb)return ca-cb;return (a.ts||0)-(b2.ts||0)||String(a.codigo||'').localeCompare(String(b2.codigo||''));});
+  return c[0];}catch(e){return null;}}
+function pfFornJuntarDuplicados(){try{
+  var fl=cadLoad(FORN_KEY)||[];if(!Array.isArray(fl)||fl.length<2)return 0;
+  var uni=function(a,b){var r=(a||[]).slice();(b||[]).forEach(function(x){if(x!=null&&r.indexOf(x)<0)r.push(x);});return r;};
+  var tirar={},n=0,agora=Date.now();
+  fl.forEach(function(x){if(!x||x.del||tirar[x.id]||x.criadoDe!=='whatsapp'||pfExtCnpjDig(x.cnpj))return;
+    var outros=fl.filter(function(y){return y&&y!==x&&!tirar[y.id];});var k=pfFornParecido(outros,x.razao||x.nome);if(!k)return;
+    if(pfFornNomeBase(k.razao||k.nome).length>pfFornNomeBase(x.razao||x.nome).length&&!pfExtCnpjDig(k.cnpj))return; // fica o de nome mais curto (ou com CNPJ)
+    ['tiposProd','linhasEsp','linhas','marcasTrab'].forEach(function(c){if((x[c]||[]).length)k[c]=uni(k[c],x[c]);});
+    var cs=k.contatos=k.contatos||[];(x.contatos||[]).forEach(function(o){if(!o)return;var t=o.whatsapp||o.tel;if(cs.some(function(q){return (t&&(q.whatsapp===t||q.tel===t))||(!t&&q.nome===o.nome);}))return;cs.push(o);});
+    ['whatsapp','tel','codJboss','contato','email'].forEach(function(c){if(!k[c]&&x[c])k[c]=x[c];});
+    k.juntados=uni(k.juntados,[x.codigo+' '+(x.razao||'')]);k.tsMod=agora;k.ts=agora;tirar[x.id]=k;n++;});
+  if(!n)return 0;
+  var novo=fl.filter(function(x){return !(x&&tirar[x.id]);});
+  Object.keys(tirar).forEach(function(id){try{if(typeof pfCadRegistrarDeletado==='function')pfCadRegistrarDeletado('cad_fornecedores_deletados',id);}catch(e){}});
+  cadSave(FORN_KEY,novo);
+  try{var l=pfExtContatosRaw();if(Array.isArray(l)){var mud=0;l.forEach(function(c){if(c&&tirar[c.fornId]){var k=tirar[c.fornId];c.fornId=k.id;c.fornNome=k.razao;c.tsMod=agora;mud++;}});if(mud)pfExtContatosSave(l);}}catch(e){}
+  try{window._pfExtFornCache=null;if(typeof cadPushSupabase==='function')cadPushSupabase();else if(typeof pfSyncPush==='function')pfSyncPush();}catch(e){}
+  console.log('🏭 fornecedores repetidos juntados: '+n);return n;
+}catch(e){console.warn('pfFornJuntarDuplicados',e);return 0;}}
 function pfExtSalvarFornecedor(a){try{a=a||{};
   var tel=pfExtTel(a.tel||''),telF=tel?pfExtTelFmt(tel):'';
   var razao=String(a.razao||a.emp||'').trim().toUpperCase();if(!razao)return {ok:false,msg:'sem razão'};
@@ -87247,6 +87278,7 @@ function pfExtSalvarFornecedor(a){try{a=a||{};
   if(!f&&cnpj&&cnpj.length>=11)f=fl.find(function(x){return x&&!x.del&&pfExtCnpjDig(x.cnpj)===cnpj;});
   if(!f)f=fl.find(function(x){return x&&!x.del&&(N(x.razao)===N(razao)||(x.fantasia&&N(x.fantasia)===N(razao)));});
   if(!f&&cod)f=fl.find(function(x){return x&&!x.del&&(String(x.codigo||'').replace(/^0+/,'')===cod.replace(/^0+/,'')||String(x.codJboss||'').replace(/^0+/,'')===cod.replace(/^0+/,''));});
+  if(!f)f=pfFornParecido(fl,razao); // v115.3312 - A pedido do Vitor: "MD POWER PERKINS MOTOR" = o MD POWER que já existe (não cria outro)
   var novo=!f,agora=Date.now();
   var uniao=function(arr,add){var s=(arr||[]).slice();add.forEach(function(x){if(s.indexOf(x)<0)s.push(x);});return s;};
   if(novo){
@@ -103520,61 +103552,45 @@ function cccEnviarEmail(){pfCccDestAplicar();
 var _condPgtoData = null;
 
 function ferrCondPgto(){
+  // v115.3312 - A pedido do Vitor: tela no padrão (opção B da prévia docs/referencias/condpgto-padrao):
+  // um cartão com faixa escura, 2 colunas (pedido e condição | e-mail como vai), últimos em etiquetas
+  // e os 2 botões presos embaixo. Mesmos ids de antes (cpPedido, cpChip, condPgtoEmailBox...).
+  pfCondPgtoCss();
   var el = document.getElementById('ferrBody');
+  var dest=pfEmailDest('cond');
+  var lin=function(k,id,cls){return '<div class="cpRow"><span class="k">'+k+'</span><span id="'+id+'" class="v'+(cls?' '+cls:'')+'">—</span></div>';};
   el.innerHTML =
-    '<div style="width:100%">'+
-    '<div style="display:flex;align-items:center;gap:12px;margin-bottom:20px">'+
-    '<button onclick="ferrRender()" style="background:none;border:1px solid #e0e8f0;color:#607080;border-radius:6px;padding:6px 14px;cursor:pointer;font-size:12px">← Voltar <kbd style="font-size:9px;background:#f0f4f8;padding:1px 5px;border-radius:3px">Esc</kbd></button>'+
-    '<div style="font-size:16px;font-weight:800;color:#27AE60">🤝 Condição de Pagamento</div>'+
+    '<div id="condPgtoZone" class="pfCp">'+
+    '<div class="cpHd"><button class="cpBt cpVol" onclick="ferrRender()">‹ Voltar</button>'+
+      '<div style="min-width:0"><b>Condição de pagamento</b><div class="cpSub">Pedir prazo especial pro financeiro autorizar</div></div>'+
+      '<span style="flex:1"></span>'+
+      '<button class="cpBt cpEsc" onclick="condPgtoColarClipboard()" title="Cola o print copiado (ou Ctrl+V nesta tela)">📋 Colar print</button>'+
+      '<label class="cpBt" style="position:relative;overflow:hidden;cursor:pointer">⬆ Carregar arquivo<input id="condPgtoFile" type="file" accept="image/*,application/pdf" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer" onchange="condPgtoLerPrint(this)"></label>'+
     '</div>'+
-
-    '<div style="background:#fff;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.06);padding:20px;margin-bottom:16px">'+
-    '<div style="font-size:11px;font-weight:700;color:#607080;margin-bottom:10px">PRINT DO PEDIDO</div>'+
-    '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">'+
-    '<label style="display:inline-flex;align-items:center;gap:6px;background:#27AE60;color:#fff;border-radius:8px;padding:9px 16px;cursor:pointer;font-size:13px;font-weight:700;position:relative;overflow:hidden">'+
-    '📎 Carregar<input id="condPgtoFile" type="file" accept="image/*,application/pdf" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer" onchange="condPgtoLerPrint(this)"></label>'+
-    pfBtnColarPrintHtml(44,'condPgtoColarClipboard()')+
-    '<span id="condPgtoStatus" style="font-size:11px;color:#8a9ab0"></span>'+
+    '<div class="cpBd">'+
+      '<div id="condPgtoStatus" class="cpSt"></div>'+
+      '<div id="condPgtoVazio" class="cpVazio">📋 Cole o print do pedido (Ctrl+V) ou carregue o arquivo — o PF lê cliente, cotação, totais e a condição.</div>'+
+      '<div id="condPgtoBody" style="display:none"><div class="cpCols">'+
+        '<div><div class="cpLb">PEDIDO LIDO</div>'+
+          lin('Cliente','cpCliente')+lin('Cotação / pedido','cpPedido')+lin('Cotação','cpCotacao')+lin('Total da cotação','cpBruto')+lin('Total geral (c/ IPI)','cpLiquido','ok')+
+          '<div class="cpLb">CONDIÇÃO PEDIDA</div><div class="cpChips">'+
+          ['28/56/84/112','28/56/84/120','30/60/90/120','30/60/90/150'].map(function(c){
+            return '<button onclick="condPgtoSelCond(\''+c+'\')" class="cpChip" data-cond="'+c+'">'+c+'</button>';
+          }).join('')+'</div></div>'+
+        '<div><div class="cpLb">E-MAIL COMO VAI</div>'+
+          '<div id="condPgtoEmailVazio" class="cpVazio" style="margin:0">Escolha a condição ao lado pra montar o e-mail.</div>'+
+          '<div id="condPgtoEmailBox" class="cpMail" style="display:none"><div class="cpMh">'+
+            '<span>Para</span><span>'+pfEscHtml(pfEmailDestStr(dest.para,'; '))+'</span>'+
+            '<span>Cc</span><span>'+(pfEscHtml(pfEmailDestStr(dest.cc,'; '))||'—')+'</span>'+
+            '<span>Assunto</span><b id="cpAssunto"></b>'+
+          '</div><div id="cpCorpo"></div></div>'+
+        '</div>'+
+      '</div></div>'+
+      '<div id="condPgtoHistorico"></div>'+
     '</div>'+
-    '</div>'+
-    '<div id="condPgtoHistorico" style="margin-bottom:16px"></div>'+
-
-    '<div id="condPgtoBody" style="display:none">'+
-    '<div style="background:#fff;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.06);padding:20px;margin-bottom:16px">'+
-    '<div style="font-size:11px;font-weight:700;color:#607080;margin-bottom:12px">DADOS DO PEDIDO</div>'+
-    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">'+
-    '<div><div style="font-size:10px;color:#8a9ab0;margin-bottom:3px;text-transform:uppercase">Cotação/Pedido</div><div id="cpPedido" style="font-size:15px;font-weight:700;color:#1F4E79"></div></div>'+
-    '<div><div style="font-size:10px;color:#8a9ab0;margin-bottom:3px;text-transform:uppercase">Cotação</div><div id="cpCotacao" style="font-size:15px;font-weight:700;color:#1F4E79"></div></div>'+
-    '<div style="grid-column:1/-1"><div style="font-size:10px;color:#8a9ab0;margin-bottom:3px;text-transform:uppercase">Cliente</div><div id="cpCliente" style="font-size:14px;font-weight:700;color:#1a2332"></div></div>'+
-    '<div><div style="font-size:10px;color:#8a9ab0;margin-bottom:3px;text-transform:uppercase">Total da Cotação</div><div id="cpBruto" style="font-size:15px;font-weight:700;color:#1a2332"></div></div>'+
-    '<div><div style="font-size:10px;color:#8a9ab0;margin-bottom:3px;text-transform:uppercase">Total Geral (c/ IPI)</div><div id="cpLiquido" style="font-size:15px;font-weight:700;color:#27AE60"></div></div>'+
-    '</div>'+
-    '</div>'+
-
-    '<div style="background:#fff;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.06);padding:20px;margin-bottom:16px">'+
-    '<div style="font-size:11px;font-weight:700;color:#607080;margin-bottom:12px">CONDIÇÃO SOLICITADA</div>'+
-    '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
-    ['28/56/84/112','28/56/84/120','30/60/90/120','30/60/90/150'].map(function(c){
-      return '<button onclick="condPgtoSelCond(\''+c+'\')" class="cpChip" data-cond="'+c+'" style="padding:7px 16px;border-radius:20px;border:1.5px solid #d0d8e8;background:#f7f8fc;color:#607080;cursor:pointer;font-size:13px;font-weight:600;transition:all .12s">'+c+'</button>';
-    }).join('')+
-    '</div>'+
-    '</div>'+
-
-    '<div id="condPgtoEmailBox" style="display:none;background:#fff;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.06);padding:20px;margin-bottom:16px">'+
-    '<div style="font-size:11px;font-weight:700;color:#607080;margin-bottom:12px">E-MAIL GERADO</div>'+
-    '<div style="background:#f7f8fc;border-radius:8px;border:1px solid #e0e8f0;padding:14px;font-size:13px;margin-bottom:12px">'+
-    '<div style="display:grid;grid-template-columns:60px 1fr;gap:4px;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid #e0e8f0;font-size:12px">'+
-    '<span style="color:#8a9ab0">Para</span><span style="color:#1F4E79">'+pfEscHtml(pfEmailDestStr(pfEmailDest('cond').para,'; '))+'</span>'+
-    '<span style="color:#8a9ab0">Cc</span><span style="color:#607080">'+(pfEscHtml(pfEmailDestStr(pfEmailDest('cond').cc,'; '))||'—')+'</span>'+
-    '<span style="color:#8a9ab0">Assunto</span><span id="cpAssunto" style="font-weight:700;color:#1a2332"></span>'+
-    '</div>'+
-    '<div id="cpCorpo" style="line-height:1.7;color:#444;font-size:13px"></div>'+
-    '</div>'+
-    '<div style="display:flex;gap:8px">'+
-    '<button class="pfBtn pfBtnVerde" onclick="condPgtoCopiarEAbrir()" style="flex:2" title="Copia o e-mail formatado e abre o e-mail já com Para, Cc e Assunto — é só colar (Ctrl+V) no corpo">📋 Copiar e abrir e-mail</button>'+
-    '<button class="pfBtn pfBtnClaro" onclick="condPgtoOutlook()" style="flex:1" title="Abre o e-mail com o texto simples (sem formatação)">✉️ Só abrir (texto simples)</button>'+
-    '</div>'+
-    '</div>'+
+    '<div id="condPgtoFt" class="cpFt" style="display:none">'+
+      '<button class="cpBt" onclick="condPgtoOutlook()" title="Abre o e-mail com o texto simples (sem formatação)">✉️ Só abrir (texto simples)</button>'+
+      '<button class="cpBt cpV" onclick="condPgtoCopiarEAbrir()" title="Copia o e-mail formatado e abre o e-mail já com Para, Cc e Assunto — é só colar (Ctrl+V) no corpo">📋 Copiar e abrir e-mail</button>'+
     '</div>'+
     '</div>';
   // Listener global de paste continua ativo mesmo sem a zona antiga --
@@ -104304,18 +104320,35 @@ function cpRenderHistorico(){
   if(!el)return;
   var hist=ferrHistCarregar().filter(function(h){return h.tipo==='cond_pgto';}).slice(0,10);
   if(!hist.length){el.innerHTML='';return;}
-  var html='<div style="font-size:11px;font-weight:700;color:#8a9ab0;text-transform:uppercase;margin-bottom:8px">Últimos ('+hist.length+')</div>';
-  html+='<div style="background:#fff;border:1px solid #e0e8f0;border-radius:10px;overflow:hidden">';
+  // v115.3312 - últimos em etiquetas (padrão)
+  var html='<div class="cpLb">ÚLTIMOS ('+hist.length+')</div><div class="cpChips">';
   hist.forEach(function(h,i){
     var cliente=h.dados.cliente||'(sem cliente)';
     var refPedido=h.dados.numero_pedido||h.dados.cotacao||'—';
-    html+='<div onclick="cpAbrirDoHistorico('+i+')" style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #f0f4f8;cursor:pointer;gap:10px;flex-wrap:wrap" onmouseover="this.style.background=\'#f7f9fc\'" onmouseout="this.style.background=\'\'">';
-    html+='<div><b style="color:#1F4E79;font-size:13px">'+pfEscHtml(cliente)+'</b><div style="font-size:11px;color:#8a9ab0;margin-top:1px">Pedido '+pfEscHtml(String(refPedido))+' · '+(h.dados.cond?'condição '+pfEscHtml(h.dados.cond)+' · ':'')+ferrHistFmtData(h.ts)+'</div></div>';
-    html+='<span style="font-size:11px;color:#1F4E79;font-weight:600">Abrir →</span>';
-    html+='</div>';
+    html+='<button class="cpChip cpH" onclick="cpAbrirDoHistorico('+i+')" title="Pedido '+pfEscHtml(String(refPedido))+(h.dados.cond?' · condição '+pfEscHtml(h.dados.cond):'')+' · '+pfEscHtml(ferrHistFmtData(h.ts))+'">'+pfEscHtml(String(cliente).slice(0,28))+' <span style="color:#7a8596;font-weight:400">· '+pfEscHtml(String(ferrHistFmtData(h.ts)).slice(0,5))+' ›</span></button>';
   });
-  html+='</div>';
-  el.innerHTML=html;
+  el.innerHTML=html+'</div>';
+}
+function pfCondPgtoCss(){
+  if(document.getElementById('pfCondPgtoCss'))return;
+  var st=document.createElement('style');st.id='pfCondPgtoCss';
+  st.textContent='.pfCp{background:#fff;border:1px solid #dde3ea;border-radius:14px;box-shadow:0 2px 10px rgba(28,41,64,.08);overflow:hidden;color:#1c2940;max-width:1180px}'+
+  '.pfCp .cpHd{background:#1c2940;color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.pfCp .cpHd b{font-size:15px}.pfCp .cpSub{font-size:11px;opacity:.7}'+
+  '.pfCp .cpBt{height:32px;border-radius:10px;border:1px solid #dde3ea;background:#fff;color:#1c2940;font-size:13px;padding:0 12px;display:inline-flex;align-items:center;gap:6px;font-weight:600;cursor:pointer;box-shadow:none;min-height:0;font-family:inherit}'+
+  '.pfCp .cpHd .cpVol{background:transparent;color:#fff;border-color:rgba(255,255,255,.3)}.pfCp .cpHd .cpEsc{background:#2c3b57;color:#fff;border-color:#3a4a68}'+
+  '.pfCp .cpV{background:#1e8a4c;color:#fff;border-color:#1e8a4c}.pfCp .cpBd{padding:14px 16px}'+
+  '.pfCp .cpCols{display:grid;grid-template-columns:1fr 1fr;gap:18px}@media(max-width:820px){.pfCp .cpCols{grid-template-columns:1fr}}'+
+  '.pfCp .cpLb{font-size:11px;color:#7a8596;font-weight:700;letter-spacing:.3px;margin:12px 0 6px}'+
+  '.pfCp .cpRow{background:#f6f8fa;border-radius:10px;padding:9px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;font-size:13px}'+
+  '.pfCp .cpRow .k{color:#7a8596;font-size:12px;white-space:nowrap}.pfCp .cpRow .v{font-weight:700;text-align:right;min-width:0;overflow-wrap:anywhere}.pfCp .ok{color:#1e8a4c}'+
+  '.pfCp .cpChips{display:flex;gap:6px;flex-wrap:wrap}.pfCp .cpChip{height:32px;border-radius:10px;padding:0 14px;display:inline-flex;align-items:center;gap:4px;background:#f6f8fa;border:1px solid #dde3ea;color:#1c2940;font-size:13px;cursor:pointer;min-height:0;box-shadow:none;font-family:inherit}'+
+  '.pfCp .cpChip.on{background:#e6f4ec;border-color:#1e8a4c;color:#1e8a4c;font-weight:700}.pfCp .cpChip.cpH:hover{border-color:#1F5FA8}'+
+  '.pfCp .cpMail{background:#f6f8fa;border:1px solid #eef1f5;border-radius:10px;padding:12px;font-size:12.5px;line-height:1.6;color:#1c2940}'+
+  '.pfCp .cpMh{display:grid;grid-template-columns:58px 1fr;gap:2px 6px;border-bottom:1px solid #dde3ea;padding-bottom:8px;margin-bottom:8px}.pfCp .cpMh>span:nth-child(odd){color:#7a8596}'+
+  '.pfCp .cpVazio{background:#f6f8fa;border:1px dashed #dde3ea;border-radius:10px;padding:14px;color:#7a8596;font-size:13px;text-align:center;margin-bottom:4px}'+
+  '.pfCp .cpSt{font-size:12px;color:#7a8596}.pfCp .cpSt:empty{display:none}.pfCp .cpSt{margin-bottom:8px}'+
+  '.pfCp .cpFt{border-top:1px solid #eef1f5;padding:10px 16px;display:flex;gap:8px;justify-content:flex-end;position:sticky;bottom:0;background:#fff}';
+  document.head.appendChild(st);
 }
 function cpAbrirDoHistorico(i){
   var hist=ferrHistCarregar().filter(function(h){return h.tipo==='cond_pgto';}).slice(0,10);
@@ -104323,7 +104356,7 @@ function cpAbrirDoHistorico(i){
   if(!h)return;
   ferrCondPgto();
   _condPgtoData=h.dados;
-  document.getElementById('condPgtoBody').style.display='block';
+  document.getElementById('condPgtoBody').style.display='block';var _cpv=document.getElementById('condPgtoVazio');if(_cpv)_cpv.style.display='none';
   document.getElementById('cpPedido').textContent=_condPgtoData.numero_pedido||_condPgtoData.cotacao||'—';
   document.getElementById('cpCotacao').textContent=_condPgtoData.cotacao||'—';
   document.getElementById('cpCliente').textContent=_condPgtoData.cliente||'—';
@@ -104413,7 +104446,7 @@ async function condPgtoProcessar(file){
       if(st) st.innerHTML = '<span style="color:#C00000">❌ Não consegui identificar os dados do pedido nessa imagem. Tenta um print mais nítido/completo, com número do pedido, cotação, cliente e valores visíveis.</span>';
       return;
     }
-    document.getElementById('condPgtoBody').style.display='block';
+    document.getElementById('condPgtoBody').style.display='block';var _cpv=document.getElementById('condPgtoVazio');if(_cpv)_cpv.style.display='none';
     document.getElementById('cpPedido').textContent = _condPgtoData.numero_pedido||_condPgtoData.cotacao||'—';
     document.getElementById('cpCotacao').textContent = _condPgtoData.cotacao||'—';
     document.getElementById('cpCliente').textContent = _condPgtoData.cliente||'—';
@@ -104452,9 +104485,7 @@ async function condPgtoProcessar(file){
 function condPgtoSelCond(cond,semSalvar){
   document.querySelectorAll('.cpChip').forEach(function(b){
     var on = b.dataset.cond === cond;
-    b.style.background = on ? '#27AE60' : '#f7f8fc';
-    b.style.color = on ? '#fff' : '#607080';
-    b.style.borderColor = on ? '#27AE60' : '#d0d8e8';
+    b.classList.toggle('on',on); /* v115.3312 - verde clarinho do padrão */
   });
   // v115.766 - Guarda a condição selecionada numa variável de verdade.
   // Antes, condPgtoCopiarHTML/condPgtoOutlook tentavam redescobrir isso
@@ -104478,6 +104509,7 @@ function condPgtoSelCond(cond,semSalvar){
   document.getElementById('cpAssunto').textContent = assunto;
   document.getElementById('cpCorpo').innerHTML = corpo;
   document.getElementById('condPgtoEmailBox').style.display = 'block';
+  ['condPgtoEmailVazio'].forEach(function(i){var x=document.getElementById(i);if(x)x.style.display='none';});var _ft=document.getElementById('condPgtoFt');if(_ft)_ft.style.display='flex';
   window._condPgtoAssunto = assunto;
   window._condPgtoCorpo = corpo;
   // v115.828 - A pedido do Vitor: salva os últimos 10, igual já tinha em

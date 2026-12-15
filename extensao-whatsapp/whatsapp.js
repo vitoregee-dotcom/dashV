@@ -526,7 +526,7 @@
     if (r.querySelector('.pfwa-row3u')) return true;
     var tit = r.querySelector('span[title]'); if (!tit) return false;
     var sps = r.querySelectorAll('span[title]'), prev = null;
-    for (var i = 0; i < sps.length; i++) if (sps[i] !== tit && !tit.contains(sps[i]) && !sps[i].closest('.pfwa-rowln,.pfwa-rowtp')) { prev = sps[i]; break; }
+    for (var i = 0; i < sps.length; i++) if (sps[i] !== tit && !tit.contains(sps[i]) && !sps[i].closest('.pfwa-rowln,.pfwa-rowtp,.pfwa-rowgp,.pfwa-gueri,.pfwa-fatsp,.pfwa-emch,.pfwa-pdch')) { prev = sps[i]; break; } /* 24.0 - os selos do PF têm title e eram confundidos com a prévia da mensagem */
     if (!prev) return false;
     var col = ancComum(tit, prev), lm = col ? filhoQueTem(col, prev) : null; if (!col || !lm) return false;
     var dep = false, tem = false;
@@ -3536,6 +3536,26 @@
       el.setAttribute('data-pfwa-esc', '1'); el.style.display = 'none';
     });
   } catch (e) { } }
+  // 24.0 / v115.3310 - confere se o WhatsApp redesenhou a linha por baixo do que a extensão pôs
+  function rowPrecisaRefazer(r, tit, prev, s, gh, tp) { try {
+    if (CFG.waEtqOff === false) return false;
+    var anc = prev || r.querySelector('[aria-label*="ão lida"],[aria-label*="nread"]'), col = anc ? ancComum(tit, anc) : null, lm = (col && anc) ? filhoQueTem(col, anc) : null;
+    if (col && lm) {
+      var dep = false, vis = false, temNosso = false;
+      Array.prototype.forEach.call(col.children, function (ch) {
+        if (ch === lm) { dep = true; return; }
+        if (!dep || ch.classList.contains('pfwa-rowbar') || ch.classList.contains('pfwa-row3')) return;
+        Array.prototype.forEach.call(ch.children, function (c) {
+          if (String(c.className || '').indexOf('pfwa-') === 0) { temNosso = true; return; }
+          if (!c.getAttribute('data-pfwa-esc') && c.style.display !== 'none' && (c.textContent || '').trim()) vis = true;
+        });
+      });
+      if (vis) return true;
+      if ((s.tipo === 'cliente' || s.tipo === 'contato') && (gh || tp) && r.querySelector('.pfwa-row3u') && !temNosso) return true;
+    }
+    if (r.querySelector('.pfwa-rowln') && prev && !r.querySelector('.pfwa-rowln').isConnected) return true;
+    return false;
+  } catch (e) { return false; } }
   function badgesRender() {
     var pane = $('#pane-side');
     if (!menuLig || !CFG.etq || !pane) { if (pane) pane.querySelectorAll('[role="listitem"],div[role="row"]').forEach(rowLimpar); return; }
@@ -3543,7 +3563,7 @@
       var r = x.el, s = sitCache[x.nome] || {};
       var tit = r.querySelector('span[title]'); if (!tit) return;
       var sps = r.querySelectorAll('span[title]'), prev = null;
-      for (var i = 0; i < sps.length; i++) if (sps[i] !== tit && !tit.contains(sps[i]) && !sps[i].closest('.pfwa-rowln,.pfwa-rowtp')) { prev = sps[i]; break; }
+      for (var i = 0; i < sps.length; i++) if (sps[i] !== tit && !tit.contains(sps[i]) && !sps[i].closest('.pfwa-rowln,.pfwa-rowtp,.pfwa-rowgp,.pfwa-gueri,.pfwa-fatsp,.pfwa-emch,.pfwa-pdch')) { prev = sps[i]; break; } /* 24.0 - os selos do PF têm title e eram confundidos com a prévia da mensagem */
       var txt = '', txtFull = '', bar = '', tp = '', gh = '';
       if (s.tipo === 'cliente' || s.tipo === 'contato') { // 4.57 - contato (não é cliente) com grupo, ex.: Triex
         var gl = (s.gcs && s.gcs.length) ? s.gcs : (s.grupo ? [{ l: s.grupo, c: s.gCor, t: s.gTxt }] : []);
@@ -3559,7 +3579,10 @@
       } else if (s.tipo === 'fornecedor') { txt = '🏭 fornecedor' + (s.mapa ? ' · mapa ' + esc(s.mapa) : ''); txtFull = txt; }
       else if (s.tipo === 'colega') { txt = '👔 colega' + (s.cargo ? ' · ' + esc(s.cargo) : ''); txtFull = txt; } // 4.91
       var sig = txt + '|' + gh + '|' + bar + '|' + tp + '|' + (s.gueri ? 'G' : '') + (s.fatPor || (s.fatSp ? 'SP' : '')) + FAT_EST + (s.emitir ? 'E' : '') + (s.pend ? 'P' : '') + '|' + (CFG.waEtqOff !== false ? 1 : 0) + '|' + (x.unread ? 1 : 0);
-      if (r.getAttribute('data-pfwa-sig') === sig && (!txt || r.querySelector('.pfwa-rowln'))) return;
+      // 24.0 / v115.3310 - A pedido do Vitor ("pq uns contatos são exibidos diferente dos outros?"): quando chega mensagem nova o WhatsApp redesenha a linha
+      // da etiqueta e da mensagem, mas a assinatura continuava igual — a conversa ficava com as etiquetas do WhatsApp à vista e sem a nossa linha
+      // (cidade, grupo, tipo). Agora só pula se o que pusemos continua lá e nenhuma etiqueta nativa voltou a aparecer.
+      if (r.getAttribute('data-pfwa-sig') === sig && (!txt || r.querySelector('.pfwa-rowln')) && !rowPrecisaRefazer(r, tit, prev, s, gh, tp)) return;
       rowLimpar(r); r.setAttribute('data-pfwa-sig', sig); r.removeAttribute('title');
       // 4.49 - A pedido do Vitor ("está com as etiquetas do whats" — cliente SEM grupo/tipo e conversas fora do PF ainda mostravam a etiqueta "CARDAN"):
       // a linha da etiqueta nativa (a que vem DEPOIS da linha da mensagem) fica escondida em TODA conversa, não só na de cliente com grupo.

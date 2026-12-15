@@ -2230,7 +2230,7 @@
   }
   async function svPqDecidir(id, i, dec) {
     var r = await msg({ t: 'acao', acao: 'pesqDec', arg: { id: id, i: i, dec: dec || '', k: svK, emp: svPqEmp() } });
-    if (r && r.ok === false && r.msg) { var el = SV && SV.querySelector('.sv-pqres'); if (el) el.insertAdjacentHTML('afterbegin', '<div style="color:#b03a2e;margin:6px 0">' + esc(r.msg) + '</div>'); return; }
+    if (r && r.ok === false && r.msg) { var el = SV && SV.querySelector('.sv-pqres'); if (el) { el.insertAdjacentHTML('afterbegin', '<div class="sv-pqerr" style="color:#b03a2e;background:#fdecea;border-radius:8px;padding:6px 8px;margin:6px 0;font-weight:700">⚠ ' + esc(r.msg) + '</div>'); try { el.querySelector('.sv-pqerr').scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { } } return; } // 23.5 - o aviso ficava lá em cima, fora da vista
     svPqRender(r);
     if (r && r.info) { if (r.info.forca && r.info.tipoCli) { svTipo = ''; svTipos = []; } svAplicarCad(r.info); } // 13.9 - o que foi gravado já aparece marcado no card
   }

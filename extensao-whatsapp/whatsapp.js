@@ -6241,14 +6241,34 @@
     if (meu !== abSeq) return;
     var t1 = Date.now();
     abR = r; abTx = texto; abPinta(texto); abTempo(t1 - t0, r, 'carregando fotos e desenhos…');
+    abExtrasEsperar(texto, meu, r); // 24.1
     if (!r || r.erro || !Array.isArray(r.itens) || !r.itens.length) return;
     var r2 = await msg({ t: 'acao', acao: 'altb', arg: { texto: texto, k: resp && resp.k } });
     if (meu !== abSeq || abR !== r || !r2 || r2.erro || !Array.isArray(r2.itens)) { abTempo(t1 - t0, r, ''); return; }
     var sc = el.querySelector('.ab-corpo'), top = sc ? sc.scrollTop : 0;
+    if (r && r.extras && !(r.extras.pend)) r2.extras = r.extras; // 24.1 - as máquinas que já chegaram ficam
     abR = r2; abPinta(texto); sc = el.querySelector('.ab-corpo'); if (sc) sc.scrollTop = top;
+    if (abR.extras && abR.extras.pend && abMqNota) abMqNota('🚜 Procurando máquinas e componentes…'); // 24.1
     abTempo(t1 - t0, r, '', Date.now() - t1, r2);
   }
   var abSeq = 0;
+  // 24.1 - A pedido do Vitor ("pq qnd coloco 24220, ele não me mostra o modelo de caminhão tbm?"): com o índice das máquinas ainda sendo montado no PF
+  // as máquinas não vinham. Agora aparece "🚜 procurando máquinas e componentes…" e a extensão pergunta de novo (até ~1 min) e mostra quando ficar pronto.
+  var abMqNota = null;
+  async function abExtrasEsperar(texto, meu, r0) {
+    if (!r0 || !r0.extras || !r0.extras.pend) return;
+    var el = abEl(), nota = abMqNota = function (t) { var c = el.querySelector('.ab-corpo') || el, d = el.querySelector('.ab-mqesp'); if (!t) { if (d) d.remove(); return; } if (!d) { d = document.createElement('div'); d.className = 'ab-mqesp'; d.style.cssText = 'font-size:12px;color:#7a8596;padding:6px 12px'; c.insertBefore(d, c.firstChild); } d.textContent = t; };
+    nota('🚜 Procurando máquinas e componentes…');
+    for (var k = 0; k < 12; k++) {
+      await new Promise(function (ok) { setTimeout(ok, 5000); });
+      if (meu !== abSeq) return;
+      var e = await msg({ t: 'acao', acao: 'altbExtras', arg: { texto: texto } });
+      if (meu !== abSeq) return;
+      if (e && !e.erro && !e.pend) { if (abR) { abR.extras = e; r0.extras = e; } if ((e.maqs || []).length || (e.comps || []).length || !abR || !Array.isArray(abR.itens) || !abR.itens.length) { var sc = el.querySelector('.ab-corpo'), top = sc ? sc.scrollTop : 0; abPinta(texto); sc = el.querySelector('.ab-corpo'); if (sc) sc.scrollTop = top; } else nota(''); return; }
+      nota('🚜 Procurando máquinas e componentes… (' + ((k + 1) * 5) + ' s)');
+    }
+    nota('');
+  }
   function abTempo(ms, r, falta, ms2, r2) {
     var el = abEl(), d = el.querySelector('.ab-tempo'); if (!d) { d = document.createElement('div'); d.className = 'ab-tempo'; d.style.cssText = 'font-size:10.5px;color:#8a94a3;padding:4px 12px 6px;text-align:right'; el.appendChild(d); }
     var s = function (x) { return (Math.round((x || 0) / 100) / 10).toString().replace('.', ',') + ' s'; };

@@ -2107,7 +2107,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3335</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3336</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2290,7 +2290,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3335</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3336</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -86057,7 +86057,63 @@ function pfCrmCfgTestar(){var t=(document.getElementById('pfCrmTesteTxt')||{}).v
   if(!t.trim()){el.innerHTML='';return;}var R=pfCrmDetectar(t,eu);
   el.innerHTML=R.length?R.map(function(r){return '<div style="color:#1d6b35;font-weight:700;margin-top:4px">→ '+r.ic+' '+pfEscHtml(r.t)+(r.d?' <span style="font-weight:600;color:#5a6b80">('+pfEscHtml(r.d)+')</span>':'')+'<div style="font-weight:400;color:#5a6b80;font-size:12px">'+pfEscHtml(r.p)+'</div></div>';}).join('')
     :'<div style="color:#8a9ab0;margin-top:4px">→ nada vai pro CRM com essa frase.</div>';}
+// v115.3336 - A pedido do Vitor ("aqui no cliente. coloca opção de colocar como endereço de entrega do cliente e endereço novo… imagem com endereço ou texto… valide se tiver cep… já muda no cadastro e coloca no crm"; prévia docs/referencias/whatsapp-endereco/ → "Pode. Mas quero na aba Cliente"):
+// botão direito numa mensagem do WhatsApp → 🧩 PartsFlow › Cliente › 📍 Endereço do cliente. Lê (foto = IA; texto = IA se tiver chave, senão só o CEP), confere o CEP (ViaCEP/BrasilAPI), grava como entrega (cad.ent.endEntrega) ou endereço novo do cadastro e anota no CRM.
+var PF_END_PROMPT='Extraia o ENDEREÇO desta mensagem/imagem (pode ser print de mapa, cartão, nota, texto). Responda SÓ com JSON: {"rua":"","numero":"","complemento":"","bairro":"","cidade":"","uf":"","cep":""}. rua com o tipo (Rua, Av.…). uf = sigla de 2 letras. cep só números. O que não aparecer = "". NUNCA invente.';
+function pfEndDig(x){return String(x||'').replace(/\D/g,'');}
+function pfEndCepFmt(x){var d=pfEndDig(x);return d.length===8?d.slice(0,5)+'-'+d.slice(5):String(x||'');}
+async function pfEndCepBusca(cep){var d=pfEndDig(cep);if(d.length!==8)return null;
+  try{var r=await fetch('https://viacep.com.br/ws/'+d+'/json/');if(r.ok){var j=await r.json();if(j&&!j.erro)return {cep:pfEndCepFmt(d),rua:j.logradouro||'',bairro:j.bairro||'',cidade:j.localidade||'',uf:j.uf||''};if(j&&j.erro)return {naoExiste:1};}}catch(e){}
+  try{var r2=await fetch('https://brasilapi.com.br/api/cep/v1/'+d);if(r2.ok){var k=await r2.json();return {cep:pfEndCepFmt(d),rua:k.street||'',bairro:k.neighborhood||'',cidade:k.city||'',uf:k.state||''};}if(r2.status===404)return {naoExiste:1};}catch(e){}
+  return null;}
+async function pfEndCepPelaRua(e){if(!e.uf||!e.cidade||!e.rua||e.rua.length<3)return null;
+  try{var rua=String(e.rua).replace(/^(rua|r\.|avenida|av\.?|travessa|tv\.?|alameda|al\.?|estrada|rodovia|praça|pça\.?)\s+/i,'');
+    var r=await fetch('https://viacep.com.br/ws/'+encodeURIComponent(e.uf)+'/'+encodeURIComponent(e.cidade)+'/'+encodeURIComponent(rua)+'/json/');if(!r.ok)return null;var l=await r.json();if(!Array.isArray(l)||!l.length)return null;
+    var n=parseInt(pfEndDig(e.numero),10);var f=l.find(function(x){if(!n||!x.complemento)return false;var m=String(x.complemento).match(/de (\d+) (?:a|ao) (\d+)/i);if(m)return n>=+m[1]&&n<=+m[2];return false;})||l[0];
+    return {cep:pfEndCepFmt(f.cep),rua:f.logradouro||'',bairro:f.bairro||'',cidade:f.localidade||'',uf:f.uf||'',n:l.length};}catch(x){return null;}}
+function pfEndIgual(a,b){var n=function(x){return pfBuscaAN(String(x||'').replace(/^(rua|r|avenida|av|travessa|tv|alameda|al|estrada|rodovia)\s+/i,''));};return n(a)&&n(b)&&(n(a)===n(b)||n(a).indexOf(n(b))>=0||n(b).indexOf(n(a))>=0);}
+// confere o endereço com o CEP → {st:'ok'|'diverge'|'naoExiste'|'achado'|'sem'|'erro',msg,via}
+async function pfEndConferir(e){e=e||{};var d=pfEndDig(e.cep);
+  if(d.length===8){var v=await pfEndCepBusca(d);if(!v)return {st:'erro',msg:'Não consegui conferir o CEP agora (internet) — confira à mão'};
+    if(v.naoExiste)return {st:'naoExiste',msg:'O CEP '+pfEndCepFmt(d)+' não existe — confira'};
+    var dif=[];if(e.cidade&&v.cidade&&pfBuscaAN(e.cidade)!==pfBuscaAN(v.cidade))dif.push('cidade '+v.cidade+'-'+v.uf);if(e.rua&&v.rua&&!pfEndIgual(e.rua,v.rua))dif.push('rua '+v.rua);
+    var txt=[v.rua,v.bairro,v.cidade+'-'+v.uf].filter(Boolean).join(' · ');
+    if(dif.length)return {st:'diverge',via:v,msg:'O CEP '+v.cep+' é de '+txt+' — não bate com a '+dif.join(' e ')+' da mensagem. Confira antes de gravar'};
+    return {st:'ok',via:v,msg:'CEP '+v.cep+' confere: '+txt};}
+  var a=await pfEndCepPelaRua(e);if(a)return {st:'achado',via:a,msg:'Sem CEP na mensagem — achei pela rua: '+a.cep+(a.n>1?' ('+a.n+' trechos dessa rua, confira o número)':'')+' — confira'};
+  return {st:'sem',msg:'Sem CEP na mensagem e não achei pela rua — confira'};}
+function pfEndTexto(e){e=e||{};var l1=[e.rua,e.numero].filter(Boolean).join(', ')+(e.complemento?' - '+e.complemento:'');return [l1,e.bairro,[e.cidade,e.uf].filter(Boolean).join(' - '),e.cep?'CEP '+pfEndCepFmt(e.cep):''].filter(Boolean).join(', ');}
+function pfEndCadInfo(cad){if(!cad)return null;var ent=(typeof pfEntDe==='function'?pfEntDe(cad):(cad.ent||{}));
+  return {razao:cad.razao||cad.fantasia||'',cod:cad.codigo||'',endereco:[cad.endereco,cad.bairro].filter(Boolean).join(', '),cidade:cad.cidade||'',uf:cad.estado||cad.uf||'',cep:cad.cep||'',entrega:ent.endEntrega||''};}
+function pfEndCad(a){var cl=[];try{cl=cadLoad(CLIE_KEY)||[];}catch(e){}var c=pfPqCadAcha(cl,a&&a.k,a&&a.nome);
+  if(!c&&a&&a.nome&&typeof pfExtAcharK==='function'){try{var k2=pfExtAcharK(a.nome);if(k2)c=pfPqCadAcha(cl,k2,'');}catch(e){}}return {cl:cl,c:c};}
+async function pfEndLer(a){a=a||{};var e={rua:'',numero:'',complemento:'',bairro:'',cidade:'',uf:'',cep:''},tx=String(a.texto||'').trim();
+  try{var j=null,key=(typeof pfAnthropicKey==='function'?pfAnthropicKey():'')||localStorage.getItem('anthropic_key')||'';
+    if(a.img){var bl=await (await fetch(a.img)).blob(),f=new File([bl],'endereco.'+(/png/.test(bl.type)?'png':'jpg'),{type:bl.type||'image/jpeg'});j=await _anthropicReadDoc(f,PF_END_PROMPT+(tx?'\nTexto junto da imagem: '+tx:''));}
+    else if(tx&&key){j=await _anthropicAsk(PF_END_PROMPT+'\n\nMENSAGEM:\n'+tx,600);}
+    if(j){var s=typeof j==='string'?j:(j.text||JSON.stringify(j));var m=s.match(/\{[\s\S]*\}/);if(m){var o=JSON.parse(m[0]);Object.keys(e).forEach(function(z){if(o[z]!=null)e[z]=String(o[z]).trim();});}}}catch(x){if(a.img)return {erro:'ia',msg:'Não consegui ler a imagem: '+(x&&x.message||x)};}
+  if(!e.cep){var mc=tx.match(/\b(\d{5})-?\s?(\d{3})\b/);if(mc)e.cep=mc[1]+mc[2];}
+  if(!e.rua&&!a.img&&tx&&!e.cidade)e.rua=tx.split('\n')[0].slice(0,120);
+  e.uf=String(e.uf||'').toUpperCase().slice(0,2);e.cep=e.cep?pfEndCepFmt(e.cep):'';
+  var cf=await pfEndConferir(e);
+  if(cf.via){if(!e.cep)e.cep=cf.via.cep;if(cf.st!=='diverge'){if(!e.rua)e.rua=cf.via.rua;if(!e.bairro)e.bairro=cf.via.bairro;if(!e.cidade)e.cidade=cf.via.cidade;if(!e.uf)e.uf=cf.via.uf;}}
+  if(!e.numero&&tx){var mn=tx.match(/,\s*(?:n[º°o]?\.?\s*)?(\d{1,5})\b/i)||tx.match(/\bn[º°o]\.?\s*(\d{1,5})\b/i);if(mn)e.numero=mn[1];}
+  if(cf.via&&cf.st!=='diverge'&&cf.via.rua&&e.rua.length>cf.via.rua.length+3&&pfBuscaAN(e.rua).indexOf(pfBuscaAN(cf.via.rua).replace(/^(RUA|AVENIDA|AV)/,''))>=0){e.rua=cf.via.rua;if(!e.numero){var m2=tx.slice(tx.toUpperCase().indexOf(cf.via.rua.split(' ').pop().toUpperCase())).match(/\D{0,4}(\d{1,5})\b/);if(m2&&m2[1].length<5)e.numero=m2[1];}} /* sem IA: a rua vem do CEP */
+  var C=pfEndCad(a);return {ok:true,e:e,cf:cf,cad:pfEndCadInfo(C.c)};}
+async function pfEndCep(a){var e=(a&&a.e)||{};var cf=await pfEndConferir(e);return {ok:true,cf:cf};}
+function pfEndGravar(a){a=a||{};var e=a.e||{},C=pfEndCad(a),c=C.c;if(!c)return {erro:'semCad',msg:'Esse contato ainda não está ligado a um cliente do PF — salve pelo 👤 Salvar contato'};
+  var txt=pfEndTexto(e);if(!txt)return {erro:'vazio',msg:'Endereço vazio'};var antes='',agora=Date.now();
+  if(a.modo==='cad'){antes=pfEndTexto({rua:c.endereco,bairro:c.bairro,cidade:c.cidade,uf:c.estado||c.uf,cep:c.cep});
+    (c.enderecosAntes=c.enderecosAntes||[]).push({endereco:c.endereco||'',bairro:c.bairro||'',cidade:c.cidade||'',estado:c.estado||c.uf||'',cep:c.cep||'',ate:agora});
+    c.endereco=[e.rua,e.numero].filter(Boolean).join(', ')+(e.complemento?' - '+e.complemento:'');c.bairro=e.bairro||'';c.cidade=e.cidade||c.cidade;c.estado=e.uf||c.estado;if(c.uf!=null)c.uf=e.uf||c.uf;c.cep=e.cep||'';}
+  else{c.ent=(c.ent&&typeof c.ent==='object')?c.ent:{};antes=c.ent.endEntrega||'';c.ent.endEntrega=txt;c.ent.endEntregaObj=Object.assign({},e,{em:agora});}
+  c.tsMod=agora;try{cadSave(CLIE_KEY,C.cl);}catch(x){return {erro:'gravar',msg:'Não consegui gravar: '+(x&&x.message||x)};}
+  var k='c:'+String(c.codigo||c.razao||'').toUpperCase();
+  try{pfCrmAdd({k:k,tipo:'nota',origem:'whats',texto:(a.modo==='cad'?'🏠 Endereço do cadastro trocado pelo WhatsApp: ':'📍 Endereço de entrega trocado pelo WhatsApp: ')+txt+(antes?' (era: '+antes+')':' (antes: vazio = o mesmo do cadastro)')+(a.cfMsg?' · '+a.cfMsg:'')});}catch(x){}
+  try{if(typeof pfSyncPush==='function')pfSyncPush([CLIE_KEY]);}catch(x){}
+  return {ok:true,msg:(a.modo==='cad'?'🏠 Endereço do cadastro trocado':'📍 Endereço de entrega gravado')+' e anotado no CRM'};}
 function pfExtAcao(acao,arg){
+  if(acao==='endLer')return pfEndLer(arg||{});if(acao==='endCep')return pfEndCep(arg||{});if(acao==='endGravar')return pfEndGravar(arg||{}); // v115.3336 - 📍 endereço do cliente
   if(acao==='jbossLer')return pfLpLerSemTela(arg||{}); // v115.2994 - 📋 Copiar pro JBoss
   if(acao==='aviseMeDoc')return pfExtAviseMeDoc(arg||{}); if(acao==='mapaDoc')return pfExtMapaDoc(arg||{}); /* v115.3079 */ /* v115.3014 */
   if(acao==='jbCorrigir')return pfLpJbCorrigir(arg||{}); /* v115.3014 */
@@ -87644,7 +87700,7 @@ function pfExtBaixarZip(){
 function pfExtBaixarZipSimples(){var a=document.createElement('a');a.href=PF_EXT_ZIP;a.download='partsflow-whatsapp.zip';document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},200);}
 // v115.2601 - A pedido do Vitor ("tá atualizada a extensão?" — estava na 1.5 com a 1.9 publicada): versão mais nova = a do manifest.
 // Subiu a "version" do extensao-whatsapp/manifest.json → subir aqui também.
-var PF_EXT_VER_NOVA='24.8'; /* v115.3332 - extensão no padrão B1/C4 */ /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
+var PF_EXT_VER_NOVA='24.9'; /* v115.3332 - extensão no padrão B1/C4 */ /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
  var _pfExtVerAnt='4.75'; // v115.2760 - manifest 4.75 (quem mandou a última mensagem) · // v115.2757 - manifest 4.74 (ler PDF da conversa) · v115.2756 - manifest 4.73 (mensagem só com código conta como pedido) · // v115.2745 - manifest 4.71 · v115.2739 - manifest 4.67 (📦 Pedido a emitir + card de ajustes no PF)
 function pfExtVerMenor(a,b){a=String(a||'0').split('.').map(Number);b=String(b||'0').split('.').map(Number);for(var i=0;i<Math.max(a.length,b.length);i++){var x=a[i]||0,y=b[i]||0;if(x!==y)return x<y;}return false;}
 function pfExtInstalarAbrir(){

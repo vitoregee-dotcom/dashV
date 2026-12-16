@@ -5258,6 +5258,47 @@
     if (ch === ultimo) { rr._txt = tx || gat; peR = rr; pintaPe(); }
     try { mpCarregar(); } catch (e) { }
   }
+  // 24.9 - A pedido do Vitor (prévia docs/referencias/whatsapp-endereco/ → "Pode. Mas quero na aba Cliente"): 📍 Endereço do cliente — lê o endereço da mensagem (foto ou texto),
+  // confere o CEP e grava como endereço de ENTREGA ou endereço NOVO do cadastro (e anota no CRM).
+  var END = null, endSt = null;
+  function endFechar() { if (END) END.style.display = 'none'; endSt = null; }
+  function endPinta() {
+    if (!END) { END = document.createElement('div'); END.id = 'pfwa-end'; document.body.appendChild(END);
+      END.addEventListener('click', endClique); END.addEventListener('change', function (e) { var f = e.target.getAttribute && e.target.getAttribute('data-ef'); if (!f || !endSt) return; endSt.e[f] = e.target.value; if (f === 'cep' || f === 'cidade' || f === 'rua') endConferir(); });
+      END.addEventListener('input', function (e) { var f = e.target.getAttribute && e.target.getAttribute('data-ef'); if (f && endSt) endSt.e[f] = e.target.value; });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && END && END.style.display !== 'none') { e.stopPropagation(); endFechar(); } }, true); }
+    var S = endSt, h = '<div class="ed-hd"><div><b>📍 Endereço do cliente</b><small>' + esc((S.cad && (S.cad.razao + (S.cad.cod ? ' · cód. ' + S.cad.cod : ''))) || S.nome || '') + '</small></div><span class="ed-x" data-ea="x">✕</span></div><div class="ed-b">';
+    if (S.lendo) h += '<div class="ed-ld">⏳ ' + esc(S.lendo) + '</div>';
+    else if (S.erro) h += '<div class="ed-er">✖ ' + esc(S.erro) + '</div>';
+    else { var cf = S.cf || {}, cl = cf.st === 'ok' ? 'ok' : (cf.st === 'diverge' || cf.st === 'naoExiste') ? 'er' : 'wa';
+      if (S.conf) h += '<div class="ed-wa">⏳ conferindo o CEP…</div>'; else if (cf.msg) h += '<div class="ed-' + cl + '">' + (cl === 'ok' ? '✔ ' : '⚠ ') + esc(cf.msg) + '</div>';
+      var f = function (k, ph, w) { return '<input data-ef="' + k + '" placeholder="' + ph + '" value="' + esc(S.e[k] || '') + '"' + (w ? ' style="' + w + '"' : '') + '>'; };
+      h += '<div class="ed-lb">ENDEREÇO LIDO (dá pra corrigir)</div><div class="ed-g">' + f('cep', 'CEP') + f('rua', 'Rua / avenida') + f('numero', 'Nº') + '</div><div class="ed-g2">' + f('bairro', 'Bairro') + f('cidade', 'Cidade') + f('uf', 'UF') + '</div>' + f('complemento', 'Complemento / referência (opcional)', 'width:100%;margin-top:6px');
+      h += '<div class="ed-lb">ONDE GRAVAR</div><div class="ed-seg"><span data-ea="ent" class="' + (S.modo === 'ent' ? 'on' : '') + '">🚚 Endereço de entrega</span><span data-ea="cad" class="' + (S.modo === 'cad' ? 'on' : '') + '">🏠 Endereço novo do cadastro</span></div>';
+      if (S.cad) h += '<div class="ed-row"><div class="ed-lb" style="margin:0 0 3px">HOJE NO CADASTRO</div>Endereço: ' + esc([S.cad.endereco, [S.cad.cidade, S.cad.uf].filter(Boolean).join('-'), S.cad.cep ? 'CEP ' + S.cad.cep : ''].filter(Boolean).join(' · ') || '—') + '<br>Entrega: ' + (S.cad.entrega ? esc(S.cad.entrega) : '<span style="color:#7a8596">(vazio = o mesmo do cadastro)</span>') + '</div>';
+      else h += '<div class="ed-wa">⚠ Esse contato não está ligado a um cliente do PF — salve pelo 👤 Salvar contato antes</div>';
+      h += '<div class="ed-m">📝 Vai pro CRM do cliente com o endereço de antes.</div>'; }
+    h += '</div><div class="ed-ft"><span class="ed-bt" data-ea="x">Cancelar</span>' + (!S.lendo && !S.erro ? '<span class="ed-bt v" data-ea="gravar">✔ Gravar no cadastro</span>' : '') + '</div>';
+    END.innerHTML = h; END.style.display = 'block';
+  }
+  async function endConferir() { if (!endSt) return; endSt.conf = 1; endPinta(); var r = await msg({ t: 'acao', acao: 'endCep', arg: { e: endSt.e } }); if (!endSt) return; endSt.conf = 0; endSt.cf = (r && r.cf) || { st: 'erro', msg: 'Não consegui conferir o CEP' };
+    var v = endSt.cf.via; if (v && endSt.cf.st !== 'diverge') { ['rua', 'bairro', 'cidade', 'uf'].forEach(function (z) { if (!endSt.e[z] && v[z]) endSt.e[z] = v[z]; }); if (!endSt.e.cep && v.cep) endSt.e.cep = v.cep; } endPinta(); }
+  async function endClique(e) { var b = e.target.closest('[data-ea]'); if (!b || !endSt) return; var a = b.getAttribute('data-ea');
+    if (a === 'x') { endFechar(); return; } if (a === 'ent' || a === 'cad') { endSt.modo = a; endPinta(); return; }
+    if (a === 'gravar') { b.textContent = 'Gravando…'; var r = await msg({ t: 'acao', acao: 'endGravar', arg: { k: endSt.k, nome: endSt.nome, modo: endSt.modo, e: endSt.e, cfMsg: endSt.cf && endSt.cf.msg } });
+      if (r && r.ok) { cmToast('✔ ' + r.msg); endFechar(); } else { endSt.erroG = 1; b.textContent = '✔ Gravar no cadastro'; cmToast('✖ ' + ((r && r.msg) || naoDeu())); } } }
+  async function endAbrir(b) {
+    if (!contatoAt || contatoAt.grupo) { cmToast('Abra a conversa do cliente'); return; }
+    endSt = { k: resp && resp.k, nome: contatoAt.nome, modo: 'ent', e: {}, lendo: 'Lendo o endereço da mensagem…' }; endPinta();
+    var tx = cmTxt(b).replace(/\s*\d{1,2}:\d{2}\s*$/, '').trim(), img = '';
+    try { var src = fotoMelhor(b); if (src) { endSt.lendo = 'Lendo o endereço da foto com IA…'; endPinta(); img = await fotoDados(b, src); } } catch (x) { }
+    if (!img && b && !txtUtil(b)) { try { var mm = await midiaDaMsg(b); if (mm && mm.img) img = mm.img; } catch (x) { } }
+    if (!img && !tx) { endSt.lendo = ''; endSt.erro = 'Não achei texto nem foto nessa mensagem'; endPinta(); return; }
+    var r = await msg({ t: 'acao', acao: 'endLer', arg: { k: endSt.k, nome: endSt.nome, texto: tx, img: img } });
+    if (!endSt) return; endSt.lendo = '';
+    if (!r || !r.ok) { endSt.erro = (r && r.msg) || naoDeu(); endPinta(); return; }
+    endSt.e = r.e || {}; endSt.cf = r.cf || {}; endSt.cad = r.cad || null; endPinta();
+  }
   function cmTxt(b) { if (!b) return ''; var tx = b.querySelector('.selectable-text'); return String((tx ? tx.innerText : b.innerText) || '').trim(); }
   function cmToast(t) { try { audToast(t); } catch (e) { } }
   // 18.4 - A pedido do Vitor ("enquanto carrega, coloca um aviso q esta carregando e abrira a tela em breve"): aviso fixo com rodinha e segundos enquanto a IA lê a foto/PDF
@@ -5539,6 +5580,7 @@
     if (id === 'msg_mc') { mcAbrir(cmTxt(A.b).replace(/\s*\d{1,2}:\d{2}\s*$/, '')); return; } // 4.92
     if (id === 'msg_avise') { aviseMe(cmTxt(A.b)); return; } // 4.78
     if (id === 'msg_pedm') { pedMarcarMsg(A.b, src); return; } // 10.3
+    if (id === 'msg_end') { endAbrir(A.b); return; } // 24.9
     if (id === 'msg_qk') { var w0 = String(src || '').trim(); if (!w0) return; var rq = await msg({ t: 'acao', acao: 'lerCods', arg: { texto: cmTxt(A.b) } }); var cq = (rq && rq.cods && rq.cods.length) ? rq.cods.map(function (c) { return String(c || '').trim().split(/\s+/)[0].slice(0, 30); }).filter(Boolean) : [];
       if (!cq.length) { qkCods = null; qkUsar('', w0); return; } qkCods = null; cq.forEach(function (c, i) { setTimeout(function () { qkUsar(c, w0); }, i * 900); }); return; } // 4.86
     if (id === 'msg_curta') { var rc = await msg({ t: 'acao', acao: 'lerCods', arg: { texto: cmTxt(A.b) } }); qkAbrir(rc && rc.cods && rc.cods.length ? rc.cods : null); return; }
@@ -5792,6 +5834,7 @@
     itens.push(['msg_pedm', '📦 É pedido — anotar pra emitir (PF)', imgSrc ? '📷 foto' : (docNome ? '📎 ' + (docNome === '?' ? 'PDF' : docNome) : '')]);
     itens.push(['msg_mc', '🔗 Monta com (PF)']); // 4.92
     itens.push(['msg_pc', '💲 Preço do concorrente (PF)']); // 4.93
+    itens.push(['msg_end', '📍 Endereço do cliente (PF)', imgSrc ? '📷 lê a foto' : '']); // 24.9
     if (imgSrc) itens.push(['img_pc', '💲 Cotação do concorrente (ler a foto) (PF)', imgSrc]);
     if (docNome) itens.push(['doc_pc', '💲 Cotação do concorrente (ler o PDF) (PF)', docNome === '?' ? '' : docNome]);
     itens.push(['msg_jb', '📋 Copiar pro JBoss (regras do Leitor)']); // 9.7
@@ -5837,7 +5880,7 @@
   function wmGrupo(id) {
     if (/^(img_iamin|doc_iamin|img_ped|doc_ped|msg_jb|msg_leitor|msg_mc)$/.test(id)) return 0;
     if (/^(msg_qk|msg_rr)$/.test(id)) return 1;
-    if (/^(msg_avise|img_avise|doc_avise|msg_nota|msg_lemb|msg_conh|cv_ficha|cv_mat|cv_grupo)$/.test(id)) return 2;
+    if (/^(msg_end|msg_avise|img_avise|doc_avise|msg_nota|msg_lemb|msg_conh|cv_ficha|cv_mat|cv_grupo)$/.test(id)) return 2;
     if (/^(img_fp|doc_fp|msg_pc|img_pc|doc_pc|msg_mapa|img_plaq|img_plaqp|img_mapanim|doc_mapanim)$/.test(id)) return 3;
     if (/^(cv_pend|cv_pendok|cv_ped|cv_pedok)$/.test(id)) return 4;
     if (/^cv_nunca$/.test(id)) return 6;

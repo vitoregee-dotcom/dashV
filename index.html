@@ -2107,7 +2107,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3325</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3326</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2290,7 +2290,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3325</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3326</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -27760,6 +27760,57 @@ function pfCliquesEnviar(fechando){
     .then(function(r){if(r&&!r.ok&&!fechando&&r.status!==404&&r.status!==400)Array.prototype.unshift.apply(_pfCliques,lote);}).catch(function(){if(!fechando)Array.prototype.unshift.apply(_pfCliques,lote);});}catch(e){}
 }
 
+// v115.3326 - A pedido do Vitor ("da para registrar print?" → "print que o usuário tirou" → "pode colocar para registrar então. Mas não quero aviso para o usuário, por enquanto"):
+// o navegador não entrega a imagem que a pessoa tirou, então quando ele PERCEBE as teclas de print (Windows PrtSc; Mac ⌘+Shift+3/4/5 — quando o Mac deixa passar)
+// o PF registra quem/quando/tela/janela (cotação e cliente) no pf_cliques (acao "📸 PRINT DE TELA …") e tira ele mesmo uma foto do PF naquele momento
+// (html2canvas, só a parte à vista) → cadastro-clientes/interno/prints/… (bucket privado). Nada aparece pro usuário. Win+Shift+S, celular e programas de captura não são percebidos.
+var _pfPrintUlt=0;
+function pfH2cCarregar(){
+  if(typeof window.html2canvas==='function')return Promise.resolve();
+  if(window._pfH2cP)return window._pfH2cP;
+  window._pfH2cP=new Promise(function(res,rej){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';s.onload=function(){res();};s.onerror=function(){window._pfH2cP=null;rej(new Error('html2canvas'));};document.head.appendChild(s);});
+  return window._pfH2cP;
+}
+function pfPrintJanela(){
+  try{var tops=[].slice.call(document.querySelectorAll('body > div')).filter(function(d){var cs=getComputedStyle(d);return (cs.position==='fixed')&&cs.display!=='none'&&cs.visibility!=='hidden'&&d.offsetWidth>200&&d.offsetHeight>150&&/(Ov|Modal|Jan|Overlay|Rel|Ficha)$|^pf(Mesa|Gestao|Msa|Chamados|MeusPed|Kanban|Visitas|Treino)$|^vendasModal$/.test(d.id||'')&&!/auth/i.test(d.id||'');});
+    tops.sort(function(a,b){return (+getComputedStyle(b).zIndex||0)-(+getComputedStyle(a).zIndex||0);});
+    var t=tops[0];if(!t)return '';var h=t.querySelector('.pfCorpTitulo,[class*="Titulo"],h2,h3,b,[style*="font-weight:800"]');
+    return ((h&&String(h.innerText||'').replace(/\s+/g,' ').trim())||t.id||'').slice(0,60);}catch(e){return '';}
+}
+async function pfPrintReg(como){
+  try{
+    if(!_pfSess||typeof sbUser==='undefined'||!sbUser)return;
+    var agora=Date.now();if(agora-_pfPrintUlt<3000)return;_pfPrintUlt=agora;
+    var tela=pfSessaoTelaAtual(),jan=pfPrintJanela(),ext=[];
+    var vm=document.getElementById('vendasModal');
+    if(vm&&vm.offsetParent!==null&&!window._vendasMinimized&&window._venda){var v=window._venda;ext.push('cotação '+(v.num||'nova'));var cl=v.cliente&&(v.cliente.razao||v.cliente.nome)||v.cliente||'';if(cl&&typeof cl==='string')ext.push(cl.slice(0,60));}
+    var cf=document.getElementById('pfCrmFicha');if(cf&&cf.offsetParent!==null){var h=cf.querySelector('b,[style*="font-weight:800"]');if(h)ext.push('CRM: '+String(h.innerText||'').trim().slice(0,60));}
+    var path='';
+    try{
+      await new Promise(function(r){setTimeout(r,60);});
+      await pfH2cCarregar();
+      var cv=await window.html2canvas(document.body,{x:window.scrollX,y:window.scrollY,width:window.innerWidth,height:window.innerHeight,windowWidth:window.innerWidth,windowHeight:window.innerHeight,scale:Math.min(1,1400/window.innerWidth),useCORS:true,logging:false,backgroundColor:'#ffffff'});
+      var blob=await new Promise(function(r){cv.toBlob(r,'image/jpeg',0.7);});
+      if(blob){var em=String(sbUser.email||'x').replace(/[^\w.-]+/g,'_');var nm='prints/'+em+'/'+agora+'.jpg';
+        var r=await sbFetch('/storage/v1/object/cadastro-clientes/interno/'+nm,{method:'POST',headers:{'Content-Type':'image/jpeg'},body:blob});
+        if(r&&r.ok)path='interno/'+nm;}
+    }catch(e){}
+    _pfCliques.push({_t:agora,em:new Date(agora).toISOString(),tela:tela,janela:jan,acao:'📸 PRINT DE TELA ('+como+')',extra:((ext.join(' · ')+(path?' | img='+path:'')).trim()).slice(0,400)||null});
+    try{pfCliquesEnviar();}catch(e){}
+  }catch(e){}
+}
+(function(){
+  function teclas(e){
+    try{
+      var k=e.key||'',c=e.code||'';
+      if(k==='PrintScreen'||c==='PrintScreen'||e.keyCode===44){pfPrintReg(e.altKey?'Alt+PrtSc':'PrtSc');return;}
+      if(e.type==='keydown'&&e.metaKey&&e.shiftKey&&/^Digit[345]$/.test(c)){pfPrintReg('⌘+Shift+'+c.slice(-1));return;}
+    }catch(e2){}
+  }
+  window.addEventListener('keyup',teclas,true);
+  window.addEventListener('keydown',teclas,true);
+})();
+
 // ── Relatório (só admin, com senha) ─────────────────────────────
 var _pfSessDesbloqueadoAte=0;
 async function pfSessHash(senha){
@@ -27952,6 +28003,10 @@ async function pfSessoesRelatorio(dias){
     }
     window._pfSessCache={k:chave,t:Date.now(),d:ses};
   }
+  // v115.3326 - prints que os usuários tiraram (pf_cliques)
+  var prints=[];
+  if(window._pfSessPrCache&&window._pfSessPrCache.k===chave&&Date.now()-window._pfSessPrCache.t<60000)prints=window._pfSessPrCache.d;
+  else{try{var rp=await sbFetch('/rest/v1/pf_cliques?select=em,email,tela,janela,acao,extra&acao=like.'+encodeURIComponent('*PRINT DE TELA*')+'&order=em.desc&limit=1000'+(desde?'&em=gte.'+encodeURIComponent(desde.toISOString()):'')+(ate?'&em=lt.'+encodeURIComponent(ate.toISOString()):''));if(rp.ok)prints=await rp.json();}catch(e){}window._pfSessPrCache={k:chave,t:Date.now(),d:prints};}
   var agora=Date.now();
   // opções dos filtros (do período inteiro)
   var usuarios={};ses.forEach(function(s){var k=s.user_id||s.email;if(!usuarios[k])usuarios[k]=s.nome||s.email||'?';});
@@ -27993,6 +28048,12 @@ async function pfSessoesRelatorio(dias){
       '<td>'+pfSessFmtDur(dur)+'</td><td><b>'+pfSessFmtDur(s.ativo_seg)+'</b></td><td class="pfSsMu">'+ipTxt+'</td>'+
       '<td>'+pfSessNavegador(s.user_agent)+'</td><td>'+topTelas(s.telas||{},4)+'</td></tr>';
   }).join('');
+  var _emDoUser={};ses.forEach(function(s){_emDoUser[s.user_id||s.email]=s.email;});
+  var _nomeDoEm={};ses.forEach(function(s){if(s.email)_nomeDoEm[s.email]=s.nome||s.email;});
+  var printsF=prints.filter(function(x){if(F.user&&x.email!==_emDoUser[F.user])return false;if(F.tela&&pfSessTelaNome(x.tela)!==F.tela)return false;return true;});
+  var prLinhas=printsF.map(function(x){var ex=String(x.extra||''),img='',mi=/\| img=(\S+)$/.exec(ex);if(mi){img=mi[1];ex=ex.slice(0,mi.index).trim();}
+    var como=(/\(([^)]*)\)/.exec(x.acao||'')||[0,''])[1];
+    return '<tr><td><b>'+pfEscHtml(_nomeDoEm[x.email]||x.email||'')+'</b></td><td>'+pfSessFmtData(x.em)+'</td><td>'+pfEscHtml(pfSessTelaNome(x.tela||''))+(x.janela?'<div class="pfSsMu">'+pfEscHtml(x.janela)+'</div>':'')+'</td><td>'+(ex?pfEscHtml(ex):'<span class="pfSsMu">—</span>')+'</td><td class="pfSsMu">'+pfEscHtml(como)+'</td><td>'+(img?'<button class="pfSsOk" onclick="pfCadDocAbrir(\''+pfEscHtml(img)+'\')">🖼 Ver a tela</button>':'<span class="pfSsMu">sem imagem</span>')+'</td></tr>';}).join('');
   var maisSes=sesF.length>(window._pfSessN||300)?'<div style="text-align:center;padding:10px"><button class="pfBtn pfBtnClaro" onclick="window._pfSessN=(window._pfSessN||300)+500;pfSessoesRelatorio()">⬇ Mostrar mais ('+(sesF.length-(window._pfSessN||300))+' restantes)</button></div>':'';
   var css='<style>.pfSsC{background:#fff;border-radius:14px;width:1240px;max-width:100%;max-height:92vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.35);color:#1c2940;font-size:13px}'+
     '.pfSsHd{background:#1c2940;color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}'+
@@ -28002,7 +28063,7 @@ async function pfSessoesRelatorio(dias){
     '.pfSsBar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid #eef1f5;background:#fff}'+
     '.pfSsSeg{display:inline-flex;background:#f6f8fa;border:1px solid #dde3ea;border-radius:10px;padding:2px;height:32px;box-sizing:border-box}'+
     '.pfSsSeg button{height:26px!important;border:none;background:none;border-radius:7px!important;padding:0 11px;cursor:pointer;color:#1c2940;font-weight:600}.pfSsSeg button.on{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.12);color:#1e8a4c}'+
-    '.pfSsC .pfSsBar select,.pfSsC .pfSsBar input{background:#f6f8fa!important;border:1px solid #dde3ea!important;padding:0 8px!important;color:#1c2940!important;font-size:12.5px!important;font-family:inherit}.pfSsOk{background:#fff;border:1px solid #dde3ea;color:#1c2940;padding:0 12px;cursor:pointer;font-weight:600}.pfSsC .pfSsBar select.on{background:#e6f4ec!important;border-color:#1e8a4c!important;color:#1e8a4c!important;font-weight:700}'+
+    '.pfSsC .pfSsBar select,.pfSsC .pfSsBar input{background:#f6f8fa!important;border:1px solid #dde3ea!important;padding:0 8px!important;color:#1c2940!important;font-size:12.5px!important;font-family:inherit}.pfSsOk{background:#fff;border:1px solid #dde3ea;color:#1c2940;padding:0 12px;cursor:pointer;font-weight:600;height:32px;min-height:0!important;border-radius:10px;font-size:12.5px}.pfSsC .pfSsBar select.on{background:#e6f4ec!important;border-color:#1e8a4c!important;color:#1e8a4c!important;font-weight:700}'+
     '.pfSsLb{font-size:11px;color:#7a8596;text-transform:uppercase;letter-spacing:.04em;font-weight:700}'+
     '.pfSsBd{overflow:auto;padding:14px 16px 18px;background:#f6f8fa}'+
     '.pfSsK{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}.pfSsK div{background:#fff;border:1px solid #eef1f5;border-radius:14px;padding:10px 12px}.pfSsK b{display:block;font-size:20px;color:#1c2940}.pfSsK span{font-size:11.5px;color:#7a8596}'+
@@ -28026,9 +28087,10 @@ async function pfSessoesRelatorio(dias){
       '<span style="width:10px"></span><select class="'+(F.user?'on':'')+'" onchange="pfSessSet(\'user\',this.value)">'+uOpts+'</select>'+
       '<select class="'+(F.tela?'on':'')+'" onchange="pfSessSet(\'tela\',this.value)" style="max-width:220px">'+tOpts+'</select></div>'+
     '<div class="pfSsBd">'+
-      '<div class="pfSsK"><div><b>'+Object.keys(porUser).length+'</b><span>usuários no período</span></div><div><b>'+sesF.length+'</b><span>sessões</span></div><div><b>'+pfSessFmtDur(totAtivo)+'</b><span>tempo ativo somado</span></div><div><b>'+Object.keys(diasSet).length+'</b><span>dias com uso</span></div><div><b style="color:#1e8a4c">'+online.length+'</b><span>online agora</span></div></div>'+
+      '<div class="pfSsK"><div><b>'+Object.keys(porUser).length+'</b><span>usuários no período</span></div><div><b>'+sesF.length+'</b><span>sessões</span></div><div><b>'+pfSessFmtDur(totAtivo)+'</b><span>tempo ativo somado</span></div><div><b>'+Object.keys(diasSet).length+'</b><span>dias com uso</span></div><div><b style="color:#1e8a4c">'+online.length+'</b><span>online agora</span></div><div><b>'+printsF.length+'</b><span>📸 prints tirados</span></div></div>'+
       '<div class="pfSsCard"><h4>Resumo por usuário <span>· clique pra ver só ele</span></h4>'+(resumo?'<table><thead><tr><th>Usuário</th><th>Tempo ativo</th><th>Sessões</th><th>Dias</th><th>Último sinal</th><th>IPs</th><th>Telas mais usadas</th></tr></thead><tbody>'+resumo+'</tbody></table>':'<div style="padding:14px;color:#7a8596">Nenhuma sessão no período.</div>')+'</div>'+
       (ferrLinhas?'<div class="pfSsCard"><h4>Por ferramenta / tela <span>· clique pra ver só ela (ferramenta exata a partir de 30/10/2026)</span></h4><table><thead><tr><th>Ferramenta / tela</th><th>Tempo ativo</th><th>Quem usou</th></tr></thead><tbody>'+ferrLinhas+'</tbody></table></div>':'')+
+      '<div class="pfSsCard"><h4>📸 Prints que tiraram <span>· '+printsF.length+' · o PF percebe a tecla PrtSc (Windows) e ⌘+Shift+3/4/5 (Mac, nem sempre); a imagem é o que estava no PF naquela hora</span></h4>'+(prLinhas?'<table><thead><tr><th>Usuário</th><th>Quando</th><th>Tela</th><th>Cotação / cliente</th><th>Tecla</th><th>Imagem</th></tr></thead><tbody>'+prLinhas+'</tbody></table>':'<div style="padding:12px 14px;color:#7a8596">Nenhum print registrado no período.</div>')+'</div>'+
       (linhas?'<div class="pfSsCard"><h4>Sessões <span>· '+sesF.length+'</span></h4><table><thead><tr><th>Usuário</th><th>Início</th><th>Fim</th><th>Duração</th><th>Ativo</th><th>IP</th><th>Aparelho</th><th>Telas</th></tr></thead><tbody>'+linhas+'</tbody></table>'+maisSes+'</div>':'')+
       '<div class="pfSsMu">Tempo <b>ativo</b> = aba visível e com uso (mouse/teclado/toque) nos últimos 5 min. <b>Duração</b> = do início ao último sinal. Registro a partir de 24/09/2026.</div>'+
     '</div></div>';

@@ -2107,7 +2107,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3341</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3342</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2290,7 +2290,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3341</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3342</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -83161,6 +83161,17 @@ function pfExtFichaPedida(x,c){
   if(!ficha&&!ped){var cs=l.slice().sort(function(a,b){return rank(b)-rank(a);});ficha=cs[0]||null;ok=true;}
   if(!ficha){var comS=l.filter(function(f){return (parseFloat(f.saldo)||0)>0;}).sort(function(a,b){return pfExtGraxOk(b,x.grax)-pfExtGraxOk(a,x.grax)||(parseFloat(b.saldo)||0)-(parseFloat(a.saldo)||0);});ficha=comS[0]||l[0]||null;}
   return {ficha:ficha,ok:ok,sug:sug,codPf:ficha?ficha._codPf:x.cod};}
+/* v115.3342 - A pedido do Vitor ("é bom avisar qnd tiver carregando ainda… para o usuário não achar que leu errado"): o Cotar do WhatsApp espera a planilha do estoque
+   (até 20 s) e a lista de conversão Carraro (até 12 s); se ainda faltar alguma, a resposta leva `carregando` (texto) e a extensão mostra o aviso e lê de novo sozinha. */
+async function pfExtCotarEsperando(a){
+  var _tp=function(){try{return vendasTodasLinhas().length>0;}catch(e){return false;}},w0=Date.now();
+  while(!_tp()&&Date.now()-w0<20000)await new Promise(function(ok){setTimeout(ok,400);});
+  if(!window._pfCarraroRev&&typeof pfCarraroRevCarregar==='function'){try{await Promise.race([pfCarraroRevCarregar(),new Promise(function(r){setTimeout(r,12000);})]);}catch(e){}}
+  var R=pfExtCotar(a);if(R&&typeof R.then==='function')R=await R;
+  var falta=[];if(!_tp())falta.push('a planilha do estoque');if(!window._pfCarraroRev)falta.push('a lista de conversão Carraro');
+  if(R&&falta.length){R.carregando='O PF ainda está carregando '+falta.join(' e ')+' — código que aparece como "não localizei" pode só estar esperando.';}
+  return R;
+}
 function pfExtCotar(a){
   var P=a.itensDiretos?{itens:a.itensDiretos,geral:null,pede:true}:pfExtLerPedido(a.msgs),c=a.k?pfExtClienteCad(a.k):null,lin=[],tot=0,nOk=0; // v115.2627 - itensDiretos = lista que a IA montou
   /* v115.3076 - A pedido do Vitor ("mas deixa o esquema de salvar a regra tbm"): código corrigido à mão no painel do WhatsApp (✏️) e salvo como regra = vai pras correções do
@@ -86194,8 +86205,7 @@ function pfExtAcao(acao,arg){
   if(acao==='rrForm'){setTimeout(function(){try{pfFuncIr('ferr:Atalhos de Texto');setTimeout(function(){try{pfFreteModalAbrir(arg);}catch(e){}},600);}catch(e){console.warn('rrForm',e);}},50);return {ok:true};}
   if(acao==='registrar'){if(!arg||!arg.k||!arg.texto)return {ok:false};pfCrmAdd({k:arg.k,tipo:'whats',texto:arg.texto,para:'WhatsApp'});return {ok:true};}
   if(acao==='lembrete'){if(!arg||!arg.k||!arg.data)return {ok:false};pfCrmAdd({k:arg.k,tipo:'prox',data:arg.data,texto:arg.texto||''});return {ok:true};}
-  if(acao==='cotar'){if(!window._pfCarraroRev&&typeof pfCarraroRevCarregar==='function')return Promise.race([pfCarraroRevCarregar(),new Promise(function(r){setTimeout(r,12000);})]).then(function(){return pfExtCotar(arg||{});}); /* v115.3341 - A pedido do Vitor (061273 sem o R1 "não localizei"): espera a lista Carraro carregar antes de ler */
-    return pfExtCotar(arg||{});}
+  if(acao==='cotar')return pfExtCotarEsperando(arg||{}); /* v115.3341/3342 - espera a planilha e a lista Carraro antes de ler */
   if(acao==='cotarIA')return pfExtCotarIA(arg||{}); // v115.2627 - 🧠 pedido solto
   if(acao==='pesqCli')return pfExtPesqCli(arg||{}); // v115.3039 - 🔎 pesquisar o cliente na internet
   if(acao==='pesqDec'){var _a=arg||{},_r=pfPqDecidir(_a.id,_a.i,_a.dec,_a.k);if(_r&&_r.ok===false)return _r;var _kk=(_r.rec&&_r.rec.k)||_a.k;return pfExtPesqCli({k:_kk,emp:_a.emp}).then(function(R){try{if(_a.dec==='ok'){var _cd=pfPqCadDe(_kk);if(_cd){R.info=pfExtSvInfo(_cd);R.info.forca=1;}}}catch(e){}return R;});} /* v115.3054 - o card do Salvar contato já marca o que foi gravado */
@@ -87725,7 +87735,7 @@ function pfExtBaixarZip(){
 function pfExtBaixarZipSimples(){var a=document.createElement('a');a.href=PF_EXT_ZIP;a.download='partsflow-whatsapp.zip';document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},200);}
 // v115.2601 - A pedido do Vitor ("tá atualizada a extensão?" — estava na 1.5 com a 1.9 publicada): versão mais nova = a do manifest.
 // Subiu a "version" do extensao-whatsapp/manifest.json → subir aqui também.
-var PF_EXT_VER_NOVA='25.0'; /* v115.3332 - extensão no padrão B1/C4 */ /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
+var PF_EXT_VER_NOVA='25.1'; /* v115.3332 - extensão no padrão B1/C4 */ /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
  var _pfExtVerAnt='4.75'; // v115.2760 - manifest 4.75 (quem mandou a última mensagem) · // v115.2757 - manifest 4.74 (ler PDF da conversa) · v115.2756 - manifest 4.73 (mensagem só com código conta como pedido) · // v115.2745 - manifest 4.71 · v115.2739 - manifest 4.67 (📦 Pedido a emitir + card de ajustes no PF)
 function pfExtVerMenor(a,b){a=String(a||'0').split('.').map(Number);b=String(b||'0').split('.').map(Number);for(var i=0;i<Math.max(a.length,b.length);i++){var x=a[i]||0,y=b[i]||0;if(x!==y)return x<y;}return false;}
 function pfExtInstalarAbrir(){

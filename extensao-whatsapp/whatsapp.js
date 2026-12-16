@@ -2157,14 +2157,19 @@
       '<div class="sv-k">' + (svK && r && r.titulo ? '🔗 ligado a <b>' + esc(r.titulo) + '</b>' : '') + '</div>' +
       '<div class="sv-bts"><button class="sv-ok" data-acao="svSalvar">💾 Salvar no PF</button><button class="sv-wa" data-acao="svWa" title="Só renomeia/salva o contato no WhatsApp (e no celular) — nada vai pro PF">📱 Só no WhatsApp</button></div>' +
       '<div class="sv-st"></div></div>';
-    SV._c = { nome: c.nome, tel: c.tel, grupo: c.grupo }; SV._cid = ''; try { Promise.resolve(motorOk ? motor('ativoId', {}, 4000) : null).then(function (x) { if (x && x.id && SV._c && contatoAt && contatoAt.nome === SV._c.nome) SV._cid = x.id; }).catch(function () { }); } catch (e) { } // 23.1 - guarda a conversa em que o cartão foi aberto
+    SV._c = { nome: c.nome, tel: c.tel, grupo: c.grupo }; SV._cid = ''; try { Promise.resolve(motorOk ? motor('ativoId', {}, 4000) : null).then(function (x) { if (x && x.id && SV._c && contatoAt && contatoAt.nome === SV._c.nome) { SV._cid = x.id; if (x.pushname) svNomePerfil(x.pushname); } }).catch(function () { }); } catch (e) { } // 23.1 - guarda a conversa em que o cartão foi aberto
     svVendCarregar((resp && resp.vend) || ''); SV.style.display = 'flex'; svAberto = true; SV._movido = false; svPos(); svPrev(); svMarcaRender(); svPqCarregar(false); // 4.26 - mostra a marca se já vier Concessionária
     setTimeout(svLeadPinta, 0); // 21.7
     if (!svK && cod && svModo !== 'forn' && svModo !== 'colega') setTimeout(function () { svBuscar(cod); }, 50); // 14.1 - o código JBoss do nome já procura o cliente
     ['sv-nome', 'sv-emp', 'sv-cod'].forEach(function (k) { var i = SV.querySelector('.' + k); if (i) i.oninput = function () { svPrev(); if (k === 'sv-emp' || (k === 'sv-cod' && !svK)) { if (k === 'sv-emp') { svK = ''; svFornId = ''; SV.querySelector('.sv-k').innerHTML = ''; svLeadPinta(); } clearTimeout(svT); svT = setTimeout(function () { svBuscar(i.value); }, 250); } }; });
     var cnI = SV.querySelector('.sv-cnpj'); if (cnI) cnI.oninput = function () { var d = cnI.value.replace(/\D/g, '').slice(0, 14); cnI.value = d.length === 14 ? d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5') : d; };
     var f = SV.querySelector(nome ? '.sv-emp' : '.sv-nome'); if (f) f.focus();
+    if (!nome && svModo !== 'colega') { svNomePerfil(svNomePerfilDaTela()); } // 24.6 - sem motor: lê o "~Nome" dos dados do contato abertos na tela
   }
+  // 24.6 - A pedido do Vitor ("qnd a pessoa tiver um nome ali e eu for salvar o contato, pq já não puxa o nome da pessoa? isso nos contatos que ainda não têm nome salvo"):
+  // número sem nome salvo → o NOME DA PESSOA vem do nome que ela pôs no próprio WhatsApp (o "~Roberto Moura" dos dados do contato). Só se o campo estiver vazio.
+  function svNomePerfil(pn) { pn = String(pn || '').replace(/^~\s*/, '').trim(); if (!pn || /^[+\d\s()\-]+$/.test(pn) || !SV || !svAberto) return; var i = SV.querySelector('.sv-nome'); if (!i || i.value.trim()) return; i.value = pn; i.title = 'Nome que a pessoa usa no WhatsApp'; try { svPrev(); } catch (e) { } }
+  function svNomePerfilDaTela() { try { var els = document.querySelectorAll('span,div'); for (var k = 0; k < els.length; k++) { var e = els[k]; if (e.children.length || e.closest('#main,#pane-side,[id^="pfwa"]')) continue; var t = (e.textContent || '').trim(); if (/^~\s*\S/.test(t) && t.length < 60) return t; } } catch (e) { } return ''; }
   async function svBuscar(q, auto) {
     var box = SV.querySelector('.sv-sug'); if (!box) return;
     if (String(q || '').trim().length < 3 && !/^\d{2,}$/.test(String(q || '').trim())) { box.innerHTML = ''; return; }

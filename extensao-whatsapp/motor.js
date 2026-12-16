@@ -115,7 +115,7 @@
     // 12.3 - A pedido do Vitor ("ainda não salvou no whats conforme eu preenchi"): salva/renomeia o contato pelo próprio WhatsApp (sem clicar na tela),
     // vale também pra conversa sem número (@lid). Nome = 1ª palavra, Sobrenome = o resto (o código fica no fim). Sincroniza com o celular.
     // 23.1 - id da conversa aberta agora (o 👤 Salvar contato guarda ao abrir, pra salvar na conversa certa mesmo se trocar de conversa)
-    ativoId: async function () { var ch = W().chat.getActiveChat(); return ch ? { id: ser(ch.id) } : { erro: 'semConversa' }; },
+    ativoId: async function () { var ch = W().chat.getActiveChat(); if (!ch) return { erro: 'semConversa' }; var pn = ''; try { var ct = ch.contact || (W().contact && W().contact.get ? await W().contact.get(ser(ch.id)) : null); pn = (ct && (ct.pushname || ct.verifiedName || ct.notifyName)) || ''; } catch (e) { } return { id: ser(ch.id), pushname: String(pn || '').trim() }; }, // 24.6 - nome que a pessoa pôs no próprio WhatsApp (~Roberto Moura)
     salvarContato: async function (a) {
       var id = a.id; if (!id) { var ch = W().chat.getActiveChat(); if (!ch) return { erro: 'semConversa' }; id = ser(ch.id); }
       var n = String(a.nome || '').trim().replace(/\s+/g, ' '); if (!n) return { erro: 'semNome' };

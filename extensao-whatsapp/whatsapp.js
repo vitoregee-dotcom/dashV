@@ -933,7 +933,10 @@
     if (ac === 'svUsarForn') { svUsarForn(arg); return; } // 4.60
     if (ac === 'svFornAbrir') { if (svFornId) msg({ t: 'acao', acao: 'irTela', arg: { tela: 'cadforn', cod: svFornId } }); return; } // 4.60
     if (ac === 'svWa') { svWa(); return; }
-    if (ac === 'conexao') { conPintar(''); conChecar(); return; }
+    if (ac === 'conexao') { if (conEst === 'off') { msg({ t: 'abrirPF' }); return; } conPintar(''); conChecar(); return; }
+    // 24.8 - A pedido do Vitor ("coloca para abrir o PF em nova guia… para qnd fechar eu abrir de novo, por aqui"): o "PF" da linha do título abre o PartsFlow
+    // (já aberto = vai pra guia dele; fechado = guia nova). A pílula "PF fechado" do painel também abre.
+    if (ac === 'abrirPF') { msg({ t: 'abrirPF' }); setTimeout(conChecar, 6000); return; }
     if (ac === 'visSet') { visual = arg === 'D' ? 'D' : 'A'; chrome.storage.local.set({ visual: visual }); pinta(); return; } // 23.2
     if (ac === 'ajuda') { ajuda = !ajuda; config = false; abrirPainel(); pinta(); return; }
     if (ac === 'sino') { avisoLigado = !avisoLigado; chrome.storage.local.set({ avisoLigado: avisoLigado }); pinta(); marcaCot(); if (!avisoLigado && AV) AV.style.display = 'none'; else vigiar(); return; }
@@ -3991,7 +3994,7 @@
     linhasLista().forEach(function (x) { var s = sitCache[x.nome] || {}; _vis[x.nome] = 1; if (s.emitir) nEmit++; if (s.pend) nPend++; });
     (grpLista || []).forEach(function (c) { if (_vis[c.nome]) return; _vis[c.nome] = 1; var s = c.s || {}; if (s.emitir) nEmit++; if (s.pend) nPend++; });
     var gSel = menuFiltro.indexOf('g:') === 0 ? menuFiltro.slice(2) : (menuFiltro === 'semg' ? 'semg' : '');
-    var h = '<span class="pfm-logo" title="PartsFlow">PF</span>';
+    var h = '<span class="pfm-logo" data-acao="abrirPF" title="Abrir o PartsFlow (se estiver fechado, abre numa guia nova)">PF</span>'; /* 24.8 */
     if (gSel) h += '<span class="pfm-gb on" data-acao="menuDD" title="Trocar o grupo">' + (gSel === 'semg' ? '❔' : '<i class="pfm-dot" style="background:' + esc(gCor[gSel] || '#8a96a8') + '"></i>') + '<span class="pfm-tx">' + (gSel === 'semg' ? 'Sem grupo' : esc(gSel)) + '</span> <b>' + (gSel === 'semg' ? nSemG : (gN[gSel] || 0)) + '</b></span><span class="pfm-gx" data-acao="menuFiltro" data-arg="" title="Ver todas as conversas">✕</span>';
     else h += '<span class="pfm-gb" data-acao="menuDD" title="Ver só as conversas de um grupo"><svg class="pfm-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg><span class="pfm-tx"> Grupo</span> ▾</span>';
     if (nPend) h += '<span class="pfm-gb pfm-emit' + (menuFiltro === 'pend' ? ' on' : '') + '" data-acao="menuFiltro" data-arg="pend" title="Conversas que você marcou com pendência">' + fxSvg('pend') + ' <b>' + nPend + '</b></span>';

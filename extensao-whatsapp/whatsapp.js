@@ -3989,13 +3989,13 @@
     var h = '<span class="pfm-logo" title="PartsFlow">PF</span>';
     if (gSel) h += '<span class="pfm-gb on" data-acao="menuDD" title="Trocar o grupo">' + (gSel === 'semg' ? '❔' : '<i class="pfm-dot" style="background:' + esc(gCor[gSel] || '#8a96a8') + '"></i>') + '<span class="pfm-tx">' + (gSel === 'semg' ? 'Sem grupo' : esc(gSel)) + '</span> <b>' + (gSel === 'semg' ? nSemG : (gN[gSel] || 0)) + '</b></span><span class="pfm-gx" data-acao="menuFiltro" data-arg="" title="Ver todas as conversas">✕</span>';
     else h += '<span class="pfm-gb" data-acao="menuDD" title="Ver só as conversas de um grupo"><svg class="pfm-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg><span class="pfm-tx"> Grupo</span> ▾</span>';
-    if (nPend) h += '<span class="pfm-gb pfm-emit' + (menuFiltro === 'pend' ? ' on' : '') + '" data-acao="menuFiltro" data-arg="pend" title="Conversas que você marcou com pendência">⏳ <b>' + nPend + '</b></span>';
-    if (nEmit) h += '<span class="pfm-gb pfm-emit' + (menuFiltro === 'emitir' ? ' on' : '') + '" data-acao="menuFiltro" data-arg="emitir" title="Pedidos que você precisa emitir/mandar">📦 <b>' + nEmit + '</b></span>';
+    if (nPend) h += '<span class="pfm-gb pfm-emit' + (menuFiltro === 'pend' ? ' on' : '') + '" data-acao="menuFiltro" data-arg="pend" title="Conversas que você marcou com pendência">' + fxSvg('pend') + ' <b>' + nPend + '</b></span>';
+    if (nEmit) h += '<span class="pfm-gb pfm-emit' + (menuFiltro === 'emitir' ? ' on' : '') + '" data-acao="menuFiltro" data-arg="emitir" title="Pedidos que você precisa emitir/mandar">' + fxSvg('box') + ' <b>' + nEmit + '</b></span>';
     if (menuDDab) {
       var dd = '<div class="pfm-dd"><div class="pfm-ddi pfm-ddall' + (!gSel ? ' on' : '') + '" data-acao="menuFiltro" data-arg="">👥 Todas as conversas' + (!gSel ? ' <em>✔ vendo todas</em>' : '') + '</div><div class="pfm-ddt">GRUPOS · ' + (gTot ? 'todas as conversas' : 'conversas carregadas na tela') + '</div>';
       gKeys.forEach(function (g) { dd += '<div class="pfm-ddi' + (gSel === g ? ' on' : '') + '" data-acao="menuFiltro" data-arg="g:' + esc(g) + '"' + (gN[g] ? '' : ' style="opacity:.5"') + '><i class="pfm-dot" style="background:' + esc(gCor[g] || '#8a96a8') + '"></i>' + esc(g) + '<b>' + gN[g] + '</b></div>'; });
       if (nSemG) dd += '<div class="pfm-ddi' + (gSel === 'semg' ? ' on' : '') + '" data-acao="menuFiltro" data-arg="semg">❔ Sem grupo<b>' + nSemG + '</b></div>';
-      dd += '<div class="pfm-ddt">MENU DO PF</div><div class="pfm-ddc">Cor: <span class="pfm-cor"><i data-acao="menuCor" data-arg="azul" class="' + (menuCor !== 'discreta' ? 'on' : '') + '">azul</i><i data-acao="menuCor" data-arg="discreta" class="' + (menuCor === 'discreta' ? 'on' : '') + '">discreta</i></span></div><div class="pfm-ddi" data-acao="menuTog">⏻ Desligar o menu do PF</div></div>';
+      dd += '<div class="pfm-ddt">MENU DO PF</div><div class="pfm-ddc">Cor: <span class="pfm-cor"><i data-acao="menuCor" data-arg="azul" class="' + (menuCor !== 'discreta' ? 'on' : '') + '">Cor do PF</i><i data-acao="menuCor" data-arg="discreta" class="' + (menuCor === 'discreta' ? 'on' : '') + '">Claro</i></span></div><div class="pfm-ddi" data-acao="menuTog">⏻ Desligar o menu do PF</div></div>';
       h += dd;
     }
     if (MENU._h !== h) { MENU.innerHTML = h; MENU._h = h; }
@@ -5347,7 +5347,7 @@
     var C = function (t, h) { return '<div class="au-sec cfg-card"><b class="cfg-ct">' + t + '</b>' + h + '</div>'; };
     if (sec === 'aparencia') {
       return C('🖼️ Jeito dos botões ao lado das mensagens', '<div class="au-modos au-est"><span data-acao="cfgVis" data-arg="A" class="' + (visual !== 'D' ? 'on' : '') + '">A · coluna ao lado</span><span data-acao="cfgVis" data-arg="D" class="' + (visual === 'D' ? 'on' : '') + '">D · barra flutuante embaixo</span></div>') +
-        C('🎨 Cor do Menu do PF', '<div class="au-modos au-est"><span data-acao="menuCor" data-arg="azul" class="' + (menuCor !== 'discreta' ? 'on' : '') + '">Azul</span><span data-acao="menuCor" data-arg="discreta" class="' + (menuCor === 'discreta' ? 'on' : '') + '">Discreta</span></div>') +
+        C('🎨 Cor do Menu do PF', '<div class="au-modos au-est"><span data-acao="menuCor" data-arg="discreta" class="' + (menuCor === 'discreta' ? 'on' : '') + '">Claro</span><span data-acao="menuCor" data-arg="azul" class="' + (menuCor !== 'discreta' ? 'on' : '') + '">Cor do PF</span></div>') +
         C('🧾 Etiqueta de faturamento na lista (SP / SC)', fatEstHtml() + '<div class="pfwa-nada" style="margin:8px 0 0">Vale só pra você (este navegador).</div>') +
         C('🔣 Ícones dos botões', '<div class="pfwa-icoest">' + ICO_ESTILOS.map(function (e) { return '<span data-acao="icoEst" data-arg="' + e[0] + '" class="' + (ICO_EST === e[0] ? 'on' : '') + '">' + e[1] + '</span>'; }).join('') + '</div>' +
           '<div class="pfwa-nada" style="margin:8px 0">Clique num botão pra trocar o ícone dele (abre o seletor do PF — vale pra todo mundo).</div><div class="pfwa-icolista">' +
@@ -7106,8 +7106,16 @@
   // Desligar a faixa (⚙️ Configurações) = volta os selos soltos de antes.
   var FX = null, fxSig = '';
   function fxLigada() { return CFG.faixa !== false; }
+  // 24.5 - A pedido do Vitor (prévias whatsapp-padrao/previa5 B1 + previa6 C4): ícones de traço fino no lugar dos emojis, número na cor do texto
+  var FX_SVG = { pend: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', box: '<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>',
+    pes: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>', bus: '<circle cx="12" cy="12" r="9"/><path d="M15 9l-2 5-4 1 2-5z"/>',
+    chk: '<path d="M5 12l5 5 9-10"/>', orb: '<circle cx="12" cy="12" r="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-20 12 12)"/>',
+    cred: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>', send: '<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>',
+    pin: '<path d="M12 21s-6-5.5-6-11a6 6 0 0112 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2"/>', col: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2"/>' };
+  var FX_EMO = { '👤': 'pes', '👔': 'col', '📦': 'box', '📨': 'send', '📌': 'pin', '⏳': 'pend', '🪐': 'orb', '🧭': 'bus', '💰': 'cred' };
+  function fxSvg(k) { return '<svg class="fxsvg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (FX_SVG[k] || '') + '</svg>'; }
   function fxChip(ac, ic, icCls, txt, cls, tit, n) {
-    var c2 = !!CFG.faixaC2;
+    var c2 = !!CFG.faixaC2; if (FX_EMO[ic]) ic = fxSvg(FX_EMO[ic]);
     return '<span class="fxc ' + (cls || '') + '" data-fx="' + ac + '" title="' + esc(tit || txt) + '"><span class="fxi ' + (icCls || '') + '">' + ic + '</span>' +
       (c2 ? (n != null ? '<b>' + esc(String(n)) + '</b>' : '') : '<b>' + esc(txt) + '</b>') + '</span>';
   }
@@ -7118,7 +7126,7 @@
     if (window._pfwaQuemEsp && !resp && contatoAt && !contatoAt.grupo) return '<span class="fxg fxk k-bl"><span class="fxt">PF</span><span class="fxr">' + fxChip('', '⏳', '', 'carregando…', '', 'Buscando este contato no PF', '…') + '</span></span>';
     if (CFG.salvar && contatoAt && !contatoAt.grupo) {
       var ok = resp && resp.achou && resp.tipo !== 'colega', col = resp && resp.tipo === 'colega';
-      partes.push(['CONTATO', fxChip('sv', col ? '👔' : '👤', '', ok ? 'no PF' : col ? 'colega' : 'salvar', 'fxsv' + (ok || col ? ' ok' : ''), ok ? 'Contato já ligado no PF — clique pra conferir ou mudar' : 'Salvar este contato no PF', ok ? '✔' : '+')]);
+      partes.push(['CONTATO', fxChip('sv', col ? '👔' : '👤', '', ok ? 'Contato' : col ? 'Colega' : 'Salvar contato', 'fxsv' + (ok || col ? ' ok' : ''), ok ? 'Contato já ligado no PF — clique pra conferir ou mudar' : 'Salvar este contato no PF', ok ? '✔' : '+')]);
     }
     var R = (!rsOculto[ultimo] && rsDados()) || null;
     if (R && R.etq && R.etq.length) {
@@ -7130,7 +7138,7 @@
     var cred = resp && resp.achou && resp.tipo === 'cliente' ? Number(resp.credito) || 0 : 0;
     if (cred > 0) {
       var v = 'R$ ' + cred.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-      partes.push(['CRÉDITO', '<span class="fxc fxcred" data-fx="cred" title="Crédito pra abater nos próximos pedidos — clique pra ver o extrato ou usar">💰 <b>' + v + '</b></span>']);
+      partes.push(['CRÉDITO', '<span class="fxc fxcred" data-fx="cred" title="Crédito pra abater nos próximos pedidos — clique pra ver o extrato ou usar"><span class="fxi">' + fxSvg('cred') + '</span><b>' + v + '</b></span>']);
     }
     var L = AN[ultimo] || [], nPe = L.filter(function (x) { return x.tipo === 'pe'; }).length, nPr = L.filter(function (x) { return x.tipo === 'pr'; }).length, nVf = L.length - nPe - nPr;
     var st = (contatoAt && sitCache[contatoAt.nome]) || {}, pend = st.pend;
@@ -7148,9 +7156,10 @@
     // (verde = bom, laranja = conferir, vermelho = problema, azul = ação, cinza = só informação)
     var _cor = function (p) { var t = p[0], h0 = p[1]; if (/CR[ÉE]DITO/.test(t)) return 'k-gn'; if (/PRA FAZER/.test(t)) return 'k-or'; if (/[ÓO]RBITA/.test(t)) return 'k-vi';
       if (/SITUA/.test(t)) return /ruim/.test(h0) ? 'k-rd' : /warn/.test(h0) ? 'k-or' : 'k-gn'; return 'k-bl'; };
-    partes.forEach(function (p) { h += c2 ? '<span class="fxg">' + p[1] + '</span>' : '<span class="fxg fxk ' + _cor(p) + '"><span class="fxt">' + p[0] + '</span><span class="fxr">' + p[1] + '</span></span>'; });
+    // 24.5 - B1: as partes viram UM seletor (trilho cinza), sem os títulos em maiúsculo; o título vai no "title" de cada botão
+    if (partes.length) h += '<span class="fxseg">' + partes.map(function (p) { return p[1]; }).join('') + '</span>';
     /* 15.8 - o botão de trocar C3/C2 diz o que faz (antes só ▤/☰, parecia não mudar quando só tinha o salvar) */
-    h += '<span class="fxg fxac">' + (c2 ? '' : '<span class="fxt">&nbsp;</span>') + '<span class="fxr"><span class="fxc fxmodo" data-fx="modo" title="' + (c2 ? 'Mostrar com os nomes (C3)' : 'Deixar só os ícones (C2)') + '">' + (c2 ? '☰ com nomes' : '▤ só ícones') + '</span></span></span>';
+    h += '<span class="fxg fxac"><span class="fxr"><span class="fxc fxmodo" data-fx="modo" title="' + (c2 ? 'Mostrar com os nomes (C3)' : 'Deixar só os ícones (C2)') + '">' + (c2 ? '☰ com nomes' : '▤ só ícones') + '</span></span></span>';
     return h;
   }
   function fxVigiar() {

@@ -1009,6 +1009,7 @@
     if (ac === 'sugMarca') { sugMarcaUsar(arg); return; } // 4.28
     if (ac === 'parec') { parecUsar(arg); return; } // 4.48
     if (ac === 'codEdit') { codEditar(+arg); return; } // 15.1
+    if (ac === 'relcar') { carregLer('cot'); return; } // 25.1
     if (ac === 'tirar') { if (cot) { cot.itens.splice(+arg, 1); refazResposta(); pintaCorpo(); } return; }
     if (ac === 'saldoBusca') { var i2 = P.querySelector('.pfwa-saldo-in'); buscarSaldo(i2 ? i2.value : ''); return; }
     if (ac === 'fechaAviso') { avisoFechado = ultimo; pintaAviso(0); return; }
@@ -1287,7 +1288,7 @@
     cotando = false;
     if (!r || r.erro) { cotErro = r && r.erro === 'semPF' ? 'Abra o PartsFlow numa aba deste Chrome (já logado).' : r && r.erro === 'pfF5' ? 'Dê F5 na aba do PartsFlow (a extensão foi atualizada depois que ele abriu).' : 'O PF não respondeu. Dê F5 na aba do PartsFlow.'; }
     else cot = r;
-    pintaCorpo();
+    pintaCorpo(); carregTent.cot = 0; carregDeNovo('cot');
   }
   // 15.1 - A pedido do Vitor ("como eu corrijo aqui se ver q está errado a leitura mesmo?"): clicar no código da peça na aba Cotação = digitar o certo;
   // o PF busca só esse código (saldo, preço, descrição) e a linha troca. O que o cliente escreveu fica como código do cliente.
@@ -1591,10 +1592,10 @@
     if (!cot.itens.length) return h + '<div class="pfwa-vazio">Não achei códigos nas últimas mensagens do cliente.<br><small>Se ele pediu pelo nome da peça ("kit de vedação da 28000"), use 🧠 Entender com IA.</small><br><br><button class="pfwa-btn pfwa-lar" data-acao="cotarIA">🧠 Entender com IA</button> <button class="pfwa-btn" data-acao="cotar">🔁 Ler de novo</button></div>';
     // 14.0 - uma linha por peça (código e qtd em cima, descrição e marca embaixo, saldo em etiqueta, preço numa linha só); os botões ficam no rodapé
     var nf = cot.itens.length, _lk = ' <span data-acao="cotar" class="pfwa-btl">ler de novo</span><span data-acao="cotarIA" class="pfwa-btl">IA</span><span data-acao="rgVer" class="pfwa-btl" title="Leu errado? Ver / incluir regra de leitura">⚙️ regra</span>';
-    h += cotSufixoSug();
+    h += cotSufixoSug() + carregHtml(cot, 'cot');
     h += '<div class="pfwa-bloco pfwa-cotc"><div class="pfwa-bt">📄 ' + nf + ' peça' + (nf > 1 ? 's' : '') + (cot.geral ? ' · ' + cot.geral + ' de cada' : '') + (cot.uf ? ' · ' + esc(cot.uf) : '') + (cot.ia ? ' · 🧠 IA' : '') + _lk + '</div>';
     cot.itens.forEach(function (o, i) {
-      var sl = !o.achou ? '<span class="pfwa-sd no">não achei</span>' : !(o.saldo > 0) ? '<span class="pfwa-sd no">sem saldo</span>' : o.saldo < o.qtd ? '<span class="pfwa-sd mid">só ' + o.saldo + '</span>' : '<span class="pfwa-sd ok">✔ ' + o.saldo + '</span>';
+      var sl = !o.achou ? (cot.carregando ? '<span class="pfwa-sd mid">⏳ carregando</span>' : '<span class="pfwa-sd no">não achei</span>') : !(o.saldo > 0) ? '<span class="pfwa-sd no">sem saldo</span>' : o.saldo < o.qtd ? '<span class="pfwa-sd mid">só ' + o.saldo + '</span>' : '<span class="pfwa-sd ok">✔ ' + o.saldo + '</span>';
       h += '<div class="pfwa-itr"><div class="pfwa-l1"><b data-acao="codEdit" data-arg="' + i + '" class="pfwa-codedit" title="Leu errado? Clique pra corrigir o código — o PF busca de novo">' + esc(o.cod) + ' <span class="pfwa-cedi">✏️</span>' + (o.aprendido ? ' <span title="Corrigido pela regra salva (o cliente escreveu ' + esc(o.codCli || '') + ')" style="font-size:11px">🧠</span>' : '') + '</b><span class="pfwa-q">' + o.qtd + ' un</span><span class="pfwa-p">' + (o.preco > 0 ? reais(o.preco) : '—') + '</span><span data-acao="tirar" data-arg="' + i + '" title="Tirar da cotação" class="pfwa-tirar">✕</span></div>' +
         '<div class="pfwa-l2"><span class="pfwa-d">' + esc(o.desc || '') + (o.marca ? ' · ' + esc(o.marca) : '') + '</span>' + sl + '</div>' + marcaPedHtml(o, i) + parecHtml(o, i) + '</div>';
     });
@@ -4262,7 +4263,7 @@
   }
   var spQuer = '';
   async function spAbrir(s) {
-    spEl(); SP._movido = false; spMsg = s; spR = null;
+    spEl(); SP._movido = false; spMsg = s; spR = null; carregTent.sp = 0;
     SP.style.display = 'block'; SP.innerHTML = '<div class="sp-cab"><b>📄 ' + s._n + ' código' + (s._n > 1 ? 's' : '') + ' neste pedido</b><span class="sp-x" data-sp="x" title="Fechar (Esc)">✕</span></div><div class="sp-b"><button data-sp="jboss" class="sp-jb" title="Lê pelas regras do Leitor de Peças e copia no modelo do JBoss — é só colar no JBoss">📋 Copiar pro JBoss</button></div><div class="sp-b"><button data-sp="criar">📄 Criar cotação no PF</button><button data-sp="min" class="sp-min" title="Cria a cotação no PF e deixa ela minimizada lá (não troca de tela)">⬇ Criar minimizada</button></div><div class="sp-nada">Lendo ' + s._n + ' código' + (s._n > 1 ? 's' : '') + ' no PF… (pedido grande pode levar uns segundos)</div>';
     spPos(); spQuer = ''; // 9.9 - A pedido do Vitor ("cadê as outras opções?"): os botões aparecem já enquanto lê; clicou antes de terminar = faz quando terminar
     spArgs = { k: s._sa ? s._k : (resp && resp.k), contato: s._sa ? '' : (resp && resp.contato), msgs: s._t.split('\n').map(function (x) { return { t: x, eu: false }; }) };
@@ -4270,6 +4271,24 @@
     if (spMsg !== s) return;
     spR = r; spPinta();
     if (spQuer && r && !r.erro) { var q = spQuer; spQuer = ''; spClique({ target: { closest: function () { return { getAttribute: function () { return q; } }; } }, preventDefault: function () { }, stopPropagation: function () { } }); }
+  }
+  // 25.1 - A pedido do Vitor ("é bom avisar qnd tiver carregando ainda… para o usuário não achar que leu errado"): o PF diz `carregando` quando a planilha do
+  // estoque ou a lista de conversão Carraro ainda não chegaram — aviso laranja + lê de novo sozinho a cada 8 s (até 6 vezes) e no botão.
+  var carregTent = { sp: 0, cot: 0 }, carregTmr = { sp: 0, cot: 0 };
+  function carregHtml(r, ctx) {
+    if (!r || !r.carregando) return '';
+    return '<div class="pfwa-carreg" style="margin:8px 0;padding:8px 10px;border-radius:10px;background:#fdf1e2;color:#a65f08;font-size:12px;line-height:1.35;border:1px solid #f3d9b5">⏳ <b>Ainda carregando</b> — ' + esc(r.carregando.replace(/^O PF ainda está carregando /, 'o PF está trazendo ')) + '<br><span style="font-size:11px">Leio de novo sozinho em alguns segundos.</span> <span ' + (ctx === 'sp' ? 'data-sp="relcar"' : 'data-acao="relcar"') + ' style="font-weight:700;text-decoration:underline;cursor:pointer">↻ Ler de novo agora</span></div>';
+  }
+  function carregDeNovo(ctx) {
+    var r = ctx === 'sp' ? spR : cot; clearTimeout(carregTmr[ctx]);
+    if (!r || !r.carregando) { carregTent[ctx] = 0; return; }
+    if (carregTent[ctx] >= 6) return;
+    carregTmr[ctx] = setTimeout(function () { carregLer(ctx); }, 8000);
+  }
+  async function carregLer(ctx) {
+    clearTimeout(carregTmr[ctx]); carregTent[ctx]++;
+    if (ctx === 'sp') { if (!spArgs || !spMsg) return; var s0 = spMsg, r = await msg({ t: 'acao', acao: 'cotar', arg: spArgs }); if (spMsg !== s0) return; if (r && !r.erro) spR = r; spPinta(); }
+    else { if (!cotArgs || cotando) return; cotando = true; pintaCorpo(); var r2 = await msg({ t: 'acao', acao: 'cotar', arg: cotArgs }); cotando = false; if (r2 && !r2.erro) cot = r2; pintaCorpo(); carregDeNovo('cot'); }
   }
   function spPinta() {
     var s = spMsg, r = spR; if (!s || !SP) return;
@@ -4279,10 +4298,10 @@
     if (!its.length) { SP.innerHTML = h + '<div class="sp-nada">Não achei código de peça aqui.</div>'; spPos(); return; }
     h = h.replace(/📄 \d+ código(s)? neste pedido/, '📄 ' + its.length + ' código' + (its.length > 1 ? 's' : '') + ' neste pedido'); // 12.7 - o nº do cabeçalho = o que o PF leu (antes contava o selo e dava "2" com 1 código)
     h += '<div class="sp-l">' + its.map(function (o) {
-      var cor = !o.achou ? '#b0bccb' : o.saldo > 0 ? '#2E7D32' : '#C0392B', st = !o.achou ? 'não localizei' : o.saldo > 0 ? 'saldo ' + o.saldo : 'sem saldo';
+      var cor = !o.achou ? '#b0bccb' : o.saldo > 0 ? '#2E7D32' : '#C0392B', st = !o.achou ? (r.carregando ? 'esperando o PF carregar…' : 'não localizei') : o.saldo > 0 ? 'saldo ' + o.saldo : 'sem saldo';
       var mk = o.marcaPed ? (o.marcaOk ? ' ' + o.marcaPed : ' <span style="color:#C0392B">sem ' + esc(o.marcaPed) + (o.marca ? ' → ' + esc(o.marca) : '') + '</span>') : (o.marca ? ' ' + o.marca : ''); // 4.28
       return '<div><i style="background:' + cor + '"></i><b>' + esc(o.cod) + ' <span style="font-weight:400;white-space:nowrap">× ' + (o.qtd || 1) + '</span></b><small>' + (o.marcaPed && !o.marcaOk ? mk : esc(mk)) + ' · ' + esc(st) + '</small></div>';
-    }).join('') + '</div>';
+    }).join('') + '</div>' + carregHtml(r, 'sp');
     var feito = !!spFeitos[s._h];
     // 12.7 - padrão (Alt+B): os 2 botões principais presos embaixo (Criar cotação verde + Minimizada branco); JBoss, mapa e painel numa linha de cima, discretos
     h += '<div class="sp-b" style="flex-direction:column;align-items:flex-start;gap:4px">' + todasHtml() + soMarcaHtml(r, 'sp') + '</div>';
@@ -4290,12 +4309,13 @@
       (mqSemSaldo(its).length ? '<button data-sp="mapa" class="sp-mapa">🗂️ Mapa (' + mqSemSaldo(its).length + ' sem saldo)</button>' : '') + '<span class="sp-lk" data-sp="painel" style="margin-left:auto">ver no painel ›</span></div>' +
       (feito ? '<div class="sp-ok">✓ Você já criou a cotação desta mensagem.</div>' : '');
     h += '<div class="sp-ft"><button data-sp="criar">' + (feito ? '📄 Criar de novo' : '📄 Criar cotação') + '</button><button data-sp="min" class="sp-min" title="Cria a cotação no PF e deixa ela minimizada lá (não troca de tela)">⬇ Criar minimizada</button></div>';
-    SP.innerHTML = h; spPos();
+    SP.innerHTML = h; spPos(); carregDeNovo('sp');
   }
   function spClique(e) {
     var el = e.target.closest('[data-sp]'); if (!el) return; var a = el.getAttribute('data-sp');
     e.preventDefault(); e.stopPropagation();
     if (a === 'x') { spFechar(); return; }
+    if (a === 'relcar') { carregLer('sp'); return; } // 25.1
     if (a === 'painel') { if (spR && !spR.erro) { cot = spR; cotErro = ''; } spFechar(); irAba('cot'); return; }
     if (a === 'mapa') { var rm = spR; spFechar(); mqAbrir(rm); return; } // 6.3
     if (a === 'jboss') { var sj = spMsg; spFechar(); if (sj) jbLer(sj._img ? { img: sj._img } : sj._pdf ? { pdf: sj._pdf, nome: sj._pdfNome || 'pedido.pdf' } : { texto: sj._t }); return; } // 9.7 (11.7: foto/PDF da conversa não aberta)
@@ -5974,7 +5994,7 @@
     nome = String(nome || '').trim(); if (!nome) { cmToast('Clique com o botão direito em cima da conversa na lista'); return; }
     var st = sitCache[nome] || {}, pt = svPartes(nome);
     var s = { _sa: 1, _nome: nome, _k: st.k || '', _pessoa: pt.length >= 2 ? svNomeBase(nome) : '', _t: '', _n: 0, _h: 'sa|' + nome, _rr: row ? row.getBoundingClientRect() : null };
-    spEl(); SP._movido = false; spMsg = s; spR = null; spQuer = '';
+    spEl(); SP._movido = false; spMsg = s; spR = null; carregTent.sp = 0; spQuer = '';
     SP.style.display = 'block'; SP.innerHTML = '<div class="sp-cab"><b>📄 ' + esc(nome) + '<br><small style="font-weight:400">sem abrir a conversa</small></b><span class="sp-x" data-sp="x" title="Fechar (Esc)">✕</span></div><div class="sp-nada">⏳ Lendo as mensagens…</div>'; spPos();
     var txt = '', med = null;
     if (!motorOk) await motorChecar();

@@ -5561,6 +5561,57 @@
     var r = await msg({ t: 'acao', acao: 'precoConc', focar: true, arg: a });
     cmToast(r && r.ok ? '💲 Abri no PF — confira e grave' : 'Não deu — ' + ((r && r.msg) || 'abra o PF (F5)'));
   }
+  // 25.2 - 📄 Data Sheet / 📖 Catálogo pelo WhatsApp: lista os PDFs da conversa aberta (⚙️ motor), você marca quais e manda pro PF
+  var UP = null;
+  // 25.2 - A pedido do Vitor ("coloque isso apenas pra mim. permissão só pra mim"): as 2 opções só aparecem quando quem está logado no PF é o dono
+  var UP_DONO = false;
+  function upDonoChecar() { try { msg({ t: 'acao', acao: 'souDono' }).then(function (r) { UP_DONO = !!(r && r.ok); }, function () { }); } catch (e) { } }
+  setTimeout(upDonoChecar, 7000); setInterval(upDonoChecar, 5 * 60000);
+  async function upAbrir(tipo, nomeClicado) {
+    if (!motorOk) await motorChecar(); if (!motorOk) { cmToast('Pra pegar os PDFs daqui o ⚙️ motor precisa estar ligado (recarregue o WhatsApp, F5).'); return; }
+    var at = await motor('ativoId', {}, 8000); if (!at || !at.id) { cmToast('Abra a conversa com os PDFs'); return; }
+    var r = await motor('msgs', { id: at.id, n: 200 }, 30000), l = ((r && r.l) || []).filter(function (m) { return m.tipo === 'document' && (/pdf/i.test(m.mime || '') || /\.pdf$/i.test(m.arq || '')); }).reverse();
+    if (!l.length) { cmToast('Não achei PDF nesta conversa'); return; }
+    var nc = String(nomeClicado || '').toLowerCase().trim(), achou = false;
+    l = l.slice(0, 40).map(function (m) { var f = String(m.arq || 'arquivo.pdf'), sel = !!(nc && !achou && (f.toLowerCase().indexOf(nc) >= 0 || nc.indexOf(f.toLowerCase()) >= 0)); if (sel) achou = true; return { id: m.id, nome: f, t: m.t, eu: m.eu, sel: sel }; });
+    if (!achou) l[0].sel = true;
+    UP = { tipo: tipo, l: l, marca: (function () { try { return localStorage.getItem('pfwa_up_marca') || ''; } catch (e) { return ''; } })(), indo: false, st: '' };
+    upPinta();
+  }
+  function upFechar() { var e = document.getElementById('pfwa-up'); if (e) e.remove(); if (!(UP && UP.indo)) UP = null; }
+  function upPinta() {
+    if (!UP) return; var el = document.getElementById('pfwa-up');
+    if (!el) { el = document.createElement('div'); el.id = 'pfwa-up'; document.body.appendChild(el);
+      el.addEventListener('click', function (e) { var t = e.target.closest('[data-up]'); if (!t) return; var a = t.getAttribute('data-up');
+        if (a === 'x') upFechar(); else if (a === 'ds' || a === 'cat') { if (UP.indo) return; UP.tipo = a; upPinta(); } else if (a === 'todos') { var v = !UP.l.every(function (x) { return x.sel; }); UP.l.forEach(function (x) { x.sel = v; }); upPinta(); } else if (a === 'ir') upMandar(); });
+      el.addEventListener('change', function (e) { var c = e.target.closest('[data-upi]'); if (c && UP) { UP.l[+c.getAttribute('data-upi')].sel = c.checked; upPinta(); } });
+      el.addEventListener('input', function (e) { if (e.target.id === 'pfwa-up-marca' && UP) { UP.marca = e.target.value.toUpperCase(); try { localStorage.setItem('pfwa_up_marca', UP.marca); } catch (x) { } } });
+      document.addEventListener('keydown', function k(e) { if (e.key === 'Escape' && document.getElementById('pfwa-up')) { e.stopPropagation(); upFechar(); document.removeEventListener('keydown', k, true); } }, true); }
+    var n = UP.l.filter(function (x) { return x.sel; }).length, ds = UP.tipo === 'ds';
+    var dt = function (t) { try { var d = new Date(t); return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); } catch (e) { return ''; } };
+    el.innerHTML = '<div class="up-hd"><b>Subir PDFs no PF</b><span data-up="x" class="up-x">✕</span></div>' +
+      '<div class="up-corpo"><div class="up-seg"><span data-up="ds" class="' + (ds ? 'on' : '') + '">📄 Data Sheet</span><span data-up="cat" class="' + (!ds ? 'on' : '') + '">📖 Catálogo de peças</span></div>' +
+      '<div class="up-dica">' + (ds ? 'Cada PDF abre no PF já preenchido pela IA (especificações e fotos) — você confere e grava; ao gravar abre o próximo.' : 'Um PDF abre a leitura normal pra conferir e salvar; vários são gravados de uma vez (mesmo jeito do 📚 Subir vários). Só quem sobe catálogo no PF.') + '</div>' +
+      (!ds ? '<div class="up-lab">MARCA (quando o PDF não disser)</div><input id="pfwa-up-marca" value="' + esc(UP.marca) + '" placeholder="Ex.: CARRARO">' : '') +
+      '<div class="up-lab" style="display:flex">PDFs DESTA CONVERSA <span data-up="todos" class="up-tod">' + (UP.l.every(function (x) { return x.sel; }) ? 'desmarcar todos' : 'marcar todos') + '</span></div>' +
+      '<div class="up-lst">' + UP.l.map(function (x, i) { return '<label class="up-it' + (x.sel ? ' on' : '') + '"><input type="checkbox" data-upi="' + i + '"' + (x.sel ? ' checked' : '') + (UP.indo ? ' disabled' : '') + '><span class="up-nm">📎 ' + esc(x.nome) + '</span><span class="up-dt">' + (x.eu ? 'você · ' : '') + dt(x.t) + (x.st ? ' · ' + esc(x.st) : '') + '</span></label>'; }).join('') + '</div>' +
+      (UP.st ? '<div class="up-st">' + UP.st + '</div>' : '') + '</div>' +
+      '<div class="up-ft"><button data-up="x">' + (UP.indo ? 'Fechar' : 'Cancelar') + '</button><button data-up="ir" class="v"' + (!n || UP.indo ? ' disabled' : '') + '>' + (UP.indo ? '⏳ Mandando…' : 'Mandar ' + n + ' pro PF') + '</button></div>';
+  }
+  async function upMandar() {
+    if (!UP || UP.indo) return; var sel = UP.l.filter(function (x) { return x.sel; }); if (!sel.length) return;
+    if (UP.tipo === 'cat' && sel.length > 1 && !String(UP.marca || '').trim()) { UP.st = '⚠ Põe a MARCA dos catálogos (ex.: CARRARO).'; upPinta(); return; }
+    UP.indo = true; var lote = 'up' + Date.now().toString(36), ok = 0;
+    for (var i = 0; i < sel.length; i++) { var x = sel[i]; x.st = 'baixando…'; UP.st = '⏳ ' + (i + 1) + ' de ' + sel.length + ': baixando ' + esc(x.nome); upPinta();
+      var md = await motor('midia', { id: x.id }, 90000);
+      if (!md || md.erro || !md.data) { x.st = '✖ não baixou'; continue; }
+      x.st = 'mandando…'; upPinta();
+      var r = await msg({ t: 'acao', acao: 'subirDoc', focar: i === sel.length - 1, arg: { lote: lote, tipo: UP.tipo, marca: UP.marca || '', data: md.data, nome: x.nome, fim: i === sel.length - 1 } });
+      if (r && r.ok) { ok++; x.st = '✔ no PF'; } else { x.st = '✖ ' + ((r && r.msg) || 'não foi'); if (r && r.msg && /Só o Vitor/.test(r.msg)) { UP.st = esc(r.msg); break; } } }
+    if (ok && !sel[sel.length - 1].st.match(/✔/)) { await msg({ t: 'acao', acao: 'subirDoc', focar: true, arg: { lote: lote, tipo: UP.tipo, marca: UP.marca || '', fim: true } }); }
+    UP.indo = false; if (!/Só o Vitor/.test(UP.st)) UP.st = ok ? '✔ ' + ok + ' de ' + sel.length + ' no PF — ' + (UP.tipo === 'ds' ? 'confira e grave cada Data Sheet lá.' : 'veja no 📖 Catálogos de peças.') : '✖ Nenhum foi pro PF.';
+    upPinta();
+  }
   async function cmExec(id, sel, src) {
     var A = cmAlvo || {};
     if (id === 'sel_ver') { abAbrir(sel); return; }
@@ -5633,6 +5684,9 @@
     }
     // 8.0 - A pedido do Vitor ("opção de ler como pedido de compra… puxa os itens numa cotação nova ou pra atualizar outra, campo do nº do pedido de compra,
     // e se tiver cotação em aberto, avisar os itens com preço diferente"): manda a foto/PDF pro PF, que lê e abre a conferência do pedido.
+    // 25.2 - A pedido do Vitor ("como eu mando data sheets para subir pelo whatsapp?" → "então faça!" + "e se eu quiser subir mais de um?" + "coloca para subir catálogos tbm"):
+    // PDF da conversa → janela com TODOS os PDFs dela pra marcar → manda pro PF como 📄 Data Sheet (abre um por um preenchido pela IA) ou 📖 Catálogo de peças.
+    if (id === 'doc_ds' || id === 'doc_catup') { upAbrir(id === 'doc_ds' ? 'ds' : 'cat', src || ''); return; }
     if (id === 'img_ped' || id === 'doc_ped') {
       var dP = null;
       if (id === 'doc_ped') { if (!motorOk) await motorChecar(); if (!motorOk) { cmToast('Pra ler o PDF daqui o ⚙️ motor precisa estar ligado (recarregue o WhatsApp, F5).'); return; }
@@ -5821,7 +5875,7 @@
       var lista = it.parentElement; if (!lista || lista.querySelector('.pfwa-wm')) return; wmPor(lista, it);
     }, n ? 60 : 30);
   }
-  var WM_ICO = { msg_conh: 'nota', msg_cotar: 'cot', msg_pedm: 'ped', img_ia: 'cot', doc_ia: 'cot', img_iamin: 'min', doc_iamin: 'min', img_ped: 'ped', doc_ped: 'ped', img_fp: 'mapa', doc_fp: 'mapa', img_plaq: 'plaq', img_plaqp: 'plaq', msg_mc: 'mc', msg_pc: 'pc', img_pc: 'pc', doc_pc: 'pc',
+  var WM_ICO = { msg_conh: 'nota', msg_cotar: 'cot', msg_pedm: 'ped', img_ia: 'cot', doc_ia: 'cot', img_iamin: 'min', doc_iamin: 'min', img_ped: 'ped', doc_ped: 'ped', doc_ds: 'nota', doc_catup: 'mc', img_fp: 'mapa', doc_fp: 'mapa', img_plaq: 'plaq', img_plaqp: 'plaq', msg_mc: 'mc', msg_pc: 'pc', img_pc: 'pc', doc_pc: 'pc',
     msg_leitor: 'leitor', msg_jb: 'leitor', msg_qk: 'curta', msg_avise: 'avise', img_avise: 'avise', doc_avise: 'avise', img_mapanim: 'mapa', doc_mapanim: 'mapa', msg_nota: 'nota', msg_lemb: 'lemb', cv_mat: 'mat', msg_rr: 'prontas', msg_mapa: 'mapa',
     __sub: 'pf', cv_ver: 'cot', cv_grupo: 'nota', cv_pend: 'pend', cv_pendok: 'ok', cv_ped: 'ped', cv_pedok: 'ok', cv_ficha: 'ficha', cv_nunca: 'nunca' }; // 7.1
   function wmItemHtml(x) { var k = WM_ICO[x[0]], t = esc(String(x[1]).replace(/ \(PF\)$/, ''));
@@ -5849,6 +5903,8 @@
     try { var tb = String((cmAlvo && cmAlvo.b && cmAlvo.b.innerText) || ''), md = tb.match(DOC_RE); if (md) docNome = md[1].trim(); else if (/\bPDF\b\s*[•·]/.test(tb)) docNome = '?'; } catch (e) { }
     if (docNome) itens.push(['doc_ped', '🧾 Ler como pedido de compra (PF)', docNome === '?' ? '' : docNome]); // 8.0
     if (docNome) itens.push(['doc_fp', '💰 Lançar preço do fornecedor (PF)', docNome === '?' ? '' : docNome]); // 17.4
+    if (docNome && UP_DONO) itens.push(['doc_ds', '📄 Subir como Data Sheet (PF)', docNome === '?' ? '' : docNome]); // 25.2
+    if (docNome && UP_DONO) itens.push(['doc_catup', '📖 Subir como catálogo de peças (PF)', docNome === '?' ? '' : docNome]); // 25.2
     if (docNome) itens.push(['doc_iamin', '⬇ Ler o PDF e criar a cotação minimizada (PF)', docNome === '?' ? '' : docNome]); // 5.6
     // 7.9 - A pedido do Vitor ("esse cotar no pf faz exatamente o que?" → "pode ser"): mensagem com foto/PDF = o próprio 📄 Cotar no PF lê o arquivo com IA
     // (o item separado "Ler a foto/PDF com IA e cotar" saiu); só texto = lê os códigos sem IA, como antes.
@@ -5902,6 +5958,7 @@
   var WM_GRP_NOME = ['Cotação e pedido', 'Responder', 'Cliente e lembretes', 'Concorrente · mapa · máquina', 'Marcar na conversa', 'Cliente', 'Mensagem automática', 'Outros'];
   function wmGrupo(id) {
     if (/^(img_iamin|doc_iamin|img_ped|doc_ped|msg_jb|msg_leitor|msg_mc)$/.test(id)) return 0;
+    if (/^(doc_ds|doc_catup)$/.test(id)) return 7; // 25.2
     if (/^(msg_qk|msg_rr)$/.test(id)) return 1;
     if (/^(msg_end|msg_avise|img_avise|doc_avise|msg_nota|msg_lemb|msg_conh|cv_ficha|cv_mat|cv_grupo)$/.test(id)) return 2;
     if (/^(img_fp|doc_fp|msg_pc|img_pc|doc_pc|msg_mapa|img_plaq|img_plaqp|img_mapanim|doc_mapanim)$/.test(id)) return 3;

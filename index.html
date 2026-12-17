@@ -2107,7 +2107,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3351</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3352</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2290,7 +2290,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3351</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3352</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -100164,6 +100164,10 @@ function rolNormalizarCodigo(codigoBruto){
 
   var s=raw;
   if(/^(4T-|ET-)/.test(s)){ out.is4tTimken=true; s=s.replace(/^(4T-|ET-)/,''); }
+  /* v115.3352 - A pedido do Vitor ("gbr é o que?" UC207-GBR): GBR/GTOP/ERM... no fim = MARCA (importada), não muda a peça -- sai do código pra achar as equivalências; INA/FAG GYE35-KRR-B = UC207 (furo em mm / 5) */
+  var _mG=s.match(/^GYE(\d{2,3})-?KRR-?B/); if(_mG){ var _fm=+_mG[1]; if(_fm>=20&&_fm<=70&&_fm%5===0){ out.isUcShared=true; out.ucDe='INA/FAG '+_mG[0]; s='UC2'+('0'+(_fm/5)).slice(-2); out.rawUc=s; } }
+  var _mM=s.match(/[-\/]?(GBR|GTOP|ERM|FBJ|CPZ|JHB|ZEN|NKE|ZVL|ZKL|LYC|HRB|ZWZ|BRM)$/); if(_mM && s.length>_mM[0].length+2){ out.marcaSuf=_mM[1]; s=s.slice(0,s.length-_mM[0].length); }
+  var _mP=s.match(/^(?:UCFL|UCPA|UCF|UCP|UCT|UC)2\d{2}-(\d{2})(?:$|[^0-9])/); if(_mP){ var _sx=+_mP[1]; if(_sx>=8&&_sx<=56){ out.ucPol={n:_sx, pol:_sx/16, mm:Math.round(_sx/16*25.4*100)/100}; } }
 
   var semPrefixo=s.replace(/^(UCFL|UCF|UCP|UCPA|UCT|UC|UK)/,function(m){ out.isUcShared=true; return ''; });
   semPrefixo=semPrefixo.replace(/^(YAR|YEL|YAT|YET)/,function(m){ out.isSkfOwn=true; return ''; });
@@ -100194,7 +100198,7 @@ function rolNormalizarCodigo(codigoBruto){
   // (diferente de vedação/folga/gaiola, que são intercambiáveis com
   // segurança). Corta pro núcleo achar o grupo, mas marca como
   // "com ressalva" no motor de comparação, nunca como equivalente puro.
-  var sufixosCorte=todosTokens.concat(folgaTokens,gaiolaTokensTodos,['K30','K','NR','N','A','C','D','E','VA983']).sort(function(a,b){return b.length-a.length;});
+  var sufixosCorte=todosTokens.concat(folgaTokens,gaiolaTokensTodos,['K30','K','NR','N','A','C','D','E','VA983','2F','D1'] /* v115.3352 - 2F (SKF YAR-2F) e D1 (NTN UC...D1) = só o jeito de fixar/marca, mesma peça */).sort(function(a,b){return b.length-a.length;});
   var mudou=true, guard=0;
   while(mudou && guard<15){
     mudou=false; guard++;
@@ -100621,7 +100625,7 @@ function rolBuscarParTimkenPolegada(codigoDigitado){
 }
 function rolPerfilCompleto(codigo){
   var p = rolNormalizarCodigo(codigo);
-  var sb=rolDetectarSerieBore(p.raw) || rolDetectarSerieBore(p.core);
+  var sb=rolDetectarSerieBore(p.rawUc||p.raw) || rolDetectarSerieBore(p.core); /* v115.3352 - GYE vira UC */
   // v115.1222 - guarda a série cônica detectada em p (antes só existia
   // dentro dessa função) -- precisa lá embaixo pra decidir se mostra o
   // botão "Ver diagrama CL7C/DF" mesmo sem sufixo (série toda, não só
@@ -100916,7 +100920,7 @@ function rolDetectarSerieBore(raw){
   if((m=s.match(/^(323|320)(\d{2})(?:$|[^0-9])/))) return {serie:m[1], boreCode:m[2]}; // v115.2251
   if((m=s.match(/^223(\d{2})(?:$|[^0-9])/))) return {serie:'223', boreCode:m[1]};
   if((m=s.match(/^(32|33|52|53)(\d{2})(?:$|[^0-9])/))) return {serie:m[1], boreCode:m[2]};
-  if((m=s.match(/^(?:UCFL|UCPA|UCF|UCP|UCT|UC)2(\d{2})(?:$|[^0-9])/))) return {serie:'UC', boreCode:m[1]}; /* v115.3351 - A pedido do Vitor (UC207-GBR sem nada): o código é UC + 2 + furo (UC207 = furo 07); antes lia "20" e não achava a medida */
+  if((m=s.match(/^(?:UCFL|UCPA|UCF|UCP|UCT|UC|YAR ?)2(\d{2})(?:$|[^0-9])/))) /* v115.3352 YAR (SKF) = mesma medida do UC */ return {serie:'UC', boreCode:m[1]}; /* v115.3351 - A pedido do Vitor (UC207-GBR sem nada): o código é UC + 2 + furo (UC207 = furo 07); antes lia "20" e não achava a medida */
   return null;
 }
 // v115.1215 - A pedido do Vitor: catálogo oficial Spicer/Dana (PDF que ele
@@ -100943,9 +100947,10 @@ function rolBuscarDimensoes(raw,furoMm){
   // v115.1162 - tenta primeiro no cru (mais rápido, cobre a maioria), mas se
   // não achar (sufixo colado sem separador logo depois do furo, tipo
   // "62062RSC3"), tenta de novo com o núcleo já limpo pelo parser principal.
-  var sb=rolDetectarSerieBore(raw);
+  var _pN=rolNormalizarCodigo(raw); /* v115.3352 - GYE35-KRR-B = UC207; UC207-20 = furo 1.1/4" (31,75), mesmo D e largura */
+  var sb=rolDetectarSerieBore(_pN.rawUc||raw);
   if(!sb){
-    var pCore=rolNormalizarCodigo(raw).core;
+    var pCore=_pN.core;
     if(pCore && pCore!==raw) sb=rolDetectarSerieBore(pCore);
   }
   if(!sb) return null;
@@ -100959,6 +100964,7 @@ function rolBuscarDimensoes(raw,furoMm){
   if(!furoFinal){
     furoFinal=ROL_FURO_ISO.hasOwnProperty(sb.boreCode)?ROL_FURO_ISO[sb.boreCode]:(parseInt(sb.boreCode,10)*5);
   }
+  if(sb.serie==='UC' && _pN.ucPol) furoFinal=_pN.ucPol.mm;
   return {furo:furoFinal,diametroExterno:dim[0],altura:dim[1]};
 }
 var _rolModo='codigo'; // 'codigo' | 'medida'
@@ -101121,6 +101127,10 @@ function rolCaracteristicasHtml(p){
   }
   if(p.sufixoConicoEspecial) linhas.push(['🔧','Sufixo '+p.sufixoConicoEspecial.sufixo+': '+p.sufixoConicoEspecial.descricao]);
   if(p.sufixoQualidadePar) linhas.push(['🔧','Sufixo '+p.sufixoQualidadePar.sufixo+': '+p.sufixoQualidadePar.descricao]);
+  if(p.marcaSuf) linhas.push(['🏷','"'+p.marcaSuf+'" no fim é a MARCA (importada), não muda a peça']); /* v115.3352 */
+  if(p.ucDe) linhas.push(['🔁',p.ucDe+' = '+p.rawUc+' (mesma peça, nome da INA/FAG)']);
+  if(p.ucPol) linhas.push(['📏','"-'+p.ucPol.n+'" = furo em POLEGADA: '+(function(n){var i=Math.floor(n/16),f=n%16,g=function(a,b){return b?g(b,a%b):a;},d=g(f,16);return (i?i+(f?'.':''):'')+(f?(f/d)+'/'+(16/d):'')+'"';})(p.ucPol.n)+' ('+String(p.ucPol.mm).replace('.',',')+' mm) — NÃO serve no lugar do métrico']);
+  if((p.isUcShared||(p.isSkfOwn&&/^YAR/.test(p.raw))) && !p.ucPol && /^2\d{2}$/.test(p.core)) linhas.push(['🔁','Mesma peça em: SKF YAR'+p.core+'-2F · INA/FAG GYE'+(parseInt(p.core.slice(1),10)*5)+'-KRR-B · NTN/NSK/Koyo/FYH UC'+p.core]);
   if(p.variantEconomica) linhas.push(['🌾','VA983 (SKF) — versão econômica, carga moderada, ótimo pra aplicação agrícola']);
   if(p.anguloContato25) linhas.push(['📐','Ângulo de contato 25° (sufixo B) — padrão da série é 32°']);
   if(p.construcaoInterna) linhas.push(['🔍','Construção interna: sufixo '+p.construcaoInterna+' (diferente do padrão)']);

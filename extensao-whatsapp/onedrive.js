@@ -117,7 +117,7 @@
   var BG = null, bgT = null, bgUlt = '';
   try { chrome.runtime.sendMessage({ t: 'bgSou' }, function (r) { void chrome.runtime.lastError; if (r && r.job) BG = r.job; }); } catch (e) { }
   function bgSend(m) { try { chrome.runtime.sendMessage(m, function () { void chrome.runtime.lastError; }); } catch (e) { } }
-  function bgTxt(h) { var d = document.createElement('div'); d.innerHTML = h || ''; return d.textContent.replace(/\s+/g, ' ').trim(); }
+  function bgTxt(h) { var d = document.createElement('div'); d.innerHTML = String(h || '').replace(/<br\s*\/?>|<\/div>/gi, ' $&'); /* 25.9 - texto das partes não grudado */ return d.textContent.replace(/\s+/g, ' ').trim(); }
   function bgPinta(meio, rod) { if (!BG) return;
     if (/data-a="enviar"/.test(String(rod || ''))) { clearTimeout(bgT); bgT = setTimeout(bgFotos, 1500); return; }
     var t = bgTxt(meio); if (!t || t === bgUlt) return; bgUlt = t;

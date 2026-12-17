@@ -2107,7 +2107,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3342</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3343</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2290,7 +2290,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3342</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3343</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -79204,6 +79204,7 @@ function vendasItemInfoAuto(it){var _cj='';try{_cj=pfCjInfoTxt(it);}catch(e){}va
 function vendasItemInfo(it){if(!it||it.infoOff)return '';return it.infoTxt!=null?String(it.infoTxt):vendasItemInfoAuto(it);}
 function vendasItemPrazo(it){if(!it)return '';if(it.prazoTxt)return String(it.prazoTxt).toUpperCase();
   var q=+it.qtd||1,sd=+it.saldo||0;if(sd>=q)return 'IMEDIATO';
+  if(!it.mapaDec&&typeof pfSfEhSemFicha==='function'&&pfSfEhSemFicha(it))return 'SEM CADASTRO'; /* v115.3343 - A pedido do Vitor: item sem ficha aparece SEM CADASTRO (grifado) no PDF */
   if(it.mapaDec){var _P=pfMdPrazoInfo(it);if(_P)return pfMdPrazoTxt(_P.dias);} // v115.2555 - mesmo prazo do status da cotação
   if(sd>0)return sd+' IMEDIATO · '+(q-sd)+' A CONSULTAR'; // v115.3160 - quantas faltam
   return 'A CONSULTAR';}
@@ -79234,6 +79235,20 @@ function pfVendasPdfToggleMenu(){
 function pfVendasPdfFecharMenu(){
   var m=document.getElementById('pfVendasPdfMenu');if(m)m.style.display='none';
 }
+/* v115.3343 - A pedido do Vitor ("qnd o item não for IMEDIATO, grife em vermelho meio transparente na disponibilidade — pra ter a certeza que tem algo no item"):
+   prazo do PDF da cotação: IMEDIATO verde; o resto (A CONSULTAR, N DIAS, a parte que falta do "4 IMEDIATO · 6 A CONSULTAR") grifado em vermelho clarinho. */
+function pfPdfPrazoHtml(pz,im){var g=function(t){return '<span style="background:rgba(217,59,59,.16);color:#b3261e;font-weight:800;font-size:8.5px;padding:1px 4px;border-radius:3px">'+pfEscHtml(t)+'</span>';};
+  pz=String(pz||'');if(im)return '<span style="font-size:8.5px">'+pfEscHtml(pz)+'</span>';var m=pz.match(/^(\d+ IMEDIATO) · (.+)$/);
+  if(m)return '<div style="margin:-5px 0;font-size:8.5px;line-height:1.15;white-space:nowrap"><span style="color:#1e8449">'+pfEscHtml(m[1])+'</span><br><span style="background:rgba(217,59,59,.16);color:#b3261e;font-weight:800;padding:0 4px;border-radius:3px">'+pfEscHtml(m[2])+'</span></div>';return g(pz);} /* v115.3343 - A pedido do Vitor: 2 linhas com letra menor pra não aumentar a altura da linha */
+function pfPdfCabX4(dados,v){ // v115.3343 - A pedido do Vitor ("nome do cliente maior, destaque no número da cotação… cores ou negrito nos títulos")
+  var E=pfEscHtml,num=E(String(v.num||v.nr||'—')),o=null;try{o=PF_FAT_ORIGENS[pfFatOrigem(v)];}catch(e){}
+  var D=[['Condição',v.condicao||'-'],['Comprador',v.comprador||'-']];if(o)D.push(['Faturamento','Triex '+o.nome+' · CNPJ '+o.cnpj]);
+  var tit=dados.pre?'PARTSFLOW · <span style="color:#C0601A">PRÉ-PEDIDO · CONFERÊNCIA</span> PARA':'PARTSFLOW · COTAÇÃO PARA';
+  return '<div style="margin-bottom:18px"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px">'+
+    '<div><div style="font-size:11px;font-weight:700;color:#7a8596;letter-spacing:.6px">'+tit+'</div><div style="font-size:24px;font-weight:800;color:#1c2940;margin-top:3px">'+E(dados.cliente||'')+'</div></div>'+
+    '<div style="text-align:right;white-space:nowrap;border-left:3px solid #d93b3b;padding-left:14px"><div style="font-size:11px;color:#7a8596">'+(dados.pre?'Pré-pedido':'Cotação')+'</div><div style="font-size:22px;font-weight:800;color:#d93b3b;line-height:1.1">nº '+num+'</div><div style="font-size:11px;color:#7a8596">emitida em '+new Date().toLocaleDateString('pt-BR')+'</div></div></div>'+
+    '<div style="display:flex;gap:28px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:2px solid #1F4E79">'+D.map(function(x){return '<div><div style="font-size:10px;font-weight:800;color:#d93b3b;letter-spacing:.6px">'+x[0].toUpperCase()+'</div><div style="font-size:13px;font-weight:700;color:#1c2940;margin-top:2px">'+E(String(x[1]))+'</div></div>';}).join('')+'</div></div>';
+}
 function pfVendasPdfClienteMontarHtmlDoc(dados){
   var M=vendasMoedaBR,temImp=dados.totIpi>0||dados.totSt>0,td='padding:6px 7px;font-size:10.5px;border-bottom:1px solid #eef2f6;vertical-align:top;';
   var linhasHtml=dados.itens.map(function(it,i){
@@ -79244,29 +79259,23 @@ function pfVendasPdfClienteMontarHtmlDoc(dados){
       '<td style="'+td+'">'+pfEscHtml(it.desc)+(it.info?'<div style="font-size:9.5px;color:#5a6b80;margin-top:3px;line-height:1.35">'+pfEscHtml(it.info)+'</div>':'')+'</td>'+
       '<td style="'+td+'text-align:center">'+pfEscHtml(it.marca)+'</td>'+
       '<td style="'+td+'text-align:center">'+it.qtd+'</td>'+
-      '<td style="'+td+'text-align:center;font-weight:700;color:'+(im?'#1e8449':'#b9770e')+'">'+(/^\d+ IMEDIATO · /.test(it.prazo)?it.prazo.replace(/^(\d+ IMEDIATO)/,function(m){return '<span style="background:#FFF3C4;color:#1a2332;font-weight:800;padding:1px 5px;border-radius:4px">'+m+'</span>';}):pfEscHtml(it.prazo))+'</td>'+
+      '<td style="'+td+'text-align:center;font-weight:700;color:'+(im?'#1e8449':'#b3261e')+'">'+pfPdfPrazoHtml(it.prazo,im)+'</td>'+ /* v115.3343 - grifo vermelho quando não é imediato */
       '<td style="'+td+'text-align:right;white-space:nowrap">'+M(it.venda)+'</td>'+
       (temImp?'<td style="'+td+'text-align:right;white-space:nowrap">'+(it.ipi?M(it.ipi):'—')+'</td><td style="'+td+'text-align:right;white-space:nowrap">'+(it.st?M(it.st):'—')+'</td>':'')+
       '<td style="'+td+'text-align:right;font-weight:700;white-space:nowrap">'+M(temImp?it.totalImp:it.total)+'</td>'+
     '</tr>';
   }).join('');
-  var v=dados.v,th=function(t,al){return '<th style="padding:8px 7px;font-size:9.5px;color:#fff;text-align:'+(al||'left')+'">'+t+'</th>';};
+  var v=dados.v,th=function(t,al){return '<th style="padding:8px 7px;font-size:9.5px;color:#fff;background:#1F4E79!important;background-image:none!important;text-align:'+(al||'left')+'">'+t+'</th>';}; /* v115.3343 - A pedido do Vitor ("não quero degradê ali, deixa azul mesmo, chapado") */
   var tl=function(a,b,forte){return '<tr><td style="padding:3px 8px;font-size:'+(forte?'14px;font-weight:800;color:#1F4E79;border-top:2px solid #1F4E79;padding-top:6px':'11.5px;color:#1a2332')+'">'+a+'</td><td style="padding:3px 8px;text-align:right;white-space:nowrap;font-size:'+(forte?'14px;font-weight:800;color:#1F4E79;border-top:2px solid #1F4E79;padding-top:6px':'11.5px;color:#1a2332')+'">R$ '+M(b)+'</td></tr>';};
   return '<div id="pfVendasPdfDocTemp" style="width:780px;font-family:Arial,sans-serif;padding:24px;background:#fff;color:#1a2332">'+
-    '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #FF6B6B;padding-bottom:12px;margin-bottom:16px">'+
-      '<div style="font-size:20px;font-weight:800;color:#1F4E79">PartsFlow <span style="font-weight:400;color:#5a6b80;font-size:13px">| '+(dados.pre?'<b style="color:#C0601A">Pré-pedido · conferência</b>':'Cotação')+'</span></div>'+
-      '<div style="font-size:11px;color:#8a9ab0;text-align:right">'+new Date().toLocaleDateString('pt-BR')+'<br>Nº '+(v.num||v.nr||'—')+'</div>'+
-    '</div>'+
-    '<div style="font-size:12px;color:#5a6b80;margin-bottom:16px">'+
-      '<b>Cliente:</b> '+pfEscHtml(dados.cliente)+' &nbsp; <b>Condição:</b> '+pfEscHtml(v.condicao||'-')+' &nbsp; <b>Comprador:</b> '+pfEscHtml(v.comprador||'-')+'<br>'+pfFatDocLinha(v)+
-    '</div>'+
+    pfPdfCabX4(dados,v)+ /* v115.3343 - A pedido do Vitor: cabeçalho novo (cliente grande, nº da cotação em vermelho, títulos em destaque) */
     (dados.pre?'<div style="font-size:12px;color:#33475b;background:#fafcff;border:1px solid #d8e3ee;border-radius:7px;padding:10px 12px;margin:-6px 0 16px;line-height:2.2">'+ // v115.2691 - A pedido do Vitor (tirar o aviso de "ainda não é pedido"; deixar lugar pra Nº da cotação, condição, entrega, transportadora e comprador)
       '<b>Conferência · cotação nº '+pfEscHtml(String(v.num||v.nr||''))+'</b> — confira código, marca e quantidade e combine com o cliente:<br>'+
       '<b>Condição de pagamento</b> '+(v.condicao?pfEscHtml(v.condicao):'______________')+' &nbsp;&nbsp; <b>Entrega</b> ______________<br>'+
       '<b>Transportadora</b> ______________ &nbsp;&nbsp; <b>Comprador</b> '+(v.comprador?pfEscHtml(v.comprador):'______________')+
     '</div>':'')+
     '<table style="width:100%;border-collapse:collapse">'+
-      '<thead><tr style="background:#FF6B6B">'+th(dados.modo==='desenho'?'DESENHO · Nº':'CÓDIGO')+th('DESCRIÇÃO')+th('MARCA','center')+th('QTD','center')+th('PRAZO','center')+th('UNIT.','right')+
+      '<thead><tr style="background:#1F4E79!important;background-image:none!important">'+th(dados.modo==='desenho'?'DESENHO · Nº':'CÓDIGO')+th('DESCRIÇÃO')+th('MARCA','center')+th('QTD','center')+th('PRAZO','center')+th('UNIT.','right')+
         (temImp?th('IPI','right')+th('ST','right'):'')+th('TOTAL','right')+
       '</tr></thead><tbody>'+linhasHtml+'</tbody>'+
     '</table>'+

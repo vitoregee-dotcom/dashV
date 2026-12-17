@@ -134,7 +134,7 @@ var CONTATOS = {
     msgs: [['in', 'pf férias até 20/11 Carlos 11 98765-4321']], card: { achou: false, nome: 'Vitor (pessoal)' } },
   cnpj: {
     nome: 'Peças Exemplo (fictício)', tel: '5551999990000', grupo: false, etq: '', etqc: '', av: '⛰️',
-    msgs: [['in','bom dia\nlinha caterpillar\n04-2n2138/2n2139\n04-9d3241/9d3242'],['in','11.222.333/0001-81']],
+    msgs: [['in','bom dia\nlinha caterpillar\n04-2n2138/2n2139\n04-9d3241/9d3242'],['in','11.222.333/0001-81'],['doc','Catalogo 26.28 ref 434905.pdf'],['doc','Data sheet 1104D-44T.pdf']],
     card: { achou: false, nome: 'Peças Exemplo (fictício)' } },
   grupo: {
     nome: 'Fornecedores Triex', tel: '', grupo: true, etq: '', etqc: '', av: '👥',
@@ -174,6 +174,8 @@ var SIM_CRM = [ // 9.3 - 📒 CRM no WhatsApp (exemplo)
   { id: 'crm_x4', ts: Date.now() - 9 * 864e5, k: 'c:000074', cli: 'TRACKPECAS', ic: '📨', t: 'Prometeu mandar', d: 'você: "te mando a tabela"', ok: true, por: 'Vitor' }];
 function respQuem() { var c = JSON.parse(JSON.stringify(CONTATOS[CUR].card)); if (c && c.tipo === 'cliente') c.crm = { l: SIM_CRM.slice(0, 8), n30: 3 }; return c; }
 function respAcao(acao, arg) {
+  if (acao === 'souDono') return { ok: true }; // 25.2
+  if (acao === 'subirDoc') { window.SIM_UP = (window.SIM_UP || []).concat([{ tipo: arg.tipo, nome: arg.nome, fim: arg.fim, marca: arg.marca }]); return { ok: true }; } // 25.2
   if (acao === 'aparencia') return { grad: 'linear-gradient(135deg,#0d2137,#1F4E79 60%,#2e6fa3)' }; // 25.0
   if (acao === 'cotarImg') return { itens: [{ cod: '5-515X', qtd: 2, desc: 'CRUZETA', marca: 'SPICER', saldo: 4, preco: 175 }], resposta: '' }; // 18.4
   if (acao === 'regrasCli') return { ok: true, lista: (window.SIM_RG = window.SIM_RG || [{ id: 'r1', on: true, t: '⏳ TX só se SPICER, ALBARUS não tiverem saldo', orig: 'tx só se faltar spicer e albarus', por: 'Vitor' }]), gerais: ['✋ Não cotar BG VEDAÇÕES'], pode: true }; // 16.1
@@ -428,7 +430,8 @@ if (!/[?&]motor=0/.test(location.search)) window.addEventListener('message', fun
   else if (d.op === 'ativoId') r = CUR ? { id: CUR, pushname: 'Roberto Moura' } : { erro: 'semConversa' }; // 23.1
   else if (d.op === 'salvarContato') { var _ka = A.id || CUR || ''; window.__simSalvo = A.nome; window.__simSalvoId = _ka; try { if (_ka === CUR) { var _ca = document.querySelector('#main header span[title]'); if (_ca) { _ca.textContent = A.nome; _ca.title = A.nome; } } } catch (e) { } r = { ok: true, id: _ka }; } // 12.3 · 23.1 pelo id
   else if (d.op === 'idPorNome') { var _k = lista().filter(function (k) { return CONTATOS[k].nome === A.nome; })[0]; r = _k ? { id: _k } : { erro: 'naoAchou' }; } // 11.7
-  else if (d.op === 'msgs') { var c = CONTATOS[A.id]; r = { l: (c ? c.msgs : []).map(function (m, i) { return { eu: m[0] === 'out', t: m[2] || (agora - 10 * 60000 + i), txt: m[0] === 'aud' ? '' : m[1], tipo: m[0] === 'aud' ? 'ptt' : 'chat', id: A.id + '_' + i, fw: !!m[3] }; }) }; }
+  else if (d.op === 'msgs') { var c = CONTATOS[A.id]; r = { l: (c ? c.msgs : []).map(function (m, i) { return { eu: m[0] === 'out', t: m[2] || (agora - 10 * 60000 + i), txt: m[0] === 'aud' ? '' : m[1], tipo: m[0] === 'aud' ? 'ptt' : (m[0] === 'doc' ? 'document' : 'chat'), id: A.id + '_' + i, fw: !!m[3], arq: m[0] === 'doc' ? m[1] : '', mime: m[0] === 'doc' ? 'application/pdf' : '' }; }) }; }
+  else if (d.op === 'midia' && A.id) r = { data: 'data:application/pdf;base64,JVBERi0xLjQK', mime: 'application/pdf', nome: '' }; // 25.2
   else if (d.op === 'recentes') { r = { l: lista().map(function (k) { var c = CONTATOS[k], ts = c.msgs.map(function (m, i) { return m[2] || (agora - 10 * 60000 + i); }); return { id: k, nome: c.nome, t: ts.length ? Math.max.apply(null, ts) : 0, tel: c.tel || '' }; }).filter(function (x) { return x.t >= (A.desde || 0); }) }; } // 9.2 - 🤖 assistente
   else if (d.op === 'statusImg') { window.SIM_STATUS = (window.SIM_STATUS || []).concat([{ leg: A.legenda }]); r = { ok: true }; }
   else if (d.op === 'enviarArqPara') { var c5 = CONTATOS[A.id]; if (c5) { c5.msgs.push(['out', '📎 ' + A.nome, Date.now()]); window.SIM_ENVIADAS.push({ para: c5.nome, arq: A.nome }); if (CUR === A.id) abrir(A.id); } r = { ok: true }; }

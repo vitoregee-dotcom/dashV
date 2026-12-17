@@ -2107,7 +2107,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3344</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3345</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2290,7 +2290,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3344</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3345</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -84200,6 +84200,33 @@ function pfPlaqBuscar(L,k){L=L||{};var c=null;try{c=k?pfExtClienteCad(k):null;}c
     R.outros=Object.keys(cats).filter(function(id){var x=cats[id];return x&&!x.del&&pfVarBase(x.modelo)===base&&(!marca||U(x.marca)===marca);}).slice(0,4).map(function(id){var x=cats[id];return {id:id,ref:x.ref||'',titulo:(typeof pfCatTituloLimpo==='function'?pfCatTituloLimpo(x.titulo):x.titulo)||''};});}
   return fim();}
 function pfExtPlaqBuscar(a){a=a||{};var L=a.lido||{};if(L.marca)L.marca=pfPlaqMarcaN(L.marca);var R=pfPlaqBuscar(L,a.k);R.lido=L;return R;}
+// v115.3345 - A pedido do Vitor ("como eu mando data sheets para subir pelo whatsapp?" → "então faça!" + "e se eu quiser subir mais de um?" + "coloca para subir
+// catálogos tbm" + "coloque isso apenas pra mim"): a extensão manda os PDFs marcados, um por um (mesmo lote); no último o PF começa:
+// 📄 Data Sheet = abre o editor de cada um já lido pela IA (ao gravar abre o próximo, dá pra pular); 📖 Catálogo = 1 abre a leitura normal, vários = 📚 lote.
+async function pfExtSubirDoc(a){a=a||{};
+  if(!pfEhVitorGmail())return {ok:false,msg:'Só o Vitor sobe Data Sheet e catálogo pelo WhatsApp.'};
+  var L=window._pfUpLotes=window._pfUpLotes||{},lt=L[a.lote]=L[a.lote]||{tipo:a.tipo,marca:a.marca,arqs:[]};
+  if(a.data){try{var bl=await (await fetch(a.data)).blob();lt.arqs.push(new File([bl],a.nome||'arquivo.pdf',{type:'application/pdf'}));}catch(e){return {ok:false,msg:'não li o PDF'};}}
+  if(!a.fim)return {ok:true};
+  delete L[a.lote];var fs=lt.arqs;if(!fs.length)return {ok:false,msg:'nenhum PDF chegou'};
+  try{pfItemCardFechar();}catch(e){}try{if(typeof pfTelasCheiasFechar==='function')pfTelasCheiasFechar();}catch(e){}
+  if(lt.tipo==='ds'){window._pfDsFila=(window._pfDsFila||[]).concat(fs);window._pfDsFilaTot=(window._pfDsFilaTot||0)+fs.length;if(!document.getElementById('pfDsEdJan'))setTimeout(pfDsFilaProx,200);return {ok:true};}
+  if(!(typeof pfCatPodeSubir==='function'&&pfCatPodeSubir()))return {ok:false,msg:'Só o Vitor sobe catálogo.'};
+  setTimeout(async function(){try{
+    if(!document.getElementById('pfCatEnvBody')){var t='Catálogos de peças';pfAtAbrir(pfAtalhoSlug(t),t,'<span style="font-size:40px">📖</span>',function(){pfCatEnvAbrir('cat');});
+      for(var w=0;w<30&&!document.getElementById('pfCatEnvBody');w++)await new Promise(function(r){setTimeout(r,200);});}
+    if(!document.getElementById('pfCatEnvBody')){pfAlert('Não consegui abrir os 📖 Catálogos de peças.');return;}
+    if(fs.length===1){window._pfCatEnvNovo=null;await pfCatEnvImportar(fs[0]);var mar=document.getElementById('pfCatEnvMarca');if(mar&&!mar.value.trim()&&lt.marca)mar.value=lt.marca;}
+    else{window._pfCatLoteMarca=String(lt.marca||'').toUpperCase();await pfCatLoteArquivos(fs);}
+  }catch(e){pfAlert('Não consegui subir o catálogo ('+(e.message||e)+').');}},200);
+  return {ok:true};}
+function pfDsFilaProx(){var F=window._pfDsFila||[];if(!F.length){window._pfDsFilaTot=0;return;}
+  var f=F.shift(),tot=window._pfDsFilaTot||1,n=tot-F.length;
+  pfDsEditar();setTimeout(function(){var j=document.getElementById('pfDsEdJan'),st=document.getElementById('pfDsArqSt');
+    if(st&&st.parentElement){var b=document.createElement('div');b.style.cssText='display:flex;align-items:center;gap:8px;background:#e6f4ec;border:1px solid #bfe3cd;color:#1e8a4c;border-radius:10px;padding:7px 10px;margin-bottom:8px;font-size:12.5px;font-weight:600';
+      b.innerHTML='💬 Do WhatsApp · '+n+' de '+tot+(F.length?' — ao gravar abre o próximo':'')+(F.length?'<button type="button" style="margin-left:auto;height:28px;padding:0 10px;border:1px solid #dde3ea;border-radius:10px;background:#fff;color:#1c2940;cursor:pointer" onclick="pfNcFechar(\'pfDsEdJan\');setTimeout(pfDsFilaProx,300)">Pular este ›</button>':'');
+      st.parentElement.insertBefore(b,st.parentElement.firstChild);}
+    pfDsLerArq(f);},150);}
 async function pfPlaqCatSubir(a){a=a||{};var L=a.lido||{};
   if(!(typeof pfCatPodeSubir==='function'&&pfCatPodeSubir()))return {ok:false,msg:'Só o Vitor sobe catálogo — peça pra ele subir esse PDF.'};
   if(!a.pdf)return {ok:false,msg:'não recebi o PDF'};
@@ -86255,6 +86282,8 @@ function pfExtAcao(acao,arg){
   if(acao==='altbFicha'){try{var _c=String(arg&&arg.cod||''),_m=String(arg&&arg.marca||'').toUpperCase(),_P=cadLoad(PROD_KEY)||[],_n=pfConvN(_c),_ix=-1;_P.forEach(function(p,i){if(!p||p.del||pfConvN(p.codigo)!==_n)return;if(_ix<0||String(p.marca||'').toUpperCase()===_m)_ix=i;});if(_ix>=0){pfNavigate('cadastros');cadGoTab('produtos');cadFormProduto(_P[_ix],_ix,(typeof currentView!=='undefined'&&currentView)||'home');}else dashAbrirFichaItem(_c,String(arg&&arg.marca||''));return {ok:true};}catch(e){return {ok:false,msg:String(e)};}} /* v115.3178 ficha do item pelo Alt+B */
   if(acao==='cotHoje')return pfExtCotHoje(arg||{});
   if(acao==='cotarImg')return pfExtCotarImg(arg||{});
+  if(acao==='souDono')return {ok:pfEhVitorGmail()}; /* v115.3345 - só o Vitor vê o Subir Data Sheet/catálogo */
+  if(acao==='subirDoc')return pfExtSubirDoc(arg||{}); /* v115.3345 - 📄 Data Sheet / 📖 Catálogo pelo WhatsApp */
   if(acao==='pedLer')return pfExtPedLer(arg||{}); // v115.2942 - 🧾 ler como pedido de compra
   if(acao==='plaqueta')return pfExtPlaqueta(arg||{}); // v115.2807
   if(acao==='cotExcluirWa')return pfExtCotExcluirWa(arg||{}); // v115.3044
@@ -87746,7 +87775,7 @@ function pfExtBaixarZip(){
 function pfExtBaixarZipSimples(){var a=document.createElement('a');a.href=PF_EXT_ZIP;a.download='partsflow-whatsapp.zip';document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},200);}
 // v115.2601 - A pedido do Vitor ("tá atualizada a extensão?" — estava na 1.5 com a 1.9 publicada): versão mais nova = a do manifest.
 // Subiu a "version" do extensao-whatsapp/manifest.json → subir aqui também.
-var PF_EXT_VER_NOVA='25.1'; /* v115.3332 - extensão no padrão B1/C4 */ /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
+var PF_EXT_VER_NOVA='25.2'; /* v115.3345 */ /* v115.3332 - extensão no padrão B1/C4 */ /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
  var _pfExtVerAnt='4.75'; // v115.2760 - manifest 4.75 (quem mandou a última mensagem) · // v115.2757 - manifest 4.74 (ler PDF da conversa) · v115.2756 - manifest 4.73 (mensagem só com código conta como pedido) · // v115.2745 - manifest 4.71 · v115.2739 - manifest 4.67 (📦 Pedido a emitir + card de ajustes no PF)
 function pfExtVerMenor(a,b){a=String(a||'0').split('.').map(Number);b=String(b||'0').split('.').map(Number);for(var i=0;i<Math.max(a.length,b.length);i++){var x=a[i]||0,y=b[i]||0;if(x!==y)return x<y;}return false;}
 function pfExtInstalarAbrir(){
@@ -114337,7 +114366,8 @@ async function pfDsSalvar(){var S=window._pfDsEd;if(!S)return;var d=S.d,v=functi
     if(fok<fsel.length)pfAlert('⚠ '+(fsel.length-fok)+' foto(s) do PDF não subiram (sem conexão). Dá pra pôr depois em 🎞️ Fotos e vídeos.');}
   delete d.fixo;d.tsMod=Date.now();d.por=(typeof sbUser!=='undefined'&&sbUser&&sbUser.email)||'';
   var g=pfDsGravadas().filter(function(x){return x&&x.id!==d.id;});g.push(d);pfSafeSetItem(PF_DS_KEY,JSON.stringify(g));try{pfSyncPush();}catch(e){}
-  pfNcFechar('pfDsEdJan');pfDsAbrir(d.id);}
+  pfNcFechar('pfDsEdJan');pfDsAbrir(d.id);
+  if(window._pfDsFila&&window._pfDsFila.length)setTimeout(pfDsFilaProx,700);} /* v115.3345 - próximo PDF que veio do WhatsApp */
 function pfDsApagar(){var S=window._pfDsEd;if(!S||!S.d.id)return;pfConfirm('Apagar o Data Sheet "'+(S.d.titulo||'')+'"?',function(){
   var g=pfDsGravadas().filter(function(x){return x&&x.id!==S.d.id;});g.push({id:S.d.id,del:true,tsMod:Date.now()});pfSafeSetItem(PF_DS_KEY,JSON.stringify(g));try{pfSyncPush();}catch(e){}
   pfNcFechar('pfDsEdJan');pfNcFechar('pfDsJan');});}

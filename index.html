@@ -79240,6 +79240,15 @@ function pfVendasPdfFecharMenu(){
 function pfPdfPrazoHtml(pz,im){var g=function(t){return '<span style="background:rgba(217,59,59,.16);color:#b3261e;font-weight:800;font-size:8.5px;padding:1px 4px;border-radius:3px">'+pfEscHtml(t)+'</span>';};
   pz=String(pz||'');if(im)return '<span style="font-size:8.5px">'+pfEscHtml(pz)+'</span>';var m=pz.match(/^(\d+ IMEDIATO) · (.+)$/);
   if(m)return '<div style="margin:-5px 0;font-size:8.5px;line-height:1.15;white-space:nowrap"><span style="color:#1e8449">'+pfEscHtml(m[1])+'</span><br><span style="background:rgba(217,59,59,.16);color:#b3261e;font-weight:800;padding:0 4px;border-radius:3px">'+pfEscHtml(m[2])+'</span></div>';return g(pz);} /* v115.3343 - A pedido do Vitor: 2 linhas com letra menor pra não aumentar a altura da linha */
+function pfPdfCabX4(dados,v){ // v115.3343 - A pedido do Vitor ("nome do cliente maior, destaque no número da cotação… cores ou negrito nos títulos")
+  var E=pfEscHtml,num=E(String(v.num||v.nr||'—')),o=null;try{o=PF_FAT_ORIGENS[pfFatOrigem(v)];}catch(e){}
+  var D=[['Condição',v.condicao||'-'],['Comprador',v.comprador||'-']];if(o)D.push(['Faturamento','Triex '+o.nome+' · CNPJ '+o.cnpj]);
+  var tit=dados.pre?'PARTSFLOW · <span style="color:#C0601A">PRÉ-PEDIDO · CONFERÊNCIA</span> PARA':'PARTSFLOW · COTAÇÃO PARA';
+  return '<div style="margin-bottom:18px"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px">'+
+    '<div><div style="font-size:11px;font-weight:700;color:#7a8596;letter-spacing:.6px">'+tit+'</div><div style="font-size:24px;font-weight:800;color:#1c2940;margin-top:3px">'+E(dados.cliente||'')+'</div></div>'+
+    '<div style="text-align:right;white-space:nowrap;border-left:3px solid #d93b3b;padding-left:14px"><div style="font-size:11px;color:#7a8596">'+(dados.pre?'Pré-pedido':'Cotação')+'</div><div style="font-size:22px;font-weight:800;color:#d93b3b;line-height:1.1">nº '+num+'</div><div style="font-size:11px;color:#7a8596">emitida em '+new Date().toLocaleDateString('pt-BR')+'</div></div></div>'+
+    '<div style="display:flex;gap:28px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:2px solid #1F4E79">'+D.map(function(x){return '<div><div style="font-size:10px;font-weight:800;color:#d93b3b;letter-spacing:.6px">'+x[0].toUpperCase()+'</div><div style="font-size:13px;font-weight:700;color:#1c2940;margin-top:2px">'+E(String(x[1]))+'</div></div>';}).join('')+'</div></div>';
+}
 function pfVendasPdfClienteMontarHtmlDoc(dados){
   var M=vendasMoedaBR,temImp=dados.totIpi>0||dados.totSt>0,td='padding:6px 7px;font-size:10.5px;border-bottom:1px solid #eef2f6;vertical-align:top;';
   var linhasHtml=dados.itens.map(function(it,i){
@@ -79259,13 +79268,7 @@ function pfVendasPdfClienteMontarHtmlDoc(dados){
   var v=dados.v,th=function(t,al){return '<th style="padding:8px 7px;font-size:9.5px;color:#fff;background:#1F4E79!important;background-image:none!important;text-align:'+(al||'left')+'">'+t+'</th>';}; /* v115.3343 - A pedido do Vitor ("não quero degradê ali, deixa azul mesmo, chapado") */
   var tl=function(a,b,forte){return '<tr><td style="padding:3px 8px;font-size:'+(forte?'14px;font-weight:800;color:#1F4E79;border-top:2px solid #1F4E79;padding-top:6px':'11.5px;color:#1a2332')+'">'+a+'</td><td style="padding:3px 8px;text-align:right;white-space:nowrap;font-size:'+(forte?'14px;font-weight:800;color:#1F4E79;border-top:2px solid #1F4E79;padding-top:6px':'11.5px;color:#1a2332')+'">R$ '+M(b)+'</td></tr>';};
   return '<div id="pfVendasPdfDocTemp" style="width:780px;font-family:Arial,sans-serif;padding:24px;background:#fff;color:#1a2332">'+
-    '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #FF6B6B;padding-bottom:12px;margin-bottom:16px">'+
-      '<div style="font-size:20px;font-weight:800;color:#1F4E79">PartsFlow <span style="font-weight:400;color:#5a6b80;font-size:13px">| '+(dados.pre?'<b style="color:#C0601A">Pré-pedido · conferência</b>':'Cotação')+'</span></div>'+
-      '<div style="font-size:11px;color:#8a9ab0;text-align:right">'+new Date().toLocaleDateString('pt-BR')+'<br>Nº '+(v.num||v.nr||'—')+'</div>'+
-    '</div>'+
-    '<div style="font-size:12px;color:#5a6b80;margin-bottom:16px">'+
-      '<b>Cliente:</b> '+pfEscHtml(dados.cliente)+' &nbsp; <b>Condição:</b> '+pfEscHtml(v.condicao||'-')+' &nbsp; <b>Comprador:</b> '+pfEscHtml(v.comprador||'-')+'<br>'+pfFatDocLinha(v)+
-    '</div>'+
+    pfPdfCabX4(dados,v)+ /* v115.3343 - A pedido do Vitor: cabeçalho novo (cliente grande, nº da cotação em vermelho, títulos em destaque) */
     (dados.pre?'<div style="font-size:12px;color:#33475b;background:#fafcff;border:1px solid #d8e3ee;border-radius:7px;padding:10px 12px;margin:-6px 0 16px;line-height:2.2">'+ // v115.2691 - A pedido do Vitor (tirar o aviso de "ainda não é pedido"; deixar lugar pra Nº da cotação, condição, entrega, transportadora e comprador)
       '<b>Conferência · cotação nº '+pfEscHtml(String(v.num||v.nr||''))+'</b> — confira código, marca e quantidade e combine com o cliente:<br>'+
       '<b>Condição de pagamento</b> '+(v.condicao?pfEscHtml(v.condicao):'______________')+' &nbsp;&nbsp; <b>Entrega</b> ______________<br>'+

@@ -956,6 +956,7 @@
     if (ac === 'listaMassa') { listaMassa(b); return; } // 4.57
     if (ac === 'railGrp') { railGrpAbrir(arg, b); return; } if (ac === 'railMais') { railMaisAbrir(b); return; } // 17.0
     if (ac === 'crmHoje') { crmHojeAbrir(); return; } // 9.3 - 📒 relatório do CRM
+    if (ac === 'fhEntrar') { try { chrome.runtime.sendMessage({ t: 'abrirUrl', url: FH.url }); } catch (e) { } msg({ t: 'acao', acao: 'fhEntrei', arg: {} }); FH.login = false; fhPintar(); cmToast('Abrindo a pasta da Encopel — entre na conta da Microsoft e pode fechar a aba'); return; } // 26.3
     if (ac === 'crmDesf') { crmDesf(b, arg); return; }
     if (ac === 'crmVarrer') { crmVarrer(b); return; }
     if (ac === 'resTeste' || ac === 'resTodas') { var bb = (P && P.querySelector('button[data-acao="' + ac + '"]')) || b; resVarrer(bb, ac === 'resTeste', arg); return; } /* 20.6 - nomes vindos da página de Configurações */
@@ -3762,10 +3763,13 @@
   var MP_OCULTOS = {};
   try { chrome.storage.local.get(['mpOcultos'], function (r) { MP_OCULTOS = (r && r.mpOcultos) || {}; var lim = Date.now() - 30 * 864e5; Object.keys(MP_OCULTOS).forEach(function (k) { if (MP_OCULTOS[k] < lim) delete MP_OCULTOS[k]; }); try { mpPintar(); } catch (e) { } }); } catch (e) { }
   function mpVisiveis() { return MP.filter(function (x) { return !MP_OCULTOS[x.id]; }); }
-  async function mpCarregar() { if (CFG.mp === false) { MP = []; mpPintar(); return; } try { var r = await msg({ t: 'acao', acao: 'meusPedidos', arg: {} }); if (r && r.lista) { MP = r.lista; mpPintar(); } if (r && r.mesa && r.mesa.ic) { MESA = r.mesa; mesaPintar(); } } catch (e) { } }
+  async function mpCarregar() { if (CFG.mp === false) { MP = []; mpPintar(); return; } try { var r = await msg({ t: 'acao', acao: 'meusPedidos', arg: {} }); if (r && r.lista) { MP = r.lista; mpPintar(); } if (r && r.mesa && r.mesa.ic) { MESA = r.mesa; mesaPintar(); } if (r && r.fh) { FH = r.fh; fhPintar(); } } catch (e) { } }
   setTimeout(mpCarregar, 6000); setInterval(function () { if (vivo()) mpCarregar(); }, 60000);
   function mpEsc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]; }); }
   var MESA = null; // 7.2 - {t, ic, nome} da mesa de quem está logado no PF
+  // 26.3 - A pedido do Vitor ("e a extensão não mostra? eu nem tenho entrado no Meu dia"): 📷 Fotos de hoje pedindo login da Microsoft = câmera laranja na coluna do PF; clique abre a pasta pra entrar.
+  var FH = { login: false };
+  function fhPintar() { try { var d = RAIL && RAIL.querySelector('.pfwa-railfh'); if (!d) return; d.style.display = FH.login ? '' : 'none'; d.title = '⚠ Fotos de hoje: a pasta da Encopel não respondeu' + (FH.txt ? ' (' + FH.txt + ')' : '') + ' — clique pra abrir a pasta e entrar na conta da Microsoft. Depois ele baixa sozinho.'; } catch (e) { } }
   function mesaPintar() { try { var d = RAIL && RAIL.querySelector('.pfwa-raildia'); if (d && MESA) { d.innerHTML = railSvg(MESA.ic === '🛒' ? 'cart' : MESA.ic === '📥' ? 'inbox' : 'sun'); d.title = MESA.ic + ' ' + MESA.nome + ' — abre o PF já nessa tela'; } } catch (e) { } }
   function mpPintar() { mesaPintar();
     var MP = mpVisiveis();
@@ -3819,7 +3823,7 @@
   // 17.0 - ícones de traço fino (iguais aos da barra do WhatsApp)
   function railSvg(k) { var P = { sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
       crm: '<path d="M6 3h11a2 2 0 012 2v16H8a2 2 0 01-2-2z"/><path d="M10 8h5M10 12h5"/>', cart: '<path d="M3 4h2l2.5 11h11L21 7H6.2"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',
-      inbox: '<path d="M4 13l2-8h12l2 8v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/>', more: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>' };
+      inbox: '<path d="M4 13l2-8h12l2 8v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/>', more: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>', cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>' };
     return '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + (P[k] || '') + '</svg>'; }
   // 17.0 - "pq essa cor é diferente?": a coluna copia o fundo, a borda e a cor dos ícones da barra de navegação do próprio WhatsApp (claro ou escuro)
   var _railCorTs = 0;
@@ -4020,13 +4024,13 @@
     // 17.0 - A pedido do Vitor ("acho que a gente consegue melhorar essa barra" → opção D2 da prévia docs/referencias/whatsapp-coluna/ + "pq essa cor é diferente" + "esteticamente bonito"):
     // em cima 3 quadrinhos com os números dos pedidos (atrasados · a emitir · emitidos; clicou = lista ao lado), embaixo só Meu dia, CRM, Mesa e ⋯ (o resto).
     // Ícones de traço fino e cor/fundo copiados da barra do próprio WhatsApp (railCor), pra parecer parte dele. O 📄 saiu (o selo laranja do balão faz isso).
-    RAIL.innerHTML = '<div class="pfwa-cnts"></div><div class="pfwa-railsp"></div>' +
+    RAIL.innerHTML = '<div class="pfwa-cnts"></div><span class="pfwa-railfh" data-acao="fhEntrar" style="display:none">' + railSvg('cam') + '<b>!</b></span><div class="pfwa-railsp"></div>' +
       '<span class="pfwa-raildia" data-acao="irTela" data-arg="minhamesa" title="☀️ Meu dia — abre o PF já nessa tela">' + railSvg('sun') + '</span>' +
       '<span class="pfwa-railcrm" data-acao="crmHoje" title="📒 O que foi pro CRM — hoje, 7 dias, 30 dias">' + '<img src="' + chrome.runtime.getURL('icones/crm.png') + '" alt="" style="width:26px;height:auto">' + '</span>' +
       '<span data-acao="irTela" data-arg="mesa" title="🛒 Mesa do comprador">' + railSvg('cart') + '</span>' +
       '<span class="pfwa-railmais" data-acao="railMais" title="Mais: Meus pedidos, Cotações, Quadro, Início, Configurações…">' + railSvg('more') + '</span>';
     railCor();
-    mpPintar();
+    mpPintar(); fhPintar();
     badgesRender(); aplicarFiltro();
   }
 

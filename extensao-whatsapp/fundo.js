@@ -33,13 +33,15 @@ async function abrirPFNaTela(tela) {
   try { await chrome.windows.update(t.windowId, { focused: true }); } catch (e) { }
 }
 // 24.8 - abre o PF: guia que já existe = vai pra ela; senão guia nova numa janela normal
+// 25.4 - A pedido do Vitor ("coloca para abrir em segundo plano a guia. Não precisa ir para ela direto"): a guia nova abre ATRÁS (sem trocar de guia);
+// se o PF já está aberto, nada muda (continua no WhatsApp).
 async function abrirPF() {
   var tabs = []; try { tabs = await chrome.tabs.query({ url: PF_URLS }); } catch (e) { }
-  if (tabs.length) { var t0 = await chrome.tabs.update(tabs[0].id, { active: true }); try { await chrome.windows.update(t0.windowId, { focused: true }); } catch (e) { } return; }
+  if (tabs.length) return 'ja';
   var s = await ler(['pfUrl']), url = s.pfUrl || PF_URL_PADRAO, wid = null;
   try { var ws = await chrome.windows.getAll({ windowTypes: ['normal'] }); var w = ws.find(function (x) { return x.focused; }) || ws[0]; if (w) wid = w.id; } catch (e) { }
-  var op = { url: url, active: true }; if (wid != null) op.windowId = wid;
-  var t = await chrome.tabs.create(op); try { await chrome.windows.update(t.windowId, { focused: true }); } catch (e) { }
+  var op = { url: url, active: false }; if (wid != null) op.windowId = wid;
+  await chrome.tabs.create(op); return 'abriu';
 }
 async function abrirConfig(sec) {
   var url = chrome.runtime.getURL('config.html'), tabs = [];
@@ -148,7 +150,7 @@ chrome.runtime.onMessage.addListener(function (m, sender, send) {
   if (m.t === 'baixarImg' && /^https:\/\/([a-z0-9-]+\.)*(perkins|cat)\.com\//i.test(String(m.url || ''))) { // 20.9 - foto do site da Perkins que a página não deixa baixar
     fetch(m.url).then(function (r) { return r.ok ? r.blob() : null; }).then(function (bl) { if (!bl || !/^image\//.test(bl.type)) { send({ erro: 1 }); return; } var fr = new FileReader(); fr.onload = function () { send({ data: fr.result }); }; fr.onerror = function () { send({ erro: 1 }); }; fr.readAsDataURL(bl); }).catch(function () { send({ erro: 1 }); });
     return true; }
-  if (m.t === 'abrirPF') { abrirPF(); send({ ok: 1 }); return; } // 24.8
+  if (m.t === 'abrirPF') { abrirPF().then(function (r) { send({ ok: 1, r: r }); }, function () { send({ ok: 0 }); }); return true; } // 24.8
   if (m.t === 'abrirConfig') { abrirConfig(m.sec); send({ ok: 1 }); return; }
   if (m.t === 'lote') {
     (async function () {

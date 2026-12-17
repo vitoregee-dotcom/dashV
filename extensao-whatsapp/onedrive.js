@@ -203,6 +203,25 @@
     b.onclick = function () { b.remove(); S.cod = ''; pinta('<div class="row">Digite o código da peça e clique em 🔎 Procurar.</div>'); var q = BOX.querySelector('.pfod-in'); if (q) q.focus(); };
     document.body.appendChild(b);
   }
+  // 26.0 - 📷 Fotos de hoje (automático): guia escondida aberta pelo fundo.js com as peças da rodada. Acha as fotos pelo código (mesmos jeitos do 📂 Procurar),
+  // manda cada uma pro PF (fhFoto = ficha do produto + card do cardan sem foto), marca a peça (fhMarcar) e pede pra fechar a guia (fhFim). Nada aparece na tela.
+  var FH = null;
+  async function fhAchar(cod) { var nc = N(cod), ach = [];
+    try { ach = (await listar()).filter(function (f) { return N(baseNome(f.n)) === nc; }); } catch (e) { }
+    if (!ach.length) ach = await porBusca(nc).catch(function () { return []; });
+    if (!ach.length) ach = await direto(cod).catch(function () { return []; });
+    ach.sort(ordem); return ach; }
+  async function fhRodar() { if (!FH || !FH.itens) return;
+    for (var i = 0; i < FH.itens.length; i++) { var it = FH.itens[i], cods = [it.cod].concat(it.alts || []), achou = [], codF = it.cod;
+      for (var c = 0; c < cods.length && !achou.length; c++) { achou = await fhAchar(cods[c]); if (achou.length) codF = cods[c]; }
+      if (!achou.length) { await msg({ t: 'acao', acao: 'fhMarcar', arg: { cod: it.cod, st: 'nao' } }); continue; }
+      var n = 0, err = '';
+      for (var k = 0; k < achou.length && k < 6; k++) { try { var du = await jpeg(await blobDe(achou[k])); var r = await msg({ t: 'acao', acao: 'fhFoto', arg: { cod: it.cod, img: du, nome: achou[k].n, fam: it.fam } }); if (r && r.ok) n++; else err = (r && (r.msg || r.erro)) || 'não deu'; } catch (e) { err = String(e.message || e); }
+        await new Promise(function (ok) { setTimeout(ok, 1500 + Math.random() * 2500); }); }
+      await msg({ t: 'acao', acao: 'fhMarcar', arg: { cod: it.cod, st: n ? 'ok' : 'erro', n: n, msg: n ? '' : err } });
+      await new Promise(function (ok) { setTimeout(ok, 4000 + Math.random() * 6000); }); }
+    try { chrome.runtime.sendMessage({ t: 'fhFim' }, function () { void chrome.runtime.lastError; }); } catch (e) { } }
+  try { chrome.runtime.sendMessage({ t: 'fhSou' }, function (r) { void chrome.runtime.lastError; if (r && r.job) { FH = r.job; setTimeout(function () { if (pasta()) fhRodar(); else setTimeout(fhRodar, 6000); }, 4000); } }); } catch (e) { }
   var ultCod = null; // cada código que chega pelo Alt+B abre 1 vez (fechar não reabre; outro código abre de novo)
   function vigiar() { if (!document.body) return; var c = codDaUrl(); if (c && c !== ultCod) { ultCod = c; buscar(c); } else if (!c) pend(); lancador(); }
   setInterval(vigiar, 1000); setTimeout(vigiar, 1500);

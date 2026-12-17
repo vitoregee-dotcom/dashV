@@ -110,7 +110,23 @@ async function resultado(m) {
   if (ms > 25000) chrome.alarms.create('pfProx', { when: Date.now() + ms }); else setTimeout(enviarItem, ms);
 }
 
+// 26.0 - A pedido do Vitor ("📷 Fotos de hoje… já vai fazer automático sem eu precisar fazer nada" + "da minha casa"): a cada 15 min pergunta ao PF se é hora de
+// baixar umas fotos da pasta da Encopel (o PF decide quantas, pelo ritmo do dia); se for, abre a pasta numa guia ESCONDIDA e o onedrive.js faz o resto e avisa aqui pra fechar.
+try { chrome.alarms.create('pfFh', { periodInMinutes: 15, delayInMinutes: 2 }); } catch (e) { }
+async function fhTick() {
+  try {
+    var s = await chrome.storage.session.get('fhJob'), j = s && s.fhJob;
+    if (j && j.tab) { var vivo = null; try { vivo = await chrome.tabs.get(j.tab); } catch (e) { } if (vivo && Date.now() - j.ts < 12 * 60000) return; if (vivo) try { await chrome.tabs.remove(j.tab); } catch (e) { } await chrome.storage.session.remove('fhJob'); }
+    var id = await acharPF(); if (!id) return;
+    var r = null; try { r = await chrome.tabs.sendMessage(id, { t: 'acao', acao: 'fhProximas' }); } catch (e) { return; }
+    if (!r || !r.url || !r.itens || !r.itens.length) return;
+    var w = null; try { var ws = await chrome.windows.getAll({ windowTypes: ['normal'] }); w = ws.length ? ws[0].id : null; } catch (e) { }
+    var tab = await chrome.tabs.create(Object.assign({ url: r.url, active: false }, w ? { windowId: w } : {}));
+    await chrome.storage.session.set({ fhJob: { tab: tab.id, itens: r.itens, ts: Date.now() } });
+  } catch (e) { }
+}
 chrome.alarms.onAlarm.addListener(async function (a) {
+  if (a.name === 'pfFh') { fhTick(); return; }
   if (a.name === 'pfProx') { enviarItem(); return; }
   if (a.name !== 'pfVigia') return;
   var s = await ler(['atual']);
@@ -131,6 +147,8 @@ chrome.runtime.onMessage.addListener(function (m, sender, send) {
   // 6.4 - ⚙️ página de configurações em aba própria (abre ou volta pra ela)
   // 21.8 - A pedido do Vitor ("dá pra abrir a guia e fazer a busca da foto sem sair da guia do WhatsApp? … o aviso aparecer na janela que estou" + "um loading"):
   // busca de foto em SEGUNDO PLANO — a guia abre escondida (active:false), a página da Encopel/Perkins avisa aqui o andamento e as fotos, e isso vai pro WhatsApp
+  if (m.t === 'fhSou') { chrome.storage.session.get('fhJob', function (s) { var j = s && s.fhJob; send({ job: (j && sender.tab && j.tab === sender.tab.id) ? j : null }); }); return true; } // 26.0
+  if (m.t === 'fhFim') { chrome.storage.session.get('fhJob', function (s) { var j = s && s.fhJob; if (j && sender.tab && j.tab === sender.tab.id) { chrome.storage.session.remove('fhJob'); chrome.tabs.remove(j.tab, function () { void chrome.runtime.lastError; }); } send({ ok: 1 }); }); return true; }
   if (m.t === 'bgSou') { bgCarregar(function () { var j = sender.tab && BGJ[sender.tab.id]; send({ job: j || null }); }); return true; }
   if (m.t === 'bgEst' || m.t === 'bgFotos' || m.t === 'bgFim') { bgCarregar(function () { var tid = sender.tab && sender.tab.id, j = BGJ[tid]; if (!j) { send({ ok: 0 }); return; }
       var o = Object.assign({}, m, { t: 'fotoBg', ev: m.t, tab: tid, site: j.site, cod: j.cod }); chrome.tabs.sendMessage(j.origem, o, function () { void chrome.runtime.lastError; });

@@ -6451,8 +6451,8 @@
       '<div class="rm-tol">Tolerância: ' + [0, 0.5, 1, 2].map(function (t) { return '<span data-ab="rmtol" data-t="' + t + '" class="' + (RM.tol === t ? 'on' : '') + '">' + (t ? '±' + f(t) : 'exata') + '</span>'; }).join('') + '</div>' +
       (L.length ? L.map(function (y, k) {
         var tg = (!y.est && y.saldo == null) ? '<i class="c">não temos</i>' : (y.saldo > 0 ? '<i class="s">saldo ' + esc(f(y.saldo)) + '</i>' : '<i class="z">sem saldo</i>');
-        return '<label class="rm-l"><input type="checkbox" data-rmk="' + k + '"' + (RM.sel[k] ? ' checked' : '') + '><span class="rm-t"><b data-ab="par" data-c="' + esc(y.cod) + '" title="Ver esse código">' + esc(y.cod) + '</b> · ' + esc(y.marca || '—') +
-          '<small>' + esc(retMed(y)) + (y.tipo ? ' · ' + esc(y.tipo) : '') + ' · ' + (y.de === 'cat' ? 'catálogo' : 'descrição do estoque') + '</small></span>' + tg + '</label>'; }).join('')
+        return '<label class="rm-l"><input type="checkbox" data-rmk="' + k + '"' + (RM.sel[k] ? ' checked' : '') + '><span class="rm-t"><span class="rm-c"><b data-ab="par" data-c="' + esc(y.cod) + '" title="Ver esse código">' + esc(y.cod) + '</b><span class="rm-m">' + esc(y.marca || '—') + '</span>' + (y.tipo ? '<span class="rm-tp">' + esc(y.tipo) + '</span>' : '') + '</span>' + // 25.7 - código, fabricante e tipo à vista
+          '<small>' + esc(retMed(y)) + ' · ' + (y.de === 'cat' ? 'catálogo' : 'descrição do estoque') + '</small></span>' + tg + '</label>'; }).join('')
         : '<div class="ab-nada">Nenhum outro com essa medida. Aumente a tolerância.</div>') +
       '</div></div><div class="ab-bts"><button data-ab="rmvolta">‹ Voltar</button>' + (x.ret && x.ret.de === 'busca' ? '' : '<button data-ab="rmconv" title="Os marcados viram conversão da ficha do ' + esc(x.cod) + '">🔁 Gravar como conversão</button>') + '<button class="v" data-ab="rmcot">➕ Pôr na cotação</button></div>';
     el.querySelectorAll('[data-rmk]').forEach(function (c) { c.onchange = function () { RM.sel[c.getAttribute('data-rmk')] = c.checked; }; });

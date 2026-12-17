@@ -5545,7 +5545,7 @@
     if (!m || m.t !== 'fotoBg' || !FBGS || m.tab !== FBGS.tab) return; var S = FBGS;
     if (m.ev === 'bgEst') { if (S.fase === 'busca' || S.fase === 'indo') { S.txt = m.txt; fbgPinta(); } return; }
     if (m.ev === 'bgFotos') { if (S.fase === 'indo') return; S.fase = 'fotos'; S.fotos = m.fotos || []; S.info = m.info || {}; S.sel = {}; S.fotos.forEach(function (f, k) { S.sel[k] = !!f.sel; }); fbgPinta(); return; }
-    if (m.ev === 'bgFim') { S.fase = 'fim'; S.ok = !!m.ok; S.txt = m.txt; if (m.ok) S.tab = 0; fbgPinta(); return; }
+    if (m.ev === 'bgFim') { S.fase = 'fim'; S.ok = !!m.ok; S.txt = m.txt; if (m.ok) S.tab = 0; fbgPinta(); if (m.ok) { try { var ab0 = document.getElementById('pfwa-ab'); if (ab0 && ab0.style.display !== 'none' && typeof abTx !== 'undefined' && abTx) setTimeout(function () { abAbrir(abTx); }, 600); } catch (e) { } } return; } // 25.9 - gravou a foto = o Alt+B aberto se atualiza
     if (m.ev === 'bgFechou') { if (S.fase !== 'fim') { S.fase = 'fim'; S.ok = false; S.txt = 'A guia da busca foi fechada.'; } S.tab = 0; fbgPinta(); }
   });
   chrome.runtime.onMessage.addListener(function (m, s, send) {

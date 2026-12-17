@@ -2112,7 +2112,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3376</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3377</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2295,7 +2295,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3376</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3377</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -71593,8 +71593,22 @@ function pfCalib3376(){try{if(localStorage.getItem('pf_calib_3376'))return;var C
 function pfImpNivel(e,k,C){if(!C&&pfCalibPode&&pfCalibPode())pfCalib3376();C=C||pfCalibLoad();var a=e.a||'nota';
   if(e.id&&C.item[e.id])return {n:C.item[e.id].n,de:'item'};
   if(k&&C.cli[k]&&C.cli[k][a])return {n:C.cli[k][a].n,de:'cli'};
-  if(C.tipos[a])return {n:C.tipos[a].n,de:'tipo'};
-  var P=PF_IMP_ASSUNTOS[a];return {n:P?P[2]:2,de:'padrao'};}
+  if(C.tipos[a])return pfImpTempo(e,{n:C.tipos[a].n,de:'tipo'},C);
+  var P=PF_IMP_ASSUNTOS[a];return pfImpTempo(e,{n:P?P[2]:2,de:'padrao'},C);}
+/* v115.3377 - A pedido do Vitor (calibração 4 — prévia docs/referencias/crm-calibracao/): a importância muda com o tempo.
+   Aberto e parado SOBE pra 🔴 (retorno que venceu, "vou verificar"/promessa/pedido a emitir parado há N dias); resolvido ou velho DESCE pro ⚪
+   (resumo, oferta, contato… depois de N dias). Só mexe no que veio do padrão ou do assunto (o decidido só pra uma anotação/cliente manda).
+   Prazos em pfCalib_v1.tempo {on,sobe,desce} (🎯 Calibração). Coisa aberta há mais de 45 dias não sobe (ficou esquecida, não vira 🔴 de uma vez). */
+var PF_IMP_TEMPO_SOBE={verif:1,prom:1,emit:1,prox:1},PF_IMP_TEMPO_DESCE={resumo:1,oferta:1,ofret:1,contato:1,nc:1,pesq:1,cadResp:1,cred:1,visita:1};
+function pfImpTempoCfg(C){var t=(C&&C.tempo)||{};return {on:t.on!==false,sobe:+t.sobe||2,desce:+t.desce||30};}
+function pfImpFeitosIdx(){var W=window._pfImpFeitos;if(W&&Date.now()-W.t<10000)return W.m;var m={};try{pfCrmLoad().forEach(function(e){if(e&&e.tipo==='feito'&&e.ref)m[e.ref]=1;});}catch(x){}window._pfImpFeitos={t:Date.now(),m:m};return m;}
+function pfImpTempo(e,r,C){try{var T=pfImpTempoCfg(C);if(!T.on)return r;var a=e.a,d=(Date.now()-(e.ts||0))/86400000;
+  if(PF_IMP_TEMPO_SOBE[a]&&r.n<3&&d<45){var s=e.src||{};if(s.id&&pfImpFeitosIdx()[s.id])return r;
+    if(a==='prox'&&s.data){var v=(Date.now()-new Date(s.data+'T23:59:00').getTime())/86400000;if(v>0)return {n:3,de:'tempo',de0:r.de,n0:r.n,txt:'venceu há '+Math.max(1,Math.round(v))+' dia'+(Math.round(v)>1?'s':'')};return r;}
+    if(d>=T.sobe)return {n:3,de:'tempo',de0:r.de,n0:r.n,txt:'parado há '+Math.floor(d)+' dias'};return r;}
+  if(PF_IMP_TEMPO_DESCE[a]&&r.n>1&&d>=T.desce)return {n:1,de:'tempo',de0:r.de,n0:r.n,txt:'tem mais de '+T.desce+' dias'};}catch(x){}return r;}
+/* v115.3377 - placar (calibração 6): cada vez que você confere ou muda o que o PF decidiu, conta acerto ou erro (pfCalib_v1.log, últimos 800) */
+function pfCalibLog(a,ok,de,para,org){try{var C=pfCalibLoad();C.log=C.log||[];C.log.push({ts:Date.now(),a:a,ok:ok?1:0,de:de,para:para,o:org||''});if(C.log.length>800)C.log=C.log.slice(-800);pfCalibSave(C);}catch(x){}}
 function pfCalibHoje(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function pfCalibNome(){return (typeof pfNomeUsuario==='function'&&pfNomeUsuario())||'Vitor';}
 function pfCalibDefinir(esc,a,n,k,id,orig){
@@ -71611,6 +71625,7 @@ function pfCrmModoSet(m){window._pfCrmModoTmp=m;return;try{var o={};try{o=JSON.p
 function pfCrmModoBtnHtml(){var m=pfCrmModo();
   var b=function(v,t,tt){var on=m===v;return '<span onclick="pfCrmModoSet(\''+v+'\')" title="'+tt+'" style="cursor:pointer;padding:5px 11px;font-size:12px;font-weight:700;background:'+(on?'#1F4E79':'#fff')+';color:'+(on?'#fff':'#405060')+'">'+t+'</span>';};
   return '<span style="float:right;display:inline-flex;align-items:center;gap:8px">'+
+    '<span onclick="pfCrmBasicoAbrir()" title="Escolher o que aparece ao abrir a ficha (📋 Básico)" style="cursor:pointer;font-size:12px;font-weight:700;color:#1F5FA8">✅ O que ver</span>'+
     (pfCalibPode()?'<span onclick="pfCalibAbrir()" title="Tarefinhas pra deixar o PF do seu jeito (vale pra todos)" style="cursor:pointer;font-size:12px;font-weight:700;color:#1F5FA8">🎯 Calibrar</span>':'')+
     '<span style="display:inline-flex;border:1px solid #cfd8e3;border-radius:20px;overflow:hidden">'+b('b','📋 Básico','Só o importante e o normal; detalhes escondidos')+b('c','📊 Completo','Tudo, com a cor da importância')+'</span></span>';}
 function pfCrmQuando(ts){var d=new Date(ts),hoje=new Date();hoje.setHours(0,0,0,0);var dd=Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate())-hoje)/86400000);
@@ -71624,7 +71639,7 @@ function pfCrmEvHtml(e,i,n,opt){opt=opt||{};var N=PF_IMP_NIV[n]||PF_IMP_NIV[2],d
     '<div style="position:absolute;left:-24px;top:3px;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;background:'+e.cor+';border:2px solid #fff;box-shadow:0 0 0 1px #e1e8f0;'+(det?'opacity:.55':'')+'">'+e.ic+'</div>'+
     '<div'+menu+(e.abrir?' onclick="'+pfEscHtml(e.abrir)+'"':'')+' title="'+(e.abrir?'Abrir':'')+(menu?(e.abrir?' · ':'')+'Botão direito = importância':'')+'" style="border-radius:9px;padding:'+(det?'5px 10px':'8px 11px')+';background:'+N[3]+';border:1px solid #edf1f6;border-left:4px solid '+N[2]+';'+(e.abrir?'cursor:pointer;':'')+(det?'opacity:.8':'')+'">'+
     '<div style="font-size:11px;color:#8a9ab0;margin-bottom:2px">'+(n===3?'<b style="color:#C0392B">🔴 </b>':'')+hora+pfEscHtml(e.tit)+(e.por?' · '+pfEscHtml(e.por):'')+(e.pill&&e.pill[0]?'<span style="font-size:10.5px;font-weight:700;border-radius:5px;padding:1px 7px;margin-left:6px;background:'+e.pill[1]+';color:'+e.pill[2]+'">'+pfEscHtml(e.pill[0])+'</span>':'')+
-      (opt.junta?'<span onclick="event.stopPropagation();pfCrmModoSet(\'c\')" title="Ver todas no Completo" style="cursor:pointer;font-size:10.5px;font-weight:700;border-radius:10px;padding:1px 8px;margin-left:6px;background:#e8eef6;color:#1F4E79">'+opt.junta+'</span>':'')+'</div>'+
+      (opt.tempo?'<span title="A importância mudou com o tempo (🎯 Calibração)" style="font-size:10.5px;font-weight:700;border-radius:5px;padding:1px 7px;margin-left:6px;background:#FDECEA;color:#a3271b">⏳ '+pfEscHtml(opt.tempo)+'</span>':'')+(opt.junta?'<span onclick="event.stopPropagation();pfCrmModoSet(\'c\')" title="Ver todas no Completo" style="cursor:pointer;font-size:10.5px;font-weight:700;border-radius:10px;padding:1px 8px;margin-left:6px;background:#e8eef6;color:#1F4E79">'+opt.junta+'</span>':'')+'</div>'+
     (e.txt&&!det?'<div style="font-size:12.5px;white-space:pre-wrap">'+(e.html?e.txt:pfEscHtml(e.txt))+'</div>':(e.txt&&det?'<div style="font-size:11.5px;color:#7a8696;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+(e.html?String(e.txt).replace(/<[^>]+>/g,''):pfEscHtml(e.txt))+'</div>':''))+'</div></div>';}
 /* v115.3246 - A pedido do Vitor ("coloca um campo de busca no CRM… caso queira buscar algum assunto"): busca na linha do tempo da ficha
    (título, texto, resumo da IA, códigos) — todas as palavras, sem acento; código também sem traço/espaço. Buscando = modo Completo. */
@@ -71645,7 +71660,7 @@ function pfCrmTlListaHtml(lista,c){
     lista.slice(0,lim).forEach(function(e,i){var d=new Date(e.ts),dISO=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
       var nD=pfCrmDiasAte(dISO),rot=nD===0?'HOJE':nD===-1?'ONTEM':(nD>0?'PRÓXIMO: '+pfCrmDataBR(dISO):pfCrmDataBR(dISO));
       if(rot!==diaAnt){h+='<div style="font-size:11px;font-weight:800;color:#8a9ab0;margin:4px 0 8px -16px;background:#eef2f7;display:inline-block;padding:2px 8px;border-radius:6px;position:relative">'+rot+'</div>';diaAnt=rot;}
-      h+=pfCrmEvHtml(e,i,niv[i].n);});
+      h+=pfCrmEvHtml(e,i,niv[i].n,{tempo:niv[i].de==='tempo'?niv[i].txt:''});});
     h+='</div>';
     if(lista.length>lim)h+='<div style="text-align:center"><span onclick="window._pfCrmLimite='+(lim+100)+';pfCrmRedesenhar()" style="cursor:pointer;font-size:12px;color:#1F4E79;font-weight:700">Ver mais ('+(lista.length-lim)+')</span></div>';
     return h;}
@@ -71656,12 +71671,12 @@ function pfCrmTlListaHtml(lista,c){
   lista.forEach(function(e,i){if(e.a==='resumo')_rd[e.resDia]=i;});
   var _esc={};lista.forEach(function(e,i){if(e.a==='resumo'||!_auto.test(e.a||''))return;var src=e.src||{};if(src.origem!=='whats'&&!src.varr&&!/^crm_(wa|prom|v)_/.test(String(e.id||''))&&e.a!=='auto')return;var dk=_dk(e.ts);if(_rd[dk]==null)return;_esc[i]=1;_rdN[dk]=(_rdN[dk]||0)+1;});
   lista.forEach(function(e,i){if(e.a==='resumo'&&_rdN[e.resDia]&&e.src&&e.src.res)lista[i]=Object.assign({},e,{txt:pfResHtml(e.src.res,_rdN[e.resDia])});});
-  lista.forEach(function(e,i){if(_esc[i])return;var n=niv[i].n;if(n===3){imp.push(i);return;}if(n===1){det.push(i);return;}
+  var _CB=pfCalibLoad();lista.forEach(function(e,i){if(_esc[i])return;var n=niv[i].n,_vb=pfCrmBasicoVer(e.a,_CB);if(_vb===false&&n<3){det.push(i);return;}if(_vb===true&&n===1)n=2; /* v115.3377 - ✅ o que ver ao abrir */if(n===3){imp.push(i);return;}if(n===1){det.push(i);return;}
     var d=new Date(e.ts),mk=d.getFullYear()+'-'+d.getMonth(),junta=!/^(nota|contato|prox|resumo)$/.test(e.a),key=junta?e.a+'|'+mk:'i'+i;
     if(gIdx[key]==null){gIdx[key]=gr.length;gr.push({i:i,n:1,mk:mk,d:d});}else gr[gIdx[key]].n++;});
   var sec=function(t,cor){return '<div style="font-size:11px;font-weight:800;color:'+cor+';letter-spacing:.4px;margin:6px 0 8px -16px;position:relative">'+t+'</div>';};
   h+=trilho;
-  if(imp.length){h+=sec('🔴 IMPORTANTE — '+imp.length,'#a3271b');imp.slice(0,40).forEach(function(i){h+=pfCrmEvHtml(lista[i],i,3,{quando:1});});}
+  if(imp.length){h+=sec('🔴 IMPORTANTE — '+imp.length,'#a3271b');imp.slice(0,40).forEach(function(i){h+=pfCrmEvHtml(lista[i],i,3,{quando:1,tempo:niv[i].de==='tempo'?niv[i].txt:''});});}
   if(gr.length){var gl=Math.max(25,lim-35);h+=sec('🟡 NORMAL'+(imp.length?'':' — nada importante agora'),'#8a6d00');
     gr.slice(0,gl).forEach(function(g){var mesTxt=(g.d.getMonth()===agora.getMonth()&&g.d.getFullYear()===agora.getFullYear())?'este mês':'em '+MES[g.d.getMonth()]+(g.d.getFullYear()!==agora.getFullYear()?'/'+String(g.d.getFullYear()).slice(2):'');
       h+=pfCrmEvHtml(lista[g.i],g.i,2,{quando:1,junta:g.n>1?'× '+g.n+' '+mesTxt:''});});
@@ -71695,7 +71710,7 @@ function pfImpMenuFechar(){var m=document.getElementById('pfImpMenu');if(!m)retu
 function pfImpMenuHtml(){var S=window._pfImpM||{},e=(window._pfCrmTlEvs||[])[S.i],c=window._pfCrmTlC||{};if(!e)return '';
   var C=pfCalibLoad(),nv=pfImpNivel(e,c.k,C),P=PF_IMP_ASSUNTOS[e.a]||['•',e.a,2],nome=(c.cad&&(c.cad.fantasia||c.cad.razao))||c.razao||'este cliente';
   var ch=function(on,t,oc,cor){return '<span onclick="'+oc+'" style="display:inline-block;cursor:pointer;border:1.5px solid '+(on?(cor||'#1F4E79'):'#cfd8e3')+';background:'+(on?(cor||'#1F4E79'):'#fff')+';color:'+(on?'#fff':'#1a2332')+';border-radius:14px;padding:3px 10px;margin:4px 4px 0 0;font-size:12px;font-weight:700">'+t+'</span>';};
-  var deTxt={item:'decidido só pra esta anotação',cli:'decidido pra este assunto deste cliente',tipo:'decidido pro assunto',padrao:'padrão do PF (ainda não calibrado)'}[nv.de];
+  var deTxt={tempo:'mudou com o tempo: '+(nv.txt||''),item:'decidido só pra esta anotação',cli:'decidido pra este assunto deste cliente',tipo:'decidido pro assunto',padrao:'padrão do PF (ainda não calibrado)'}[nv.de];
   return '<div style="background:#1c2940;color:#fff;padding:8px 12px;font-weight:700;font-size:12.5px">'+P[0]+' '+pfEscHtml(P[1])+'<div style="font-weight:400;font-size:11.5px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+pfEscHtml(e.tit)+'</div></div>'+
     '<div style="padding:8px 12px"><b>Qual a importância?</b> <span style="font-size:11px;color:#7a8696">('+deTxt+')</span><br>'+[3,2,1].map(function(n){var N=PF_IMP_NIV[n];return ch(nv.n===n,N[0]+' '+N[1],'pfImpMenuFazer('+n+')',N[2]==='#c9d2dd'?'#7a8696':N[2]);}).join('')+'</div>'+
     '<div style="padding:8px 12px;border-top:1px solid #f0f3f6"><b>Vale pra:</b><br>'+ch(S.esc==='item','só esta',"window._pfImpM.esc='item';document.getElementById('pfImpMenu').innerHTML=pfImpMenuHtml()")+
@@ -71705,6 +71720,7 @@ function pfImpMenuHtml(){var S=window._pfImpM||{},e=(window._pfCrmTlEvs||[])[S.i
       ((nv.de==='item'||nv.de==='cli')?'<span onclick="pfImpMenuTirar()" style="cursor:pointer;color:#C0392B;font-weight:700">↺ tirar o que decidi aqui</span>':'')+
       '<span onclick="pfImpMenuFechar();pfCalibAbrir()" style="cursor:pointer;color:#1F5FA8;font-weight:700;margin-left:auto">🎯 Calibração ›</span></div>';}
 function pfImpMenuFazer(n){var S=window._pfImpM||{},e=(window._pfCrmTlEvs||[])[S.i],c=window._pfCrmTlC||{};if(!e)return;
+  try{var _nv=pfImpNivel(e,c.k);pfCalibLog(e.a,_nv.n===n,_nv.n,n,'menu');}catch(x){}
   pfCalibDefinir(S.esc,e.a,n,c.k,e.id,'menu');pfImpMenuFechar();var P=PF_IMP_ASSUNTOS[e.a]||['',e.a];
   pfChToast('✔ '+PF_IMP_NIV[n][0]+' '+PF_IMP_NIV[n][1]+' — '+(S.esc==='item'?'só esta anotação':S.esc==='cli'?P[1]+' deste cliente':'todo "'+P[1]+'" (vale pra todos)'));pfCrmRedesenhar();}
 function pfImpMenuTirar(){var S=window._pfImpM||{},e=(window._pfCrmTlEvs||[])[S.i],c=window._pfCrmTlC||{};if(!e)return;var C=pfCalibLoad();
@@ -71733,12 +71749,13 @@ function pfCalibCorpoHtml(){var W=window._pfCalibW;if(W)return pfCalibWizHtml();
   var h='<div style="display:flex;justify-content:space-between;font-size:13px"><b>Sistema calibrado</b><b style="color:#127a3a">'+pct+'%</b></div>'+
     '<div style="height:10px;background:#e6ebf1;border-radius:6px;overflow:hidden;margin:6px 0 3px"><i style="display:block;height:100%;width:'+pct+'%;background:#1E8449"></i></div>'+
     '<div style="font-size:11.5px;color:#7a8696;margin-bottom:12px">Ficha do CRM (linha do tempo) '+pct+'% · '+fe+' de '+ks.length+' assuntos decididos · Painel do WhatsApp, Cotação, Meu dia, Alt+B e Gestão entram nas próximas versões</div>';
+  h+=pfCalibRrBtnHtml()+pfCalibPlacarHtml(C)+pfCalibTempoHtml(C)+pfCalibBasicoBtnHtml();
   h+='<div style="font-size:11px;font-weight:800;color:#5d6b7a;letter-spacing:.4px;margin:6px 0">🗓️ HOJE</div>';
   if(!T.length)h+='<div style="background:#EAF6EE;border-radius:10px;padding:10px 12px;font-size:13px;color:#127a3a;font-weight:700">✔ Nada pra hoje — volte amanhã, ou mude qualquer coisa na lista abaixo.</div>';
   T.forEach(function(x){h+='<div style="display:flex;gap:10px;align-items:center;padding:9px 11px;border-radius:10px;background:#FFF8E1;border:1px solid #F0D58A;margin-bottom:7px;font-size:13px"><span style="font-size:20px">'+x.ic+'</span><div style="flex:1"><b>'+x.tit+'</b><div style="color:#7a8696;font-size:11.5px">'+x.sub+'</div></div>'+
     '<button class="pfBtn pfBtnVerde" onclick="pfCalibComecar(\''+x.t+'\')">▶ Fazer</button></div>';});
   var fs=C.feitas.slice(-5).reverse();if(fs.length){h+='<div style="font-size:11px;font-weight:800;color:#5d6b7a;letter-spacing:.4px;margin:12px 0 6px">✔ FEITAS</div>';
-    fs.forEach(function(f){h+='<div style="padding:6px 11px;border-radius:9px;background:#EAF6EE;margin-bottom:5px;font-size:12.5px"><b style="color:#127a3a">✅ '+(f.t==='t1'?'Diga o que é importante':'O PF acertou?')+'</b> <span style="color:#7a8696">· '+pfCrmQuando(f.em)+' · '+f.n+' resposta'+(f.n===1?'':'s')+'</span></div>';});}
+    fs.forEach(function(f){h+='<div style="padding:6px 11px;border-radius:9px;background:#EAF6EE;margin-bottom:5px;font-size:12.5px"><b style="color:#127a3a">✅ '+(f.t==='rr'?'⚡ Rodada rápida':f.t==='t1'?'Diga o que é importante':'O PF acertou?')+'</b> <span style="color:#7a8696">· '+pfCrmQuando(f.em)+' · '+f.n+' resposta'+(f.n===1?'':'s')+'</span></div>';});}
   // ⚙️ tudo que foi calibrado
   h+='<div style="font-size:11px;font-weight:800;color:#5d6b7a;letter-spacing:.4px;margin:14px 0 6px">⚙️ O QUE APARECE NA LINHA DO TEMPO — CLIQUE PRA MUDAR (VALE PRA TODOS)</div>'+
     '<table style="width:100%;border-collapse:collapse;font-size:12.5px"><tr style="background:#f7f9fc;color:#5d6b7a;font-size:11px"><th style="text-align:left;padding:6px 8px">ASSUNTO</th><th style="text-align:left;padding:6px 8px">IMPORTÂNCIA</th><th style="text-align:left;padding:6px 8px">QUEM DECIDIU</th></tr>';
@@ -71757,17 +71774,17 @@ function pfCalibCorpoHtml(){var W=window._pfCalibW;if(W)return pfCalibWizHtml();
   return h;}
 function pfCalibTirarCli(k,a){var C=pfCalibLoad();if(C.cli[k]){delete C.cli[k][a];if(!Object.keys(C.cli[k]).length)delete C.cli[k];}pfCalibSave(C);pfCalibRender();}
 function pfCalibTirarItens(){var C=pfCalibLoad();C.item={};pfCalibSave(C);pfCalibRender();}
-function pfCalibComecar(t){var L=t==='t1'?pfCalibT1Lista():pfCalibT5Lista();if(!L.length){pfCalibRender();return;}window._pfCalibW={t:t,L:L,i:0,n:0,err:null};pfCalibRender();}
+function pfCalibComecar(t){var L=t==='rr'?pfCalibRrLista():t==='t1'?pfCalibT1Lista():pfCalibT5Lista();if(!L.length){pfCalibRender();return;}window._pfCalibW={t:t,L:L,i:0,n:0,err:null};pfCalibRender();}
 function pfCalibWizHtml(){var W=window._pfCalibW,x=W.L[W.i];if(!x)return pfCalibCorpoHtml();var e=x.e,P=PF_IMP_ASSUNTOS[e.a]||['•',e.a,2];
   var nome=(x.c.cad&&(x.c.cad.fantasia||x.c.cad.razao))||x.c.razao||'';
-  var h='<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><b style="font-size:14px">'+(W.t==='t1'?'🔴 Diga o que é importante':'✔ O PF acertou?')+'</b><span style="font-size:12px;color:#7a8696">'+(W.i+1)+' de '+W.L.length+'</span>'+
+  var h='<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><b style="font-size:14px">'+(W.t==='rr'?'⚡ Rodada rápida':W.t==='t1'?'🔴 Diga o que é importante':'✔ O PF acertou?')+'</b><span style="font-size:12px;color:#7a8696">'+(W.i+1)+' de '+W.L.length+'</span>'+
     '<span onclick="window._pfCalibW=null;pfCalibRender()" style="margin-left:auto;cursor:pointer;font-size:12px;color:#1F4E79;font-weight:700">⏸ parar e continuar depois</span></div>'+
     '<div style="height:6px;background:#e6ebf1;border-radius:4px;overflow:hidden;margin-bottom:12px"><i style="display:block;height:100%;width:'+Math.round(W.i/W.L.length*100)+'%;background:#1F4E79"></i></div>';
   h+='<div style="font-size:12.5px;color:#5d6b7a;margin-bottom:6px">Assunto: <b style="color:#1a2332">'+P[0]+' '+pfEscHtml(P[1])+'</b> · exemplo de <b>'+pfEscHtml(nome)+'</b></div>'+
     '<div style="padding-left:24px">'+pfCrmEvHtml(e,0,W.t==='t5'?x.n:2,{quando:1,semMenu:1}).replace(/ onclick="[^"]*"/,'')+'</div>';
   var big=function(n,oc,txt){var N=PF_IMP_NIV[n];return '<button onclick="'+oc+'" style="flex:1;cursor:pointer;border-radius:10px;padding:11px 8px;font-size:14px;font-weight:800;border:2px solid '+(n===1?'#c9d2dd':N[2])+';background:'+(n===3?'#C0392B':n===2?'#FFF6DA':'#fff')+';color:'+(n===3?'#fff':'#1a2332')+'">'+(txt||N[0]+' '+N[1])+'</button>';};
-  if(W.t==='t1'){h+='<div style="font-size:12.5px;margin:10px 0 6px">Esse tipo de coisa, na linha do tempo de qualquer cliente, é:</div><div style="display:flex;gap:8px">'+big(3,'pfCalibResp(3)')+big(2,'pfCalibResp(2)')+big(1,'pfCalibResp(1)')+'</div>'+
-    '<div style="font-size:11.5px;color:#7a8696;margin-top:8px">🔴 aparece em cima, em destaque · 🟡 aparece normal · ⚪ fica escondido no Básico (só no Completo)</div>';}
+  if(W.t==='t1'||W.t==='rr'){var _hoje=W.t==='rr'?pfImpNivel(e,x.c.k).n:0;h+='<div style="font-size:12.5px;margin:10px 0 6px">Esse tipo de coisa, na linha do tempo de qualquer cliente, é:'+(_hoje?' <span style="color:#7a8596">(hoje o PF põe como '+PF_IMP_NIV[_hoje][0]+' '+PF_IMP_NIV[_hoje][1]+')</span>':'')+'</div><div style="display:flex;gap:8px">'+big(3,'pfCalibResp(3)','<b style="background:#1c2940;color:#fff;border-radius:5px;padding:0 6px;font-size:12px;margin-right:6px">1</b>🔴 Importante')+big(2,'pfCalibResp(2)','<b style="background:#1c2940;color:#fff;border-radius:5px;padding:0 6px;font-size:12px;margin-right:6px">2</b>🟡 Normal')+big(1,'pfCalibResp(1)','<b style="background:#1c2940;color:#fff;border-radius:5px;padding:0 6px;font-size:12px;margin-right:6px">3</b>⚪ Detalhe')+'</div>'+
+    '<div style="font-size:11.5px;color:#7a8696;margin-top:8px">Teclado: <b>1</b> / <b>2</b> / <b>3</b> · <b>←</b> volta · <b>→</b> pula · 🔴 aparece em cima, em destaque · 🟡 aparece normal · ⚪ fica escondido no Básico (só no Completo)</div>';}
   else if(!W.err){var N=PF_IMP_NIV[x.n];h+='<div style="font-size:13px;margin:10px 0 6px">O PF colocou como <b>'+N[0]+' '+N[1]+'</b>. Está certo?</div><div style="display:flex;gap:8px">'+
     '<button onclick="pfCalibConfOk()" class="pfBtn pfBtnVerde" style="flex:1;font-size:14px">✔ Certo</button><button onclick="window._pfCalibW.err=1;pfCalibRender()" class="pfBtn pfBtnClaro" style="flex:1;font-size:14px">✖ Errado</button></div>';}
   else{var nome2=String(nome).slice(0,26);h+='<div style="font-size:13px;margin:10px 0 6px">Então é:</div><div style="display:flex;gap:8px">'+[3,2,1].filter(function(n){return n!==x.n;}).map(function(n){return big(n,'window._pfCalibW.nv='+n+';pfCalibRender()',(W.nv===n?'✔ ':'')+PF_IMP_NIV[n][0]+' '+PF_IMP_NIV[n][1]);}).join('')+'</div>'+
@@ -71777,9 +71794,63 @@ function pfCalibWizHtml(){var W=window._pfCalibW,x=W.L[W.i];if(!x)return pfCalib
   return h;}
 function pfCalibProx(){var W=window._pfCalibW;W.i++;W.err=null;W.nv=0;if(W.i>=W.L.length){var C=pfCalibLoad();C.feitas.push({t:W.t,dia:pfCalibHoje(),n:W.n,em:Date.now()});C.feitas=C.feitas.slice(-60);pfCalibSave(C);
   window._pfCalibW=null;window._pfCalibEx=null;pfChToast('✔ Tarefa feita — '+W.n+' resposta'+(W.n===1?'':'s')+'. O PF já passa a mostrar assim pra todos.');if(typeof pfCrmRedesenhar==='function')pfCrmRedesenhar();}pfCalibRender();}
-function pfCalibResp(n){var W=window._pfCalibW,x=W.L[W.i];pfCalibDefinir('tipo',x.e.a,n,null,null,'tarefa');W.n++;pfCalibProx();}
-function pfCalibConfOk(){var W=window._pfCalibW,x=W.L[W.i],C=pfCalibLoad();C.conf[x.e.id]=1;pfCalibSave(C);W.n++;pfCalibProx();}
-function pfCalibConfCorrige(esc){var W=window._pfCalibW,x=W.L[W.i];if(!W.nv)return;pfCalibDefinir(esc,x.e.a,W.nv,x.c.k,x.e.id,'conferencia');var C=pfCalibLoad();C.conf[x.e.id]=1;pfCalibSave(C);W.n++;pfCalibProx();}
+function pfCalibResp(n){var W=window._pfCalibW,x=W.L[W.i];if(W.t==='rr'){try{var _n0=pfImpNivel(x.e,x.c.k).n;pfCalibLog(x.e.a,_n0===n,_n0,n,'rodada');}catch(y){}}pfCalibDefinir('tipo',x.e.a,n,null,null,'tarefa');W.n++;pfCalibProx();}
+function pfCalibConfOk(){var W=window._pfCalibW,x=W.L[W.i];pfCalibLog(x.e.a,1,x.n,x.n,'conferencia');var C=pfCalibLoad();C.conf[x.e.id]=1;pfCalibSave(C);W.n++;pfCalibProx();}
+function pfCalibConfCorrige(esc){var W=window._pfCalibW,x=W.L[W.i];if(!W.nv)return;pfCalibLog(x.e.a,0,x.n,W.nv,'conferencia');pfCalibDefinir(esc,x.e.a,W.nv,x.c.k,x.e.id,'conferencia');var C=pfCalibLoad();C.conf[x.e.id]=1;pfCalibSave(C);W.n++;pfCalibProx();}
+/* ═══ v115.3377 - A pedido do Vitor ("1,4,6,7" — prévia docs/referencias/crm-calibracao/previa.png) ═══
+   ⚡ 1 Rodada rápida: 10 exemplos reais do CRM, um de cada assunto (os ainda sem decisão primeiro), 1/2/3 no teclado.
+   📊 6 Placar: quanto o PF acertou (log das conferências, correções do botão direito e da rodada).
+   ✅ 7 O que ver ao abrir: caixinhas por assunto no Básico — o Vitor decide pra todos (pfCalib_v1.basico), cada um pode ajustar o dele (pfCotCabPrefs_v1.crmBasico). */
+function pfCalibRrLista(){var C=pfCalibLoad(),vis={},sem=[],com=[];pfCalibExemplos().forEach(function(x){var a=x.e.a;if(!PF_IMP_ASSUNTOS[a]||vis[a])return;vis[a]=1;(C.tipos[a]?com:sem).push(x);});
+  com.sort(function(){return Math.random()-.5;});return sem.concat(com).slice(0,10);}
+function pfCalibRrBtnHtml(){return '<div style="display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:#f6f8fa;border:1px solid #dde3ea;margin-bottom:10px"><span style="font-size:20px">⚡</span><div style="flex:1;font-size:13px"><b>Rodada rápida</b><div style="color:#7a8596;font-size:11.5px">10 exemplos reais · aperte 1, 2 ou 3 no teclado · ~2 minutos</div></div><button class="pfBtn pfBtnVerde" onclick="pfCalibComecar(\'rr\')">▶ Começar</button></div>';}
+function pfCalibPlacarDados(C){var L=(C.log||[]),agora=Date.now(),sem=7*86400000,w=L.filter(function(x){return x.ts>=agora-sem;}),ok=w.filter(function(x){return x.ok;}).length;
+  var semanas=[];for(var i=7;i>=0;i--){var a0=agora-(i+1)*sem,a1=agora-i*sem,ws=L.filter(function(x){return x.ts>=a0&&x.ts<a1;});semanas.push(ws.length?Math.round(ws.filter(function(x){return x.ok;}).length*100/ws.length):null);}
+  var err={};L.filter(function(x){return !x.ok&&x.ts>=agora-30*86400000;}).forEach(function(x){var e=err[x.a]=err[x.a]||{n:0,de:x.de,para:x.para};e.n++;e.de=x.de;e.para=x.para;});
+  var errL=Object.keys(err).map(function(a){return [a,err[a]];}).sort(function(a,b){return b[1].n-a[1].n;}).slice(0,3);
+  var sd=Object.keys(PF_IMP_ASSUNTOS).filter(function(a){return !C.tipos[a];}).length;
+  return {n:w.length,ok:ok,corr:w.length-ok,pct:w.length?Math.round(ok*100/w.length):null,semanas:semanas,err:errL,semDec:sd,total:L.length};}
+function pfCalibPlacarHtml(C){var D=pfCalibPlacarDados(C),cor=D.pct==null?'#7a8596':D.pct>=85?'#1e8a4c':D.pct>=70?'#a65f08':'#d93b3b';
+  var lin=function(t,v,c){return '<div style="display:flex;justify-content:space-between;background:#f6f8fa;border:1px solid #eef1f5;border-radius:9px;padding:6px 10px;margin-bottom:5px;font-size:12.5px"><span>'+t+'</span><b style="color:'+(c||'#1c2940')+'">'+v+'</b></div>';};
+  var h='<div style="border:1px solid #dde3ea;border-radius:12px;overflow:hidden;margin-bottom:10px"><div style="background:var(--pf-grad-painel,var(--pf-painel-bg,#1c2940));color:#fff;padding:7px 12px;font-weight:700;font-size:13px;display:flex;justify-content:space-between">📊 Placar da calibração<span style="font-weight:400;opacity:.8;font-size:12px">últimos 7 dias</span></div><div style="padding:10px 12px">';
+  h+='<div style="display:flex;gap:14px;align-items:center"><div style="text-align:center;min-width:92px"><div style="font-size:30px;font-weight:800;color:'+cor+'">'+(D.pct==null?'—':D.pct+'%')+'</div><div style="font-size:11.5px;color:#7a8596">o PF acertou</div></div><div style="flex:1">'+
+    lin('Conferidas na semana',D.n)+lin('Você corrigiu',D.corr,D.corr?'#a65f08':null)+lin('Assuntos sem decisão',D.semDec)+'</div></div>';
+  if(D.pct==null)h+='<div style="font-size:11.5px;color:#7a8596;margin-top:6px">Ainda sem conferências esta semana — faça a ⚡ Rodada rápida ou o "O PF acertou?" pra o placar aparecer.</div>';
+  if(D.err.length){h+='<div style="font-size:11px;font-weight:800;color:#7a8596;margin:8px 0 4px">O QUE MAIS ERRA (30 DIAS)</div>';D.err.forEach(function(x){var P=PF_IMP_ASSUNTOS[x[0]]||['•',x[0]];h+='<div style="display:flex;justify-content:space-between;background:#f6f8fa;border-radius:9px;padding:5px 10px;margin-bottom:4px;font-size:12.5px"><span>'+P[0]+' '+pfEscHtml(P[1])+'</span><span style="color:#7a8596">corrigido '+x[1].n+'x · '+((PF_IMP_NIV[x[1].de]||[''])[0])+' → '+((PF_IMP_NIV[x[1].para]||[''])[0])+'</span></div>';});}
+  var sm=D.semanas.filter(function(v){return v!=null;});if(sm.length>1)h+='<div style="font-size:11.5px;color:#7a8596;margin-top:6px">8 semanas: '+sm.map(function(v){return v+'%';}).join(' → ')+'</div>';
+  return h+'</div></div>';}
+function pfCalibTempoHtml(C){var T=pfImpTempoCfg(C);
+  return '<div style="border:1px solid #dde3ea;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:12.5px"><div style="display:flex;align-items:center;gap:8px"><b>⏳ Importância muda com o tempo</b><label style="margin-left:auto;display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" style="accent-color:#1e8a4c;width:16px;height:16px"'+(T.on?' checked':'')+' onchange="pfCalibTempoSet(\'on\',this.checked)">ligado</label></div>'+
+    '<div style="color:#5d6b7a;margin-top:6px;line-height:1.7">Retorno que venceu, "vou verificar", promessa ou pedido a emitir <b>aberto há <input type="number" min="1" max="30" value="'+T.sobe+'" onchange="pfCalibTempoSet(\'sobe\',this.value)" style="width:46px;height:26px;border:1px solid #dde3ea;border-radius:8px;background:#f6f8fa;text-align:center"> dias</b> = sobe pra 🔴<br>'+
+    'Resumo da conversa, oferta, contato e outros <b>com mais de <input type="number" min="5" max="365" value="'+T.desce+'" onchange="pfCalibTempoSet(\'desce\',this.value)" style="width:52px;height:26px;border:1px solid #dde3ea;border-radius:8px;background:#f6f8fa;text-align:center"> dias</b> = descem pro ⚪ (somem do Básico)<br><span style="color:#7a8596">Título vencido e RMA aberta ficam 🔴 até resolver. O que você decidiu só pra uma anotação ou cliente não muda.</span></div></div>';}
+function pfCalibTempoSet(k,v){var C=pfCalibLoad();C.tempo=C.tempo||{};if(k==='on')C.tempo.on=!!v;else{v=parseInt(v,10);if(v>0)C.tempo[k]=v;}pfCalibSave(C);window._pfImpFeitos=null;if(typeof pfCrmRedesenhar==='function')try{pfCrmRedesenhar();}catch(x){}}
+// ✅ 7 O que ver ao abrir
+var PF_CRM_BASICO_GRUPOS=[['ret','⏰','Retornos combinados e "vou verificar"',['prox','verif','prom','emit']],['resumo','🧠','Resumo da conversa (IA)',['resumo']],['rma','🔄','RMA / reclamação',['rma']],
+  ['fin','💰','Título vencido e crédito',['finVenc','cred']],['nota','📝','Anotações e contatos registrados',['nota','contato','nc']],['visita','📍','Visitas do representante',['visita']],
+  ['cot','📄','Cotações e pedidos',['cot','ped']],['oferta','💡','Ofertas e materiais mandados',['oferta','ofret','chegou']],['resp','📥','Respostas de pesquisa e de cadastro',['pesq','cadResp','pesqEnv']],
+  ['msg','💬','Mensagens do PF (WhatsApp, e-mail, automáticas)',['whats','email','auto','varr']],['ok','✅','O que já foi resolvido',['verifResp','feito','fin','rmaOk']]];
+function pfCrmBasicoGrupoDe(a){for(var i=0;i<PF_CRM_BASICO_GRUPOS.length;i++)if(PF_CRM_BASICO_GRUPOS[i][3].indexOf(a)>=0)return PF_CRM_BASICO_GRUPOS[i][0];return null;}
+function pfCrmBasicoMeu(){try{return (JSON.parse(localStorage.getItem('pfCotCabPrefs_v1')||'{}')||{}).crmBasico||{};}catch(e){return {};}}
+function pfCrmBasicoVer(a,C){var g=pfCrmBasicoGrupoDe(a);if(!g)return null;var M=pfCrmBasicoMeu();if(M[g]!=null)return !!M[g];var G=((C||pfCalibLoad()).basico)||{};if(G[g]!=null)return !!G[g];return null;}
+function pfCalibBasicoBtnHtml(){return '<div style="display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:#f6f8fa;border:1px solid #dde3ea;margin-bottom:10px"><span style="font-size:20px">✅</span><div style="flex:1;font-size:13px"><b>O que aparece ao abrir o CRM (📋 Básico)</b><div style="color:#7a8596;font-size:11.5px">Caixinhas por assunto · o seu vale pra todos · cada vendedor pode ajustar o dele</div></div><button class="pfBtn pfBtnClaro" onclick="pfCrmBasicoAbrir()">Escolher</button></div>';}
+function pfCrmBasicoAbrir(){var eu=pfCalibPode(),C=pfCalibLoad(),G=C.basico||{},M=pfCrmBasicoMeu();
+  var h='<div style="font-size:12.5px;color:#5d6b7a;margin-bottom:8px">'+(eu?'Marcado = aparece quando abre a ficha do CRM (no 📋 Básico). <b>Vale pra todos</b>; cada vendedor pode ajustar o dele.':'Marcado = aparece quando você abre a ficha do CRM (no 📋 Básico). Só pra você — o resto segue o padrão da empresa.')+'</div>';
+  PF_CRM_BASICO_GRUPOS.forEach(function(g){var pad=g[3].some(function(a){var r=C.tipos[a];return (r?r.n:(PF_IMP_ASSUNTOS[a]||[0,0,2])[2])>=2;}),v=eu?(G[g[0]]!=null?!!G[g[0]]:pad):(M[g[0]]!=null?!!M[g[0]]:(G[g[0]]!=null?!!G[g[0]]:pad));
+    var mexido=eu?G[g[0]]!=null:M[g[0]]!=null;
+    h+='<label style="display:flex;align-items:center;gap:10px;background:#f6f8fa;border:1px solid #eef1f5;border-radius:10px;padding:8px 10px;margin-bottom:6px;cursor:pointer;font-size:13px"><input type="checkbox" data-pfcb="'+g[0]+'" style="accent-color:#1e8a4c;width:17px;height:17px"'+(v?' checked':'')+'>'+g[1]+' '+pfEscHtml(g[2])+(mexido?'':'<span style="margin-left:auto;font-size:11px;color:#9aa5b4">padrão</span>')+'</label>';});
+  h+='<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="pfBtn pfBtnClaro" onclick="pfCrmBasicoVoltar()">↺ Voltar ao padrão</button><button class="pfBtn pfBtnVerde" onclick="pfCrmBasicoGravar()">✔ Gravar</button></div>';
+  pfNcJanela('pfCrmBasJan','✅ O que ver ao abrir o CRM',eu?'Vale pra todos (cada um pode ajustar o dele)':'Só pra você',h,480);
+  try{var j=document.getElementById('pfCrmBasJan');if(j)j.style.zIndex=100090;}catch(e){}}
+function pfCrmBasicoGravar(){var o={};document.querySelectorAll('[data-pfcb]').forEach(function(x){o[x.getAttribute('data-pfcb')]=x.checked?1:0;});
+  if(pfCalibPode()){var C=pfCalibLoad();C.basico=o;pfCalibSave(C);}else{try{var p=JSON.parse(localStorage.getItem('pfCotCabPrefs_v1')||'{}')||{};p.crmBasico=o;p.ts=Date.now();localStorage.setItem('pfCotCabPrefs_v1',JSON.stringify(p));if(typeof pfSyncPush==='function')pfSyncPush(['pfCotCabPrefs_v1']);}catch(e){}}
+  pfCrmBasicoFechar();pfChToast('✔ Gravado — a ficha do CRM já abre assim');try{pfCrmRedesenhar();}catch(e){}try{if(document.getElementById('pfCalibCorpo'))pfCalibRender();}catch(e){}}
+function pfCrmBasicoVoltar(){if(pfCalibPode()){var C=pfCalibLoad();delete C.basico;pfCalibSave(C);}else{try{var p=JSON.parse(localStorage.getItem('pfCotCabPrefs_v1')||'{}')||{};delete p.crmBasico;p.ts=Date.now();localStorage.setItem('pfCotCabPrefs_v1',JSON.stringify(p));if(typeof pfSyncPush==='function')pfSyncPush(['pfCotCabPrefs_v1']);}catch(e){}}
+  pfCrmBasicoFechar();try{pfCrmRedesenhar();}catch(e){}}
+function pfCrmBasicoFechar(){try{pfNcFechar('pfCrmBasJan');}catch(e){var j=document.getElementById('pfCrmBasJan');if(j)j.remove();}}
+// teclado da rodada rápida / tarefas: 1 2 3, ← volta, → pula
+document.addEventListener('keydown',function(ev){try{var W=window._pfCalibW;if(!W||(W.t!=='rr'&&W.t!=='t1')||!document.getElementById('pfCalibCorpo'))return;var t=ev.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'))return;
+  var m={'1':3,'2':2,'3':1};if(m[ev.key]){ev.preventDefault();ev.stopPropagation();pfCalibResp(m[ev.key]);return;}
+  if(ev.key==='ArrowRight'){ev.preventDefault();pfCalibProx();}else if(ev.key==='ArrowLeft'&&W.i>0){ev.preventDefault();W.i--;pfCalibRender();}}catch(x){}},true);
 function pfCrmAbrirCot(num){
   var cs=[];try{cs=JSON.parse(pfSafeGetItem('partsflow_cotacoes_v1')||'[]');}catch(e){}
   /* v115.2935 - A pedido do Vitor ("pedi para atualizar. mas agora deu isso"): o nº chegava como texto ("111") e a cotação tem número (111) — comparação estrita não achava */
@@ -88157,7 +88228,7 @@ function pfExtBaixarZip(){
 function pfExtBaixarZipSimples(){var a=document.createElement('a');a.href=PF_EXT_ZIP;a.download='partsflow-whatsapp.zip';document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},200);}
 // v115.2601 - A pedido do Vitor ("tá atualizada a extensão?" — estava na 1.5 com a 1.9 publicada): versão mais nova = a do manifest.
 // Subiu a "version" do extensao-whatsapp/manifest.json → subir aqui também.
-var PF_EXT_VER_NOVA='26.4'; /* v115.3355 */ /* v115.3345 */ /* v115.3332 - extensão no padrão B1/C4 */ /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
+var PF_EXT_VER_NOVA='26.5'; /* v115.3355 */ /* v115.3345 */ /* v115.3332 - extensão no padrão B1/C4 */ /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
  var _pfExtVerAnt='4.75'; // v115.2760 - manifest 4.75 (quem mandou a última mensagem) · // v115.2757 - manifest 4.74 (ler PDF da conversa) · v115.2756 - manifest 4.73 (mensagem só com código conta como pedido) · // v115.2745 - manifest 4.71 · v115.2739 - manifest 4.67 (📦 Pedido a emitir + card de ajustes no PF)
 function pfExtVerMenor(a,b){a=String(a||'0').split('.').map(Number);b=String(b||'0').split('.').map(Number);for(var i=0;i<Math.max(a.length,b.length);i++){var x=a[i]||0,y=b[i]||0;if(x!==y)return x<y;}return false;}
 function pfExtInstalarAbrir(){

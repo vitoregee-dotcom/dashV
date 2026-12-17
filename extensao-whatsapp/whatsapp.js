@@ -7297,7 +7297,14 @@
     if (fz) partes.push(['PRA FAZER (' + nf + ')', fz]);
     /* 19.1 - A pedido do Vitor ("abrir a órbita aqui… só para eu ver onde esse cliente está. Pois é um cliente que eu nem lembro"): 🪐 só quando o cliente preocupa (ou sempre, ⚙️) */
     if (CFG.orb !== false && resp && resp.achou && resp.tipo === 'cliente' && resp.k && ((resp.resumo && resp.resumo.nivel >= 1) || CFG.orbSempre)) partes.push(['ÓRBITA', fxChip('orb', '🪐', '', 'onde ele está', 'dark', 'Ver onde esse cliente está na Órbita e o que ele comprava', '')]);
-    if (typeof ccAtivo === 'function' && ccAtivo()) partes.push(['PERGUNTAS', fxChip('cc', '🧭', '', CC.lista.length + ' perguntas', 'dark', 'Conhecer o cliente: falta saber ' + CC.lista.length + ' coisa(s) — clique pra responder', CC.lista.length)]);
+    /* 26.5 - A pedido do Vitor ("uma barra… quantas de quantas, tipo 2/7 informações, pra eu saber que aquele cliente já tem alguma informação"): 🧭 2/7 + barrinha
+       (laranja até a metade, verde depois); tudo preenchido = 🧭 7/7 ✔ verde */
+    var _ccOk = CC && CC.tot && !CC.off && contatoAt && !contatoAt.grupo && resp && resp.k === CC.k && !document.documentElement.classList.contains('pfwa-coberto');
+    if (_ccOk) {
+      var _cf = Math.min(CC.tot, CC.tot - CC.lista.length), _ct = CC.tot, _cp = Math.round(_cf * 100 / _ct), _cc = !CC.lista.length;
+      var _ctit = _cc ? 'Conhecer o cliente: já sabemos as ' + _ct + ' informações dele' : 'Conhecer o cliente: já sabemos ' + _cf + ' de ' + _ct + ' informações — falta ' + CC.lista.slice(0, 3).map(function (q) { return q.t.replace(/\?$/, ''); }).join(' · ') + (CC.lista.length > 3 ? '…' : '') + ' (clique pra responder)';
+      partes.push(['PERGUNTAS', '<span class="fxc fxcc' + (_cc ? ' ccok' : '') + '" data-fx="cc" title="' + esc(_ctit) + '"><span class="fxi">' + fxSvg('bus') + '</span><b>' + _cf + '/' + _ct + (_cc ? ' ✔' : '') + '</b>' + (_cc ? '' : '<span class="ccbar' + (_cp >= 50 ? ' v' : '') + '"><i style="width:' + Math.max(6, _cp) + '%"></i></span>') + '</span>']);
+    }
     var h = '';
     // 24.2 - A pedido do Vitor (prévia whatsapp-cab-info/previa2 B → "por hora, prefiro assim"): cada parte vira um cartãozinho com a cor do lado
     // (verde = bom, laranja = conferir, vermelho = problema, azul = ação, cinza = só informação)

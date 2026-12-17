@@ -23,6 +23,14 @@
     return id;
   };
   function $(s, r) { return (r || document).querySelector(s); }
+  // 25.8 - A pedido do Vitor (prévia docs/referencias/whatsapp-selos-msg/previa4.png → "c1 e c5" + "pode ser"): etiquetas do PF nas mensagens = bolinha branca só com o
+  // ícone (C1) + pontinho laranja enquanto falta fazer (C5); o que é aparece ao passar o mouse (data-tip); feito = ✓ verde.
+  var SELO_SVG = { doc: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>', raio: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>', cx: '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>', lupa: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>', mapa: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>', env: '<path d="m22 2-11 11"/><path d="M22 2 15 22l-4-9-9-4z"/>', ok: '<path d="M20 6 9 17l-5-5"/>' };
+  function seloIco(s, ic, cor, tip, n, feito) {
+    var k = ic + '|' + cor + '|' + tip + '|' + (n || '') + '|' + (feito ? 1 : 0); if (s._sk === k) return; s._sk = k;
+    s.classList.add('pfwa-sico'); s.classList.toggle('feito', !!feito); s.removeAttribute('title'); s.setAttribute('data-tip', tip);
+    s.innerHTML = '<svg viewBox="0 0 24 24" style="color:' + (feito ? '#1e8a4c' : cor) + '">' + SELO_SVG[feito ? 'ok' : ic] + '</svg>' + (n && !feito ? '<b>' + (n > 99 ? '99+' : n) + '</b>' : '') + (feito ? '' : '<u></u>');
+  }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   // 4.53 - A pedido do Vitor ("só manda se eu abrir a conversa… quero que mande se eu estiver em outra tela"): com o WhatsApp em outra aba/tela o Chrome
   // segura os relógios da página (1 vez por minuto) e a extensão desistia de abrir a conversa. A espera agora é feita pelo fundo da extensão.
@@ -1116,12 +1124,13 @@
       '<div class="pfwa-bots" style="margin-top:6px"><button class="pfwa-verde" data-acao="resumoGravar">✔ Gravar na ficha</button><button data-acao="resumir">🔁 Refazer</button><button data-acao="resumoX">✕</button></div></div>';
   }
   async function respFornIr(arg, b) {
-    var pr = String(arg || '').split('|'), col = respFornColher();
-    if (!col.texto && !col.imgs.length) { flash(b, 'Não achei resposta dele nesta conversa'); return; }
-    if (b.tagName === 'BUTTON') b.disabled = true; b.textContent = 'Lendo a conversa…';
+    var pr = String(arg || '').split('|'), col = respFornColher(), ico = b.classList && b.classList.contains('pfwa-sico') ; // 25.8 - selo redondo: avisos no toast
+    var fl = function (bb, tx) { if (ico) { b._sk = ''; cmToast(tx); } else flash(bb, tx); };
+    if (!col.texto && !col.imgs.length) { fl(b, 'Não achei resposta dele nesta conversa'); return; }
+    if (b.tagName === 'BUTTON') b.disabled = true; if (ico) cmToast('📥 Lendo a conversa…'); else b.textContent = 'Lendo a conversa…';
     var ims = []; for (var ii = 0; ii < col.imgs.length; ii++) { var du = await urlParaDataUrl(col.imgs[ii]); if (du) ims.push(du); }
     await msg({ t: 'acao', acao: 'respForn', focar: true, arg: { mapa: pr[0], fid: pr[1], texto: col.texto, imgs: ims } });
-    if (b.tagName === 'BUTTON') b.disabled = false; flash(b, '✔ Abri no PF — confira e lance');
+    if (b.tagName === 'BUTTON') b.disabled = false; fl(b, '✔ Abri no PF — confira e lance');
   }
   // 4.54 - A pedido do Vitor ("e quando ele responder, pra subir a cotação pro mapa precisa ser manual?"): fornecedor com mapa esperando respondeu =
   // selo "📥 lançar no mapa" no balão dele (clique = o PF lê e mostra pra conferir) + aviso na barra do PF (abrindo a conversa ou vendo pela lista).
@@ -1139,8 +1148,7 @@
       var s = el.querySelector(':scope > .pfwa-rfselo');
       if (!s) { s = document.createElement('span'); s.className = 'pfwa-rfselo'; if (getComputedStyle(el).position === 'static') el.style.position = 'relative'; el.appendChild(s);
         ['pointerdown', 'mousedown', 'mouseup', 'pointerup', 'mouseover', 'mouseenter'].forEach(function (tp) { s.addEventListener(tp, function (ev) { ev.stopPropagation(); }, false); }); }
-      if (!s._ocup) s.textContent = '📥 lançar no mapa ' + num;
-      s.title = 'O fornecedor respondeu — clique: o PF lê a resposta (texto e fotos) e mostra o preço e o prazo de cada item pra você conferir antes de lançar no mapa';
+      if (!s._ocup) seloIco(s, 'mapa', '#1F5FA8', 'Lançar a resposta no mapa ' + num + ' — o PF lê preço e prazo pra você conferir', 0, false); // 25.8
       var sp = el.querySelector(':scope > .pfwa-selo'); s.style.left = sp ? ('calc(100% + ' + (10 + sp.offsetWidth) + 'px)') : '';
       s.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); s._ocup = 1; respFornIr(bt.arg, s).then(function () { setTimeout(function () { s._ocup = 0; }, 2400); }); };
       var pr = String(bt.arg).split('|'); rfAvisar(pr[0], pr[1], contatoAt.nome, contatoAt.nome + '|' + rrTxt(el).slice(0, 60));
@@ -3123,10 +3131,7 @@
       if (!s) { s = document.createElement('span'); s.className = 'pfwa-anselo'; if (getComputedStyle(el).position === 'static') el.style.position = 'relative'; el.appendChild(s);
         ['pointerdown', 'mousedown', 'mouseover'].forEach(function (e) { s.addEventListener(e, function (ev) { ev.stopPropagation(); }); }); }
       var temPe = itens.some(function (x) { return x.tipo === 'pe'; }), temVf = itens.some(function (x) { return x.tipo === 'vf'; }), temPr = itens.some(function (x) { return x.tipo === 'pr'; });
-      var txt = [temPe ? '📦 emitir' : '', temPr ? '📨 mandar' : '', temVf ? '📌 verificar' : ''].filter(Boolean).join(' · ');
-      if (s.textContent !== txt) s.textContent = txt;
-      s.classList.toggle('vf', !temPe);
-      s.title = itens.map(anRotulo).join(' · ') + ' — clique pra ver ou desfazer';
+      seloIco(s, temPe ? 'cx' : (temPr ? 'env' : 'lupa'), '#a65f08', itens.map(anRotulo).join(' · ') + ' — clique pra ver ou desfazer', itens.length > 1 ? itens.length : 0, false); // 25.8
       s.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); anPopAbrir(itens, s); };
       // fica na mesma linha dos outros selos (📄 / ⚡ / 📥), logo depois deles
       var off = 6; Array.prototype.forEach.call(el.querySelectorAll(':scope > .pfwa-selo, :scope > .pfwa-rrselo, :scope > .pfwa-rfselo'), function (o) { if (o.offsetWidth) off += o.offsetWidth + 5; });
@@ -4242,9 +4247,7 @@
       if (!s) { s = document.createElement('span'); s.className = 'pfwa-selo'; if (getComputedStyle(el).position === 'static') el.style.position = 'relative'; el.appendChild(s); }
       if (s._h === h && s._f === feito) return;
       s._h = h; s._f = feito; s._t = t; s._n = n;
-      s.classList.toggle('ok', feito);
-      s.textContent = feito ? '✓ cot.' : '📄 ' + (n > 99 ? '99+' : n);
-      s.title = feito ? 'Você já criou a cotação deste pedido no PF — clique pra ver de novo' : 'O PF achou ' + n + ' código' + (n > 1 ? 's' : '') + (A.junto ? ' nas ' + A.junto + ' mensagens seguidas do cliente' : ' neste pedido') + ' — clique pra ver e, se quiser, criar a cotação';
+      seloIco(s, 'doc', '#a65f08', feito ? 'Cotação já criada no PF — clique pra ver de novo' : n + ' código' + (n > 1 ? 's' : '') + (A.junto ? ' nas ' + A.junto + ' mensagens seguidas' : '') + ' — clique pra cotar', n, feito); // 25.8
       s.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); spAbrir(s); };
     });
     if (!liga && SP && SP.style.display !== 'none' && !(spMsg && spMsg._sa)) spFechar(); // 18.1 - BUG (Vitor: "ver itens sem abrir… abriu a janelinha mas sumiu"): sem conversa aberta o selo fica 'desligado' e fechava a janela do Ver os itens sem abrir
@@ -4575,7 +4578,7 @@
     if (!L.length) { var sx = el.querySelector(':scope > .pfwa-rrselo'); if (sx) sx.remove(); return; }
     var s = el.querySelector(':scope > .pfwa-rrselo');
     if (!s) { s = document.createElement('span'); s.className = 'pfwa-rrselo'; if (getComputedStyle(el).position === 'static') el.style.position = 'relative'; el.appendChild(s); }
-    s.textContent = '⚡'; s.title = L.length === 1 ? ('Resposta rápida: ' + L[0].nome + ' — clique pra enviar') : (L.length + ' respostas rápidas combinam — clique');
+    seloIco(s, 'raio', '#1F5FA8', L.length === 1 ? ('Resposta pronta: ' + L[0].nome + ' — clique pra ver e enviar') : (L.length + ' respostas prontas combinam — clique'), L.length > 1 ? L.length : 0, false); // 25.8
     s._L = L; s._t = t;
     s.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); rr2Abrir(s); };
     // 4.49 - A pedido do Vitor ("quando vou clicar, abre os emojis"): o ⚡ ficava em cima do balão, no lugar onde o WhatsApp mostra o botão de reagir.
@@ -6452,7 +6455,7 @@
       (L.length ? L.map(function (y, k) {
         var tg = (!y.est && y.saldo == null) ? '<i class="c">não temos</i>' : (y.saldo > 0 ? '<i class="s">saldo ' + esc(f(y.saldo)) + '</i>' : '<i class="z">sem saldo</i>');
         return '<label class="rm-l"><input type="checkbox" data-rmk="' + k + '"' + (RM.sel[k] ? ' checked' : '') + '><span class="rm-t"><span class="rm-c"><b data-ab="par" data-c="' + esc(y.cod) + '" title="Ver esse código">' + esc(y.cod) + '</b><span class="rm-m">' + esc(y.marca || '—') + '</span>' + (y.tipo ? '<span class="rm-tp">' + esc(y.tipo) + '</span>' : '') + '</span>' + // 25.7 - código, fabricante e tipo à vista
-          '<small>' + esc(retMed(y)) + ' · ' + (y.de === 'cat' ? 'catálogo' : 'descrição do estoque') + '</small></span>' + tg + '</label>'; }).join('')
+          '<small>' + esc(retMed(y)) + ' · ' + (y.de === 'cat' ? 'catálogo' : 'descrição do estoque') + '</small></span>' + (y.nf ? '<span class="rm-ft" data-ab="rmfoto" data-c="' + esc(y.cod) + '" title="Ver a foto">📷 ' + (y.nf > 1 ? y.nf : '') + '</span>' : '') + tg + '</label>'; }).join('')
         : '<div class="ab-nada">Nenhum outro com essa medida. Aumente a tolerância.</div>') +
       '</div></div><div class="ab-bts"><button data-ab="rmvolta">‹ Voltar</button>' + (x.ret && x.ret.de === 'busca' ? '' : '<button data-ab="rmconv" title="Os marcados viram conversão da ficha do ' + esc(x.cod) + '">🔁 Gravar como conversão</button>') + '<button class="v" data-ab="rmcot">➕ Pôr na cotação</button></div>';
     el.querySelectorAll('[data-rmk]').forEach(function (c) { c.onchange = function () { RM.sel[c.getAttribute('data-rmk')] = c.checked; }; });
@@ -6633,6 +6636,7 @@
     if (a === 'pcnovo') { abMaisAb = -1; AB.style.display = 'none'; pcMandar({ texto: c }); return; } // 12.1
     if (a === 'mcsel') { AB.style.display = 'none'; mcAbrir(c); return; } // 4.92
     if (a === 'retmm') { RM = null; rmAbrir(+el.getAttribute('data-i')); return; } // 15.3
+    if (a === 'rmfoto') { var cf = el.getAttribute('data-c'); el.textContent = '⏳'; msg({ t: 'acao', acao: 'retFotos', arg: { cod: cf } }).then(function (r) { el.textContent = '📷'; if (r && r.ok && r.fotos && r.fotos.length) fvAbrir(r.fotos, 0, cf); else cmToast((r && r.msg) || naoDeu()); }); return; } // 25.8 - A pedido do Vitor: foto do retentor da lista
     if (a === 'rmtol') { rmAbrir(RM.i, +el.getAttribute('data-t')); return; }
     if (a === 'rmvolta') { abPinta(abTx); return; }
     if (a === 'rmcot') { var Lc = rmMarcados(); if (!Lc.length) { el.textContent = 'Marque primeiro'; return; } cotHoje('', Lc.map(function (y) { return { cod: y.cod, qtd: 1, marca: y.marca || '' }; })); el.textContent = '✔ Mandei pro PF'; return; }

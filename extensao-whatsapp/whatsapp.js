@@ -6447,14 +6447,14 @@
     var el = abEl(), x = abR.itens[RM.i], r = RM.r || {};
     if (!r.ok) { el.innerHTML = AB_CAB + '<div class="ab-car">' + esc(r.msg || 'O PF não respondeu.') + '</div><div class="ab-bts"><button data-ab="rmvolta">‹ Voltar</button></div>'; return; }
     var L = r.itens || [], f = function (n) { return n == null ? '—' : String(Math.round(n * 100) / 100).replace('.', ','); };
-    el.innerHTML = AB_CAB + '<div class="ab-corpo"><div class="ab-it"><div class="ab-cod"><b>🔎 Retentores ' + esc(retMed(r.med)) + '</b></div><div class="ab-desc">Mesma medida do ' + esc(x.cod) + ' · catálogo + estoque (até os não convertidos)</div>' +
+    el.innerHTML = AB_CAB + '<div class="ab-corpo"><div class="ab-it"><div class="ab-cod"><b>🔎 Retentores ' + esc(retMed(r.med)) + '</b></div><div class="ab-desc">' + (x.ret && x.ret.de === 'busca' ? 'Medida digitada' : 'Mesma medida do ' + esc(x.cod)) + ' · catálogo + estoque (até os não convertidos)</div>' +
       '<div class="rm-tol">Tolerância: ' + [0, 0.5, 1, 2].map(function (t) { return '<span data-ab="rmtol" data-t="' + t + '" class="' + (RM.tol === t ? 'on' : '') + '">' + (t ? '±' + f(t) : 'exata') + '</span>'; }).join('') + '</div>' +
       (L.length ? L.map(function (y, k) {
         var tg = (!y.est && y.saldo == null) ? '<i class="c">não temos</i>' : (y.saldo > 0 ? '<i class="s">saldo ' + esc(f(y.saldo)) + '</i>' : '<i class="z">sem saldo</i>');
         return '<label class="rm-l"><input type="checkbox" data-rmk="' + k + '"' + (RM.sel[k] ? ' checked' : '') + '><span class="rm-t"><b data-ab="par" data-c="' + esc(y.cod) + '" title="Ver esse código">' + esc(y.cod) + '</b> · ' + esc(y.marca || '—') +
           '<small>' + esc(retMed(y)) + (y.tipo ? ' · ' + esc(y.tipo) : '') + ' · ' + (y.de === 'cat' ? 'catálogo' : 'descrição do estoque') + '</small></span>' + tg + '</label>'; }).join('')
         : '<div class="ab-nada">Nenhum outro com essa medida. Aumente a tolerância.</div>') +
-      '</div></div><div class="ab-bts"><button data-ab="rmvolta">‹ Voltar</button><button data-ab="rmconv" title="Os marcados viram conversão da ficha do ' + esc(x.cod) + '">🔁 Gravar como conversão</button><button class="v" data-ab="rmcot">➕ Pôr na cotação</button></div>';
+      '</div></div><div class="ab-bts"><button data-ab="rmvolta">‹ Voltar</button>' + (x.ret && x.ret.de === 'busca' ? '' : '<button data-ab="rmconv" title="Os marcados viram conversão da ficha do ' + esc(x.cod) + '">🔁 Gravar como conversão</button>') + '<button class="v" data-ab="rmcot">➕ Pôr na cotação</button></div>';
     el.querySelectorAll('[data-rmk]').forEach(function (c) { c.onchange = function () { RM.sel[c.getAttribute('data-rmk')] = c.checked; }; });
   }
   function rmMarcados() { var L = (RM && RM.r && RM.r.itens) || []; return L.filter(function (y, k) { return RM.sel[k]; }); }
@@ -6466,6 +6466,8 @@
     // 4.68 - A pedido do Vitor ("tudo que tiver no Alt+B do PF quero que tenha na extensão"): máquinas, componentes e códigos parecidos também
     var ex = r.extras || {}, nEx = (ex.maqs || []).length + (ex.comps || []).length + (ex.ccv ? 1 : 0); // 24.2 - + peças de cardan pelo veículo
     var itens = r.itens.filter(function (x) { return nEx === 0 || (x.marcas && x.marcas.length) || x.cc || (x.mc && x.mc.length) || (x.parec && x.parec.length); });
+    // 25.6 - A pedido do Vitor ("retentores por medida, para quando digitar a medida encontrar"): só a medida digitada = já abre a lista dos retentores
+    if (itens.length === 1 && !nEx && itens[0].ret && itens[0].ret.de === 'busca' && !(itens[0].marcas && itens[0].marcas.length) && !abR._rmAuto) { abR._rmAuto = 1; abR.itens = itens; RM = null; rmAbrir(0); return; }
     if (!itens.length && !nEx) { el.innerHTML = AB_CAB + '<div class="ab-car">Não achei código em "' + esc(String(texto || '').slice(0, 60)) + '".</div>'; return; }
     var exH = '';
     // 24.2 - A pedido do Vitor ("antes eu não conseguia ver pelo alt+b as peças de cardan por modelo de veículo?" + "quero puxar pelo veículo" — print da busca 🚚 Veículo dos
@@ -6507,9 +6509,9 @@
             '<br><span class="ab-apll" data-ab="cat" data-i="' + i + '" data-k="' + k + '">abrir no catálogo ›</span></div></div>'; }).join('') + '</div>' : '') +
 
         (tem ? x.marcas.map(function (m) { return '<div class="ab-mar ' + (m.saldo > 0 ? 'ok' : 'zero') + '"><span>' + esc(m.marca || '—') + '</span><span>' + (m.saldo > 0 ? 'saldo ' + esc(m.saldo) : 'sem saldo') + '</span><b>' + (m.preco ? reais(m.preco) : '') + '</b></div>'; }).join('')
-          : '<div class="ab-nada">' + (x.cc ? 'Não está no estoque — está no catálogo dos Componentes Cardan. <u data-ab="ligar" data-i="' + i + '" style="cursor:pointer;color:#1e6b33;font-weight:600">🔗 Ligar a um código do estoque</u>' : (x.parec && x.parec.length ? 'Nenhum código igual — achei estes parecidos:' : 'Não achei no PF.')) + '</div>');
+          : '<div class="ab-nada">' + (x.cc ? 'Não está no estoque — está no catálogo dos Componentes Cardan. <u data-ab="ligar" data-i="' + i + '" style="cursor:pointer;color:#1e6b33;font-weight:600">🔗 Ligar a um código do estoque</u>' : (x.parec && x.parec.length ? 'Nenhum código igual — achei estes parecidos:' : (x.ret && x.ret.de === 'busca' ? 'É uma medida de retentor — veja abaixo.' : 'Não achei no PF.'))) + '</div>');
       if (!tem && x.parec && x.parec.length) h += x.parec.map(function (p) { return '<div class="ab-mc" data-ab="par" data-c="' + esc(p.cod) + '" title="Ver esse código"><b>' + esc(p.cod) + '</b><span>' + esc([p.marca, p.desc, p.de].filter(Boolean).join(' · ')) + '</span><i class="s">ver ›</i></div>'; }).join('');
-      if (x.ret) h += '<div class="ab-ret"><div class="ab-pct">📏 Medida do retentor <small>(' + (x.ret.de === 'cat' ? 'catálogo' + (x.ret.marca ? ' ' + esc(x.ret.marca) : '') : 'pela descrição') + ')</small></div>' +
+      if (x.ret) h += '<div class="ab-ret"><div class="ab-pct">📏 Medida do retentor <small>(' + (x.ret.de === 'cat' ? 'catálogo' + (x.ret.marca ? ' ' + esc(x.ret.marca) : '') : (x.ret.de === 'busca' ? 'medida digitada' : 'pela descrição')) + ')</small></div>' +
         '<div class="ab-rmx"><div><span>EIXO</span><b>' + esc(retMed(x.ret).split(' × ')[0]) + '</b></div><div><span>ALOJAMENTO</span><b>' + esc(retMed(x.ret).split(' × ')[1]) + '</b></div><div><span>ALTURA</span><b>' + esc(retMed(x.ret).split(' × ')[2]) + '</b></div></div>' +
         (x.ret.tipo || x.ret.mat ? '<div class="ab-desc">' + esc([x.ret.tipo, x.ret.mat].filter(Boolean).join(' · ')) + '</div>' : '') +
         '<div class="ab-bts"><button class="v" data-ab="retmm" data-i="' + i + '">🔎 Outros com essa medida (' + esc(x.ret.n || 0) + ')</button></div></div>'; // 15.3

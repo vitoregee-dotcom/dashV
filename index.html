@@ -2107,7 +2107,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3359</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3360</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2290,7 +2290,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3359</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3360</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -84549,7 +84549,7 @@ async function pfExtSubirDoc(a){a=a||{};
   delete L[a.lote];var fs=lt.arqs;if(!fs.length)return {ok:false,msg:'nenhum PDF chegou'};
   try{pfItemCardFechar();}catch(e){}try{if(typeof pfTelasCheiasFechar==='function')pfTelasCheiasFechar();}catch(e){}
   if(lt.tipo==='bol'){setTimeout(function(){pfBolAbrir();pfBolArquivos(fs);},200);return {ok:true};}
-  if(lt.tipo==='ds'){window._pfDsFila=(window._pfDsFila||[]).concat(fs);window._pfDsFilaTot=(window._pfDsFilaTot||0)+fs.length;if(!document.getElementById('pfDsEdJan'))setTimeout(pfDsFilaProx,200);return {ok:true};}
+  if(lt.tipo==='ds'){window._pfDsFila=(window._pfDsFila||[]).concat(fs);window._pfDsFilaTot=(window._pfDsFilaTot||0)+fs.length;pfDsFilaSalvar();if(!document.getElementById('pfDsEdJan'))setTimeout(pfDsFilaProx,200);return {ok:true};}
   if(!(typeof pfCatPodeSubir==='function'&&pfCatPodeSubir()))return {ok:false,msg:'Só o Vitor sobe catálogo.'};
   setTimeout(async function(){try{
     if(!document.getElementById('pfCatEnvBody')){var t='Catálogos de peças';pfAtAbrir(pfAtalhoSlug(t),t,'<span style="font-size:40px">📖</span>',function(){pfCatEnvAbrir('cat');});
@@ -84559,8 +84559,18 @@ async function pfExtSubirDoc(a){a=a||{};
     else{window._pfCatLoteMarca=String(lt.marca||'').toUpperCase();await pfCatLoteArquivos(fs);}
   }catch(e){pfAlert('Não consegui subir o catálogo ('+(e.message||e)+').');}},200);
   return {ok:true};}
-function pfDsFilaProx(){var F=window._pfDsFila||[];if(!F.length){window._pfDsFilaTot=0;return;}
-  var f=F.shift(),tot=window._pfDsFilaTot||1,n=tot-F.length;
+/* v115.3360 - A pedido do Vitor ("depois que veio pra cá, já estão salvos? posso fechar? e depois continuo"): cada Data Sheet só grava no ✔ Gravar; a fila (os PDFs
+   que faltam + o que está aberto) agora fica guardada no IndexedDB deste computador — fechou o PF ou a janela, aparece "📄 N data sheets esperando · ▶ Continuar". */
+function pfDsFilaSalvar(){try{var F=window._pfDsFila||[],A=window._pfDsFilaAtual||null;if(!F.length&&!A){pfIdbSet('pfDsFilaPend',null);return;}pfIdbSet('pfDsFilaPend',{fila:F.slice(),atual:A,tot:window._pfDsFilaTot||0,ts:Date.now()});}catch(e){}}
+async function pfDsFilaRetomar(){var P=null;try{P=await pfIdbGet('pfDsFilaPend');}catch(e){}var b=document.getElementById('pfDsFilaAviso');if(b)b.remove();if(!P)return;
+  window._pfDsFila=(P.atual?[P.atual]:[]).concat(P.fila||[]);window._pfDsFilaTot=P.tot||window._pfDsFila.length;window._pfDsFilaAtual=null;if(!document.getElementById('pfDsEdJan'))pfDsFilaProx();}
+function pfDsFilaDescartar(){pfConfirm('Descartar os data sheets que estão esperando? (os PDFs saem da fila; o que já foi gravado fica)',function(){window._pfDsFila=[];window._pfDsFilaAtual=null;window._pfDsFilaTot=0;pfIdbSet('pfDsFilaPend',null);var b=document.getElementById('pfDsFilaAviso');if(b)b.remove();});}
+async function pfDsFilaAvisar(){try{if(!pfEhVitorGmail()||document.getElementById('pfDsEdJan')||(window._pfDsFila&&window._pfDsFila.length))return;var P=await pfIdbGet('pfDsFilaPend');if(!P)return;var n=(P.fila||[]).length+(P.atual?1:0);if(!n||document.getElementById('pfDsFilaAviso'))return;
+  var d=document.createElement('div');d.id='pfDsFilaAviso';d.style.cssText='position:fixed;right:18px;bottom:'+((typeof pfAiDockClearance==='function'?pfAiDockClearance():90)+12)+'px;z-index:10040;background:#fff;border:1px solid #dde3ea;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:12px 14px;font:13px Inter,sans-serif;color:#1c2940;display:flex;align-items:center;gap:10px';
+  d.innerHTML='<span style="font-size:20px">📄</span><div><b>'+n+' data sheet'+(n>1?'s':'')+' esperando</b><div style="font-size:11.5px;color:#7a8596">ainda não gravado'+(n>1?'s':'')+' — continue de onde parou</div></div><button class="pfBtn pfBtnVerde" style="height:32px;border-radius:10px" onclick="pfDsFilaRetomar()">▶ Continuar</button><button class="pfBtn pfBtnClaro" style="height:32px;border-radius:10px" onclick="pfDsFilaDescartar()">Descartar</button>';document.body.appendChild(d);}catch(e){}}
+setTimeout(function(){setInterval(pfDsFilaAvisar,20000);pfDsFilaAvisar();},15000);
+function pfDsFilaProx(){var F=window._pfDsFila||[];if(!F.length){window._pfDsFilaTot=0;window._pfDsFilaAtual=null;pfDsFilaSalvar();return;}
+  var f=F.shift(),tot=window._pfDsFilaTot||1,n=tot-F.length;window._pfDsFilaAtual=f;pfDsFilaSalvar();
   pfDsEditar();setTimeout(function(){var j=document.getElementById('pfDsEdJan'),st=document.getElementById('pfDsArqSt');
     if(st&&st.parentElement){var b=document.createElement('div');b.style.cssText='display:flex;align-items:center;gap:8px;background:#e6f4ec;border:1px solid #bfe3cd;color:#1e8a4c;border-radius:10px;padding:7px 10px;margin-bottom:8px;font-size:12.5px;font-weight:600';
       b.innerHTML='📄 '+n+' de '+tot+(F.length?' — ao gravar abre o próximo':'')+(F.length?'<button type="button" style="margin-left:auto;height:28px;padding:0 10px;border:1px solid #dde3ea;border-radius:10px;background:#fff;color:#1c2940;cursor:pointer" onclick="pfNcFechar(\'pfDsEdJan\');setTimeout(pfDsFilaProx,300)">Pular este ›</button>':'');
@@ -88118,7 +88128,7 @@ function pfExtBaixarZip(){
 function pfExtBaixarZipSimples(){var a=document.createElement('a');a.href=PF_EXT_ZIP;a.download='partsflow-whatsapp.zip';document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},200);}
 // v115.2601 - A pedido do Vitor ("tá atualizada a extensão?" — estava na 1.5 com a 1.9 publicada): versão mais nova = a do manifest.
 // Subiu a "version" do extensao-whatsapp/manifest.json → subir aqui também.
-var PF_EXT_VER_NOVA='26.0'; /* v115.3355 */ /* v115.3345 */ /* v115.3332 - extensão no padrão B1/C4 */ /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
+var PF_EXT_VER_NOVA='26.1'; /* v115.3355 */ /* v115.3345 */ /* v115.3332 - extensão no padrão B1/C4 */ /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
  var _pfExtVerAnt='4.75'; // v115.2760 - manifest 4.75 (quem mandou a última mensagem) · // v115.2757 - manifest 4.74 (ler PDF da conversa) · v115.2756 - manifest 4.73 (mensagem só com código conta como pedido) · // v115.2745 - manifest 4.71 · v115.2739 - manifest 4.67 (📦 Pedido a emitir + card de ajustes no PF)
 function pfExtVerMenor(a,b){a=String(a||'0').split('.').map(Number);b=String(b||'0').split('.').map(Number);for(var i=0;i<Math.max(a.length,b.length);i++){var x=a[i]||0,y=b[i]||0;if(x!==y)return x<y;}return false;}
 function pfExtInstalarAbrir(){
@@ -114726,7 +114736,7 @@ async function pfDsColar(){try{var its=await navigator.clipboard.read();for(var 
 function pfDsArquivo(inp){var fs=[].slice.call((inp&&inp.files)||[]);if(!fs.length)return;
   // v115.3347 - A pedido do Vitor ("como mando vários data sheets?" → "subindo arquivos"): escolher vários PDFs no ⬆ Carregar arquivo = o 1º abre aqui
   // e os outros entram na fila (a mesma do WhatsApp): ao gravar abre o próximo, com "Pular este ›".
-  if(fs.length>1){window._pfDsFila=(window._pfDsFila||[]).concat(fs.slice(1));window._pfDsFilaTot=(window._pfDsFilaTot||0)+fs.length;
+  if(fs.length>1){window._pfDsFila=(window._pfDsFila||[]).concat(fs.slice(1));window._pfDsFilaTot=(window._pfDsFilaTot||0)+fs.length;window._pfDsFilaAtual=fs[0];pfDsFilaSalvar();
     var st=document.getElementById('pfDsArqSt');if(st&&st.parentElement){var b=document.createElement('div');b.style.cssText='display:flex;align-items:center;gap:8px;background:#e6f4ec;border:1px solid #bfe3cd;color:#1e8a4c;border-radius:10px;padding:7px 10px;margin-bottom:8px;font-size:12.5px;font-weight:600';
       b.innerHTML='📄 1 de '+fs.length+' — ao gravar abre o próximo<button type="button" style="margin-left:auto;height:28px;padding:0 10px;border:1px solid #dde3ea;border-radius:10px;background:#fff;color:#1c2940;cursor:pointer" onclick="pfNcFechar(\'pfDsEdJan\');setTimeout(pfDsFilaProx,300)">Pular este ›</button>';st.parentElement.insertBefore(b,st.parentElement.firstChild);}}
   pfDsLerArq(fs[0]);}
@@ -114813,6 +114823,7 @@ async function pfDsSalvar(){var S=window._pfDsEd;if(!S)return;var d=S.d,v=functi
   delete d.fixo;d.tsMod=Date.now();d.por=(typeof sbUser!=='undefined'&&sbUser&&sbUser.email)||'';
   var g=pfDsGravadas().filter(function(x){return x&&x.id!==d.id;});g.push(d);pfSafeSetItem(PF_DS_KEY,JSON.stringify(g));try{pfSyncPush();}catch(e){}
   pfNcFechar('pfDsEdJan');pfDsAbrir(d.id);
+  window._pfDsFilaAtual=null;pfDsFilaSalvar(); /* v115.3360 - gravou = sai da fila guardada */
   if(window._pfDsFila&&window._pfDsFila.length)setTimeout(pfDsFilaProx,700);} /* v115.3345 - próximo PDF que veio do WhatsApp */
 function pfDsApagar(){var S=window._pfDsEd;if(!S||!S.d.id)return;pfConfirm('Apagar o Data Sheet "'+(S.d.titulo||'')+'"?',function(){
   var g=pfDsGravadas().filter(function(x){return x&&x.id!==S.d.id;});g.push({id:S.d.id,del:true,tsMod:Date.now()});pfSafeSetItem(PF_DS_KEY,JSON.stringify(g));try{pfSyncPush();}catch(e){}

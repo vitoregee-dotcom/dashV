@@ -5592,6 +5592,7 @@
       document.addEventListener('keydown', function k(e) { if (e.key === 'Escape' && document.getElementById('pfwa-up')) { e.stopPropagation(); upFechar(); document.removeEventListener('keydown', k, true); } }, true); }
     var n = UP.l.filter(function (x) { return x.sel; }).length, ds = UP.tipo === 'ds';
     var dt = function (t) { try { var d = new Date(t); return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); } catch (e) { return ''; } };
+    var _sc = ['.up-lst', '.up-corpo'].map(function (s) { var x = el.querySelector(s); return [s, x ? x.scrollTop : 0]; }); // 26.1 - A pedido do Vitor ("qnd eu clico, está indo para o topo"): marcar um PDF não volta a lista pro topo
     el.innerHTML = '<div class="up-hd"><b>Subir PDFs no PF</b><span data-up="x" class="up-x">✕</span></div>' +
       '<div class="up-corpo"><div class="up-seg"><span data-up="ds" class="' + (ds ? 'on' : '') + '">📄 Data Sheet</span><span data-up="cat" class="' + (UP.tipo === 'cat' ? 'on' : '') + '">📖 Catálogo</span><span data-up="bol" class="' + (UP.tipo === 'bol' ? 'on' : '') + '">📰 Boletim</span></div>' +
       '<div class="up-dica">' + (ds ? 'Cada PDF abre no PF já preenchido pela IA (especificações e fotos) — você confere e grava; ao gravar abre o próximo.' : UP.tipo === 'bol' ? 'A IA lê cada boletim técnico (código antigo → novo, kit, modelos) e grava no 📰 Boletins técnicos. O código novo vira conversão na ficha.' : 'Um PDF abre a leitura normal pra conferir e salvar; vários são gravados de uma vez (mesmo jeito do 📚 Subir vários). Só quem sobe catálogo no PF.') + '</div>' +
@@ -5600,6 +5601,7 @@
       '<div class="up-lst">' + UP.l.map(function (x, i) { return '<label class="up-it' + (x.sel ? ' on' : '') + '"><input type="checkbox" data-upi="' + i + '"' + (x.sel ? ' checked' : '') + (UP.indo ? ' disabled' : '') + '><span class="up-nm">📎 ' + esc(x.nome) + '</span><span class="up-dt">' + (x.eu ? 'você · ' : '') + dt(x.t) + (x.st ? ' · ' + esc(x.st) : '') + '</span></label>'; }).join('') + '</div>' +
       (UP.st ? '<div class="up-st">' + UP.st + '</div>' : '') + '</div>' +
       '<div class="up-ft"><button data-up="x">' + (UP.indo ? 'Fechar' : 'Cancelar') + '</button><button data-up="ir" class="v"' + (!n || UP.indo ? ' disabled' : '') + '>' + (UP.indo ? '⏳ Mandando…' : 'Mandar ' + n + ' pro PF') + '</button></div>';
+    _sc.forEach(function (s) { var x = el.querySelector(s[0]); if (x && s[1]) x.scrollTop = s[1]; });
   }
   async function upMandar() {
     if (!UP || UP.indo) return; var sel = UP.l.filter(function (x) { return x.sel; }); if (!sel.length) return;

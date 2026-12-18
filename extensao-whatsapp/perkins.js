@@ -5,7 +5,13 @@
 (function () {
   'use strict';
   if (window.__pfPkOk) return; window.__pfPkOk = 1;
-  function msg(m) { return new Promise(function (res) { try { chrome.runtime.sendMessage(m, function (r) { void chrome.runtime.lastError; res(r || null); }); } catch (e) { res({ erro: 'recarregar' }); } }); }
+  function msg0(m) { return new Promise(function (res) { try { chrome.runtime.sendMessage(m, function (r) { void chrome.runtime.lastError; res(r || null); }); } catch (e) { res({ erro: 'recarregar' }); } }); }
+  // 28.0 - A pedido do Vitor ("O PartsFlow não está aberto neste navegador" com o PF fechado): abre o PF numa guia atrás, espera ele ficar pronto e manda de novo sozinho
+  async function msg(m) { var r = await msg0(m); if (!r || r.erro !== 'semPF' || m.t !== 'acao') return r;
+    try { var av = document.createElement('div'); av.textContent = '⏳ Abrindo o PartsFlow numa guia atrás… mando sozinho quando ele carregar'; av.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483647;background:#1c2940;color:#fff;border-radius:12px;padding:10px 16px;font:600 13px system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25)'; document.body.appendChild(av); } catch (e) { }
+    await msg0({ t: 'abrirPF' });
+    for (var i = 0; i < 30; i++) { await new Promise(function (ok) { setTimeout(ok, 3000); }); var st = await msg0({ t: 'pfStatus' }); if (st && st.ok) { await new Promise(function (ok) { setTimeout(ok, 4000); }); r = await msg0(m); if (!r || r.erro !== 'semPF') break; } }
+    try { av.remove(); } catch (e) { } return r; }
   function esp(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function N(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^0+(?=.)/, ''); }

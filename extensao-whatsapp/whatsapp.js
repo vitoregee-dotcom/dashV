@@ -938,15 +938,15 @@
     if (ac === 'svPesq') { svPqCarregar(true); return; } // 13.0
     if (ac === 'svPqDec') { var _pp = String(arg || '').split('|'); svPqDecidir(_pp[0], _pp[1], _pp[2]); return; } // 13.0
     if (ac === 'svCriar') { svSalvar(b, true); return; }
-    if (ac === 'cadAbrirK') { if (arg) msg({ t: 'acao', acao: 'irTela', arg: { tela: 'cadcliK', k: arg } }); return; } // 23.3
-    if (ac === 'svCadAbrir') { if (svK) msg({ t: 'acao', acao: 'irTela', arg: { tela: 'cadcliK', k: svK } }); return; }
+    if (ac === 'cadAbrirK') { if (arg) msg({ t: 'acao', acao: 'irTela', arg: { tela: 'cadcliK', k: arg }, focar: true }); return; } // 23.3
+    if (ac === 'svCadAbrir') { if (svK) msg({ t: 'acao', acao: 'irTela', arg: { tela: 'cadcliK', k: svK }, focar: true }); return; }
     if (ac === 'svModo') { svModoSet(arg); return; } // 4.60 - 🤝 Cliente | 🏭 Fornecedor
     if (ac === 'svFTipo') { var _ti = svFornTipos.indexOf(arg); if (_ti >= 0) svFornTipos.splice(_ti, 1); else svFornTipos.push(arg); svFornChipsRender(); return; } // 4.60
     if (ac === 'svFLinha') { var _li = svFornLinhas.indexOf(arg); if (_li >= 0) svFornLinhas.splice(_li, 1); else svFornLinhas.push(arg); svFornChipsRender(); return; } // 4.60
     if (ac === 'svFLinhaNova') { var _ln = (prompt('Linha / marca:') || '').trim().toUpperCase(); if (_ln) { if (SV_FORN_LINHAS.indexOf(_ln) < 0) SV_FORN_LINHAS.push(_ln); if (svFornLinhas.indexOf(_ln) < 0) svFornLinhas.push(_ln); svFornChipsRender(); } return; } // 4.60
     if (ac === 'svFTipoNova') { var _tn = (prompt('Tipo de produto (que não está na lista):') || '').trim().toUpperCase(); if (_tn) { if (SV_FORN_TIPOS.indexOf(_tn) < 0) SV_FORN_TIPOS.push(_tn); if (svFornTipos.indexOf(_tn) < 0) svFornTipos.push(_tn); svFornChipsRender(); } return; } // 4.61 - incluir produto fora da lista
     if (ac === 'svUsarForn') { svUsarForn(arg); return; } // 4.60
-    if (ac === 'svFornAbrir') { if (svFornId) msg({ t: 'acao', acao: 'irTela', arg: { tela: 'cadforn', cod: svFornId } }); return; } // 4.60
+    if (ac === 'svFornAbrir') { if (svFornId) msg({ t: 'acao', acao: 'irTela', arg: { tela: 'cadforn', cod: svFornId }, focar: true }); return; } // 4.60
     if (ac === 'svWa') { svWa(); return; }
     if (ac === 'conexao') { if (conEst === 'off') { msg({ t: 'abrirPF' }); setTimeout(conChecar, 6000); return; } conPintar(''); conChecar(); return; }
     // 24.8 - A pedido do Vitor ("coloca para abrir o PF em nova guia… para qnd fechar eu abrir de novo, por aqui"): o "PF" da linha do título abre o PartsFlow
@@ -961,7 +961,7 @@
     if (ac === 'railGrp') { railGrpAbrir(arg, b); return; } if (ac === 'railMais') { railMaisAbrir(b); return; } // 17.0
     if (ac === 'crmHoje') { crmHojeAbrir(); return; } // 9.3 - 📒 relatório do CRM
     if (ac === 'focoPop') { focoPopAbrir(b); return; } // 26.6
-    if (ac === 'fhEntrar' && !FH.login) { msg({ t: 'acao', acao: 'irTela', arg: 'fotos' }); return; } // 26.6
+    if (ac === 'fhEntrar' && !FH.login) { msg({ t: 'acao', acao: 'irTela', arg: 'fotos', focar: true }); cmToast('📷 Abrindo as Fotos de hoje no PF'); return; } // 26.6 · 27.2 - A pedido do Vitor ("eu clico e não abre nada"): traz a aba do PF pra frente
     if (ac === 'fhEntrar') { try { chrome.runtime.sendMessage({ t: 'abrirUrl', url: FH.url }); } catch (e) { } msg({ t: 'acao', acao: 'fhEntrei', arg: {} }); FH.login = false; fhPintar(); cmToast('Abrindo a pasta da Encopel — entre na conta da Microsoft e pode fechar a aba'); return; } // 26.3
     if (ac === 'crmDesf') { crmDesf(b, arg); return; }
     if (ac === 'crmVarrer') { crmVarrer(b); return; }
@@ -3780,7 +3780,7 @@
   function fhPintar() { try { var d = RAIL && RAIL.querySelector('.pfwa-railfh'); if (!d) return; var vis = FH.login || FH.on; d.style.display = vis ? '' : 'none'; if (!vis) return;
     d.classList.toggle('lg', !!FH.login); d.innerHTML = railSvg('cam') + (FH.login ? '<b>!</b>' : (FH.conf ? '<b class="cf">' + FH.conf + '</b>' : (FH.ok ? '<b class="ok">' + FH.ok + '</b>' : '')));
     d.title = FH.login ? '⚠ Fotos de hoje: a pasta da Encopel não respondeu' + (FH.txt ? ' (' + FH.txt + ')' : '') + ' — clique pra abrir a pasta e entrar na conta da Microsoft. Depois ele baixa sozinho.'
-      : '📷 Fotos de hoje ' + (FH.pausa ? '(pausado hoje)' : 'funcionando') + ': ' + (FH.ok || 0) + ' com foto de ' + (FH.feitos || 0) + ' procuradas hoje (meta ' + (FH.porDia || 25) + ')' + (FH.conf ? ' · ' + FH.conf + ' não achadas pra você conferir' : '') + ' — clique pra ver'; } catch (e) { } }
+      : '📷 Fotos de hoje ' + (FH.pausa ? '(pausado hoje)' : 'funcionando') + ': ' + (FH.ok || 0) + ' com foto de ' + (FH.feitos || 0) + ' procuradas hoje (meta ' + (FH.porDia || 25) + ')' + (FH.conf ? ' · o número laranja = ' + FH.conf + ' peças que não achei foto na pasta da Encopel, pra você conferir se tem outro código' : '') + ' — clique pra abrir no PF'; } catch (e) { } }
   // ═══ 26.6 - 🎯 MODO FOCO ═══ (A pedido do Vitor: "quando estou fazendo uma cotação os clientes ficam chamando, ligando… mensagens humanizadas pedindo pra aguardar"
   // → prévia docs/referencias/modo-foco/previa.png + "JBoss antigo não é web" + "às vezes tô no WhatsApp mesmo tratando um assunto" + "mandar outra msg tipo finalizando?").
   // Liga sozinho: 1 min fora do Chrome (JBoss antigo, Excel…) ou você conversando com alguém (3 mensagens suas na mesma conversa em 5 min). Quem chamar e esperar

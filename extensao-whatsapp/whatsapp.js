@@ -4427,7 +4427,7 @@
       if (!s) { s = document.createElement('span'); s.className = 'pfwa-selo'; if (getComputedStyle(el).position === 'static') el.style.position = 'relative'; el.appendChild(s); }
       if (s._h === h && s._f === feito) return;
       s._h = h; s._f = feito; s._t = t; s._n = n;
-      seloIco(s, 'doc', '#a65f08', feito ? 'Cotação já criada no PF — clique pra ver de novo' : n + ' código' + (n > 1 ? 's' : '') + (A.junto ? ' nas ' + A.junto + ' mensagens seguidas' : '') + ' — clique pra cotar', n, feito); // 25.8
+      seloIco(s, 'doc', '#a65f08', feito ? 'Cotação ' + (spNums[h] ? 'nº ' + spNums[h] + ' ' : '') + 'já criada no PF — clique pra ver de novo' : n + ' código' + (n > 1 ? 's' : '') + (A.junto ? ' nas ' + A.junto + ' mensagens seguidas' : '') + ' — clique pra cotar', n, feito); // 25.8
       s.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); spAbrir(s); };
     });
     if (!liga && SP && SP.style.display !== 'none' && !(spMsg && spMsg._sa)) spFechar(); // 18.1 - BUG (Vitor: "ver itens sem abrir… abriu a janelinha mas sumiu"): sem conversa aberta o selo fica 'desligado' e fechava a janela do Ver os itens sem abrir
@@ -4490,9 +4490,17 @@
     h += '<div class="sp-b" style="flex-direction:column;align-items:flex-start;gap:4px">' + todasHtml() + soMarcaHtml(r, 'sp') + '</div>';
     h += '<div class="sp-b" style="flex-wrap:wrap;gap:6px"><button data-sp="jboss" class="sp-jb" title="Lê pelas regras do Leitor de Peças e copia no modelo do JBoss — é só colar no JBoss">📋 Copiar pro JBoss</button>' + // 9.7
       (mqSemSaldo(its).length ? '<button data-sp="mapa" class="sp-mapa">🗂️ Mapa (' + mqSemSaldo(its).length + ' sem saldo)</button>' : '') + '<span class="sp-lk" data-sp="painel" style="margin-left:auto">ver no painel ›</span></div>' +
-      (feito ? '<div class="sp-ok">✓ Você já criou a cotação desta mensagem.</div>' : '');
+      (feito ? '<div class="sp-ok">✓ Você já criou a cotação ' + (spNums[s._h] ? '<b>nº ' + esc(spNums[s._h]) + '</b> ' : '') + 'desta mensagem.</div>' : '');
     h += '<div class="sp-ft"><button data-sp="criar">' + (feito ? '📄 Criar de novo' : '📄 Criar cotação') + '</button><button data-sp="min" class="sp-min" title="Cria a cotação no PF e deixa ela minimizada lá (não troca de tela)">⬇ Criar minimizada</button></div>';
     SP.innerHTML = h; spPos(); carregDeNovo('sp');
+  }
+  // 26.8 - A pedido do Vitor ("aqui não ia informar o número da cotação?"): depois de criar, pergunta ao PF o nº (ela ganha número no salvar) e mostra no selo e no aviso
+  var spNums = {}; try { spNums = JSON.parse(sessionStorage.getItem('pfwa_sp_nums') || '{}') || {}; } catch (e) { }
+  async function spNumBuscar(h, texto, k, desde, min) {
+    var esp = [3000, 5000, 8000, 12000, 20000];
+    for (var i = 0; i < esp.length; i++) { await dormir(esp[i]);
+      var r = await msg({ t: 'acao', acao: 'cotNumWa', arg: { texto: texto, k: k, desde: desde || 0 } });
+      if (r && r.num) { spNums[h] = String(r.num); try { sessionStorage.setItem('pfwa_sp_nums', JSON.stringify(spNums)); } catch (e) { } document.querySelectorAll('.pfwa-selo').forEach(function (x) { if (x._h === h) x._f = null; }); try { selosVigiar(); } catch (e) { } cmToast('✔ Cotação nº ' + r.num + ' criada no PF' + (min ? ' (minimizada)' : '')); return; } }
   }
   function spClique(e) {
     var el = e.target.closest('[data-sp]'); if (!el) return; var a = el.getAttribute('data-sp');
@@ -4508,6 +4516,7 @@
       msg({ t: 'acao', acao: 'abrirCot', focar: !_min, arg: { minimizar: _min, k: s._sa ? s._k : (resp && resp.k), pessoa: s._sa ? s._pessoa : pessoaComprador(), todas: TODAS, soMarca: r.soMarca || [], itens: itensPF(r.itens) } });
       spFeitos[s._h] = Date.now(); try { sessionStorage.setItem('pfwa_sp_feitos', JSON.stringify(spFeitos)); } catch (er) { }
       s._f = null; spFechar(); selosVigiar(); if (_min) cmToast('✔ Cotação criada no PF (minimizada)');
+      spNumBuscar(s._h, s._t || '', s._sa ? s._k : (resp && resp.k), spFeitos[s._h], _min); // 26.8
     }
   }
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && SP && SP.style.display === 'block') { spFechar(); e.stopPropagation(); } }, true);

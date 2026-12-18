@@ -948,10 +948,11 @@
     if (ac === 'svUsarForn') { svUsarForn(arg); return; } // 4.60
     if (ac === 'svFornAbrir') { if (svFornId) msg({ t: 'acao', acao: 'irTela', arg: { tela: 'cadforn', cod: svFornId }, focar: true }); return; } // 4.60
     if (ac === 'svWa') { svWa(); return; }
+    if (ac === 'updAgora') { updBaixarAgora(); return; } // 27.8
     if (ac === 'conexao') { if (conEst === 'off') { msg({ t: 'abrirPF' }); setTimeout(conChecar, 6000); return; } conPintar(''); conChecar(); updChecar(true); return; } // 27.7 - clicar na versão também procura atualização
     // 24.8 - A pedido do Vitor ("coloca para abrir o PF em nova guia… para qnd fechar eu abrir de novo, por aqui"): o "PF" da linha do título abre o PartsFlow
     // (já aberto = vai pra guia dele; fechado = guia nova). A pílula "PF fechado" do painel também abre.
-    if (ac === 'abrirPF') { msg({ t: 'abrirPF' }).then(function (r) { try { var d = document.createElement('div'); d.className = 'pfwa-svtoast'; d.textContent = (r && r.r === 'ja') ? '✔ O PartsFlow já está aberto numa guia' : '✔ Abrindo o PartsFlow numa guia atrás — pode continuar aqui'; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 3000); } catch (e) { } }); setTimeout(conChecar, 6000); return; } /* 25.4 - abre atrás, sem trocar de guia */
+    if (ac === 'abrirPF') { msg({ t: 'abrirPF' }).then(function (r) { try { var d = document.createElement('div'); d.className = 'pfwa-svtoast'; d.textContent = (r && r.r === 'ja') ? '✔ O PartsFlow já está aberto numa guia' : '✔ Abrindo o PartsFlow numa guia atrás — pode continuar aqui'; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 3000); } catch (e) { } }); setTimeout(conChecar, 6000); updChecar(false); return; } /* 25.4 - abre atrás, sem trocar de guia */
     if (ac === 'visSet') { visual = arg === 'D' ? 'D' : 'A'; chrome.storage.local.set({ visual: visual }); pinta(); return; } // 23.2
     if (ac === 'ajuda') { ajuda = !ajuda; config = false; abrirPainel(); pinta(); return; }
     if (ac === 'sino') { avisoLigado = !avisoLigado; chrome.storage.local.set({ avisoLigado: avisoLigado }); pinta(); marcaCot(); if (!avisoLigado && AV) AV.style.display = 'none'; else vigiar(); return; }
@@ -1816,7 +1817,7 @@
     var st = {}; try { st = await chrome.storage.local.get(['updErro', 'updErroVer', 'updOk', 'updAdiar']); } catch (e) { }
     if (st.updOk) { updCartao('<b>✔ Extensão atualizada pra v' + esc(st.updOk) + '</b><div class="u-t">Já está valendo — não precisa fazer mais nada.</div>', 'ok'); setTimeout(function () { chrome.storage.local.set({ updOk: '' }); if (UPDC && UPDC.className === 'ok') UPDC.style.display = 'none'; }, 8000); return; }
     if (st.updErro === 'pasta') { updCartao('<b>⚠ Baixei a v' + esc(st.updErroVer || '') + ', mas a extensão está carregada de outra pasta</b><div class="u-t">Só desta vez: em <b>chrome://extensions</b> clique em <b>Remover</b> na PartsFlow no WhatsApp, depois <b>Carregar sem compactação</b> e escolha a pasta <b>Downloads › partsflow-whatsapp</b> (os arquivos novos já estão lá). Depois disso o “Atualizar agora” faz tudo sozinho.</div><div class="u-bt"><button data-upd="ext" class="v">Abrir chrome://extensions</button><button data-upd="ok">Ok</button></div>', 'er'); return; }
-    var r = await msg({ t: 'updChecar' }); updInfoUlt = r;
+    var r = await msg({ t: 'updChecar' }); var antesT = !!(updInfoUlt && updInfoUlt.tem); updInfoUlt = r; if (antesT !== !!(r && r.tem)) { try { if (MENU) { MENU._h = ''; pintarMenu(); } } catch (e) { } }
     if (!r || !r.ok) { if (manual) cmToast('Não consegui conferir a versão' + (r && r.erro ? ' (' + r.erro + ')' : '')); return; }
     if (!r.tem) { if (manual) cmToast('✔ Você já está na versão mais nova (v' + r.atual + ')'); if (UPDC && !/er|ok/.test(UPDC.className)) UPDC.style.display = 'none'; return; }
     if (!manual && st.updAdiar && Date.now() - st.updAdiar < 4 * 3600000) return;
@@ -1828,7 +1829,7 @@
     if (!r || !r.ok) { updCartao('<b>⚠ Não consegui atualizar</b><div class="u-t">' + esc((r && r.erro) || 'sem resposta da extensão') + '. Dá pra baixar pela janela 🧩 PartsFlow no WhatsApp, no PF.</div><div class="u-bt"><button data-upd="ir" class="v">Tentar de novo</button><button data-upd="dep">Depois</button></div>', 'er'); return; }
     updCartao('<b>✔ Baixei ' + r.n + ' arquivos da v' + esc(r.versao) + '</b><div class="u-t">Recarregando a extensão…</div>', 'ok');
   }
-  setTimeout(function () { updChecar(false); }, 20000); setInterval(function () { updChecar(false); }, 30 * 60000);
+  setTimeout(function () { updChecar(false); }, 20000); setInterval(function () { updChecar(false); }, 10 * 60000);
   // 2.7 - 👤+ Salvar contato rápido (pedido do Vitor: "do lado do contato… um botão de salvar o contato do cliente mais rápido, igual tem no Watidy").
   // Botão verde logo depois do nome da conversa → quadrinho Nome / Empresa (sugere clientes do PF) / Código do JBoss → nome no padrão
   // "Fulano - Empresa (código)" → grava no PF (contatos do WhatsApp + contato no cadastro do cliente) e, se o número ainda não está salvo,
@@ -4320,6 +4321,7 @@
     (grpLista || []).forEach(function (c) { if (_vis[c.nome]) return; _vis[c.nome] = 1; var s = c.s || {}; if (s.emitir) nEmit++; if (s.pend) nPend++; });
     var gSel = menuFiltro.indexOf('g:') === 0 ? menuFiltro.slice(2) : (menuFiltro === 'semg' ? 'semg' : '');
     var h = '<span class="pfm-logo" data-acao="abrirPF" title="Abrir o PartsFlow (se estiver fechado, abre numa guia nova atrás, sem sair do WhatsApp)">PF</span>'; /* 24.8 */
+    if (updInfoUlt && updInfoUlt.tem) h += '<span class="pfm-gb pfm-upd" data-acao="updAgora" title="Versão nova da extensão: v' + esc(updInfoUlt.nova) + ' (você tem v' + esc(updInfoUlt.atual) + '). Clique pra baixar e recarregar.">⬆ <span class="pfm-tx">Atualizar </span>v' + esc(updInfoUlt.nova) + '</span>'; /* 27.8 - A pedido do Vitor: botão de baixar a versão nova logo ao lado do PF */
     if (gSel) h += '<span class="pfm-gb on" data-acao="menuDD" title="Trocar o grupo">' + (gSel === 'semg' ? '❔' : '<i class="pfm-dot" style="background:' + esc(gCor[gSel] || '#8a96a8') + '"></i>') + '<span class="pfm-tx">' + (gSel === 'semg' ? 'Sem grupo' : esc(gSel)) + '</span> <b>' + (gSel === 'semg' ? nSemG : (gN[gSel] || 0)) + '</b></span><span class="pfm-gx" data-acao="menuFiltro" data-arg="" title="Ver todas as conversas">✕</span>';
     else h += '<span class="pfm-gb" data-acao="menuDD" title="Ver só as conversas de um grupo"><svg class="pfm-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg><span class="pfm-tx"> Grupo</span> ▾</span>';
     h += focoBtnHtml(); // 26.6

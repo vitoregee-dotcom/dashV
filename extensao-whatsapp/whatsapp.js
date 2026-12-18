@@ -3892,10 +3892,26 @@
     }
   }
   // rodada: quem chamou e está esperando (pelo motor, sem abrir a conversa)
+  // 28.0 - A pedido do Vitor (vácuo: "não consegui mandar: n.UserPrefs.getMeLidUserOrThrow is not a function"): se o motor não conseguir mandar, manda pela TELA
+  // (abre a conversa, escreve, aperta enviar e volta pra conversa de antes) — só no respiro (você sem digitar/clicar, `autoLivre`) e com a caixa vazia.
+  async function mandarAuto(c, txt) {
+    var sr = await motor('enviar', { id: c.id, texto: txt }, 25000); if (sr && !sr.erro) return { ok: 1 };
+    var errM = (sr && sr.erro) || 'motor sem resposta';
+    if (!autoLivre()) return { ok: 0, espera: 1, erro: errM };
+    var antes = contatoAt ? contatoAt.nome : '';
+    await flAbrir(c.nome, c.id);
+    var ab = await esperar(function () { var k = contatoAtual(); return k && k.nome === c.nome ? k : null; }, 8000); if (!ab) return { ok: 0, erro: 'não consegui abrir a conversa (' + errM + ')' };
+    await dormir(700); var cx = caixaTexto(); if (cx && (cx.innerText || '').trim()) { if (antes && antes !== c.nome) await flAbrir(antes); return { ok: 0, erro: 'tem rascunho na conversa' }; }
+    if (!escreverNaCaixa(txt)) return { ok: 0, erro: 'não achei a caixa de texto' };
+    await dormir(600); enviarAgora();
+    var foi = await esperar(function () { var u = ultimaMsg(); return u && u.eu && String(u.txt || '').trim().slice(0, 15) === String(txt).trim().slice(0, 15) ? 1 : null; }, 6000);
+    await dormir(500); if (antes && antes !== c.nome) { await flAbrir(antes); await dormir(400); }
+    return foi ? { ok: 1, tela: 1 } : { ok: 0, erro: 'não confirmei o envio' };
+  }
   var focoDiag = { t: 0, n: 0, l: [], st: '' }; // 27.0 - A pedido do Vitor ("não vi ninguém receber msg sozinho ainda"): registro do que a última olhada fez com cada conversa
   function focoD(nome, txt) { try { focoDiag.l = focoDiag.l.filter(function (x) { return x.n !== nome; }); focoDiag.l.unshift({ n: nome, t: txt, q: Date.now() }); focoDiag.l = focoDiag.l.slice(0, 8); } catch (e) { } }
   async function focoRodada() {
-    if (!FOCO.on) { focoDiag.st = 'foco desligado — só manda com ele ligado'; return; } if (focoOcup || !vivo()) return; if (!motorOk && !(await motorChecar())) { focoDiag.st = '⚠ motor desligado — sem ele não dá pra mandar'; focoDiag.t = Date.now(); return; }
+    if (!FOCO.on) { focoDiag.st = 'foco desligado: quem está no 📭 vácuo há 5 min recebe 1 aviso mesmo assim'; return; } if (focoOcup || !vivo()) return; if (!motorOk && !(await motorChecar())) { focoDiag.st = '⚠ motor desligado — sem ele não dá pra mandar'; focoDiag.t = Date.now(); return; }
     try { var sL = await chrome.storage.local.get(['lote']); if (sL.lote && !sL.lote.fim) return; } catch (e) { }
     focoOcup = true;
     try {
@@ -3922,7 +3938,7 @@
         var d0 = new Date(); d0.setHours(0, 0, 0, 0); var falei = ms.some(function (x) { return x.eu && x.t >= d0.getTime(); });
         var txt; _autoCtx = { falei: falei, escrevi: false }; try { txt = focoTexto(c.nome, e ? 2 : 1, (!e && c.lig) ? 'lig' : '', Math.round((agora - (t0 || c.t)) / 60000)); } finally { _autoCtx = null; }
         await dormir(1500 + Math.random() * 2500);
-        var sr = await motor('enviar', { id: c.id, texto: txt }, 25000); if (!sr || sr.erro) { focoD(c.nome, '✖ não consegui mandar' + (sr && sr.erro ? ': ' + sr.erro : '')); continue; } focoD(c.nome, '✔ aviso mandado');
+        var sr = await mandarAuto(c, txt); if (!sr.ok) { focoD(c.nome, sr.espera ? '⏳ motor falhou — mando pela tela no seu próximo respiro' : '✖ não consegui mandar: ' + sr.erro); continue; } focoD(c.nome, '✔ aviso mandado' + (sr.tela ? ' (pela tela)' : ''));
         FOCO.env[c.nome] = { n: e ? 2 : 1, t: Date.now(), txt: txt }; f.n = FOCO.env[c.nome].n; focoHist.push(Date.now()); mandou++; focoGravar(); focoPintar();
         msg({ t: 'acao', acao: 'autoSaud', arg: { nome: c.nome, tel: c.tel || '', texto: txt, modo: 'foco' } });
         if (AUTO.naoLida !== false) { await dormir(700); await motor('naoLida', { id: c.id }, 10000); }
@@ -3936,8 +3952,8 @@
   // com o foco ligado, quem esperou muito recebe "Desculpa a demora…" (focoTexto) em vez do "tô fechando uma cotação".
   var VAC = [], vacT = 0, vacOcup = false, VAC_MIN = 5, VAC_MAX = 8 * 3600000;
   // 27.6 - A pedido do Vitor ("às vezes ele fala OK, aí você vai falar pra esperar"): mensagem que só fecha o assunto não pede resposta
-  var VAC_FECHO = /^(ok|okay|oks|okk|blz|beleza|valeu|vlw|obrigad[oa]s?|obg|brigad[oa]|tmj|show|top|perfeito|certo|combinado|joia|jóia|fechado|entendi|entendido|ta|tá|bom|beleza|sim|isso|aguardo|aguardando|no|fico|de|nada|então|entao|demais|massa|tranquilo|ótimo|otimo|legal|maravilha|abraço|abraco|abs|grato|grata|agradeço|agradeco|disponha|igualmente|vc|você|voce|também|tambem|muito|mto|mt)$/i;
-  function vacFecho(t) { var s = String(t || '').toLowerCase().replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu, ' ').replace(/[!.,;:?…]+/g, ' ').trim(); if (!s) return /[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u.test(String(t || '')); var w = s.split(/\s+/); return w.length <= 6 && w.every(function (x) { return VAC_FECHO.test(x); }); }
+  var VAC_FECHO = /^(ok|okay|oks|okk|blz|beleza|valeu|vlw|obrigad[oa]s?|obg|brigad[oa]|tmj|show|top|perfeito|certo|combinado|joia|jóia|fechado|entendi|entendido|ta|tá|bom|beleza|sim|isso|aguardo|aguardando|no|fico|de|nada|então|entao|demais|massa|tranquilo|tranquila|mano|chefe|chefia|brother|irmao|irmão|parceiro|parça|amigo|amiga|querido|querida|meu|show|blz|valew|perfect|grato|ótimo|otimo|legal|maravilha|abraço|abraco|abs|grato|grata|agradeço|agradeco|disponha|igualmente|vc|você|voce|também|tambem|muito|mto|mt)$/i;
+  function vacFecho(t) { var s = String(t || '').toLowerCase().replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu, ' ').replace(/[!.,;:?…]+/g, ' ').trim(); if (!s) return /[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u.test(String(t || '')); var w = s.split(/\s+/); return w.length <= 6 && w.every(function (x) { return VAC_FECHO.test(x) || /^(obrigad\w*|valeu\w*|vale+u+|brigad\w*|ok+|blz+|top+|show+|ha(ha)+h?|ah?(ha)+|k{3,}|rs+|hehe+|hihi+|uhu+|aham+|isso+|beleza+)$/i.test(x); }); }
   async function vacRodada() {
     if (vacOcup || !vivo() || !motorOk) return; vacOcup = true;
     try {
@@ -3978,10 +3994,10 @@
       if (sit.tipo === 'colega' || sit.tipo === 'fornecedor') { VAC_ENV[c.nome] = { b: c.t, t: agora, skip: 1 }; continue; }
       var txt; _autoCtx = { falei: !!c.falei, escrevi: false }; try { txt = focoTexto(c.nome, 1, '', Math.round((agora - c.t) / 60000)); } finally { _autoCtx = null; }
       await dormir(1500 + Math.random() * 2500);
-      var sr = await motor('enviar', { id: c.id, texto: txt }, 25000); if (!sr || sr.erro) { focoD(c.nome, '✖ vácuo: não consegui mandar' + (sr && sr.erro ? ': ' + sr.erro : '')); continue; }
+      var sr = await mandarAuto(c, txt); if (!sr.ok) { focoD(c.nome, sr.espera ? '⏳ vácuo: motor falhou — mando pela tela no seu próximo respiro' : '✖ vácuo: não consegui mandar: ' + sr.erro); continue; }
       VAC_ENV[c.nome] = { b: c.t, t: Date.now(), txt: txt }; c.avis = Date.now(); autoUlt[c.nome] = txt; autoPend[c.nome] = { ts: Date.now(), txt: txt, aus: '' }; focoHist.push(Date.now()); n++;
       try { chrome.storage.local.set({ vacEnv: VAC_ENV }); autoGravar(); } catch (x) { }
-      focoD(c.nome, '✔ vácuo: aviso mandado'); msg({ t: 'acao', acao: 'autoSaud', arg: { nome: c.nome, tel: c.tel || '', texto: txt, modo: 'vacuo' } });
+      focoD(c.nome, '✔ vácuo: aviso mandado' + (sr.tela ? ' (pela tela)' : '')); msg({ t: 'acao', acao: 'autoSaud', arg: { nome: c.nome, tel: c.tel || '', texto: txt, modo: 'vacuo' } });
       if (AUTO.naoLida !== false) { await dormir(700); await motor('naoLida', { id: c.id }, 10000); }
     }
     if (n) { cmToast('📭 Mandei aviso pra ' + n + ' no vácuo'); focoPintar(); }
@@ -4061,7 +4077,7 @@
         '<div class="fo-aji">' + sw('ligacao', '<b>Avisar quem ligou</b>') + '<small>Ex.: o Rafael ligou pelo WhatsApp e você não atendeu. Ele recebe "Vi sua ligação! Tô fechando uma cotação aqui, já te retorno 👍".</small></div>' +
         '<div class="fo-aji">' + sw('posFila', '<b>Dizer quantos estão na frente</b>') + '<small>Ex.: a mensagem sai com "(tem 2 na sua frente)" no fim. Vem desligado: pode soar como central de atendimento e fica estranho se você responder fora da ordem.</small></div></div>' : '') +
       (function () { var hh = function (t) { var d = new Date(t); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); };
-        return '<div class="fo-tt">O que fiz na última olhada</div><div class="fo-dg">' + (focoDiag.t ? hh(focoDiag.t) + ' · ' + focoDiag.n + ' conversa' + (focoDiag.n === 1 ? '' : 's') + ' não lida' + (focoDiag.n === 1 ? '' : 's') : 'ainda não olhou') + (focoDiag.st ? ' — ' + esc(focoDiag.st) : '') +
+        return '<div class="fo-tt">O que fiz na última olhada</div><div class="fo-dg">' + (focoDiag.t ? hh(focoDiag.t) + ' · ' + focoDiag.n + ' conversa' + (focoDiag.n === 1 ? '' : 's') + ' não lida' + (focoDiag.n === 1 ? '' : 's') : '') + (focoDiag.st ? ' — ' + esc(focoDiag.st) : '') +
           focoDiag.l.map(function (x) { return '<div><b>' + esc(x.n) + '</b> · ' + esc(x.t) + ' <small>' + hh(x.q) + '</small></div>'; }).join('') + '</div>'; })() +
       '<div class="fo-ft"><span data-fo="aj">⚙️ ' + (FPOP._aj ? 'Fechar ajustes' : 'Ajustes') + '</span><span data-fo="exp">❓ ' + (FPOP._exp ? 'Fechar explicação' : 'Como funciona') + '</span>' + (FOCO.on ? '<button data-fo="des">Desligar</button>' : '<button class="v" data-fo="lig">🎯 Ligar agora</button>') + '</div>';
     try { var bx = FPOP.getBoundingClientRect(); if (bx.bottom > window.innerHeight - 8) FPOP.style.top = Math.max(8, window.innerHeight - bx.height - 8) + 'px'; } catch (e) { } // 26.7 - não passa do fim da tela

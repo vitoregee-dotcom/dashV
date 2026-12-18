@@ -4025,7 +4025,20 @@
   function vqPerguntando() { return FCFG.perguntar !== false; }
   function vqTem(nome) { return VQ.some(function (q) { return q.c.nome === nome; }); }
   function vqRecusado(nome, t0) { return (VQ_NAO[nome] || 0) >= (t0 || 0) - 1000; }
-  function vqAdd(q) { if (vqTem(q.c.nome)) return; VQ.push(q); vqPinta(); try { cmToast('🤖 Tenho uma resposta pra você aprovar'); } catch (e) { } }
+  function vqAdd(q) { if (vqTem(q.c.nome)) return; q.id = q.id || (q.c.nome + '|' + (q.c.t || 0) + '|' + (q.modo || '')).slice(0, 190); VQ.push(q); vqPinta(); try { cmToast('🤖 Tenho uma resposta pra você aprovar'); } catch (e) { } aprovPor(q); }
+  // 29.1 - A pedido do Vitor ("uma tela no iPad onde as cotações aparecem pra aprovação minha e calibragem"): cada item da fila também vai pro PF (tabela pf_aprov)
+  // e a decisão tomada no iPad volta pra cá (aprovTick a cada 8 s) e é mandada igual ao botão do cartão.
+  function aprovAlts() { try { var ap = AUTO.aprend || {}, L = []; Object.keys(ap.fr || {}).forEach(function (k) { (ap.fr[k] || []).forEach(function (x) { if (x.n > 0 && x.t) L.push(x); }); }); return L.sort(function (a, b) { return b.n - a.n; }).map(function (x) { return String(x.t); }).filter(function (t) { return t && t.indexOf('{') < 0; }).slice(0, 4); } catch (e) { return []; } }
+  function aprovPor(q) { try { msg({ t: 'acao', acao: 'aprovPor', arg: { id: q.id, nome: q.c.nome, modo: q.modo || '', min: q.min || 0, t: q.c.t || 0, ele: q.ele || '', txt: q.txt || '', ia: !!(q.ft && q.ft.ia), motivo: (q.ft && q.ft.motivo) || '', cot: q.cot || null, alts: aprovAlts(), conversa: (q.c.ms || []).slice(-8).map(function (m) { return { eu: !!m.eu, txt: String(m.txt || '').slice(0, 400), tipo: m.tipo || '' }; }) } }); } catch (e) { } }
+  function aprovFim(q, st, txt) { try { if (q && q.id) msg({ t: 'acao', acao: 'aprovFim', arg: { id: q.id, st: st, txt: txt } }); } catch (e) { } }
+  var aprovOcup = false;
+  async function aprovTick() { if (aprovOcup || !vivo()) return; aprovOcup = true;
+    try { var r = await msg({ t: 'acao', acao: 'aprovDecisoes' }), l = (r && r.l) || [];
+      for (var i = 0; i < l.length; i++) { var d = l[i], q = VQ.filter(function (x) { return x.id === d.id; })[0];
+        if (!q) { aprovFim({ id: d.id }, 'perdido'); continue; }
+        await vqAcao(d.st === 'sim' ? 'sim' : 'nao', q, d.txt_final || q.txt, true); }
+    } catch (e) { } finally { aprovOcup = false; } }
+  setInterval(function () { if (VQ.length) aprovTick(); }, 8000);
   function vqLog(q, ok, final) { try { chrome.storage.local.get(['vqLog'], function (r) { var l = (r && r.vqLog) || []; l.push({ ts: Date.now(), nome: q.c.nome, modo: q.modo, ele: q.ele, sug: q.txt, final: final || '', ok: ok }); chrome.storage.local.set({ vqLog: l.slice(-300) }); }); } catch (e) { } }
   // 29.0 - bloco da cotação que o PF montou sozinho (até 5 itens com código e quantidade)
   function vqMoeda(v) { return 'R$ ' + (+v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -4047,17 +4060,17 @@
       '<div class="vq-ab"><span data-vq="abrir">Abrir a conversa ›</span></div></div>' +
       '<div class="vq-ft">' + (q.cot && q.cot.num ? '<button class="vq-cb" data-vq="cot">📄 Abrir cotação</button><span class="vq-sp"></span>' : '') + '<button data-vq="nao">Não mandar</button><button class="ok" data-vq="sim">Mandar</button></div>';
   }
-  async function vqAcao(a) {
-    var q = VQ[0]; if (!q) return;
+  async function vqAcao(a, qR, tR, remoto) {
+    var q = qR || VQ[0]; if (!q) return;
     if (a === 'fechar') { VQ.shift(); vqPinta(); return; } // decide depois: volta na próxima olhada
     if (a === 'abrir') { try { flAbrir(q.c.nome, q.c.id); } catch (e) { } return; }
     if (a === 'cot') { if (q.cot && q.cot.num) msg({ t: 'acao', acao: 'cotAbrirNum', arg: { num: q.cot.num }, focar: true }); return; } // 29.0
-    VQ.shift();
-    if (a === 'nao') { VQ_NAO[q.c.nome] = Date.now(); try { chrome.storage.local.set({ vqNao: VQ_NAO }); } catch (e) { } vqLog(q, false); vqAprender(q, false); focoD(q.c.nome, 'você disse pra não mandar'); vqPinta(); return; }
-    var t = ((VQ_EL && VQ_EL.querySelector('.vq-tx')) || {}).value || q.txt; t = String(t).trim(); vqPinta();
+    var ix = VQ.indexOf(q); if (ix >= 0) VQ.splice(ix, 1);
+    if (a === 'nao') { aprovFim(q, remoto ? 'nao_ok' : 'nao'); VQ_NAO[q.c.nome] = Date.now(); try { chrome.storage.local.set({ vqNao: VQ_NAO }); } catch (e) { } vqLog(q, false); vqAprender(q, false); focoD(q.c.nome, 'você disse pra não mandar'); vqPinta(); return; }
+    var t = tR != null ? tR : (((VQ_EL && VQ_EL.querySelector('.vq-tx')) || {}).value || q.txt); t = String(t).trim(); vqPinta();
     if (!t) return; vqLog(q, true, t); vqAprender(q, true, t);
-    var sr = await mandarAuto(q.c, t); if (!sr.ok) { cmToast('Não consegui mandar pro ' + q.c.nome + (sr.erro ? ': ' + sr.erro : '')); return; }
-    try { await q.fim(t, sr); } catch (e) { } cmToast('✔ Mandei pro ' + q.c.nome);
+    var sr = await mandarAuto(q.c, t); if (!sr.ok) { aprovFim(q, 'erro', t); cmToast('Não consegui mandar pro ' + q.c.nome + (sr.erro ? ': ' + sr.erro : '')); return; }
+    try { await q.fim(t, sr); } catch (e) { } aprovFim(q, 'mandado', t); cmToast('✔ Mandei pro ' + q.c.nome + (remoto ? ' (aprovado no iPad)' : ''));
   }
   // 28.3 - A pedido do Vitor ("quero sim. quero q ele aprenda"): o que você DIGITA direto no WhatsApp pra pedir um tempinho também ensina.
   // Cliente mandou, a sua 1ª resposta (de verdade, não automática) foi curta e de pedir tempo ("já te passo", "tô vendo aqui", "um minutinho")

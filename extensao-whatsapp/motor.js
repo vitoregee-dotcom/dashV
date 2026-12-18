@@ -129,6 +129,8 @@
       await W().status.sendImageStatus(a.data, { caption: a.legenda || '' });
       return { ok: true };
     },
+    // 26.6 - 🎯 Modo foco: ligações que chegaram (o WhatsApp avisa pelo evento call.incoming_call); a extensão pergunta as de depois de 'desde'
+    chamadas: async function (a) { var d = +(a && a.desde) || 0; return { l: CALLS.filter(function (c) { return c.t > d; }) }; },
     abrir: async function (a) { await W().chat.openChatBottom(a.id); return { ok: true }; }, // 4.69 - abrir conversa pela lista do filtro
     naoLida: async function (a) { await W().chat.markIsUnread(a.id); return { ok: true }; },
     // todas as conversas de pessoa, com quantas listas/etiquetas cada uma tem (pra pôr na lista "Cliente PF" só quem não tem nenhuma)
@@ -147,6 +149,13 @@
     },
     labelAdd: async function (a) { await W().labels.addOrRemoveLabels(a.ids, [{ labelId: a.labelId, type: 'add' }]); return { ok: true }; }
   };
+  var CALLS = [];
+  var callTmr = setInterval(function () {
+    try { if (!pronto() || !W().on) return; clearInterval(callTmr);
+      W().on('call.incoming_call', async function (c) { try { var id = ser(c && (c.peerJid || c.from || c.id)); if (!id || /@g\.us/.test(id)) return; var nome = ''; try { var ch = await W().chat.get(id); nome = (ch && (ch.formattedTitle || ch.name)) || ''; } catch (x) { }
+        CALLS.push({ id: id, nome: nome, t: Date.now(), video: !!(c && c.isVideo), tel: await telDe(id) }); CALLS = CALLS.slice(-50); } catch (x) { } });
+    } catch (x) { }
+  }, 3000);
   window.addEventListener('message', async function (e) {
     var d = e.data; if (e.source !== window || !d || d.__pfMotor !== 'req') return;
     var r;

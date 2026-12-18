@@ -721,6 +721,10 @@
     pinta();
   }
   var AJUDA = [
+    ['Novo (26.6)', [
+      ['🎯', 'Modo foco', 'Liga sozinho quando você fica 1 min em outro programa (JBoss antigo, Excel…) ou está conversando com um cliente (3 mensagens suas na mesma conversa em 5 min). Quem chamar e esperar 3 min recebe UMA mensagem do seu jeito ("Bom dia, João! Tô fechando uma cotação aqui, já te respondo 👍"); se ainda estiver esperando depois de 15 min, um "tô finalizando". Ligação não atendida também. Colega e fornecedor não recebem. Desliga quando você volta e responde. O botão 🎯 (título e coluna) mostra quantos esperam e abre a fila e os ajustes. Precisa do ⚙️ motor.'],
+      ['📷', 'Fotos de hoje na coluna', 'A câmera fica na coluna com o automático ligado: número verde = fotos achadas hoje, laranja = peças não achadas pra você conferir, ! = entrar na conta da Microsoft. Clique abre a janela no PF.']
+    ]],
     ['Novo (21.8)', [
       ['📂', 'Foto procurada em segundo plano', 'Alt+B → ⋯ → Procurar foto na pasta da Encopel / no site da Perkins: a guia abre ESCONDIDA e você continua no WhatsApp. Um cartão mostra que está procurando (rodinha e segundos) e, achando, as fotos pra marcar e 📷 Pôr na ficha. Se pedir login ou demorar, "Abrir a guia" mostra a página.']
     ]],
@@ -956,6 +960,8 @@
     if (ac === 'listaMassa') { listaMassa(b); return; } // 4.57
     if (ac === 'railGrp') { railGrpAbrir(arg, b); return; } if (ac === 'railMais') { railMaisAbrir(b); return; } // 17.0
     if (ac === 'crmHoje') { crmHojeAbrir(); return; } // 9.3 - 📒 relatório do CRM
+    if (ac === 'focoPop') { focoPopAbrir(b); return; } // 26.6
+    if (ac === 'fhEntrar' && !FH.login) { msg({ t: 'acao', acao: 'irTela', arg: 'fotos' }); return; } // 26.6
     if (ac === 'fhEntrar') { try { chrome.runtime.sendMessage({ t: 'abrirUrl', url: FH.url }); } catch (e) { } msg({ t: 'acao', acao: 'fhEntrei', arg: {} }); FH.login = false; fhPintar(); cmToast('Abrindo a pasta da Encopel — entre na conta da Microsoft e pode fechar a aba'); return; } // 26.3
     if (ac === 'crmDesf') { crmDesf(b, arg); return; }
     if (ac === 'crmVarrer') { crmVarrer(b); return; }
@@ -3769,7 +3775,153 @@
   var MESA = null; // 7.2 - {t, ic, nome} da mesa de quem está logado no PF
   // 26.3 - A pedido do Vitor ("e a extensão não mostra? eu nem tenho entrado no Meu dia"): 📷 Fotos de hoje pedindo login da Microsoft = câmera laranja na coluna do PF; clique abre a pasta pra entrar.
   var FH = { login: false };
-  function fhPintar() { try { var d = RAIL && RAIL.querySelector('.pfwa-railfh'); if (!d) return; d.style.display = FH.login ? '' : 'none'; d.title = '⚠ Fotos de hoje: a pasta da Encopel não respondeu' + (FH.txt ? ' (' + FH.txt + ')' : '') + ' — clique pra abrir a pasta e entrar na conta da Microsoft. Depois ele baixa sozinho.'; } catch (e) { } }
+  // 26.6 - A pedido do Vitor ("cadê o ícone que ia mostrar das fotos? pra eu saber que tá funcionando"): a câmera fica sempre na coluna com o automático ligado —
+  // número verde = fotos achadas hoje, laranja = tem peça pra você conferir, "!" = login da Microsoft. Clique abre a janela 📷 Fotos de hoje no PF.
+  function fhPintar() { try { var d = RAIL && RAIL.querySelector('.pfwa-railfh'); if (!d) return; var vis = FH.login || FH.on; d.style.display = vis ? '' : 'none'; if (!vis) return;
+    d.classList.toggle('lg', !!FH.login); d.innerHTML = railSvg('cam') + (FH.login ? '<b>!</b>' : (FH.conf ? '<b class="cf">' + FH.conf + '</b>' : (FH.ok ? '<b class="ok">' + FH.ok + '</b>' : '')));
+    d.title = FH.login ? '⚠ Fotos de hoje: a pasta da Encopel não respondeu' + (FH.txt ? ' (' + FH.txt + ')' : '') + ' — clique pra abrir a pasta e entrar na conta da Microsoft. Depois ele baixa sozinho.'
+      : '📷 Fotos de hoje ' + (FH.pausa ? '(pausado hoje)' : 'funcionando') + ': ' + (FH.ok || 0) + ' com foto de ' + (FH.feitos || 0) + ' procuradas hoje (meta ' + (FH.porDia || 25) + ')' + (FH.conf ? ' · ' + FH.conf + ' não achadas pra você conferir' : '') + ' — clique pra ver'; } catch (e) { } }
+  // ═══ 26.6 - 🎯 MODO FOCO ═══ (A pedido do Vitor: "quando estou fazendo uma cotação os clientes ficam chamando, ligando… mensagens humanizadas pedindo pra aguardar"
+  // → prévia docs/referencias/modo-foco/previa.png + "JBoss antigo não é web" + "às vezes tô no WhatsApp mesmo tratando um assunto" + "mandar outra msg tipo finalizando?").
+  // Liga sozinho: 1 min fora do Chrome (JBoss antigo, Excel…) ou você conversando com alguém (3 mensagens suas na mesma conversa em 5 min). Quem chamar e esperar
+  // 3 min recebe UMA mensagem do seu jeito (+ 1 "tô finalizando" depois de 15 min, se ainda estiver esperando); ligação não atendida também. Colega e fornecedor não recebem.
+  // Desliga quando você volta e responde alguém (ligado à mão = só desliga à mão). Fila de quem esperou no botão 🎯. Manda pelo ⚙️ motor (com "digitando").
+  var FOCO_PAD = { lig: true, fora: 1, conv: 3, espera: 3, seg: 15, ligacao: true, posFila: false };
+  var FCFG = JSON.parse(JSON.stringify(FOCO_PAD)), FOCO = { on: false, manual: false, motivo: '', desde: 0, env: {}, fila: {}, voltou: 0 };
+  var focoForaDesde = 0, focoMine = {}, focoUltSig = {}, focoUltEnvio = 0, focoOcup = false, focoHist = [], focoCallVisto = 0;
+  var FOCO_MOT = { fora: 'você foi pra outro programa', conversa: 'você está conversando com um cliente', manual: 'ligado por você' };
+  try { chrome.storage.local.get(['focoCfg', 'foco'], function (r) { if (r && r.focoCfg) for (var k in r.focoCfg) FCFG[k] = r.focoCfg[k]; if (r && r.foco) { FOCO = r.foco; FOCO.env = FOCO.env || {}; FOCO.fila = FOCO.fila || {}; if (FOCO.on && Date.now() - FOCO.desde > 10 * 3600000) FOCO.on = false; } focoPintar(); }); } catch (e) { }
+  function focoGravar() { try { chrome.storage.local.set({ foco: FOCO }); } catch (e) { } }
+  function focoN(t) { return String(t || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+  function focoFila() { return Object.keys(FOCO.fila || {}).map(function (n) { return FOCO.fila[n]; }).sort(function (a, b) { return a.t - b.t; }); }
+  function focoLigar(motivo, manual) {
+    if (FOCO.on) { if (manual) { FOCO.manual = true; FOCO.motivo = 'manual'; focoGravar(); focoPintar(); } return; }
+    var velha = FOCO.fila || {}; FOCO = { on: true, manual: !!manual, motivo: motivo, desde: Date.now(), env: {}, fila: velha, voltou: 0 };
+    focoGravar(); focoPintar(); cmToast('🎯 Modo foco ligado — ' + (FOCO_MOT[motivo] || ''));
+  }
+  function focoDesligar(porVoce) {
+    if (!FOCO.on) return; FOCO.on = false; FOCO.manual = false; FOCO.fim = Date.now(); focoGravar(); focoPintar();
+    var n = focoFila().length; if (n) { cmToast('🎯 Modo foco desligado — ' + n + ' te esperando'); focoPopAbrir(); } else if (porVoce) cmToast('🎯 Modo foco desligado');
+  }
+  function focoOcupadoCom() { var lim = Date.now() - 5 * 60000, achou = ''; Object.keys(focoMine).forEach(function (n) { focoMine[n] = focoMine[n].filter(function (t) { return t > lim; }); if (focoMine[n].length >= (+FCFG.conv || 3)) achou = n; }); return achou; }
+  function focoTexto(nome, n, tipo) {
+    var pos = ''; if (FCFG.posFila) { var f = focoFila(), i = f.map(function (x) { return x.nome; }).indexOf(nome); if (i >= 0 && f.length > 1) pos = ' (tem ' + i + ' na sua frente)'; }
+    var conv = FOCO.motivo === 'conversa', sor = function (l) { return l[Math.floor(Math.random() * l.length)]; }, frase;
+    if (tipo === 'lig') frase = sor(['Vi sua ligação! Tô fechando uma cotação aqui, já te retorno 👍', 'Vi que você ligou. Tô no meio de um atendimento, já te retorno 👍']);
+    else if (n >= 2) frase = sor(['Tô finalizando aqui, já já falo com você 🙏', 'Quase terminando, já te respondo 👍', 'Só mais um pouquinho, tô terminando aqui e já te respondo 🙏']);
+    else frase = conv ? sor(['Tô atendendo um cliente aqui, já te respondo 👍', 'Tô no meio de um atendimento, já falo com você 👍']) : sor(['Tô fechando uma cotação aqui, já te respondo 👍', 'Só um instante, tô terminando uma cotação e já falo com você 👍', 'Tô finalizando um atendimento aqui, já te respondo 👍']);
+    var sd = n >= 2 ? '' : saudacaoAbertura(nome);
+    return (sd ? sd + ' ' : '') + frase + pos;
+  }
+  // tick: liga/desliga sozinho e vê quando você responde
+  function focoTick() {
+    if (!vivo()) return; var agora = Date.now(), fora = document.hidden || !document.hasFocus();
+    if (fora) { if (!focoForaDesde) focoForaDesde = agora; }
+    else { if (focoForaDesde && FOCO.on && FOCO.motivo === 'fora') FOCO.voltou = agora; focoForaDesde = 0; }
+    var c = contatoAt, mandei = 0;
+    if (c && c.nome && !c.grupo) {
+      var ms = []; try { ms = lerMensagens(); } catch (e) { }
+      var eu = ms.filter(function (m) { return m.eu; }), u = eu[eu.length - 1];
+      if (u) { var sig = u.t + '|' + (u.q || '') + '|' + eu.length, auto = focoN(autoUlt[c.nome]), envF = FOCO.env[c.nome];
+        if (focoUltSig[c.nome] && focoUltSig[c.nome] !== sig && (!u.q || agora - u.q < 3 * 60000) && focoN(u.t) !== auto && !(envF && focoN(u.t) === focoN(envF.txt))) {
+          (focoMine[c.nome] = focoMine[c.nome] || []).push(agora); mandei = agora;
+          if (FOCO.fila[c.nome]) { delete FOCO.fila[c.nome]; focoGravar(); focoPintar(); } }
+        focoUltSig[c.nome] = sig; }
+    }
+    if (mandei) focoUltEnvio = mandei;
+    var ocup = focoOcupadoCom();
+    if (!FOCO.on && FCFG.lig !== false) {
+      if (focoForaDesde && agora - focoForaDesde >= (+FCFG.fora || 1) * 60000) focoLigar('fora');
+      else if (ocup) { focoLigar('conversa'); FOCO.ocup = ocup; }
+    } else if (FOCO.on && !FOCO.manual) {
+      if (ocup) FOCO.ocup = ocup;
+      if (FOCO.motivo === 'fora' && !fora && FOCO.voltou && focoUltEnvio > FOCO.voltou) { if (ocup) { FOCO.motivo = 'conversa'; focoGravar(); focoPintar(); } else focoDesligar(); }
+      else if (FOCO.motivo === 'conversa') { if (focoForaDesde && agora - focoForaDesde >= (+FCFG.fora || 1) * 60000) { FOCO.motivo = 'fora'; FOCO.voltou = 0; focoGravar(); focoPintar(); } else if (!ocup) focoDesligar(); }
+    }
+  }
+  // rodada: quem chamou e está esperando (pelo motor, sem abrir a conversa)
+  async function focoRodada() {
+    if (!FOCO.on || focoOcup || !vivo()) return; if (!motorOk && !(await motorChecar())) return;
+    try { var sL = await chrome.storage.local.get(['lote']); if (sL.lote && !sL.lote.fim) return; } catch (e) { }
+    focoOcup = true;
+    try {
+      var agora = Date.now(), esp = (+FCFG.espera || 3) * 60000, aberta = (contatoAt && !document.hidden && document.hasFocus()) ? contatoAt.nome : '';
+      var h1 = agora - 3600000; focoHist = focoHist.filter(function (t) { return t > h1; });
+      var r = await motor('chats', {}, 20000), L = (r && Array.isArray(r.l)) ? r.l : [], mandou = 0;
+      // ligações (não dá pra saber se atendeu: só conta se a conversa não teve mensagem sua depois)
+      if (FCFG.ligacao !== false) { var rc = await motor('chamadas', { desde: Math.max(FOCO.desde, focoCallVisto) }, 8000);
+        ((rc && rc.l) || []).forEach(function (k) { focoCallVisto = Math.max(focoCallVisto, k.t); if (!L.some(function (x) { return x.id === k.id; })) L.push({ id: k.id, nome: k.nome, tel: k.tel, t: k.t, lig: 1 }); else L.forEach(function (x) { if (x.id === k.id) x.lig = 1; }); }); }
+      for (var i = 0; i < L.length && mandou < 4; i++) {
+        var c = L[i]; if (!c.nome || c.nome === FOCO.ocup || c.nome === aberta || !c.t || agora - c.t > 3 * 3600000) continue;
+        if ((AUTO.nunca || []).indexOf(c.nome) >= 0 || cmdAutorizado(c.nome, c.tel)) continue;
+        var m = await motor('msgs', { id: c.id, n: 20 }, 15000), ms = (m && Array.isArray(m.l)) ? m.l.slice().sort(function (a, b) { return a.t - b.t; }) : [];
+        var e = FOCO.env[c.nome], lastEu = null; ms.forEach(function (x) { if (x.eu) lastEu = x; });
+        if (lastEu && (!e || (lastEu.t > e.t + 2000 && focoN(lastEu.txt) !== focoN(e.txt)))) { if (FOCO.fila[c.nome] && lastEu.t > FOCO.fila[c.nome].t) { delete FOCO.fila[c.nome]; focoGravar(); } if (!e || !c.lig) continue; } // você já respondeu
+        var bloco = [], t0 = c.t, foto = false; for (var j = ms.length - 1; j >= 0 && !ms[j].eu; j--) { if (ms[j].txt) bloco.unshift(ms[j].txt); if (/image|video|document/.test(ms[j].tipo || '')) foto = true; t0 = ms[j].t; }
+        if (!FOCO.fila[c.nome]) { FOCO.fila[c.nome] = { nome: c.nome, id: c.id, tel: c.tel || '', t: t0 || c.t, txt: (c.lig ? '📞 ligou · ' : '') + (bloco.join(' ').slice(0, 90) || (foto ? '📷 mandou arquivo' : '')), n: 0 }; focoGravar(); focoPintar(); }
+        var f = FOCO.fila[c.nome]; if (c.lig && f.txt.indexOf('📞') < 0) f.txt = '📞 ligou · ' + f.txt;
+        if (e && e.skip) continue;
+        var precisa = !e ? (agora - (t0 || c.t) >= esp || c.lig) : (e.n === 1 && +FCFG.seg > 0 && agora - e.t >= FCFG.seg * 60000);
+        if (!precisa || focoHist.length >= 20) continue;
+        if (!e) { var sit = {}; try { sit = await autoSitDe({ nome: c.nome, tel: c.tel }); } catch (x) { } if (sit.tipo === 'colega' || sit.tipo === 'fornecedor') { FOCO.env[c.nome] = { skip: 1, n: 0, t: agora }; delete FOCO.fila[c.nome]; focoGravar(); continue; } }
+        var d0 = new Date(); d0.setHours(0, 0, 0, 0); var falei = ms.some(function (x) { return x.eu && x.t >= d0.getTime(); });
+        var txt; _autoCtx = { falei: falei, escrevi: false }; try { txt = focoTexto(c.nome, e ? 2 : 1, (!e && c.lig) ? 'lig' : ''); } finally { _autoCtx = null; }
+        await dormir(1500 + Math.random() * 2500);
+        var sr = await motor('enviar', { id: c.id, texto: txt }, 25000); if (!sr || sr.erro) continue;
+        FOCO.env[c.nome] = { n: e ? 2 : 1, t: Date.now(), txt: txt }; f.n = FOCO.env[c.nome].n; focoHist.push(Date.now()); mandou++; focoGravar(); focoPintar();
+        msg({ t: 'acao', acao: 'autoSaud', arg: { nome: c.nome, tel: c.tel || '', texto: txt, modo: 'foco' } });
+        if (AUTO.naoLida !== false) { await dormir(700); await motor('naoLida', { id: c.id }, 10000); }
+      }
+    } catch (e) { } finally { focoOcup = false; }
+  }
+  setInterval(function () { try { focoTick(); } catch (e) { } }, 3000);
+  setInterval(function () { focoRodada().catch(function () { }); }, 20000);
+  // botão no título + coluna + janelinha
+  function focoBtnHtml() { var n = focoFila().length; return '<span class="pfm-gb pfm-foco' + (FOCO.on ? ' on' : '') + '" data-acao="focoPop" title="' + (FOCO.on ? '🎯 Modo foco ligado — ' + esc(FOCO_MOT[FOCO.motivo] || '') : '🎯 Modo foco desligado — liga sozinho quando você sai do Chrome ou está conversando com alguém') + '">🎯<span class="pfm-tx"> Foco</span>' + (n ? ' <b>' + n + '</b>' : '') + '</span>'; }
+  function focoPintar() { focoPintar0();
+    try { if (MENU) { MENU._h = ''; pintarMenu(); } } catch (e) { }
+    try { if (FPOP && FPOP.style.display === 'block') focoPopPinta(); } catch (e) { }
+  }
+  function focoPintar0() {
+    try { var d = RAIL && RAIL.querySelector('.pfwa-railfoco'); if (d) { var n = focoFila().length; d.classList.toggle('on', !!FOCO.on); d.innerHTML = railSvg('alvo') + (n ? '<b>' + n + '</b>' : ''); d.title = '🎯 Modo foco ' + (FOCO.on ? 'LIGADO — ' + (FOCO_MOT[FOCO.motivo] || '') : 'desligado') + (n ? ' · ' + n + ' esperando' : ''); } } catch (e) { }
+  }
+  var FPOP = null;
+  function focoPopAbrir(anc) {
+    if (!FPOP) { FPOP = document.createElement('div'); FPOP.id = 'pfwa-foco'; document.body.appendChild(FPOP);
+      FPOP.addEventListener('click', function (e) { var b = e.target.closest('[data-fo]'); if (!b) return; e.stopPropagation(); var a = b.getAttribute('data-fo'), v = b.getAttribute('data-v');
+        if (a === 'x') { FPOP.style.display = 'none'; return; }
+        if (a === 'lig') { focoLigar('manual', true); return; } if (a === 'des') { focoDesligar(true); return; }
+        if (a === 'abrir') { var it = FOCO.fila[v]; if (it) flAbrir(it.nome, it.id); return; }
+        if (a === 'tirar') { delete FOCO.fila[v]; focoGravar(); focoPintar(); return; }
+        if (a === 'limpar') { FOCO.fila = {}; focoGravar(); focoPintar(); return; }
+        if (a === 'aj') { FPOP._aj = !FPOP._aj; focoPopPinta(); return; }
+        if (a === 'tog') { FCFG[v] = FCFG[v] === false ? true : !FCFG[v]; chrome.storage.local.set({ focoCfg: FCFG }); focoPopPinta(); return; }
+      });
+      FPOP.addEventListener('change', function (e) { var k = e.target.getAttribute('data-fc'); if (!k) return; FCFG[k] = Math.max(0, +e.target.value || 0); chrome.storage.local.set({ focoCfg: FCFG }); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && FPOP && FPOP.style.display === 'block') { FPOP.style.display = 'none'; e.stopPropagation(); } }, true);
+      document.addEventListener('mousedown', function (e) { if (FPOP && FPOP.style.display === 'block' && !e.target.closest('#pfwa-foco,[data-acao="focoPop"]')) FPOP.style.display = 'none'; }, true);
+    }
+    FPOP.style.display = 'block'; focoPopPinta();
+    var r = anc && anc.getBoundingClientRect ? anc.getBoundingClientRect() : null;
+    if (r) { FPOP.style.top = Math.min(window.innerHeight - 120, r.bottom + 6) + 'px'; FPOP.style.left = Math.max(8, Math.min(window.innerWidth - 380, r.left)) + 'px'; }
+    else { FPOP.style.top = '60px'; FPOP.style.left = '80px'; }
+  }
+  function focoPopPinta() {
+    var f = focoFila(), ag = Date.now(), min = function (t) { var m = Math.round((ag - t) / 60000); return m < 1 ? 'agora' : m + ' min'; };
+    var sw = function (k, t) { var on = FCFG[k] !== false && FCFG[k] !== 0; return '<span class="fo-sw' + (on ? ' on' : '') + '" data-fo="tog" data-v="' + k + '"><i></i></span> ' + t; };
+    var num = function (k, w) { return '<input type="number" min="0" data-fc="' + k + '" value="' + esc(FCFG[k]) + '" style="width:' + (w || 46) + 'px">'; };
+    FPOP.innerHTML = '<div class="fo-hd"><b>🎯 Modo foco</b><span class="fo-st' + (FOCO.on ? ' on' : '') + '">' + (FOCO.on ? 'Ligado · ' + esc(FOCO_MOT[FOCO.motivo] || '') : 'Desligado') + '</span><span class="fo-x" data-fo="x">✕</span></div>' +
+      (motorOk ? '' : '<div class="fo-av">⚠ Pra responder sozinho precisa do ⚙️ motor ligado.</div>') +
+      '<div class="fo-tt">' + (f.length ? f.length + ' te esperando (ordem de chegada)' : 'Ninguém esperando') + (f.length ? '<span data-fo="limpar">limpar</span>' : '') + '</div>' +
+      '<div class="fo-ls">' + f.map(function (x) { return '<div class="fo-it"><div><b>' + esc(x.nome) + '</b><small>' + esc(x.txt || '') + (x.txt ? ' · ' : '') + 'esperando <em>' + min(x.t) + '</em>' + (x.n ? ' · ' + (x.n > 1 ? '2 mensagens' : 'avisado') : '') + '</small></div><button data-fo="abrir" data-v="' + esc(x.nome) + '">Abrir</button><span class="fo-tr" data-fo="tirar" data-v="' + esc(x.nome) + '" title="Tirar da fila">✕</span></div>'; }).join('') + '</div>' +
+      (FPOP._aj ? '<div class="fo-aj">' +
+        '<div>' + sw('lig', 'Ligar sozinho') + '</div>' +
+        '<div>Fora do Chrome há ' + num('fora') + ' min · ou ' + num('conv') + ' mensagens suas na mesma conversa em 5 min</div>' +
+        '<div>Responder quem espera há ' + num('espera') + ' min · 2ª mensagem ("tô finalizando") depois de ' + num('seg') + ' min <small>(0 = não manda)</small></div>' +
+        '<div>' + sw('ligacao', 'Avisar quem ligou') + ' &nbsp; ' + sw('posFila', 'Dizer quantos estão na frente') + '</div></div>' : '') +
+      '<div class="fo-ft"><span data-fo="aj">⚙️ ' + (FPOP._aj ? 'Fechar ajustes' : 'Ajustes') + '</span>' + (FOCO.on ? '<button data-fo="des">Desligar</button>' : '<button class="v" data-fo="lig">🎯 Ligar agora</button>') + '</div>';
+  }
+
   function mesaPintar() { try { var d = RAIL && RAIL.querySelector('.pfwa-raildia'); if (d && MESA) { d.innerHTML = railSvg(MESA.ic === '🛒' ? 'cart' : MESA.ic === '📥' ? 'inbox' : 'sun'); d.title = MESA.ic + ' ' + MESA.nome + ' — abre o PF já nessa tela'; } } catch (e) { } }
   function mpPintar() { mesaPintar();
     var MP = mpVisiveis();
@@ -3823,7 +3975,7 @@
   // 17.0 - ícones de traço fino (iguais aos da barra do WhatsApp)
   function railSvg(k) { var P = { sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
       crm: '<path d="M6 3h11a2 2 0 012 2v16H8a2 2 0 01-2-2z"/><path d="M10 8h5M10 12h5"/>', cart: '<path d="M3 4h2l2.5 11h11L21 7H6.2"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',
-      inbox: '<path d="M4 13l2-8h12l2 8v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/>', more: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>', cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>' };
+      inbox: '<path d="M4 13l2-8h12l2 8v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/>', more: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>', cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', alvo: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/>' };
     return '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + (P[k] || '') + '</svg>'; }
   // 17.0 - "pq essa cor é diferente?": a coluna copia o fundo, a borda e a cor dos ícones da barra de navegação do próprio WhatsApp (claro ou escuro)
   var _railCorTs = 0;
@@ -4010,6 +4162,7 @@
     var h = '<span class="pfm-logo" data-acao="abrirPF" title="Abrir o PartsFlow (se estiver fechado, abre numa guia nova atrás, sem sair do WhatsApp)">PF</span>'; /* 24.8 */
     if (gSel) h += '<span class="pfm-gb on" data-acao="menuDD" title="Trocar o grupo">' + (gSel === 'semg' ? '❔' : '<i class="pfm-dot" style="background:' + esc(gCor[gSel] || '#8a96a8') + '"></i>') + '<span class="pfm-tx">' + (gSel === 'semg' ? 'Sem grupo' : esc(gSel)) + '</span> <b>' + (gSel === 'semg' ? nSemG : (gN[gSel] || 0)) + '</b></span><span class="pfm-gx" data-acao="menuFiltro" data-arg="" title="Ver todas as conversas">✕</span>';
     else h += '<span class="pfm-gb" data-acao="menuDD" title="Ver só as conversas de um grupo"><svg class="pfm-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg><span class="pfm-tx"> Grupo</span> ▾</span>';
+    h += focoBtnHtml(); // 26.6
     if (nPend) h += '<span class="pfm-gb pfm-emit' + (menuFiltro === 'pend' ? ' on' : '') + '" data-acao="menuFiltro" data-arg="pend" title="Conversas que você marcou com pendência">' + fxSvg('pend') + ' <b>' + nPend + '</b></span>';
     if (nEmit) h += '<span class="pfm-gb pfm-emit' + (menuFiltro === 'emitir' ? ' on' : '') + '" data-acao="menuFiltro" data-arg="emitir" title="Pedidos que você precisa emitir/mandar">' + fxSvg('box') + ' <b>' + nEmit + '</b></span>';
     if (menuDDab) {
@@ -4024,13 +4177,13 @@
     // 17.0 - A pedido do Vitor ("acho que a gente consegue melhorar essa barra" → opção D2 da prévia docs/referencias/whatsapp-coluna/ + "pq essa cor é diferente" + "esteticamente bonito"):
     // em cima 3 quadrinhos com os números dos pedidos (atrasados · a emitir · emitidos; clicou = lista ao lado), embaixo só Meu dia, CRM, Mesa e ⋯ (o resto).
     // Ícones de traço fino e cor/fundo copiados da barra do próprio WhatsApp (railCor), pra parecer parte dele. O 📄 saiu (o selo laranja do balão faz isso).
-    RAIL.innerHTML = '<div class="pfwa-cnts"></div><span class="pfwa-railfh" data-acao="fhEntrar" style="display:none">' + railSvg('cam') + '<b>!</b></span><div class="pfwa-railsp"></div>' +
+    RAIL.innerHTML = '<div class="pfwa-cnts"></div><span class="pfwa-railfh" data-acao="fhEntrar" style="display:none">' + railSvg('cam') + '<b>!</b></span><span class="pfwa-railfoco" data-acao="focoPop">' + railSvg('alvo') + '</span><div class="pfwa-railsp"></div>' +
       '<span class="pfwa-raildia" data-acao="irTela" data-arg="minhamesa" title="☀️ Meu dia — abre o PF já nessa tela">' + railSvg('sun') + '</span>' +
       '<span class="pfwa-railcrm" data-acao="crmHoje" title="📒 O que foi pro CRM — hoje, 7 dias, 30 dias">' + '<img src="' + chrome.runtime.getURL('icones/crm.png') + '" alt="" style="width:26px;height:auto">' + '</span>' +
       '<span data-acao="irTela" data-arg="mesa" title="🛒 Mesa do comprador">' + railSvg('cart') + '</span>' +
       '<span class="pfwa-railmais" data-acao="railMais" title="Mais: Meus pedidos, Cotações, Quadro, Início, Configurações…">' + railSvg('more') + '</span>';
     railCor();
-    mpPintar(); fhPintar();
+    mpPintar(); fhPintar(); try { focoPintar0(); } catch (e) { }
     badgesRender(); aplicarFiltro();
   }
 
@@ -4754,8 +4907,8 @@
   var JEITO_NAO = /^(tudo|td|bem|beleza|blz|boa|bom|dia|tarde|noite|segue|vou|j[aá]|pessoal|galera|como|vai|vamos|aqui|ok|obrigad[oa]|sim|n[aã]o|ent[aã]o|olha|veja|t[oô]|estou|tenho|temos|tem|consegui|preciso|sobre|esse|essa|isso|o|a|os|as|e|de|do|da|pra|para|que|qual|quando|me|te|voc[eê]|vc|sr|sra)$/i;
   var JEITO_LOC = {}, jeitoSig = {};
   function jeitoNorm(t) { return String(t || '').trim().toLowerCase().replace(/^[*_~\s]+/, ''); }
-  function jeitoAnalisar(nome) {
-    var ms = []; try { ms = lerMensagens(); } catch (e) { }
+  function jeitoAnalisar(nome, msArg) {
+    var ms = []; if (msArg) ms = msArg; else try { ms = lerMensagens(); } catch (e) { }
     var auto = {}; try { if (autoUlt[nome]) auto[String(autoUlt[nome]).trim()] = 1; if (autoPend[nome] && autoPend[nome].txt) auto[String(autoPend[nome].txt).trim()] = 1; } catch (e) { }
     var eu = ms.filter(function (m) { return m.eu && m.t && !auto[m.t.trim()] && m.t.length < 400; }).map(function (m) { return m.t; });
     var R = { ab: {}, fe: {}, ap: {}, n: eu.length };
@@ -4794,6 +4947,12 @@
       await msg({ t: 'acao', acao: 'jeitoSet', arg: { nome: c.nome, tel: c.tel || '', jeito: J } });
     } catch (e) { }
   }
+  // 26.6 - A pedido do Vitor ("já lê as antigas, todas que puder"): a varredura do CRM e o resumo da IA também aprendem o seu jeito com cada contato
+  async function jeitoDoHistorico(c, l) {
+    try { if (!c || !c.nome) return 0; var ms = (l || []).filter(function (x) { return x && x.txt; }).map(function (x) { return { eu: !!x.eu, t: String(x.txt || '').trim() }; });
+      var R = jeitoAnalisar(c.nome, ms); if (!R.n || (!jeitoTop(R.ab).length && !jeitoTop(R.fe).length && !jeitoTop(R.ap).length && !R.intimAuto)) return 0;
+      var old = JEITO_LOC[c.nome] || {}; JEITO_LOC[c.nome] = { ab: jeitoJunta(old.ab, R.ab), fe: jeitoJunta(old.fe, R.fe), ap: jeitoJunta(old.ap, R.ap), n: Math.max(old.n || 0, R.n), intimAuto: R.intimAuto || old.intimAuto || '' };
+      await msg({ t: 'acao', acao: 'jeitoSet', arg: { nome: c.nome, tel: c.tel || '', jeito: JEITO_LOC[c.nome] } }); return 1; } catch (e) { return 0; } }
   function jeitoResumoHtml(j) {
     if (!j) return ''; var ab = jeitoTop(j.ab).map(function (k) { return k === 'saud' ? 'Bom dia/tarde' : k === 'prezado' ? 'Prezado' : JEITO_AB_TXT[k]; }), fe = jeitoTop(j.fe).map(function (k) { return { tmj: 'tmj', abraco: 'abraço', valeu: 'valeu', att: 'Att.', joia: '👍', maos: '🙏', aperto: '🤝' }[k]; });
     var p = []; if (ab.length) p.push('abre com <b>' + esc(ab.join(', ')) + '</b>'); if (fe.length) p.push('fecha com <b>' + esc(fe.join(', ')) + '</b>'); if (j.intimAuto) p.push('tom <b>' + (j.intimAuto === 'formal' ? 'Formal' : 'Próximo') + '</b>');
@@ -5207,6 +5366,7 @@
   async function autoTick() {
     var aus = autoAusente();
     if (autoOcup) return;
+    if (FOCO && FOCO.on && !aus) return; // 26.6 - com o 🎯 Modo foco ligado ele é quem responde (sem mandar 2 mensagens)
     if (!aus && (!AUTO.on || !autoNoHorario())) return; // ausência vale a qualquer hora
     try { var sL = await chrome.storage.local.get(['lote']); if (sL.lote && !sL.lote.fim) return; } catch (e) { }
     autoOcup = true;
@@ -6195,14 +6355,15 @@
     var tot = { n: 0, cli: {}, tipos: {}, conv: 0, ign: 0, err: 0 };
     try {
       progSet(st, '🔄 Lendo as conversas…', 0, 0);
-      var r = await motor('recentes', { desde: Date.now() - 400 * 864e5 }, 180000);
+      var r = await motor('recentes', { desde: Date.now() - 5 * 365 * 864e5 }, 300000); /* 26.6 - todas que o WhatsApp tiver (até 5 anos) */
       var lista = (r && Array.isArray(r.l)) ? r.l : [];
       if (!lista.length) { st.textContent = '⚠ Não achei conversas pelo motor (' + ((r && r.erro) || 'vazio') + ').'; crmVarRodando = false; b.textContent = '🔄 Varrer as conversas antigas'; return; }
       for (var i = 0; i < lista.length && !crmVarParar; i++) {
         var c = lista[i];
         progSet(st, '🔄 Varrendo as conversas', i, lista.length, tot.n + ' anotações em ' + Object.keys(tot.cli).length + ' clientes');
-        var m = await motor('msgs', { id: c.id, n: 150 }, 30000);
+        var m = await motor('msgs', { id: c.id, n: 400 }, 45000);
         if (!m || m.erro || !Array.isArray(m.l)) { tot.err++; continue; }
+        tot.jeito = (tot.jeito || 0) + (await jeitoDoHistorico(c, m.l)); // 26.6
         var ms = m.l.filter(function (x) { return x && (x.txt || x.arq); }).map(function (x) { return { eu: !!x.eu, t: x.t, txt: String(x.txt || '').slice(0, 600), arq: x.eu && /document/.test(x.tipo || '') ? (x.arq || '') : '' }; });
         if (!ms.length) continue;
         var g = await msg({ t: 'acao', acao: 'crmVarrer', arg: { nome: c.nome || '', tel: c.tel || '', msgs: ms } });
@@ -6215,7 +6376,7 @@
     crmVarRodando = false; b.textContent = '🔄 Varrer as conversas antigas';
     var nm = { emit: '📦 pedidos a emitir', wa: '📌 vou verificar', prom: '📨 promessas/pedidos de material', mat: '📎 materiais mandados' };
     st.innerHTML = '<div class="pfwa-prog"><div class="pfwa-progt"><b>' + (crmVarParar ? '⏸ Parado' : '✔ Varredura pronta') + '</b></div>' +
-      '<div class="pfwa-progs" style="line-height:1.5"><b>' + tot.n + '</b> anotações novas em <b>' + Object.keys(tot.cli).length + '</b> clientes · ' + tot.conv + ' conversas de cliente lidas' + (tot.ign ? ' · ' + tot.ign + ' não são clientes do PF' : '') + (tot.err ? ' · ' + tot.err + ' com erro' : '') +
+      '<div class="pfwa-progs" style="line-height:1.5"><b>' + tot.n + '</b> anotações novas em <b>' + Object.keys(tot.cli).length + '</b> clientes · ' + (tot.jeito ? '🪞 aprendi seu jeito com <b>' + tot.jeito + '</b> contatos · ' : '') + tot.conv + ' conversas de cliente lidas' + (tot.ign ? ' · ' + tot.ign + ' não são clientes do PF' : '') + (tot.err ? ' · ' + tot.err + ' com erro' : '') +
       (Object.keys(tot.tipos).length ? '<br>' + Object.keys(tot.tipos).map(function (t) { return (nm[t] || t) + ': ' + tot.tipos[t]; }).join(' · ') : '') +
       '<br><small>Foi como histórico, com a data da mensagem. Mudou as frases no ⚙️ O que vai pro CRM? É só rodar de novo.</small></div></div>' +
       '<div class="pfwa-cfgbtns" style="margin-top:6px"><button class="pfwa-cfgb" data-acao="crmHoje">📒 Ver o relatório</button></div>';
@@ -6247,7 +6408,7 @@
     var filtro = null;
     if (teste) { var q = nomesArg ? String(nomesArg) : prompt('🧪 Testar o resumo em quais conversas?\nEscreva um pedaço do nome de cada uma, separado por vírgula.\nEx.: rogerio 1525, adailton', 'rogerio 1525, adailton'); if (q == null) return; filtro = q.split(',').map(function (x) { return resNorm(x).split(' ').filter(Boolean); }).filter(function (x) { return x.length; }); if (!filtro.length) return; }
     progSet(st, '🧠 Procurando as conversas…', 0, 0);
-    var r = await motor('recentes', { desde: Date.now() - 400 * 864e5, filtro: filtro }, filtro ? 60000 : 300000); /* 20.7 - no teste só busca o telefone das conversas com o nome */
+    var r = await motor('recentes', { desde: Date.now() - 5 * 365 * 864e5, filtro: filtro }, filtro ? 60000 : 300000); /* 26.6 */ /* 20.7 - no teste só busca o telefone das conversas com o nome */
     if (r && r.erro) { st.textContent = '⚠ O motor demorou demais pra listar as conversas' + (r.erro === 'tempo' ? '' : ' (' + r.erro + ')') + '. Tente de novo.'; return; }
     var lista = (r && Array.isArray(r.l)) ? r.l : [];
     if (filtro) lista = lista.filter(function (c) { var n = resNorm(c.nome); return filtro.some(function (ws) { return ws.every(function (w) { return n.indexOf(w) >= 0; }); }); });
@@ -6265,8 +6426,9 @@
     for (var i = 0; i < lista.length && !resParar; i++) {
       var c = lista[i];
       progSet(st, '🧠 Resumindo as conversas', i, lista.length, tot.feitos + ' dias resumidos · gasto ' + brl(tot.usd * 5.5));
-      var m = await motor('msgs', { id: c.id, n: 300 }, 40000);
+      var m = await motor('msgs', { id: c.id, n: 400 }, 45000);
       if (!m || m.erro || !Array.isArray(m.l)) { tot.err++; continue; }
+      await jeitoDoHistorico(c, m.l); // 26.6
       var x = await resEnviar({ nome: c.nome || '', tel: c.tel || '', msgs: resMsgs(m.l), varr: 1 });
       if (!x || x.erro && !x.k) { tot.err++; erro = (x && x.erro) || 'sem resposta do PF'; continue; }
       if (x.pulou) continue;

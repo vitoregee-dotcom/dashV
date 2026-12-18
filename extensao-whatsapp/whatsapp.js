@@ -3840,34 +3840,36 @@
     }
   }
   // rodada: quem chamou e está esperando (pelo motor, sem abrir a conversa)
+  var focoDiag = { t: 0, n: 0, l: [], st: '' }; // 27.0 - A pedido do Vitor ("não vi ninguém receber msg sozinho ainda"): registro do que a última olhada fez com cada conversa
+  function focoD(nome, txt) { try { focoDiag.l = focoDiag.l.filter(function (x) { return x.n !== nome; }); focoDiag.l.unshift({ n: nome, t: txt, q: Date.now() }); focoDiag.l = focoDiag.l.slice(0, 8); } catch (e) { } }
   async function focoRodada() {
-    if (!FOCO.on || focoOcup || !vivo()) return; if (!motorOk && !(await motorChecar())) return;
+    if (!FOCO.on) { focoDiag.st = 'foco desligado — só manda com ele ligado'; return; } if (focoOcup || !vivo()) return; if (!motorOk && !(await motorChecar())) { focoDiag.st = '⚠ motor desligado — sem ele não dá pra mandar'; focoDiag.t = Date.now(); return; }
     try { var sL = await chrome.storage.local.get(['lote']); if (sL.lote && !sL.lote.fim) return; } catch (e) { }
     focoOcup = true;
     try {
       var agora = Date.now(), esp = (+FCFG.espera || 3) * 60000, aberta = (contatoAt && !document.hidden && document.hasFocus()) ? contatoAt.nome : '';
       var h1 = agora - 3600000; focoHist = focoHist.filter(function (t) { return t > h1; });
-      var r = await motor('chats', {}, 20000), L = (r && Array.isArray(r.l)) ? r.l : [], mandou = 0;
+      var r = await motor('chats', {}, 20000), L = (r && Array.isArray(r.l)) ? r.l : [], mandou = 0; focoDiag.t = agora; focoDiag.n = L.length; focoDiag.st = L.length ? '' : 'nenhuma conversa não lida';
       // ligações (não dá pra saber se atendeu: só conta se a conversa não teve mensagem sua depois)
       if (FCFG.ligacao !== false) { var rc = await motor('chamadas', { desde: Math.max(FOCO.desde, focoCallVisto) }, 8000);
         ((rc && rc.l) || []).forEach(function (k) { focoCallVisto = Math.max(focoCallVisto, k.t); if (!L.some(function (x) { return x.id === k.id; })) L.push({ id: k.id, nome: k.nome, tel: k.tel, t: k.t, lig: 1 }); else L.forEach(function (x) { if (x.id === k.id) x.lig = 1; }); }); }
       for (var i = 0; i < L.length && mandou < 4; i++) {
-        var c = L[i]; if (!c.nome || c.nome === FOCO.ocup || c.nome === aberta || !c.t || agora - c.t > 3 * 3600000) continue;
-        if ((AUTO.nunca || []).indexOf(c.nome) >= 0 || cmdAutorizado(c.nome, c.tel)) continue;
+        var c = L[i]; if (!c.nome) continue; if (c.nome === FOCO.ocup) { focoD(c.nome, 'é com quem você está conversando'); continue; } if (c.nome === aberta) { focoD(c.nome, 'conversa aberta na tela'); continue; } if (!c.t || agora - c.t > 3 * 3600000) { focoD(c.nome, 'mensagem de mais de 3 h'); continue; }
+        if ((AUTO.nunca || []).indexOf(c.nome) >= 0 || cmdAutorizado(c.nome, c.tel)) { focoD(c.nome, 'marcada pra nunca mandar automática'); continue; }
         var m = await motor('msgs', { id: c.id, n: 20 }, 15000), ms = (m && Array.isArray(m.l)) ? m.l.slice().sort(function (a, b) { return a.t - b.t; }) : [];
         var e = FOCO.env[c.nome], lastEu = null; ms.forEach(function (x) { if (x.eu) lastEu = x; });
-        if (lastEu && (!e || (lastEu.t > e.t + 2000 && focoN(lastEu.txt) !== focoN(e.txt)))) { if (FOCO.fila[c.nome] && lastEu.t > FOCO.fila[c.nome].t) { delete FOCO.fila[c.nome]; focoGravar(); } if (!e || !c.lig) continue; } // você já respondeu
+        if (lastEu && (!e || (lastEu.t > e.t + 2000 && focoN(lastEu.txt) !== focoN(e.txt)))) { if (FOCO.fila[c.nome] && lastEu.t > FOCO.fila[c.nome].t) { delete FOCO.fila[c.nome]; focoGravar(); } if (!e || !c.lig) { focoD(c.nome, 'você já respondeu'); continue; } } // você já respondeu
         var bloco = [], t0 = c.t, foto = false; for (var j = ms.length - 1; j >= 0 && !ms[j].eu; j--) { if (ms[j].txt) bloco.unshift(ms[j].txt); if (/image|video|document/.test(ms[j].tipo || '')) foto = true; t0 = ms[j].t; }
         if (!FOCO.fila[c.nome]) { FOCO.fila[c.nome] = { nome: c.nome, id: c.id, tel: c.tel || '', t: t0 || c.t, txt: (c.lig ? '📞 ligou · ' : '') + (bloco.join(' ').slice(0, 90) || (foto ? '📷 mandou arquivo' : '')), n: 0 }; focoGravar(); focoPintar(); }
         var f = FOCO.fila[c.nome]; if (c.lig && f.txt.indexOf('📞') < 0) f.txt = '📞 ligou · ' + f.txt;
-        if (e && e.skip) continue;
+        if (e && e.skip) { focoD(c.nome, 'colega ou fornecedor — não recebe'); continue; }
         var precisa = !e ? (agora - (t0 || c.t) >= esp || c.lig) : (e.n === 1 && +FCFG.seg > 0 && agora - e.t >= FCFG.seg * 60000);
-        if (!precisa || focoHist.length >= 20) continue;
-        if (!e) { var sit = {}; try { sit = await autoSitDe({ nome: c.nome, tel: c.tel }); } catch (x) { } if (sit.tipo === 'colega' || sit.tipo === 'fornecedor') { FOCO.env[c.nome] = { skip: 1, n: 0, t: agora }; delete FOCO.fila[c.nome]; focoGravar(); continue; } }
+        if (!precisa) { focoD(c.nome, e ? (e.n >= 2 ? 'já recebeu as 2 mensagens' : 'já avisado — 2ª sai com ' + (+FCFG.seg || 15) + ' min') : 'esperando ' + Math.max(1, Math.round((esp - (agora - (t0 || c.t))) / 60000)) + ' min pra avisar'); continue; } if (focoHist.length >= 20) { focoD(c.nome, 'limite de 20 por hora'); continue; }
+        if (!e) { var sit = {}; try { sit = await autoSitDe({ nome: c.nome, tel: c.tel }); } catch (x) { } if (sit.tipo === 'colega' || sit.tipo === 'fornecedor') { FOCO.env[c.nome] = { skip: 1, n: 0, t: agora }; delete FOCO.fila[c.nome]; focoGravar(); focoD(c.nome, 'colega ou fornecedor — não recebe'); continue; } }
         var d0 = new Date(); d0.setHours(0, 0, 0, 0); var falei = ms.some(function (x) { return x.eu && x.t >= d0.getTime(); });
         var txt; _autoCtx = { falei: falei, escrevi: false }; try { txt = focoTexto(c.nome, e ? 2 : 1, (!e && c.lig) ? 'lig' : ''); } finally { _autoCtx = null; }
         await dormir(1500 + Math.random() * 2500);
-        var sr = await motor('enviar', { id: c.id, texto: txt }, 25000); if (!sr || sr.erro) continue;
+        var sr = await motor('enviar', { id: c.id, texto: txt }, 25000); if (!sr || sr.erro) { focoD(c.nome, '✖ não consegui mandar' + (sr && sr.erro ? ': ' + sr.erro : '')); continue; } focoD(c.nome, '✔ aviso mandado');
         FOCO.env[c.nome] = { n: e ? 2 : 1, t: Date.now(), txt: txt }; f.n = FOCO.env[c.nome].n; focoHist.push(Date.now()); mandou++; focoGravar(); focoPintar();
         msg({ t: 'acao', acao: 'autoSaud', arg: { nome: c.nome, tel: c.tel || '', texto: txt, modo: 'foco' } });
         if (AUTO.naoLida !== false) { await dormir(700); await motor('naoLida', { id: c.id }, 10000); }
@@ -3900,7 +3902,9 @@
       });
       FPOP.addEventListener('change', function (e) { var k = e.target.getAttribute('data-fc'); if (!k) return; FCFG[k] = Math.max(0, +e.target.value || 0); chrome.storage.local.set({ focoCfg: FCFG }); });
       document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && FPOP && FPOP.style.display === 'block') { FPOP.style.display = 'none'; e.stopPropagation(); } }, true);
-      document.addEventListener('mousedown', function (e) { if (FPOP && FPOP.style.display === 'block' && !e.target.closest('#pfwa-foco,[data-acao="focoPop"]')) FPOP.style.display = 'none'; }, true);
+      // 27.0 - A pedido do Vitor ("quero clicar fora da janela e que feche"): pointerdown na janela (o WhatsApp às vezes corta o mousedown)
+      var foFora = function (e) { var t = e.target; if (FPOP && FPOP.style.display === 'block' && !(t && t.closest && t.closest('#pfwa-foco,[data-acao="focoPop"]'))) FPOP.style.display = 'none'; };
+      window.addEventListener('pointerdown', foFora, true); document.addEventListener('mousedown', foFora, true);
     }
     FPOP.style.display = 'block'; focoPopPinta();
     var r = anc && anc.getBoundingClientRect ? anc.getBoundingClientRect() : null;
@@ -3911,8 +3915,8 @@
   function focoExpHtml() {
     var it = function (ic, t, d, ex) { return '<div class="fo-ex"><div class="fo-exi">' + ic + '</div><div><b>' + t + '</b><span>' + d + '</span>' + (ex ? '<em>Exemplo: ' + ex + '</em>' : '') + '</div></div>'; };
     return '<div class="fo-exp"><div class="fo-ext">Pra que serve</div><div class="fo-exd">Quando você está ocupado (fazendo uma cotação, atendendo alguém), quem chama no WhatsApp não fica sem resposta: recebe um aviso educado de que você já vai responder, e você vê depois quem esperou. <b>Nada de cotação, preço ou pedido é mandado sozinho</b> — só o aviso.</div>' +
-      it('🟢', 'Ligado e desligado', 'O botão 🎯 fica <b>verde</b> quando o foco está ligado. Cinza = desligado: ninguém recebe aviso.', '🎯 Foco 3 = ligado, com 3 pessoas esperando.') +
-      it('🖥️', 'Liga sozinho quando você sai do Chrome', 'Ficou 1 minuto em outro programa (JBoss antigo, Excel, Outlook…), o foco liga.', 'você abre o JBoss pra cotar; 1 min depois o 🎯 fica verde.') +
+      it('🔴', 'Ligado e desligado', 'O botão 🎯 fica <b>vermelho</b> quando o foco está ligado. Cinza = desligado: ninguém recebe aviso.', '🎯 Foco 3 = ligado, com 3 pessoas esperando.') +
+      it('🖥️', 'Liga sozinho quando você sai do Chrome', 'Ficou 1 minuto em outro programa (JBoss antigo, Excel, Outlook…), o foco liga.', 'você abre o JBoss pra cotar; 1 min depois o 🎯 fica vermelho.') +
       it('💬', 'Liga sozinho quando você está conversando', 'Mandou 3 mensagens na mesma conversa em 5 minutos: o PF entende que você está tratando um assunto. A pessoa com quem você fala <b>não</b> recebe aviso; os outros sim.', 'você está acertando um pedido com o João; o Tiago chama e recebe "Tô atendendo um cliente aqui, já te respondo 👍".') +
       it('✋', 'Liga e desliga na mão', 'Botão <b>🎯 Ligar agora</b> aqui embaixo. Ligado na mão, ele só desliga quando você apertar <b>Desligar</b>.', 'vai entrar numa reunião: liga na mão e desliga quando voltar.') +
       it('⏱️', 'Espera antes de avisar', 'O aviso só sai se a pessoa ficar 3 minutos sem resposta. Se você responder antes, nada é mandado.', 'o Tiago mandou às 10:00; às 10:03, sem resposta, ele recebe o aviso.') +
@@ -3941,9 +3945,33 @@
         '<div class="fo-aji"><b>2ª mensagem ("tô finalizando"):</b> depois de ' + num('seg') + ' min <small>(0 = não manda)</small><small>Ex.: o Tiago recebeu o aviso às 10:03 e continua sem resposta. Às 10:18 recebe "Tô finalizando aqui, já já falo com você 🙏". Nunca passa de 2 mensagens pra mesma pessoa.</small></div>' +
         '<div class="fo-aji">' + sw('ligacao', '<b>Avisar quem ligou</b>') + '<small>Ex.: o Rafael ligou pelo WhatsApp e você não atendeu. Ele recebe "Vi sua ligação! Tô fechando uma cotação aqui, já te retorno 👍".</small></div>' +
         '<div class="fo-aji">' + sw('posFila', '<b>Dizer quantos estão na frente</b>') + '<small>Ex.: a mensagem sai com "(tem 2 na sua frente)" no fim. Vem desligado: pode soar como central de atendimento e fica estranho se você responder fora da ordem.</small></div></div>' : '') +
+      (function () { var hh = function (t) { var d = new Date(t); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); };
+        return '<div class="fo-tt">O que fiz na última olhada</div><div class="fo-dg">' + (focoDiag.t ? hh(focoDiag.t) + ' · ' + focoDiag.n + ' conversa' + (focoDiag.n === 1 ? '' : 's') + ' não lida' + (focoDiag.n === 1 ? '' : 's') : 'ainda não olhou') + (focoDiag.st ? ' — ' + esc(focoDiag.st) : '') +
+          focoDiag.l.map(function (x) { return '<div><b>' + esc(x.n) + '</b> · ' + esc(x.t) + ' <small>' + hh(x.q) + '</small></div>'; }).join('') + '</div>'; })() +
       '<div class="fo-ft"><span data-fo="aj">⚙️ ' + (FPOP._aj ? 'Fechar ajustes' : 'Ajustes') + '</span><span data-fo="exp">❓ ' + (FPOP._exp ? 'Fechar explicação' : 'Como funciona') + '</span>' + (FOCO.on ? '<button data-fo="des">Desligar</button>' : '<button class="v" data-fo="lig">🎯 Ligar agora</button>') + '</div>';
     try { var bx = FPOP.getBoundingClientRect(); if (bx.bottom > window.innerHeight - 8) FPOP.style.top = Math.max(8, window.innerHeight - bx.height - 8) + 'px'; } catch (e) { } // 26.7 - não passa do fim da tela
   }
+
+  // 27.0 - REGRA (Vitor: "essa barra, coloca para baixo da parte azul. isso coloca como regra… procura outros lugares"):
+  // janela do PF que rola inteira com a faixa escura em cima → só o corpo rola, a barra de rolagem começa embaixo da faixa.
+  function pfwaEscuro(el) { try { var cs = getComputedStyle(el); if (/gradient/.test(cs.backgroundImage)) return true; var m = cs.backgroundColor.match(/rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/); if (!m || (m[4] != null && +m[4] < 0.5)) return false; return (0.299 * m[1] + 0.587 * m[2] + 0.114 * m[3]) < 128; } catch (e) { return false; } }
+  function pfwaCorpoRola() {
+    var L = document.querySelectorAll('body > [id^="pfwa"]');
+    for (var i = 0; i < L.length; i++) { var el = L[i]; try {
+      if (el.offsetParent === null && getComputedStyle(el).position !== 'fixed') continue; var cs = getComputedStyle(el); if (cs.display === 'none' || cs.position !== 'fixed') continue;
+      var hd = el.firstElementChild; if (!hd || hd.classList.contains('pfwa-sbd')) continue;
+      var bd = el.querySelector(':scope > .pfwa-sbd');
+      if (bd) { while (bd.nextSibling) bd.appendChild(bd.nextSibling); if (bd.previousElementSibling !== hd) { while (bd.previousSibling && bd.previousSibling !== hd) bd.insertBefore(bd.previousSibling, bd.firstChild); } }
+      else { if (el._sbNo) continue; if (!el._sbOn && !/(auto|scroll)/.test(cs.overflowY)) continue; if (hd.offsetHeight > 90 || !pfwaEscuro(hd) || el.children.length < 2) { el._sbNo = 1; continue; }
+        bd = document.createElement('div'); bd.className = 'pfwa-sbd'; while (hd.nextSibling) bd.appendChild(hd.nextSibling); el.appendChild(bd);
+        if (!el._sbOn) el._sbMax = cs.maxHeight; el._sbOn = 1; el.style.overflow = 'hidden'; el.style.overflowY = 'hidden';
+        bd.addEventListener('scroll', function () { this.parentNode._sbTop = this.scrollTop; }); if (el._sbTop) bd.scrollTop = el._sbTop; }
+      var mx = parseFloat(el._sbMax || cs.maxHeight) || window.innerHeight - 16; var bw = (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
+      var h = Math.max(80, Math.round(mx - hd.offsetHeight - bw)); if (bd._h !== h) { bd._h = h; bd.style.cssText = 'max-height:' + h + 'px;overflow-y:auto;overflow-x:hidden'; }
+    } catch (e) { } }
+  }
+  setInterval(function () { try { pfwaCorpoRola(); } catch (e) { } }, 250);
+  new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) { var t = ms[i].target; if (t && t.id && /^pfwa/.test(t.id) && t.parentNode === document.body) { pfwaCorpoRola(); return; } } }).observe(document.documentElement, { childList: true, subtree: true });
 
   function mesaPintar() { try { var d = RAIL && RAIL.querySelector('.pfwa-raildia'); if (d && MESA) { d.innerHTML = railSvg(MESA.ic === '🛒' ? 'cart' : MESA.ic === '📥' ? 'inbox' : 'sun'); d.title = MESA.ic + ' ' + MESA.nome + ' — abre o PF já nessa tela'; } } catch (e) { } }
   function mpPintar() { mesaPintar();

@@ -87,10 +87,11 @@ html,body{margin:0;background:#f3eee6;font-family:-apple-system,BlinkMacSystemFo
 <div id="toast"></div>
 <script>
 (function(){
-var Q=new URLSearchParams(location.search), PF=Q.get('pf')==='1', W=(Q.get('w')||'').replace(/\D/g,''), PARA=Q.get('n')||'';
+const SB_URL="https://bqbdypizmeirezedvefo.supabase.co";const SB_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJxYmR5cGl6bWVpcmV6ZWR2ZWZvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgyMDYzODQsImV4cCI6MjA5Mzc4MjM4NH0.U1Mp34FxsHobn8LGxSCkbSQtHiU4O8TyaARDuNn1IU8";
+var Q=new URLSearchParams(location.search), G=(Q.get('g')||'').replace(/[^a-z0-9]/gi,''), GOK=false, GDONO='', PF=Q.get('pf')==='1', W=(Q.get('w')||'').replace(/\D/g,''), PARA=Q.get('n')||'';
 var D=null, CAT='', BUSCA='';
 var ST={pess:['Eu'],at:0,q:{},obs:{}}; // q['pessoa']={item:qtd}
-var KEY=PF?'pf_pastel_v1':'pastel_v1';
+var KEY=PF?'pf_pastel_v1':(G?'pastel_g_'+G:'pastel_v1');
 try{var s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.pess&&s.q)ST=s;}catch(e){}
 if(!PF){ST={pess:[ST.pess&&ST.pess[0]||'Eu'],at:0,q:{},obs:{}};var s0=null;try{s0=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){}if(s0&&s0.q)ST=s0;ST.pess=[ST.pess[0]];ST.at=0;}
 function salvar(){try{localStorage.setItem(KEY,JSON.stringify(ST));}catch(e){}}
@@ -140,7 +141,8 @@ function rodape(){
   var c=PF?todos():contar(quem());
   $('tot').innerHTML=R(c.v)+'<small>'+c.n+(c.n===1?' pastel':' pastéis')+(PF&&ST.pess.length>1?' · '+ST.pess.length+' pessoas':'')+'</small>';
   var h='';
-  if(PF){h='<button data-acao="limpar"'+(c.n?'':' disabled')+'>Limpar</button><button data-acao="link">🔗 Mandar link</button><button data-acao="copiar"'+(c.n?'':' disabled')+'>📋 Copiar</button><button class="vd" data-acao="loja"'+(c.n?'':' disabled')+'>💬 Mandar pro Zé Loko</button>';}
+  if(PF){h='<button data-acao="limpar"'+(c.n?'':' disabled')+'>Limpar</button><button data-acao="link">🔗 Link da galera'+(ST.g?' · '+Object.keys(ST.web||{}).length:'')+'</button><button data-acao="copiar"'+(c.n?'':' disabled')+'>📋 Copiar</button><button class="vd" data-acao="loja"'+(c.n?'':' disabled')+'>💬 Mandar pro Zé Loko</button>';}
+  else if(G){h=GOK?'<button class="vd" data-acao="gmandar"'+(c.n?'':' disabled')+'>'+(ST.enviado?'✔ Atualizar meu pedido':'✔ Pôr meu pedido no pedido da galera')+'</button>':'<button disabled>Abrindo o pedido da galera…</button>';}
   else{h='<button data-acao="copiar"'+(c.n?'':' disabled')+'>📋 Copiar</button><button class="vd" data-acao="whats"'+(c.n?'':' disabled')+'>💬 Mandar pelo WhatsApp'+(PARA?' pro '+esc(PARA):'')+'</button>';}
   $('bts').innerHTML=h;
   var ob=ST.obs[quem()]||'';$('obs').value=ob;if(ob){$('obs').style.display='block';}
@@ -175,6 +177,48 @@ function janela(tit,corpo,bts){
   document.addEventListener('keydown',ek,true);document.body.appendChild(o);o._fechar=fechar;return o;
 }
 function linkUrl(){var u=location.href.split('?')[0].split('#')[0],p=[];if(ST.meuWa)p.push('w='+ST.meuWa);if(ST.meuNome)p.push('n='+encodeURIComponent(ST.meuNome));return u+(p.length?'?'+p.join('&'):'');}
+// v115.3388 - A pedido do Vitor ("não dá pra pessoa entrar no link e incluir o pedido dela, em um único link?"): 🔗 link da galera. O PF cria UM link
+// (formulario_links tipo 'pastel', 2 dias); cada pessoa abre, escolhe e põe o pedido dela (formulario_submissoes). A janela do PF puxa a cada 12 s e soma por pessoa
+// (o pedido mais novo de cada nome vale — a pessoa pode corrigir).
+function gTexto(){var p=quem(),q=qDe(p),it={};for(var k in q)if(q[k])it[k]=q[k];return it;}
+function gMandar(){
+  var nm=($('nome').value||'').trim();if(!nm){toast('Escreva o seu nome 🙂');$('nome').focus();return;}
+  ST.nome=nm;salvar();var b=document.querySelector('[data-acao="gmandar"]');if(b){b.disabled=true;b.textContent='Enviando…';}
+  fetch(SB_URL+'/rest/v1/formulario_submissoes',{method:'POST',headers:{'Content-Type':'application/json','apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Prefer':'return=minimal'},
+    body:JSON.stringify({atalho_id:'pastel',atalho_nome:'Pedido Zé Loko',link_codigo:G,dados:{tipo:'pastel',nome:nm,itens:gTexto(),obs:ST.obs[quem()]||''},arquivos:[]})})
+  .then(function(r){if(!r.ok)throw new Error('status '+r.status);ST.enviado=Date.now();salvar();rodape();
+    janela('✔ Seu pedido entrou!','<div style="font-size:15px">'+linhasDe(quem()).map(esc).join('<br>')+'<br><b>Total: '+R(contar(quem()).v)+'</b></div><div class="mut" style="margin-top:10px">'+(GDONO?esc(GDONO)+' vai':'Quem te mandou o link vai')+' juntar com o da galera e mandar pro Zé Loko. Quer mudar? É só mexer e apertar de novo.</div>');})
+  .catch(function(e){rodape();toast('Não consegui enviar ('+e.message+') — tente de novo');});
+}
+function gAbrir(){
+  fetch(SB_URL+'/rest/v1/formulario_links?codigo=eq.'+G+'&select=tipo,expira_em,atalho_nome',{headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY}}).then(function(r){return r.json();}).then(function(L){
+    L=L&&L[0];if(!L||L.tipo!=='pastel'||(L.expira_em&&new Date(L.expira_em).getTime()<Date.now())){$('sub').textContent='Esse link da galera acabou — pede outro';G='';rodape();return;}
+    GOK=true;GDONO=String(L.atalho_nome||'').split('·')[1]||'';GDONO=GDONO.trim();$('sub').textContent='Pedido da galera'+(GDONO?' · do '+GDONO:'')+' — escolha o seu';rodape();
+  }).catch(function(){$('sub').textContent='Sem internet — tente de novo';});
+}
+function sbPF(path,opt){return parent.sbFetch(path,opt||{});}
+function gCriar(novo){
+  if(novo&&!confirm('Começar um pedido novo da galera? O link antigo para de valer aqui.'))return;
+  var cod=Math.random().toString(36).slice(2,8)+Math.random().toString(36).slice(2,6);
+  sbPF('/rest/v1/formulario_links',{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify({codigo:cod,atalho_id:'pastel',atalho_nome:'Pedido Zé Loko'+(ST.meuNome?' · '+ST.meuNome:''),texto:'',
+    prefill:{v:1},tipo:'pastel',expira_em:new Date(Date.now()+2*86400000).toISOString(),aceita_arquivos:false})}).then(function(r){
+    if(!r.ok)throw new Error('status '+r.status);
+    if(novo){ST.q={};ST.obs={};ST.pess=['Eu'];ST.at=0;ST.web={};}
+    ST.g=cod;ST.gEm=Date.now();salvar();desenhaPess();desenha();var o=document.querySelector('.ov');if(o&&o._fechar)o._fechar();abrirLink();gPuxar();
+  }).catch(function(e){toast('Não consegui criar o link ('+e.message+')');});
+}
+function gUrl(){return location.href.split('?')[0].split('#')[0]+'?g='+ST.g;}
+function gPuxar(){
+  if(!PF||!ST.g||!parent.sbFetch)return;
+  sbPF('/rest/v1/formulario_submissoes?link_codigo=eq.'+ST.g+'&select=dados,criado_em&order=criado_em.asc').then(function(r){return r.ok?r.json():[];}).then(function(L){
+    var por={};(L||[]).forEach(function(s){var d=s.dados||{};if(d.tipo!=='pastel'||!d.nome)return;por[d.nome.trim()]=d;});
+    var novos=[];ST.web=ST.web||{};
+    Object.keys(por).forEach(function(nm){var d=por[nm],sig=JSON.stringify(d.itens)+'|'+(d.obs||'');if(ST.web[nm]===sig)return;
+      var i=ST.pess.indexOf(nm);if(i<0){ST.pess.push(nm);}ST.q[nm]={};for(var k in d.itens){var x=IDX[N(k)];if(x)ST.q[nm][x[0]]=+d.itens[k]||0;}
+      if(d.obs)ST.obs[nm]=d.obs;else delete ST.obs[nm];ST.web[nm]=sig;novos.push(nm);});
+    if(novos.length){salvar();desenhaPess();desenha();toast('🥟 Pedido de '+novos.join(', ')+' chegou');}
+  }).catch(function(){});
+}
 function mandarLoja(){
   // v115.3387 - A pedido do Vitor ("coloca uma de já copiar o pedido pro WhatsApp deles, discriminando o valor total e o valor pra cada pessoa"):
   // abre o WhatsApp do Zé Loko com o pedido pronto (itens somados, total e valor de cada um) e deixa copiado também. O número fica guardado neste navegador.
@@ -187,6 +231,16 @@ function mandarLoja(){
   o.querySelector('[data-a="sem"]').onclick=function(){o._fechar();var t=texto();copiar(t);window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank');};
 }
 function abrirLink(){
+  if(PF&&parent.sbFetch){
+    if(!ST.g){var o0=janela('🔗 Link da galera','<div style="font-size:14px">Um link só pra todo mundo: cada um abre, escolhe e põe o pedido dele. Aqui vai juntando sozinho, com o total e o valor de cada um.</div><label class="mut" style="display:block;margin-top:10px">Seu nome (aparece pra galera)</label><input id="gN" value="'+esc(ST.meuNome||'')+'" style="margin-top:4px">',
+      '<button class="vd" data-a="cr">✔ Criar o link da galera</button>');o0.querySelector('[data-a="cr"]').onclick=function(){ST.meuNome=$('gN').value.trim();salvar();o0._fechar();gCriar(false);};return;}
+    var n=Object.keys(ST.web||{}).length,o1=janela('🔗 Link da galera','<div class="mut" style="margin-bottom:6px">Manda esse link no grupo. Cada um põe o pedido e ele entra aqui sozinho'+(n?' — '+n+' já pediram':'')+'.</div><div class="rp" style="word-break:break-all;font-size:13px">'+esc(gUrl())+'</div><div class="mut">Vale 2 dias. <a href="#" id="gNv">Começar um pedido novo</a></div>',
+      '<button data-a="cp">📋 Copiar link</button><button class="vd" data-a="wa">💬 Mandar no WhatsApp</button>');
+    o1.querySelector('[data-a="cp"]').onclick=function(){copiar(gUrl(),'✔ Link copiado');};
+    o1.querySelector('[data-a="wa"]').onclick=function(){window.open('https://wa.me/?text='+encodeURIComponent('Bora de pastel do Zé Loko? 🥟 Escolhe o seu e põe aqui: '+gUrl()),'_blank');};
+    $('gNv').onclick=function(e){e.preventDefault();o1._fechar();gCriar(true);};return;}
+  abrirLinkSozinho();}
+function abrirLinkSozinho(){
   var o=janela('🔗 Mandar o cardápio pra alguém escolher',
     '<div class="mut" style="margin-bottom:8px">A pessoa abre o link, escolhe os pastéis e o pedido dela volta pra você pelo WhatsApp. Aí é só <b>📥 Colar pedido que chegou</b> que ele entra aqui somado.</div>'+
     '<label class="mut">Seu WhatsApp (pra o pedido cair direto em você — opcional)</label><input id="lkW" inputmode="tel" placeholder="(11) 99999-9999" value="'+esc(ST.meuWa||'')+'" style="margin:4px 0 8px">'+
@@ -245,10 +299,12 @@ document.addEventListener('click',function(e){
   else if(a==='whats'){var t=texto();window.open('https://wa.me/'+(W||'')+'?text='+encodeURIComponent(t),'_blank');}
   else if(a==='link')abrirLink();
   else if(a==='loja')mandarLoja();
+  else if(a==='gmandar')gMandar();
+  else if(a==='gnovo')gCriar(true);
   else if(a==='colar')abrirColar();
   else if(a==='resumo')abrirResumo();
   else if(a==='addp'){var n=prompt('Nome da pessoa:');if(!n)return;n=n.trim();if(!n)return;if(ST.pess.indexOf(n)<0)ST.pess.push(n);ST.at=ST.pess.indexOf(n);salvar();desenhaPess();desenha();}
-  else if(a==='limpar'){if(!confirm('Limpar o pedido de todo mundo?'))return;ST.q={};ST.obs={};ST.pess=['Eu'];ST.at=0;salvar();desenhaPess();desenha();}
+  else if(a==='limpar'){if(!confirm('Limpar o pedido de todo mundo?'))return;ST.q={};ST.obs={};ST.pess=['Eu'];ST.at=0;ST.g='';ST.web={};salvar();desenhaPess();desenha();}
 });
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&PF&&!document.querySelector('.ov')){try{parent.pfPastelFechar();}catch(x){}}});
 $('busca').addEventListener('input',function(){BUSCA=this.value;desenha();});
@@ -259,10 +315,12 @@ $('nome').addEventListener('input',function(){var v=this.value.trim();
   if(ST.at===0){ST.meuNome=v;salvar();desenhaPess();return;}
   var old=quem();if(!v||v===old||ST.pess.indexOf(v)>=0)return;ST.pess[ST.at]=v;ST.q[v]=ST.q[old]||{};delete ST.q[old];if(ST.obs[old]!=null){ST.obs[v]=ST.obs[old];delete ST.obs[old];}salvar();desenhaPess();});
 if(PF)$('sub').textContent='Cardápio · pedido da galera';
+else if(G)$('sub').textContent='Abrindo o pedido da galera…';
 else if(PARA)$('sub').textContent='Cardápio · o pedido vai pro '+PARA;
 fetch('data/cardapio-zeloko.json?v=3387').then(function(r){return r.json();}).then(function(d){
   D=d;D.cat.forEach(function(c){c.i.forEach(function(x){IDX[N(x[0])]=x;});});
   desenhaCats();desenhaPess();desenha();
+  if(G)gAbrir();if(PF){gPuxar();setInterval(gPuxar,12000);}
 }).catch(function(){$('lista').innerHTML='<div id="vazio">Não consegui abrir o cardápio. Confira a internet e tente de novo.</div>';});
 })();
 </script>

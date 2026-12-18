@@ -3851,7 +3851,7 @@
   function focoOcupadoCom() { var lim = Date.now() - 5 * 60000, achou = ''; Object.keys(focoMine).forEach(function (n) { focoMine[n] = focoMine[n].filter(function (t) { return t > lim; }); if (focoMine[n].length >= (+FCFG.conv || 3)) achou = n; }); return achou; }
   function focoTexto(nome, n, tipo, espMin) {
     var pos = ''; if (FCFG.posFila) { var f = focoFila(), i = f.map(function (x) { return x.nome; }).indexOf(nome); if (i >= 0 && f.length > 1) pos = ' (tem ' + i + ' na sua frente)'; }
-    var conv = FOCO.motivo === 'conversa', sor = function (l) { return l[Math.floor(Math.random() * l.length)]; }, frase;
+    var conv = FOCO.motivo === 'conversa', _ru = ((AUTO && AUTO.aprend) || {}).ruim || {}, sor = function (l) { var ok = l.filter(function (x) { return !(_ru[vqNorm(x)] >= 2); }); if (ok.length) l = ok; return l[Math.floor(Math.random() * l.length)]; }, frase; // 28.2 - frase recusada/reescrita 2+ vezes sai
     if (tipo === 'lig') frase = sor(['Vi sua ligação! Tô fechando uma cotação aqui, já te retorno 👍', 'Vi que você ligou. Tô no meio de um atendimento, já te retorno 👍']);
     else if (n >= 2) frase = sor(['Tô finalizando aqui, já já falo com você 🙏', 'Quase terminando, já te respondo 👍', 'Só mais um pouquinho, tô terminando aqui e já te respondo 🙏']);
     else frase = conv ? sor(['Tô atendendo um cliente aqui, já te respondo 👍', 'Tô no meio de um atendimento, já falo com você 👍']) : sor(['Tô fechando uma cotação aqui, já te respondo 👍', 'Só um instante, tô terminando uma cotação e já falo com você 👍', 'Tô finalizando um atendimento aqui, já te respondo 👍']);
@@ -3860,7 +3860,48 @@
     var alm = focoAlmoco(); if (alm && tipo !== 'lig') frase = n >= 2 ? sor(['Ainda tô no almoço, às ' + alm + ' já falo com você 🙏', 'Volto do almoço às ' + alm + ' e já te respondo 👍']) : sor(['Tô no horário de almoço agora, às ' + alm + ' já te respondo 👍', 'Saí pro almoço, às ' + alm + ' já falo com você 👍', 'Tô no almoço, volto às ' + alm + ' e já te respondo 🙏']);
     else if (alm && tipo === 'lig') frase = 'Vi sua ligação! Tô no horário de almoço, às ' + alm + ' te retorno 👍';
     var sd = n >= 2 ? '' : saudacaoAbertura(nome);
-    return (sd ? sd + ' ' : '') + frase + pos;
+    // 28.2 - A pedido do Vitor ("as que eu mudar ele vai aprender já?… para as próximas"): as frases que você aprovou/escreveu no cartão "Posso mandar isto?"
+    // ganham preferência (mais aprovada = aparece mais) e frase minha recusada/reescrita 2+ vezes sai. Fica no AUTO.aprend (sobe pro PF com a config da extensão).
+    var mod = tipo === 'lig' ? 'lig' : alm ? 'alm' : n >= 2 ? 'seg' : (espMin >= 30 ? 'dem' : 'pri'), ap = (AUTO.aprend = AUTO.aprend || { fr: {}, ruim: {} });
+    var L = ((ap.fr || {})[mod] || []).filter(function (x) { return x.n > 0; }), usou = null;
+    if (L.length && Math.random() < Math.min(0.9, 0.55 + 0.1 * L.length)) { var tot = 0; L.forEach(function (x) { tot += x.n; }); var r = Math.random() * tot; for (var k = 0; k < L.length; k++) { r -= L[k].n; if (r <= 0) { usou = L[k]; break; } } usou = usou || L[0]; }
+    var cham = ''; try { cham = autoChamar(nome) || ''; } catch (e) { }
+    var corpo = usou ? String(usou.t).replace(/\{nome\}/g, cham).replace(/\s+([,!.])/g, '$1').replace(/\s{2,}/g, ' ').trim() : frase;
+    var comSd = usou ? !!usou.sd : true, txtF = ((comSd && sd) ? sd + ' ' : '') + corpo + pos;
+    focoTexto._ult = { modo: mod, sd: (comSd && sd) || '', frase: usou ? usou.t : frase, minha: !usou, cham: cham };
+    return txtF;
+  }
+  // 28.2 - A pedido do Vitor ("a IA ler o que ele mandou e pensar em como pedir um tempinho" + "ir armazenando motivos pra ganhar tempo"): pede ao PF
+  // (acao focoIA, Haiku) uma mensagem que cita o assunto do cliente e dá um motivo; sem resposta da IA em 25 s = a frase pronta de sempre (focoTexto).
+  // Os motivos que você aprovar ficam em AUTO.aprend.mot e voltam pra IA como "motivos que o Vitor costuma usar".
+  async function focoTextoIA(c, ms, n, tipo, espMin, falei) {
+    var base = focoTexto(c.nome, n, tipo, espMin), ft = focoTexto._ult || {};
+    try {
+      var ap = AUTO.aprend || {}, ex = []; Object.keys(ap.fr || {}).forEach(function (k) { (ap.fr[k] || []).forEach(function (x) { if (x.n > 0) ex.push({ t: String(x.t).replace(/\{nome\}/g, 'Fulano'), n: x.n }); }); });
+      ex = ex.sort(function (a, b) { return b.n - a.n; }).slice(0, 6).map(function (x) { return x.t; });
+      var mot = (ap.mot || []).filter(function (x) { return x.n > 0; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 8).map(function (x) { return x.t; });
+      var arg = { nome: c.nome, cham: ft.cham || '', msgs: (ms || []).slice(-12).map(function (m) { return { eu: !!m.eu, txt: String(m.txt || '').slice(0, 300), tipo: m.tipo || '' }; }), espMin: espMin, n: n, tipo: tipo, falei: !!falei, alm: focoAlmoco() || '', sd: ft.sd || '', motivos: mot, exemplos: ex };
+      var r = await Promise.race([msg({ t: 'acao', acao: 'focoIA', arg: arg }), new Promise(function (res) { setTimeout(function () { res(null); }, 25000); })]);
+      if (r && r.ok && r.txt) { focoTexto._ult = { modo: ft.modo, sd: '', frase: r.txt, minha: true, cham: ft.cham, ia: 1, motivo: r.motivo || '' }; return r.txt; }
+    } catch (e) { }
+    focoTexto._ult = ft; return base;
+  }
+  function vqNorm(t) { return String(t || '').toLowerCase().replace(/[^a-z0-9à-ú ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function vqAprender(q, ok, final) {
+    var u = q.ft; if (!u) return; var ap = (AUTO.aprend = AUTO.aprend || { fr: {}, ruim: {} }); ap.fr = ap.fr || {}; ap.ruim = ap.ruim || {};
+    var L = (ap.fr[u.modo] = ap.fr[u.modo] || []), achar = function (t) { var nn = vqNorm(t); return L.filter(function (x) { return vqNorm(x.t) === nn; })[0]; };
+    if (!ok && u.motivo) { (ap.mot || []).forEach(function (x) { if (vqNorm(x.t) === vqNorm(u.motivo)) x.n = Math.max(0, x.n - 1); }); }
+    if (!ok) { if (u.minha && !u.ia) ap.ruim[vqNorm(u.frase)] = (ap.ruim[vqNorm(u.frase)] || 0) + 1; else { var e0 = achar(u.frase); if (e0) e0.n = Math.max(0, e0.n - 1); } }
+    else {
+      var t = String(final || '').trim(), comSd = !!(u.sd && t.indexOf(u.sd) === 0); if (comSd) t = t.slice(u.sd.length).trim();
+      if (u.cham && u.cham.length >= 3) t = t.replace(new RegExp('\\b' + u.cham.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'gi'), '{nome}');
+      var tpl = u.minha ? u.frase : u.frase; var mudou = vqNorm(t) !== vqNorm(tpl);
+      if (mudou && u.minha && !u.ia) ap.ruim[vqNorm(u.frase)] = (ap.ruim[vqNorm(u.frase)] || 0) + 1;
+      if (mudou || !u.minha) { var e1 = achar(t); if (e1) { e1.n++; e1.ult = Date.now(); e1.sd = comSd ? 1 : 0; } else L.push({ t: t, n: 1, sd: comSd ? 1 : 0, ult: Date.now() }); }
+      if (u.motivo) { ap.mot = ap.mot || []; var mm = ap.mot.filter(function (x) { return vqNorm(x.t) === vqNorm(u.motivo); })[0]; if (mm) mm.n++; else ap.mot.push({ t: u.motivo, n: 1 }); ap.mot = ap.mot.sort(function (a, b) { return b.n - a.n; }).slice(0, 20); }
+      ap.fr[u.modo] = L.sort(function (a, b) { return b.n - a.n; }).slice(0, 15);
+    }
+    try { autoGravar(); } catch (e) { }
   }
   // 27.6 - horário de almoço = o do aviso programado 🍽️ Almoço das mensagens automáticas (ligado ou não), padrão 12:00–13:00, dias úteis
   function focoAlmoco() { try { var av = ((AUTO && AUTO.avisos) || []).filter(function (x) { return x.id === 'almoco'; })[0] || {}, ini = av.ini || '12:00', fim = av.fim || '13:00', d = new Date();
@@ -3937,9 +3978,9 @@
         if (!precisa) { focoD(c.nome, e ? (e.n >= 2 ? 'já recebeu as 2 mensagens' : 'já avisado — 2ª sai com ' + (+FCFG.seg || 15) + ' min') : 'esperando ' + Math.max(1, Math.round((esp - (agora - (t0 || c.t))) / 60000)) + ' min pra avisar'); continue; } if (focoHist.length >= 20) { focoD(c.nome, 'limite de 20 por hora'); continue; }
         if (!e) { var sit = {}; try { sit = await autoSitDe({ nome: c.nome, tel: c.tel }); } catch (x) { } if (sit.tipo === 'colega' || sit.tipo === 'fornecedor') { FOCO.env[c.nome] = { skip: 1, n: 0, t: agora }; delete FOCO.fila[c.nome]; focoGravar(); focoD(c.nome, 'colega ou fornecedor — não recebe'); continue; } }
         var d0 = new Date(); d0.setHours(0, 0, 0, 0); var falei = ms.some(function (x) { return x.eu && x.t >= d0.getTime(); });
-        var txt; _autoCtx = { falei: falei, escrevi: false }; try { txt = focoTexto(c.nome, e ? 2 : 1, (!e && c.lig) ? 'lig' : '', Math.round((agora - (t0 || c.t)) / 60000)); } finally { _autoCtx = null; }
+        var txt; _autoCtx = { falei: falei, escrevi: false }; try { txt = await focoTextoIA(c, ms, e ? 2 : 1, (!e && c.lig) ? 'lig' : '', Math.round((agora - (t0 || c.t)) / 60000), falei); } finally { _autoCtx = null; }
         await dormir(1500 + Math.random() * 2500);
-        if (vqPerguntando()) { if (vqTem(c.nome) || vqRecusado(c.nome, t0 || c.t)) { focoD(c.nome, vqTem(c.nome) ? 'esperando você aprovar' : 'você disse pra não mandar'); continue; } (function (c, e, f) { vqAdd({ c: c, modo: (!e && c.lig) ? 'lig' : 'foco', ele: f.txt, txt: txt, min: Math.round((Date.now() - (t0 || c.t)) / 60000), fim: async function (t) {
+        if (vqPerguntando()) { if (vqTem(c.nome) || vqRecusado(c.nome, t0 || c.t)) { focoD(c.nome, vqTem(c.nome) ? 'esperando você aprovar' : 'você disse pra não mandar'); continue; } (function (c, e, f) { vqAdd({ c: c, modo: (!e && c.lig) ? 'lig' : 'foco', ele: f.txt, txt: txt, ft: focoTexto._ult, min: Math.round((Date.now() - (t0 || c.t)) / 60000), fim: async function (t) {
           FOCO.env[c.nome] = { n: e ? 2 : 1, t: Date.now(), txt: t }; f.n = FOCO.env[c.nome].n; focoHist.push(Date.now()); focoGravar(); focoPintar();
           msg({ t: 'acao', acao: 'autoSaud', arg: { nome: c.nome, tel: c.tel || '', texto: t, modo: 'foco' } }); if (AUTO.naoLida !== false) { await dormir(700); await motor('naoLida', { id: c.id }, 10000); } } }); })(c, e, f); focoD(c.nome, '🤖 esperando você aprovar a resposta'); continue; } // 28.1
         var sr = await mandarAuto(c, txt); if (!sr.ok) { focoD(c.nome, sr.espera ? '⏳ motor falhou — mando pela tela no seu próximo respiro' : '✖ não consegui mandar: ' + sr.erro); continue; } focoD(c.nome, '✔ aviso mandado' + (sr.tela ? ' (pela tela)' : ''));
@@ -3979,7 +4020,7 @@
   // guardada em chrome.storage 'vqLog' (o que ele mandou, a frase sugerida, a que foi, sim/não) pra calibrar as frases depois.
   var VQ = [], VQ_NAO = {}, VQ_EL = null;
   try { chrome.storage.local.get(['vqNao'], function (r) { VQ_NAO = (r && r.vqNao) || {}; }); } catch (e) { }
-  try { if (/simulador/.test(location.pathname)) window.__vqAdd = function (q) { vqAdd(q); }; } catch (e) { }
+  try { if (/simulador/.test(location.pathname)) window.__vqAdd = function (q) { vqAdd(q); }; window.__focoTextoIA = function (c, ms) { return focoTextoIA(c, ms, 1, '', 7, false); }; } catch (e) { }
   function vqPerguntando() { return FCFG.perguntar !== false; }
   function vqTem(nome) { return VQ.some(function (q) { return q.c.nome === nome; }); }
   function vqRecusado(nome, t0) { return (VQ_NAO[nome] || 0) >= (t0 || 0) - 1000; }
@@ -3994,7 +4035,7 @@
     VQ_EL.innerHTML = '<div class="vq-hd"><b>Posso mandar isto?</b>' + (VQ.length > 1 ? '<span>1 de ' + VQ.length + '</span>' : '') + '<i data-vq="fechar" title="Decidir depois">✕</i></div>' +
       '<div class="vq-bd"><div class="vq-nm">' + esc(q.c.nome) + ' <small>· ' + esc(por) + '</small></div>' +
       '<div class="vq-ele"><small>Ele mandou</small>' + esc(q.ele || '📎 arquivo') + '</div>' +
-      '<small class="vq-lb">Vou responder</small><textarea class="vq-tx" rows="3">' + esc(q.txt) + '</textarea>' +
+      '<small class="vq-lb">Vou responder' + (q.ft && q.ft.ia ? ' <b class="vq-ia">IA' + (q.ft.motivo ? ' · motivo: ' + esc(q.ft.motivo) : '') + '</b>' : '') + '</small><textarea class="vq-tx" rows="3">' + esc(q.txt) + '</textarea>' +
       '<div class="vq-ab"><span data-vq="abrir">Abrir a conversa ›</span></div></div>' +
       '<div class="vq-ft"><button data-vq="nao">Não mandar</button><button class="ok" data-vq="sim">Mandar</button></div>';
   }
@@ -4003,9 +4044,9 @@
     if (a === 'fechar') { VQ.shift(); vqPinta(); return; } // decide depois: volta na próxima olhada
     if (a === 'abrir') { try { flAbrir(q.c.nome, q.c.id); } catch (e) { } return; }
     VQ.shift();
-    if (a === 'nao') { VQ_NAO[q.c.nome] = Date.now(); try { chrome.storage.local.set({ vqNao: VQ_NAO }); } catch (e) { } vqLog(q, false); focoD(q.c.nome, 'você disse pra não mandar'); vqPinta(); return; }
+    if (a === 'nao') { VQ_NAO[q.c.nome] = Date.now(); try { chrome.storage.local.set({ vqNao: VQ_NAO }); } catch (e) { } vqLog(q, false); vqAprender(q, false); focoD(q.c.nome, 'você disse pra não mandar'); vqPinta(); return; }
     var t = ((VQ_EL && VQ_EL.querySelector('.vq-tx')) || {}).value || q.txt; t = String(t).trim(); vqPinta();
-    if (!t) return; vqLog(q, true, t);
+    if (!t) return; vqLog(q, true, t); vqAprender(q, true, t);
     var sr = await mandarAuto(q.c, t); if (!sr.ok) { cmToast('Não consegui mandar pro ' + q.c.nome + (sr.erro ? ': ' + sr.erro : '')); return; }
     try { await q.fim(t, sr); } catch (e) { } cmToast('✔ Mandei pro ' + q.c.nome);
   }
@@ -4026,7 +4067,7 @@
         var ultCli = ms[ms.length - 1]; if (!/image|video|document|ptt|audio/.test(ultCli.tipo || '') && vacFecho(ultCli.txt)) continue; // 27.6 - a última dele só fecha o assunto ("ok", "obrigado") = não está esperando
         var refV = Math.max((ve && !ve.skip && ve.t) || 0, (autoPend[c.nome] && autoPend[c.nome].ts) || 0, (FOCO.env[c.nome] && !FOCO.env[c.nome].skip && FOCO.env[c.nome].t) || 0);
         var euDepois = !refV || ms.some(function (x) { return x.eu && x.t > refV && !aut[String(x.txt || '').trim()]; }); // 27.6 - você respondeu de verdade depois do último aviso?
-        out.push({ nao: vacNaoAvisa(ms, agora), nome: c.nome, id: c.id, tel: c.tel || '', t: t0, falei: faleiV, avis: avis || (!euDepois && refV) || 0, euDepois: euDepois, txt: (tx || '📎 mandou arquivo').slice(0, 90) }); }
+        out.push({ ms: ms.slice(-12), nao: vacNaoAvisa(ms, agora), nome: c.nome, id: c.id, tel: c.tel || '', t: t0, falei: faleiV, avis: avis || (!euDepois && refV) || 0, euDepois: euDepois, txt: (tx || '📎 mandou arquivo').slice(0, 90) }); }
       VAC = out.sort(function (a, b) { return a.t - b.t; }); vacT = agora; focoPintar();
       if (FCFG.vacEnv !== false && !FOCO.on && autoNoHorario()) await vacMandar(VAC);
     } catch (e) { } finally { vacOcup = false; }
@@ -4048,9 +4089,9 @@
       if (focoHist.length >= 20) break;
       var sit = {}; try { sit = await autoSitDe({ nome: c.nome, tel: c.tel }); } catch (x) { }
       if (sit.tipo === 'colega' || sit.tipo === 'fornecedor') { VAC_ENV[c.nome] = { b: c.t, t: agora, skip: 1 }; continue; }
-      var txt; _autoCtx = { falei: !!c.falei, escrevi: false }; try { txt = focoTexto(c.nome, 1, '', Math.round((agora - c.t) / 60000)); } finally { _autoCtx = null; }
+      var txt; _autoCtx = { falei: !!c.falei, escrevi: false }; try { txt = await focoTextoIA(c, c.ms, 1, '', Math.round((agora - c.t) / 60000), c.falei); } finally { _autoCtx = null; }
       await dormir(1500 + Math.random() * 2500);
-      if (vqPerguntando()) { if (vqTem(c.nome) || vqRecusado(c.nome, c.t)) continue; (function (c) { vqAdd({ c: c, modo: 'vacuo', ele: c.txt, txt: txt, min: Math.round((Date.now() - c.t) / 60000), fim: async function (t, sr) {
+      if (vqPerguntando()) { if (vqTem(c.nome) || vqRecusado(c.nome, c.t)) continue; (function (c) { vqAdd({ c: c, modo: 'vacuo', ele: c.txt, txt: txt, ft: focoTexto._ult, min: Math.round((Date.now() - c.t) / 60000), fim: async function (t, sr) {
         VAC_ENV[c.nome] = { b: c.t, t: Date.now(), txt: t }; autoUlt[c.nome] = t; autoPend[c.nome] = { ts: Date.now(), txt: t, aus: '' }; focoHist.push(Date.now());
         try { chrome.storage.local.set({ vacEnv: VAC_ENV }); autoGravar(); } catch (x) { } focoD(c.nome, '✔ vácuo: você aprovou e mandei'); msg({ t: 'acao', acao: 'autoSaud', arg: { nome: c.nome, tel: c.tel || '', texto: t, modo: 'vacuo' } });
         if (AUTO.naoLida !== false) { await dormir(700); await motor('naoLida', { id: c.id }, 10000); } } }); })(c); focoD(c.nome, '🤖 vácuo: esperando você aprovar a resposta'); n++; continue; } // 28.1

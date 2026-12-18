@@ -212,6 +212,8 @@
     if (!ach.length) ach = await direto(cod).catch(function () { return []; });
     ach.sort(ordem); return ach; }
   async function fhRodar() { if (!FH || !FH.itens) return;
+    // v115.3398 - manda a lista de fotos da pasta pro PF (a fila passa a escolher só peça que está aqui e não tem foto)
+    try { var LP = await listar(); if (LP && LP.length) { var u = {}; LP.forEach(function (f) { var k = N(baseNome(f.n)); if (k) u[k] = 1; }); await msg({ t: 'acao', acao: 'fhPasta', arg: { cods: Object.keys(u) } }); } } catch (e) { }
     for (var i = 0; i < FH.itens.length; i++) { var it = FH.itens[i], cods = [it.cod].concat(it.alts || []), achou = [], codF = it.cod;
       for (var c = 0; c < cods.length && !achou.length; c++) { achou = await fhAchar(cods[c]); if (achou.length) codF = cods[c]; }
       if (!achou.length) { await msg({ t: 'acao', acao: 'fhMarcar', arg: { cod: it.cod, st: 'nao' } }); continue; }

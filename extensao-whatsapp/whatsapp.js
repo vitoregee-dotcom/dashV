@@ -4427,8 +4427,23 @@
     document.querySelectorAll('svg,img').forEach(function (el) { if (el.closest('[id^="pfwa"]') || el.closest('#pane-side') || el.closest('#main') || el.closest('button,[role="button"]')) return; var r = el.getBoundingClientRect(); if (r.width >= 40) conta(r); });
     return fim;
   }
+  // 28.4 - A pedido do Vitor ("isso ta dançando qnd passa o mouse. fica pra la e pra ca"): com o mouse em cima do menu (ou com a lista aberta) não mexe;
+  // mede sem o maxWidth da volta anterior e só move se a conta mudou de verdade (mais de 3 px) — antes cada volta encolhia/soltava e o menu pulava.
+  var _mpUlt = null, _mpHover = false;
   function menuPosTit() {
-    if (!MENU || !menuLig) return; var T = menuTituloEl(), sr, left, cy, temTit = false;
+    if (!MENU || !menuLig) return;
+    if (!MENU._pfHov) { MENU._pfHov = 1; MENU.addEventListener('mouseenter', function () { _mpHover = true; }); MENU.addEventListener('mouseleave', function () { _mpHover = false; }); }
+    if ((_mpHover || menuDDab) && _mpUlt) return;
+    var _sv = { l: MENU.style.left, mw: MENU.style.maxWidth, t: MENU.style.top, c1: MENU.classList.contains('pfm-cmp'), c2: MENU.classList.contains('pfm-cmp2') };
+    MENU.style.maxWidth = 'none';
+    menuPosTitConta();
+    var nl = parseFloat(MENU.style.left) || 0, nt = parseFloat(MENU.style.top) || 0;
+    if (_mpUlt && Math.abs(nl - _mpUlt.l) <= 3 && Math.abs(nt - _mpUlt.t) <= 3 && MENU.classList.contains('pfm-cmp') === _sv.c1 && MENU.classList.contains('pfm-cmp2') === _sv.c2) {
+      MENU.style.left = _sv.l; MENU.style.top = _sv.t; MENU.style.maxWidth = _sv.mw; return; }
+    _mpUlt = { l: nl, t: nt };
+  }
+  function menuPosTitConta() {
+    var T = menuTituloEl(), sr, left, cy, temTit = false;
     if (T && T.r) { var r = T.r; sr = T.sd; left = r.right + 12; cy = r.top + r.height / 2; temTit = true; }
     else if (T && T.bq) { sr = T.sd; left = sr.left + 130; cy = T.bq.top - 30; }
     else { var sd = document.querySelector('#side'); sr = sd ? sd.getBoundingClientRect() : { left: 64, right: 420, top: 0 }; left = sr.left + 130; cy = sr.top + 30; }

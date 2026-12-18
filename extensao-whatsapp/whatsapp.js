@@ -3895,6 +3895,7 @@
         if (a === 'tirar') { delete FOCO.fila[v]; focoGravar(); focoPintar(); return; }
         if (a === 'limpar') { FOCO.fila = {}; focoGravar(); focoPintar(); return; }
         if (a === 'aj') { FPOP._aj = !FPOP._aj; focoPopPinta(); return; }
+        if (a === 'exp') { FPOP._exp = !FPOP._exp; focoPopPinta(); return; }
         if (a === 'tog') { FCFG[v] = FCFG[v] === false ? true : !FCFG[v]; chrome.storage.local.set({ focoCfg: FCFG }); focoPopPinta(); return; }
       });
       FPOP.addEventListener('change', function (e) { var k = e.target.getAttribute('data-fc'); if (!k) return; FCFG[k] = Math.max(0, +e.target.value || 0); chrome.storage.local.set({ focoCfg: FCFG }); });
@@ -3906,6 +3907,23 @@
     if (r) { FPOP.style.top = Math.min(window.innerHeight - 120, r.bottom + 6) + 'px'; FPOP.style.left = Math.max(8, Math.min(window.innerWidth - 380, r.left)) + 'px'; }
     else { FPOP.style.top = '60px'; FPOP.style.left = '80px'; }
   }
+  // 26.7 - A pedido do Vitor ("tem que explicar bem claramente o que quer dizer cada função, dando exemplo, pra não ficar dúvida pra ninguém")
+  function focoExpHtml() {
+    var it = function (ic, t, d, ex) { return '<div class="fo-ex"><div class="fo-exi">' + ic + '</div><div><b>' + t + '</b><span>' + d + '</span>' + (ex ? '<em>Exemplo: ' + ex + '</em>' : '') + '</div></div>'; };
+    return '<div class="fo-exp"><div class="fo-ext">Pra que serve</div><div class="fo-exd">Quando você está ocupado (fazendo uma cotação, atendendo alguém), quem chama no WhatsApp não fica sem resposta: recebe um aviso educado de que você já vai responder, e você vê depois quem esperou. <b>Nada de cotação, preço ou pedido é mandado sozinho</b> — só o aviso.</div>' +
+      it('🟢', 'Ligado e desligado', 'O botão 🎯 fica <b>verde</b> quando o foco está ligado. Cinza = desligado: ninguém recebe aviso.', '🎯 Foco 3 = ligado, com 3 pessoas esperando.') +
+      it('🖥️', 'Liga sozinho quando você sai do Chrome', 'Ficou 1 minuto em outro programa (JBoss antigo, Excel, Outlook…), o foco liga.', 'você abre o JBoss pra cotar; 1 min depois o 🎯 fica verde.') +
+      it('💬', 'Liga sozinho quando você está conversando', 'Mandou 3 mensagens na mesma conversa em 5 minutos: o PF entende que você está tratando um assunto. A pessoa com quem você fala <b>não</b> recebe aviso; os outros sim.', 'você está acertando um pedido com o João; o Tiago chama e recebe "Tô atendendo um cliente aqui, já te respondo 👍".') +
+      it('✋', 'Liga e desliga na mão', 'Botão <b>🎯 Ligar agora</b> aqui embaixo. Ligado na mão, ele só desliga quando você apertar <b>Desligar</b>.', 'vai entrar numa reunião: liga na mão e desliga quando voltar.') +
+      it('⏱️', 'Espera antes de avisar', 'O aviso só sai se a pessoa ficar 3 minutos sem resposta. Se você responder antes, nada é mandado.', 'o Tiago mandou às 10:00; às 10:03, sem resposta, ele recebe o aviso.') +
+      it('✉️', 'Uma mensagem só (no máximo duas)', 'Cada pessoa recebe <b>1 aviso</b>, do seu jeito (saudação e apelido que você usa com ela). Se continuar esperando 15 minutos, recebe um "tô finalizando". Nunca mais que isso, mesmo que ela mande várias mensagens.', '10:03 "Bom dia, Tiago! Tô fechando uma cotação aqui, já te respondo 👍" · 10:18 "Tô finalizando aqui, já já falo com você 🙏".') +
+      it('📞', 'Ligação não atendida', 'Quem ligar pelo WhatsApp enquanto o foco está ligado recebe um aviso.', '"Vi sua ligação! Tô fechando uma cotação aqui, já te retorno 👍". Ligação no celular comum (fora do WhatsApp) o PF não vê.') +
+      it('🚫', 'Quem não recebe', 'Colega da empresa, fornecedor e as conversas marcadas como "nunca mandar automática" não recebem aviso.', 'o Kauê da MD Power (fornecedor) chama: entra na fila, mas não recebe mensagem.') +
+      it('📋', 'A fila de quem esperou', 'Aqui em cima aparece quem está esperando, por ordem de chegada, com o que pediu e há quanto tempo. <b>Abrir</b> leva pra conversa; quando você responde, a pessoa sai da fila sozinha. O ✕ tira na mão.', 'João · 2 códigos · esperando 18 min → Abrir.') +
+      it('🔚', 'Desliga sozinho', 'Quando você volta pro WhatsApp e responde alguém (ou para de conversar por 5 min), o foco desliga e mostra a fila de quem esperou.', 'voltou do JBoss, respondeu o Tiago → foco desliga e aparece "2 te esperando".') +
+      it('🗒️', 'Fica anotado', 'Cada aviso mandado vai pra linha do tempo do cliente no CRM do PF ("🎯 Modo foco…"), e a conversa fica marcada como não lida pra você não esquecer.', '') +
+      '<div class="fo-exd" style="margin-top:6px">Precisa do <b>⚙️ motor</b> ligado (Configurações da extensão). Os tempos (1 min, 3 mensagens, 3 min, 15 min) você muda em <b>⚙️ Ajustes</b>.</div></div>';
+  }
   function focoPopPinta() {
     var f = focoFila(), ag = Date.now(), min = function (t) { var m = Math.round((ag - t) / 60000); return m < 1 ? 'agora' : m + ' min'; };
     var sw = function (k, t) { var on = FCFG[k] !== false && FCFG[k] !== 0; return '<span class="fo-sw' + (on ? ' on' : '') + '" data-fo="tog" data-v="' + k + '"><i></i></span> ' + t; };
@@ -3914,12 +3932,17 @@
       (motorOk ? '' : '<div class="fo-av">⚠ Pra responder sozinho precisa do ⚙️ motor ligado.</div>') +
       '<div class="fo-tt">' + (f.length ? f.length + ' te esperando (ordem de chegada)' : 'Ninguém esperando') + (f.length ? '<span data-fo="limpar">limpar</span>' : '') + '</div>' +
       '<div class="fo-ls">' + f.map(function (x) { return '<div class="fo-it"><div><b>' + esc(x.nome) + '</b><small>' + esc(x.txt || '') + (x.txt ? ' · ' : '') + 'esperando <em>' + min(x.t) + '</em>' + (x.n ? ' · ' + (x.n > 1 ? '2 mensagens' : 'avisado') : '') + '</small></div><button data-fo="abrir" data-v="' + esc(x.nome) + '">Abrir</button><span class="fo-tr" data-fo="tirar" data-v="' + esc(x.nome) + '" title="Tirar da fila">✕</span></div>'; }).join('') + '</div>' +
+      (FPOP._exp ? focoExpHtml() : '') +
       (FPOP._aj ? '<div class="fo-aj">' +
-        '<div>' + sw('lig', 'Ligar sozinho') + '</div>' +
-        '<div>Fora do Chrome há ' + num('fora') + ' min · ou ' + num('conv') + ' mensagens suas na mesma conversa em 5 min</div>' +
-        '<div>Responder quem espera há ' + num('espera') + ' min · 2ª mensagem ("tô finalizando") depois de ' + num('seg') + ' min <small>(0 = não manda)</small></div>' +
-        '<div>' + sw('ligacao', 'Avisar quem ligou') + ' &nbsp; ' + sw('posFila', 'Dizer quantos estão na frente') + '</div></div>' : '') +
-      '<div class="fo-ft"><span data-fo="aj">⚙️ ' + (FPOP._aj ? 'Fechar ajustes' : 'Ajustes') + '</span>' + (FOCO.on ? '<button data-fo="des">Desligar</button>' : '<button class="v" data-fo="lig">🎯 Ligar agora</button>') + '</div>';
+        '<div class="fo-aji">' + sw('lig', '<b>Ligar sozinho</b>') + '<small>Ligado: o foco liga sem você apertar nada, pelos 2 motivos abaixo. Desligado: só liga quando você aperta 🎯 Ligar agora.</small></div>' +
+        '<div class="fo-aji"><b>Quando você sai do Chrome:</b> liga depois de ' + num('fora') + ' min<small>Ex.: você vai pro JBoss antigo fazer uma cotação. Com 1 min lá, o foco liga. (Vale qualquer programa fora do Chrome: Excel, Outlook…)</small></div>' +
+        '<div class="fo-aji"><b>Quando você está conversando:</b> liga com ' + num('conv') + ' mensagens suas na mesma conversa em 5 min<small>Ex.: você mandou 3 mensagens pro João em 5 min — o PF entende que está tratando um assunto com ele, e quem chamar nas outras conversas recebe o aviso.</small></div>' +
+        '<div class="fo-aji"><b>Esperar antes de avisar:</b> ' + num('espera') + ' min<small>Ex.: o Tiago mandou mensagem às 10:00. Se você não responder até 10:03, ele recebe "Bom dia, Tiago! Tô fechando uma cotação aqui, já te respondo 👍". Se você responder antes, nada é mandado.</small></div>' +
+        '<div class="fo-aji"><b>2ª mensagem ("tô finalizando"):</b> depois de ' + num('seg') + ' min <small>(0 = não manda)</small><small>Ex.: o Tiago recebeu o aviso às 10:03 e continua sem resposta. Às 10:18 recebe "Tô finalizando aqui, já já falo com você 🙏". Nunca passa de 2 mensagens pra mesma pessoa.</small></div>' +
+        '<div class="fo-aji">' + sw('ligacao', '<b>Avisar quem ligou</b>') + '<small>Ex.: o Rafael ligou pelo WhatsApp e você não atendeu. Ele recebe "Vi sua ligação! Tô fechando uma cotação aqui, já te retorno 👍".</small></div>' +
+        '<div class="fo-aji">' + sw('posFila', '<b>Dizer quantos estão na frente</b>') + '<small>Ex.: a mensagem sai com "(tem 2 na sua frente)" no fim. Vem desligado: pode soar como central de atendimento e fica estranho se você responder fora da ordem.</small></div></div>' : '') +
+      '<div class="fo-ft"><span data-fo="aj">⚙️ ' + (FPOP._aj ? 'Fechar ajustes' : 'Ajustes') + '</span><span data-fo="exp">❓ ' + (FPOP._exp ? 'Fechar explicação' : 'Como funciona') + '</span>' + (FOCO.on ? '<button data-fo="des">Desligar</button>' : '<button class="v" data-fo="lig">🎯 Ligar agora</button>') + '</div>';
+    try { var bx = FPOP.getBoundingClientRect(); if (bx.bottom > window.innerHeight - 8) FPOP.style.top = Math.max(8, window.innerHeight - bx.height - 8) + 'px'; } catch (e) { } // 26.7 - não passa do fim da tela
   }
 
   function mesaPintar() { try { var d = RAIL && RAIL.querySelector('.pfwa-raildia'); if (d && MESA) { d.innerHTML = railSvg(MESA.ic === '🛒' ? 'cart' : MESA.ic === '📥' ? 'inbox' : 'sun'); d.title = MESA.ic + ' ' + MESA.nome + ' — abre o PF já nessa tela'; } } catch (e) { } }

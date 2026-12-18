@@ -5170,7 +5170,7 @@
   // 4.76 - A pedido do Vitor ("como não achou?" — o cliente mandou os códigos num PDF "Peças para cotação" e o painel só lia o texto):
   // acha o último PDF ou foto que o cliente mandou, pro painel oferecer "🤖 Ler o PDF com IA e cotar" sem precisar do botão direito.
   // 11.8 - nome do arquivo do balão: PDF ou planilha (Excel/CSV)
-  var DOC_RE = /([^\n]+?\.(?:pdf|docx|xlsx|xlsm|xls|csv|ods))\b/i; // 12.7 - Word (.docx) também
+  var DOC_RE = /([^\n]+?\.(?:pdf|docx|xlsx|xlsm|xls|csv|ods|xml))\b/i; // 26.9 - XML da NF // 12.7 - Word (.docx) também
   function ehPlanilhaNome(n) { return /\.(xlsx|xlsm|xls|csv|ods)$/i.test(String(n || '')); }
   function docCliAchar() {
     try { var els = msgLinhas(); for (var i = els.length - 1; i >= 0 && i >= els.length - 12; i--) { var b = els[i]; if (minhaEl(b)) continue;
@@ -5888,6 +5888,17 @@
     // 25.2 - A pedido do Vitor ("como eu mando data sheets para subir pelo whatsapp?" → "então faça!" + "e se eu quiser subir mais de um?" + "coloca para subir catálogos tbm"):
     // PDF da conversa → janela com TODOS os PDFs dela pra marcar → manda pro PF como 📄 Data Sheet (abre um por um preenchido pela IA) ou 📖 Catálogo de peças.
     if (id === 'doc_ds' || id === 'doc_catup' || id === 'doc_bolup') { upAbrir(id === 'doc_ds' ? 'ds' : id === 'doc_bolup' ? 'bol' : 'cat', src || ''); return; } // 25.3 boletim
+    // 26.9 - A pedido do Vitor ("conferência de NF de devolução… na extensão tbm, com botão direito"): manda a nota do cliente pro PF, que lê e pede a NOSSA NF pra comparar.
+    if (id === 'img_nfdev' || id === 'doc_nfdev') {
+      var dN = null;
+      if (id === 'doc_nfdev') { if (!motorOk) await motorChecar(); if (!motorOk) { cmToast('Pra pegar o arquivo daqui o ⚙️ motor precisa estar ligado (recarregue o WhatsApp, F5).'); return; }
+        cmToast('🧾 Pegando a nota…'); var mdN = await motor('midia', { nome: src || '' }, 60000); if (!mdN || mdN.erro || !mdN.data) { cmToast('Não consegui baixar a nota' + (mdN && mdN.erro ? ' (' + mdN.erro + ')' : '')); return; } dN = { img: mdN.data, nome: mdN.nome, mime: mdN.mime }; }
+      else { if (!src) { var imN = A.b && A.b.querySelector('img'); src = imN ? imN.getAttribute('src') : ''; } if (!src) { cmToast('Clique com o botão direito em cima da foto da nota'); return; }
+        var duN = await fotoDados(A.b, src); if (!duN) { cmToast('Não consegui pegar a foto — abra a foto no WhatsApp e tente de novo'); return; } dN = { img: duN }; }
+      dN.k = resp && resp.k; dN.contato = resp && resp.contato; dN.pessoa = pessoaComprador();
+      var rN = await msg({ t: 'acao', acao: 'nfDev', focar: true, arg: dN });
+      cmToast(rN && rN.ok ? '🧾 Abri no PF — agora suba a nossa NF' : naoDeu()); return;
+    }
     if (id === 'img_ped' || id === 'doc_ped') {
       var dP = null;
       if (id === 'doc_ped') { if (!motorOk) await motorChecar(); if (!motorOk) { cmToast('Pra ler o PDF daqui o ⚙️ motor precisa estar ligado (recarregue o WhatsApp, F5).'); return; }
@@ -6076,7 +6087,7 @@
       var lista = it.parentElement; if (!lista || lista.querySelector('.pfwa-wm')) return; wmPor(lista, it);
     }, n ? 60 : 30);
   }
-  var WM_ICO = { msg_conh: 'nota', msg_cotar: 'cot', msg_pedm: 'ped', img_ia: 'cot', doc_ia: 'cot', img_iamin: 'min', doc_iamin: 'min', img_ped: 'ped', doc_ped: 'ped', doc_ds: 'nota', doc_catup: 'mc', doc_bolup: 'nota', img_fp: 'mapa', doc_fp: 'mapa', img_plaq: 'plaq', img_plaqp: 'plaq', msg_mc: 'mc', msg_pc: 'pc', img_pc: 'pc', doc_pc: 'pc',
+  var WM_ICO = { msg_conh: 'nota', msg_cotar: 'cot', msg_pedm: 'ped', img_ia: 'cot', doc_ia: 'cot', img_iamin: 'min', doc_iamin: 'min', img_ped: 'ped', doc_ped: 'ped', img_nfdev: 'ped', doc_nfdev: 'ped', doc_ds: 'nota', doc_catup: 'mc', doc_bolup: 'nota', img_fp: 'mapa', doc_fp: 'mapa', img_plaq: 'plaq', img_plaqp: 'plaq', msg_mc: 'mc', msg_pc: 'pc', img_pc: 'pc', doc_pc: 'pc',
     msg_leitor: 'leitor', msg_jb: 'leitor', msg_qk: 'curta', msg_avise: 'avise', img_avise: 'avise', doc_avise: 'avise', img_mapanim: 'mapa', doc_mapanim: 'mapa', msg_nota: 'nota', msg_lemb: 'lemb', cv_mat: 'mat', msg_rr: 'prontas', msg_mapa: 'mapa',
     __sub: 'pf', cv_ver: 'cot', cv_grupo: 'nota', cv_pend: 'pend', cv_pendok: 'ok', cv_ped: 'ped', cv_pedok: 'ok', cv_ficha: 'ficha', cv_nunca: 'nunca' }; // 7.1
   function wmItemHtml(x) { var k = WM_ICO[x[0]], t = esc(String(x[1]).replace(/ \(PF\)$/, ''));
@@ -6095,6 +6106,7 @@
     try { var _tb0 = String((cmAlvo && cmAlvo.b && cmAlvo.b.innerText) || ''); if (DOC_RE.test(_tb0) || /\bPDF\b\s*[•·]/.test(_tb0)) imgSrc = ''; } catch (e) { }
     if (imgSrc) itens.push(['img_iamin', '⬇ Ler a foto e criar a cotação minimizada (PF)', imgSrc]); // 5.6
     if (imgSrc) itens.push(['img_ped', '🧾 Ler como pedido de compra (PF)', imgSrc]); // 8.0
+    if (imgSrc) itens.push(['img_nfdev', '🧾 Conferir NF de devolução (PF)', imgSrc]); // 26.9
     if (imgSrc) itens.push(['img_fp', '💰 Lançar preço do fornecedor (PF)', imgSrc]); // 17.4
     if (imgSrc) itens.push(['img_ff', '📷 Pôr as fotos na ficha da peça (PF)', imgSrc]); // 22.0
     if (imgSrc) itens.push(['img_plaqp', '🔎 Ler a plaqueta e ver as peças (PF)', imgSrc]); // 13.1
@@ -6103,6 +6115,7 @@
     var docNome = '';
     try { var tb = String((cmAlvo && cmAlvo.b && cmAlvo.b.innerText) || ''), md = tb.match(DOC_RE); if (md) docNome = md[1].trim(); else if (/\bPDF\b\s*[•·]/.test(tb)) docNome = '?'; } catch (e) { }
     if (docNome) itens.push(['doc_ped', '🧾 Ler como pedido de compra (PF)', docNome === '?' ? '' : docNome]); // 8.0
+    if (docNome) itens.push(['doc_nfdev', '🧾 Conferir NF de devolução (PF)', docNome === '?' ? '' : docNome]); // 26.9
     if (docNome) itens.push(['doc_fp', '💰 Lançar preço do fornecedor (PF)', docNome === '?' ? '' : docNome]); // 17.4
     if (docNome && UP_DONO) itens.push(['doc_ds', '📄 Subir como Data Sheet (PF)', docNome === '?' ? '' : docNome]); // 25.2
     if (docNome && UP_DONO) itens.push(['doc_bolup', '📰 Subir como boletim técnico (PF)', docNome === '?' ? '' : docNome]); // 25.3
@@ -6159,7 +6172,7 @@
   // 11.7 - grupos do submenu 🧩 PartsFlow ›
   var WM_GRP_NOME = ['Cotação e pedido', 'Responder', 'Cliente e lembretes', 'Concorrente · mapa · máquina', 'Marcar na conversa', 'Cliente', 'Mensagem automática', 'Outros'];
   function wmGrupo(id) {
-    if (/^(img_iamin|doc_iamin|img_ped|doc_ped|msg_jb|msg_leitor|msg_mc)$/.test(id)) return 0;
+    if (/^(img_iamin|doc_iamin|img_ped|doc_ped|img_nfdev|doc_nfdev|msg_jb|msg_leitor|msg_mc)$/.test(id)) return 0;
     if (/^(doc_ds|doc_catup|doc_bolup)$/.test(id)) return 7; // 25.2
     if (/^(msg_qk|msg_rr)$/.test(id)) return 1;
     if (/^(msg_end|msg_avise|img_avise|doc_avise|msg_nota|msg_lemb|msg_conh|cv_ficha|cv_mat|cv_grupo)$/.test(id)) return 2;

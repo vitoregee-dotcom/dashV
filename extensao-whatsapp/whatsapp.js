@@ -4431,7 +4431,15 @@
   // 28.4 - A pedido do Vitor ("isso ta dançando qnd passa o mouse. fica pra la e pra ca"): com o mouse em cima do menu (ou com a lista aberta) não mexe;
   // mede sem o maxWidth da volta anterior e só move se a conta mudou de verdade (mais de 3 px) — antes cada volta encolhia/soltava e o menu pulava.
   var _mpUlt = null, _mpHover = false;
+  // 28.7 - A pedido do Vitor ("isso ainda esta bugando. indo para la e pra ca… qualquer coisa muda de lugar"): o menu saiu da linha do título do WhatsApp
+  // (que disputava espaço com o título e com os botões dele e ficava pulando). Agora mora no TOPO da coluna do PF, à esquerda: lugar fixo, nosso, nada mexe nele.
   function menuPosTit() {
+    if (!MENU || !menuLig) return;
+    MENU.classList.add('pfm-rl'); MENU.style.left = '0px'; MENU.style.top = '0px'; MENU.style.maxWidth = 'none';
+    try { if (RAIL) { var hh = Math.round(MENU.offsetHeight || 0); if (RAIL._pfTop !== hh) { RAIL._pfTop = hh; RAIL.style.setProperty('top', hh + 'px', 'important'); } } } catch (e) { }
+    return;
+  }
+  function menuPosTitAntigo() {
     if (!MENU || !menuLig) return;
     if (!MENU._pfHov) { MENU._pfHov = 1; MENU.addEventListener('mouseenter', function () { _mpHover = true; }); MENU.addEventListener('mouseleave', function () { _mpHover = false; }); }
     if ((_mpHover || menuDDab) && _mpUlt) return;
@@ -4473,9 +4481,9 @@
     if (!menuLig) {
       MENU.className = 'pfm-off'; MENU.style.right = 'auto'; MENU.style.display = 'flex';
       var offH = '<span class="pfm-offchip" data-acao="menuTog" title="Ligar o Menu do PF">🧩 PF ▸</span>'; if (MENU.innerHTML !== offH) MENU.innerHTML = offH;
-      pfwaChipOffPos(); RAIL.style.display = 'none'; badgesRender(); aplicarFiltro(); return;
+      pfwaChipOffPos(); RAIL.style.display = 'none'; RAIL._pfTop = null; RAIL.style.removeProperty('top'); badgesRender(); aplicarFiltro(); return;
     }
-    MENU.className = 'pfm-tit' + (menuCor === 'discreta' ? ' pfwa-disc' : '') + (menuDDab ? ' pfm-ddab' : ''); MENU.style.display = 'flex'; MENU.style.right = 'auto';
+    MENU.className = 'pfm-tit pfm-rl' + (menuCor === 'discreta' ? ' pfwa-disc' : '') + (menuDDab ? ' pfm-ddab' : ''); MENU.style.display = 'flex'; MENU.style.right = 'auto';
     RAIL.style.display = 'flex';
     // 4.19 - A pedido do Vitor ("ao invés desses filtros, vamos deixar os grupos. Linha amarela, etc"): a barra mostra os GRUPOS dos clientes
     // (do cadastro no PF) + "Sem grupo" (cliente sem grupo marcado). Clicar = só as conversas daquele grupo.

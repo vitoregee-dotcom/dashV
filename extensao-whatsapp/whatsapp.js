@@ -3799,7 +3799,7 @@
   // Liga sozinho: 1 min fora do Chrome (JBoss antigo, Excel…) ou você conversando com alguém (3 mensagens suas na mesma conversa em 5 min). Quem chamar e esperar
   // 3 min recebe UMA mensagem do seu jeito (+ 1 "tô finalizando" depois de 15 min, se ainda estiver esperando); ligação não atendida também. Colega e fornecedor não recebem.
   // Desliga quando você volta e responde alguém (ligado à mão = só desliga à mão). Fila de quem esperou no botão 🎯. Manda pelo ⚙️ motor (com "digitando").
-  var FOCO_PAD = { lig: true, fora: 1, conv: 3, espera: 3, seg: 15, ligacao: true, posFila: false };
+  var FOCO_PAD = { lig: true, fora: 1, conv: 3, espera: 3, seg: 15, ligacao: true, posFila: false, vacEnv: true };
   var FCFG = JSON.parse(JSON.stringify(FOCO_PAD)), FOCO = { on: false, manual: false, motivo: '', desde: 0, env: {}, fila: {}, voltou: 0 };
   var focoForaDesde = 0, focoMine = {}, focoUltSig = {}, focoUltEnvio = 0, focoOcup = false, focoHist = [], focoCallVisto = 0;
   var FOCO_MOT = { fora: 'você foi pra outro programa', conversa: 'você está conversando com um cliente', manual: 'ligado por você' };
@@ -3903,14 +3903,43 @@
       L = L.filter(function (c) { return c.nome && agora - c.t >= VAC_MIN * 60000; }).sort(function (a, b) { return b.t - a.t; }).slice(0, 30);
       for (var i = 0; i < L.length; i++) { var c = L[i], s = sitCache[c.nome] || {};
         if (s.tipo === 'colega' || s.tipo === 'fornecedor' || (AUTO.nunca || []).indexOf(c.nome) >= 0 || cmdAutorizado(c.nome, c.tel)) continue;
-        var m = await motor('msgs', { id: c.id, n: 8 }, 10000), ms = (m && Array.isArray(m.l)) ? m.l.slice().sort(function (a, b) { return a.t - b.t; }) : [];
+        var m = await motor('msgs', { id: c.id, n: 12 }, 10000), ms = (m && Array.isArray(m.l)) ? m.l.slice().sort(function (a, b) { return a.t - b.t; }) : [];
+        var aut = atdAutoTxts(), ve = VAC_ENV[c.nome], avis = 0; if (ve && ve.txt) aut[String(ve.txt).trim()] = 1;
+        while (ms.length && ms[ms.length - 1].eu && aut[String(ms[ms.length - 1].txt || '').trim()]) { avis = ms[ms.length - 1].t; ms.pop(); } // 27.5 - a nossa mensagem automática não conta como resposta
         if (!ms.length || ms[ms.length - 1].eu) continue;
+        var d0v = new Date(); d0v.setHours(0, 0, 0, 0); var faleiV = ms.some(function (x) { return x.eu && x.t >= d0v.getTime(); });
         var bl = [], t0 = ms[ms.length - 1].t, arq = false; for (var j = ms.length - 1; j >= 0 && !ms[j].eu; j--) { if (ms[j].txt) bl.unshift(ms[j].txt); if (/image|video|document|ptt|audio/.test(ms[j].tipo || '')) arq = true; t0 = ms[j].t; }
         var tx = bl.join(' ').trim(); if (!tx && !arq) continue;
         if (/^(ok|okay|blz|beleza|valeu|vlw|obrigad[oa]|obg|tmj|show|top|perfeito|certo|combinado|joia|👍|🙏|👊|✅)[\s!.👍🙏]*$/i.test(tx)) continue; // só fechou o assunto = não está esperando
-        out.push({ nome: c.nome, id: c.id, t: t0, txt: (tx || '📎 mandou arquivo').slice(0, 90) }); }
+        out.push({ nome: c.nome, id: c.id, tel: c.tel || '', t: t0, falei: faleiV, avis: avis, txt: (tx || '📎 mandou arquivo').slice(0, 90) }); }
       VAC = out.sort(function (a, b) { return a.t - b.t; }); vacT = agora; focoPintar();
+      if (FCFG.vacEnv !== false && !FOCO.on && autoNoHorario()) await vacMandar(VAC);
     } catch (e) { } finally { vacOcup = false; }
+  }
+  // 27.5 - A pedido do Vitor ("essa porra não tá mandando msg pros caras… tô em outra conversa e o Reginaldo estava no vácuo"): quem está no 📭 vácuo
+  // (última mensagem dele há 15+ min, hoje) recebe UM aviso do seu jeito mesmo com o foco desligado — no horário de atendimento das mensagens automáticas
+  // (padrão seg–sex 8h–18h). Colega/fornecedor e "nunca mandar" ficam fora; 1 aviso por vez que ele mandou (escreveu de novo depois = pode receber outro).
+  var VAC_ENV = {};
+  try { chrome.storage.local.get(['vacEnv'], function (r) { VAC_ENV = (r && r.vacEnv) || {}; var lim = Date.now() - 2 * 86400000; Object.keys(VAC_ENV).forEach(function (k) { if ((VAC_ENV[k].t || 0) < lim) delete VAC_ENV[k]; }); }); } catch (e) { }
+  async function vacMandar(L) {
+    var agora = Date.now(), d0 = new Date(); d0.setHours(0, 0, 0, 0); var h1 = agora - 3600000; focoHist = focoHist.filter(function (t) { return t > h1; });
+    var aberta = (contatoAt && !document.hidden && document.hasFocus()) ? contatoAt.nome : '', n = 0;
+    for (var i = 0; i < L.length && n < 4; i++) {
+      var c = L[i]; if (c.t < d0.getTime() || c.nome === aberta) continue;
+      var ve = VAC_ENV[c.nome]; if (ve && ve.b >= c.t - 1000) continue; // já avisei essa vez
+      if ((autoPend[c.nome] && autoPend[c.nome].ts > c.t) || (FOCO.env[c.nome] && FOCO.env[c.nome].t > c.t) || c.avis > c.t) continue;
+      if (focoHist.length >= 20) break;
+      var sit = {}; try { sit = await autoSitDe({ nome: c.nome, tel: c.tel }); } catch (x) { }
+      if (sit.tipo === 'colega' || sit.tipo === 'fornecedor') { VAC_ENV[c.nome] = { b: c.t, t: agora, skip: 1 }; continue; }
+      var txt; _autoCtx = { falei: !!c.falei, escrevi: false }; try { txt = focoTexto(c.nome, 1, '', 30); } finally { _autoCtx = null; }
+      await dormir(1500 + Math.random() * 2500);
+      var sr = await motor('enviar', { id: c.id, texto: txt }, 25000); if (!sr || sr.erro) { focoD(c.nome, '✖ vácuo: não consegui mandar' + (sr && sr.erro ? ': ' + sr.erro : '')); continue; }
+      VAC_ENV[c.nome] = { b: c.t, t: Date.now(), txt: txt }; c.avis = Date.now(); autoUlt[c.nome] = txt; autoPend[c.nome] = { ts: Date.now(), txt: txt, aus: '' }; focoHist.push(Date.now()); n++;
+      try { chrome.storage.local.set({ vacEnv: VAC_ENV }); autoGravar(); } catch (x) { }
+      focoD(c.nome, '✔ vácuo: aviso mandado'); msg({ t: 'acao', acao: 'autoSaud', arg: { nome: c.nome, tel: c.tel || '', texto: txt, modo: 'vacuo' } });
+      if (AUTO.naoLida !== false) { await dormir(700); await motor('naoLida', { id: c.id }, 10000); }
+    }
+    if (n) { cmToast('📭 Mandei aviso pra ' + n + ' no vácuo'); focoPintar(); }
   }
   setInterval(function () { vacRodada().catch(function () { }); }, 120000); setTimeout(function () { vacRodada().catch(function () { }); }, 15000);
   // botão no título + coluna + janelinha
@@ -3958,7 +3987,7 @@
       it('⏱️', 'Espera antes de avisar', 'O aviso só sai se a pessoa ficar 3 minutos sem resposta. Se você responder antes, nada é mandado.', 'o Tiago mandou às 10:00; às 10:03, sem resposta, ele recebe o aviso.') +
       it('✉️', 'Uma mensagem só (no máximo duas)', 'Cada pessoa recebe <b>1 aviso</b>, do seu jeito (saudação e apelido que você usa com ela). Se continuar esperando 15 minutos, recebe um "tô finalizando". Nunca mais que isso, mesmo que ela mande várias mensagens.', '10:03 "Bom dia, Tiago! Tô fechando uma cotação aqui, já te respondo 👍" · 10:18 "Tô finalizando aqui, já já falo com você 🙏".') +
       it('📞', 'Ligação não atendida', 'Quem ligar pelo WhatsApp enquanto o foco está ligado recebe um aviso.', '"Vi sua ligação! Tô fechando uma cotação aqui, já te retorno 👍". Ligação no celular comum (fora do WhatsApp) o PF não vê.') +
-      it('📭', 'No vácuo (mesmo com o foco desligado)', 'A cada 2 min o PF procura conversas em que a <b>última mensagem é do cliente</b> há 15 min ou mais (até 8 h) — lida ou não. Aparecem aqui e com o número laranja no 🎯. Só mostra, <b>não manda nada</b>. Com o foco ligado, quem esperou mais de 30 min recebe "Desculpa a demora…".', 'o Fabio mandou às 12:20 e ninguém respondeu: às 12:35 ele aparece em 📭 No vácuo com Abrir.') +
+      it('📭', 'No vácuo (mesmo com o foco desligado)', 'A cada 2 min o PF procura conversas em que a <b>última mensagem é do cliente</b> há 15 min ou mais (até 8 h) — lida ou não. Aparecem aqui e com o número laranja no 🎯. Quem está no vácuo recebe <b>1 aviso</b> sozinho (mesmo com o foco desligado), no horário das mensagens automáticas: "Desculpa a demora… já te respondo". Desliga nos ⚙️ Ajustes.', 'o Fabio mandou às 12:20 e ninguém respondeu: às 12:35 ele recebe "Boa tarde, Fabio! Desculpa a demora, o dia tá corrido! Já já falo com você 🙏" e aparece em 📭 No vácuo com ✔ avisado.') +
       it('🚫', 'Quem não recebe', 'Colega da empresa, fornecedor e as conversas marcadas como "nunca mandar automática" não recebem aviso.', 'o Kauê da MD Power (fornecedor) chama: entra na fila, mas não recebe mensagem.') +
       it('📋', 'A fila de quem esperou', 'Aqui em cima aparece quem está esperando, por ordem de chegada, com o que pediu e há quanto tempo. <b>Abrir</b> leva pra conversa; quando você responde, a pessoa sai da fila sozinha. O ✕ tira na mão.', 'João · 2 códigos · esperando 18 min → Abrir.') +
       it('🔚', 'Desliga sozinho', 'Quando você volta pro WhatsApp e responde alguém (ou para de conversar por 5 min), o foco desliga e mostra a fila de quem esperou.', 'voltou do JBoss, respondeu o Tiago → foco desliga e aparece "2 te esperando".') +
@@ -3975,7 +4004,7 @@
       '<div class="fo-ls">' + f.map(function (x) { return '<div class="fo-it"><div><b>' + esc(x.nome) + '</b><small>' + esc(x.txt || '') + (x.txt ? ' · ' : '') + 'esperando <em>' + min(x.t) + '</em>' + (x.n ? ' · ' + (x.n > 1 ? '2 mensagens' : 'avisado') : '') + '</small></div><button data-fo="abrir" data-v="' + esc(x.nome) + '">Abrir</button><span class="fo-tr" data-fo="tirar" data-v="' + esc(x.nome) + '" title="Tirar da fila">✕</span></div>'; }).join('') + '</div>' +
       (function () { var fn = {}; f.forEach(function (x) { fn[x.nome] = 1; }); var v = (VAC || []).filter(function (x) { return !fn[x.nome]; });
         return '<div class="fo-tt">📭 No vácuo — última mensagem é do cliente' + (v.length ? ' (' + v.length + ')' : '') + '</div>' + (!motorOk ? '<div class="fo-vz">Precisa do ⚙️ motor ligado.</div>' : !vacT ? '<div class="fo-vz">Procurando…</div>' : !v.length ? '<div class="fo-vz">Ninguém esperando resposta há mais de ' + VAC_MIN + ' min 👍</div>' :
-          '<div class="fo-ls">' + v.map(function (x) { return '<div class="fo-it vac"><div><b>' + esc(x.nome) + '</b><small>' + esc(x.txt) + ' · esperando <em>' + min(x.t) + '</em></small></div><button data-fo="abrirv" data-v="' + esc(x.nome) + '">Abrir</button></div>'; }).join('') + '</div>'); })() +
+          '<div class="fo-ls">' + v.map(function (x) { return '<div class="fo-it vac"><div><b>' + esc(x.nome) + '</b><small>' + esc(x.txt) + ' · esperando <em>' + min(x.t) + '</em>' + (x.avis ? ' · <b style="color:#1e8a4c">✔ avisado</b>' : '') + '</small></div><button data-fo="abrirv" data-v="' + esc(x.nome) + '">Abrir</button></div>'; }).join('') + '</div>'); })() +
       (FPOP._exp ? focoExpHtml() : '') +
       (FPOP._aj ? '<div class="fo-aj">' +
         '<div class="fo-aji">' + sw('lig', '<b>Ligar sozinho</b>') + '<small>Ligado: o foco liga sem você apertar nada, pelos 2 motivos abaixo. Desligado: só liga quando você aperta 🎯 Ligar agora.</small></div>' +
@@ -3983,6 +4012,7 @@
         '<div class="fo-aji"><b>Quando você está conversando:</b> liga com ' + num('conv') + ' mensagens suas na mesma conversa em 5 min<small>Ex.: você mandou 3 mensagens pro João em 5 min — o PF entende que está tratando um assunto com ele, e quem chamar nas outras conversas recebe o aviso.</small></div>' +
         '<div class="fo-aji"><b>Esperar antes de avisar:</b> ' + num('espera') + ' min<small>Ex.: o Tiago mandou mensagem às 10:00. Se você não responder até 10:03, ele recebe "Bom dia, Tiago! Tô fechando uma cotação aqui, já te respondo 👍". Se você responder antes, nada é mandado.</small></div>' +
         '<div class="fo-aji"><b>2ª mensagem ("tô finalizando"):</b> depois de ' + num('seg') + ' min <small>(0 = não manda)</small><small>Ex.: o Tiago recebeu o aviso às 10:03 e continua sem resposta. Às 10:18 recebe "Tô finalizando aqui, já já falo com você 🙏". Nunca passa de 2 mensagens pra mesma pessoa.</small></div>' +
+        '<div class="fo-aji">' + sw('vacEnv', '<b>Avisar quem está no vácuo</b>') + '<small>Ex.: você está em outra conversa e o Reginaldo perguntou "qual o valor?" há 15 min. Mesmo com o foco desligado ele recebe 1 aviso "Desculpa a demora… já te respondo". Só no horário das mensagens automáticas (seg–sex 8h–18h).</small></div>' +
         '<div class="fo-aji">' + sw('ligacao', '<b>Avisar quem ligou</b>') + '<small>Ex.: o Rafael ligou pelo WhatsApp e você não atendeu. Ele recebe "Vi sua ligação! Tô fechando uma cotação aqui, já te retorno 👍".</small></div>' +
         '<div class="fo-aji">' + sw('posFila', '<b>Dizer quantos estão na frente</b>') + '<small>Ex.: a mensagem sai com "(tem 2 na sua frente)" no fim. Vem desligado: pode soar como central de atendimento e fica estranho se você responder fora da ordem.</small></div></div>' : '') +
       (function () { var hh = function (t) { var d = new Date(t); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); };

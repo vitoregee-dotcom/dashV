@@ -3831,7 +3831,7 @@
   // Liga sozinho: 1 min fora do Chrome (JBoss antigo, Excel…) ou você conversando com alguém (3 mensagens suas na mesma conversa em 5 min). Quem chamar e esperar
   // 3 min recebe UMA mensagem do seu jeito (+ 1 "tô finalizando" depois de 15 min, se ainda estiver esperando); ligação não atendida também. Colega e fornecedor não recebem.
   // Desliga quando você volta e responde alguém (ligado à mão = só desliga à mão). Fila de quem esperou no botão 🎯. Manda pelo ⚙️ motor (com "digitando").
-  var FOCO_PAD = { lig: true, fora: 1, conv: 3, espera: 3, seg: 15, ligacao: true, posFila: false, vacEnv: true };
+  var FOCO_PAD = { lig: true, fora: 1, conv: 3, espera: 3, seg: 15, ligacao: true, posFila: false, vacEnv: true, perguntar: true };
   var FCFG = JSON.parse(JSON.stringify(FOCO_PAD)), FOCO = { on: false, manual: false, motivo: '', desde: 0, env: {}, fila: {}, voltou: 0 };
   var focoForaDesde = 0, focoMine = {}, focoUltSig = {}, focoUltEnvio = 0, focoOcup = false, focoHist = [], focoCallVisto = 0;
   var FOCO_MOT = { fora: 'você foi pra outro programa', conversa: 'você está conversando com um cliente', manual: 'ligado por você' };
@@ -3929,6 +3929,7 @@
         if (lastEu && (!e || (lastEu.t > e.t + 2000 && focoN(lastEu.txt) !== focoN(e.txt)))) { if (FOCO.fila[c.nome] && lastEu.t > FOCO.fila[c.nome].t) { delete FOCO.fila[c.nome]; focoGravar(); } if (!e || !c.lig) { focoD(c.nome, 'você já respondeu'); continue; } } // você já respondeu
         var bloco = [], t0 = c.t, foto = false; for (var j = ms.length - 1; j >= 0 && !ms[j].eu; j--) { if (ms[j].txt) bloco.unshift(ms[j].txt); if (/image|video|document/.test(ms[j].tipo || '')) foto = true; t0 = ms[j].t; }
         var ultF = ms[ms.length - 1]; if (ultF && !ultF.eu && !/image|video|document|ptt|audio/.test(ultF.tipo || '') && vacFecho(ultF.txt) && !c.lig) { focoD(c.nome, 'só fechou o assunto ("' + String(ultF.txt || '').slice(0, 20) + '") — não precisa de aviso'); continue; } // 27.6
+        var naoF = c.lig ? '' : vacNaoAvisa(ms, agora); if (naoF) { focoD(c.nome, 'não avisei — ' + naoF); continue; } // 28.1
         if (!FOCO.fila[c.nome]) { FOCO.fila[c.nome] = { nome: c.nome, id: c.id, tel: c.tel || '', t: t0 || c.t, txt: (c.lig ? '📞 ligou · ' : '') + (bloco.join(' ').slice(0, 90) || (foto ? '📷 mandou arquivo' : '')), n: 0 }; focoGravar(); focoPintar(); }
         var f = FOCO.fila[c.nome]; if (c.lig && f.txt.indexOf('📞') < 0) f.txt = '📞 ligou · ' + f.txt;
         if (e && e.skip) { focoD(c.nome, 'colega ou fornecedor — não recebe'); continue; }
@@ -3938,6 +3939,9 @@
         var d0 = new Date(); d0.setHours(0, 0, 0, 0); var falei = ms.some(function (x) { return x.eu && x.t >= d0.getTime(); });
         var txt; _autoCtx = { falei: falei, escrevi: false }; try { txt = focoTexto(c.nome, e ? 2 : 1, (!e && c.lig) ? 'lig' : '', Math.round((agora - (t0 || c.t)) / 60000)); } finally { _autoCtx = null; }
         await dormir(1500 + Math.random() * 2500);
+        if (vqPerguntando()) { if (vqTem(c.nome) || vqRecusado(c.nome, t0 || c.t)) { focoD(c.nome, vqTem(c.nome) ? 'esperando você aprovar' : 'você disse pra não mandar'); continue; } (function (c, e, f) { vqAdd({ c: c, modo: (!e && c.lig) ? 'lig' : 'foco', ele: f.txt, txt: txt, min: Math.round((Date.now() - (t0 || c.t)) / 60000), fim: async function (t) {
+          FOCO.env[c.nome] = { n: e ? 2 : 1, t: Date.now(), txt: t }; f.n = FOCO.env[c.nome].n; focoHist.push(Date.now()); focoGravar(); focoPintar();
+          msg({ t: 'acao', acao: 'autoSaud', arg: { nome: c.nome, tel: c.tel || '', texto: t, modo: 'foco' } }); if (AUTO.naoLida !== false) { await dormir(700); await motor('naoLida', { id: c.id }, 10000); } } }); })(c, e, f); focoD(c.nome, '🤖 esperando você aprovar a resposta'); continue; } // 28.1
         var sr = await mandarAuto(c, txt); if (!sr.ok) { focoD(c.nome, sr.espera ? '⏳ motor falhou — mando pela tela no seu próximo respiro' : '✖ não consegui mandar: ' + sr.erro); continue; } focoD(c.nome, '✔ aviso mandado' + (sr.tela ? ' (pela tela)' : ''));
         FOCO.env[c.nome] = { n: e ? 2 : 1, t: Date.now(), txt: txt }; f.n = FOCO.env[c.nome].n; focoHist.push(Date.now()); mandou++; focoGravar(); focoPintar();
         msg({ t: 'acao', acao: 'autoSaud', arg: { nome: c.nome, tel: c.tel || '', texto: txt, modo: 'foco' } });
@@ -3952,8 +3956,59 @@
   // com o foco ligado, quem esperou muito recebe "Desculpa a demora…" (focoTexto) em vez do "tô fechando uma cotação".
   var VAC = [], vacT = 0, vacOcup = false, VAC_MIN = 5, VAC_MAX = 8 * 3600000;
   // 27.6 - A pedido do Vitor ("às vezes ele fala OK, aí você vai falar pra esperar"): mensagem que só fecha o assunto não pede resposta
-  var VAC_FECHO = /^(ok|okay|oks|okk|blz|beleza|valeu|vlw|obrigad[oa]s?|obg|brigad[oa]|tmj|show|top|perfeito|certo|combinado|joia|jóia|fechado|entendi|entendido|ta|tá|bom|beleza|sim|isso|aguardo|aguardando|no|fico|de|nada|então|entao|demais|massa|tranquilo|tranquila|mano|chefe|chefia|brother|irmao|irmão|parceiro|parça|amigo|amiga|querido|querida|meu|show|blz|valew|perfect|grato|ótimo|otimo|legal|maravilha|abraço|abraco|abs|grato|grata|agradeço|agradeco|disponha|igualmente|vc|você|voce|também|tambem|muito|mto|mt)$/i;
+  var VAC_FECHO = /^(ok|okay|oks|okk|blz|beleza|valeu|vlw|obrigad[oa]s?|obg|brigad[oa]|tmj|show|top|perfeito|certo|combinado|joia|jóia|fechado|entendi|entendido|ta|tá|bom|beleza|sim|isso|aguardo|aguardando|no|fico|de|nada|então|entao|demoro|demorou|fechou|falou|sussa|suave|combinou|bele|beleuza|firmeza|firme|dahora|daora|pode|deixa|deixo|vou|ver|verificar|aguardar|espero|esperando|qualquer|coisa|aviso|avisa|demais|massa|tranquilo|tranquila|mano|chefe|chefia|brother|irmao|irmão|parceiro|parça|amigo|amiga|querido|querida|meu|show|blz|valew|perfect|grato|ótimo|otimo|legal|maravilha|abraço|abraco|abs|grato|grata|agradeço|agradeco|disponha|igualmente|vc|você|voce|também|tambem|muito|mto|mt)$/i;
   function vacFecho(t) { var s = String(t || '').toLowerCase().replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu, ' ').replace(/[!.,;:?…]+/g, ' ').trim(); if (!s) return /[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u.test(String(t || '')); var w = s.split(/\s+/); return w.length <= 6 && w.every(function (x) { return VAC_FECHO.test(x) || /^(obrigad\w*|valeu\w*|vale+u+|brigad\w*|ok+|blz+|top+|show+|ha(ha)+h?|ah?(ha)+|k{3,}|rs+|hehe+|hihi+|uhu+|aham+|isso+|beleza+)$/i.test(x); }); }
+  // 28.1 - A pedido do Vitor ("msg totalmente errada e fora de contexto" + "tá ruim e nada humanizado"): só avisa quem COMEÇOU um assunto novo e está esperando —
+  // a última dele há no máx. 60 min; você não falou com ele nas 3 h antes (conversa andando = não manda "já te respondo"); tem pergunta/pedido ou mandou foto/documento/áudio;
+  // figurinha, encaminhada e frase solta ("ele não me atende", "demoro") não contam.
+  var VAC_PEDE = /\?|\b(valor|valores|pre[cç]o|quanto|tem\b|temos|teria|cota|cotar|cota[cç][aã]o|or[cç]amento|consegue|conseguiria|pode|poderia|preciso|precisava|manda|mande|envia|envie|me passa|passa o|disponivel|disponível|prazo|estoque|saldo|codigo|código|pe[cç]a|pe[cç]as|pedido|nota|boleto|pix|frete|entrega|chegou|chega|quando|qual|quais|como|onde|bom dia|boa tarde|boa noite|ol[aá]|oi\b|opa\b|e a[ií]\b|tudo bem)/i;
+  function vacNaoAvisa(ms, agora) {
+    if (!ms.length || ms[ms.length - 1].eu) return 'última é sua';
+    var aut = atdAutoTxts(), bl = [], t0 = 0, midia = false, so = true;
+    for (var j = ms.length - 1; j >= 0 && !ms[j].eu; j--) { var x = ms[j], tp = x.tipo || ''; t0 = x.t; if (/sticker|reaction|revoked/.test(tp)) continue; if (!x.fw) so = false; if (/image|video|document|ptt|audio/.test(tp) && !x.fw) midia = true; if (x.txt && !x.fw) bl.unshift(x.txt); }
+    var ult = ms[ms.length - 1]; if (agora - ult.t > 60 * 60000) return 'mensagem dele de mais de 1 h — não mando "já te respondo" atrasado';
+    var prevEu = 0; for (var k = ms.length - 1; k >= 0; k--) if (ms[k].eu && !aut[String(ms[k].txt || '').trim()] && ms[k].t < t0) { prevEu = ms[k].t; break; }
+    if (prevEu && t0 - prevEu < 3 * 3600000) return 'vocês já estão conversando (você falou com ele às ' + new Date(prevEu).toTimeString().slice(0, 5) + ') — não mando aviso';
+    if (so) return 'só figurinha ou mensagem encaminhada';
+    var tx = bl.join(' ').trim(); if (!midia && !VAC_PEDE.test(tx)) return 'não parece pergunta/pedido ("' + tx.slice(0, 25) + '")';
+    if (!midia && vacFecho(bl[bl.length - 1] || '')) return 'só fechou o assunto';
+    return '';
+  }
+  // 28.1 - A pedido do Vitor ("é melhor antes de vc enviar ir me perguntando, para a gente ir calibrando e melhorar essas respostas"): com "Me perguntar antes de
+  // mandar" ligado (padrão), foco e vácuo NÃO mandam sozinhos — põem na fila VQ e um cartão no canto pergunta "Posso mandar isto?" (frase editável). Cada decisão fica
+  // guardada em chrome.storage 'vqLog' (o que ele mandou, a frase sugerida, a que foi, sim/não) pra calibrar as frases depois.
+  var VQ = [], VQ_NAO = {}, VQ_EL = null;
+  try { chrome.storage.local.get(['vqNao'], function (r) { VQ_NAO = (r && r.vqNao) || {}; }); } catch (e) { }
+  try { if (/simulador/.test(location.pathname)) window.__vqAdd = function (q) { vqAdd(q); }; } catch (e) { }
+  function vqPerguntando() { return FCFG.perguntar !== false; }
+  function vqTem(nome) { return VQ.some(function (q) { return q.c.nome === nome; }); }
+  function vqRecusado(nome, t0) { return (VQ_NAO[nome] || 0) >= (t0 || 0) - 1000; }
+  function vqAdd(q) { if (vqTem(q.c.nome)) return; VQ.push(q); vqPinta(); try { cmToast('🤖 Tenho uma resposta pra você aprovar'); } catch (e) { } }
+  function vqLog(q, ok, final) { try { chrome.storage.local.get(['vqLog'], function (r) { var l = (r && r.vqLog) || []; l.push({ ts: Date.now(), nome: q.c.nome, modo: q.modo, ele: q.ele, sug: q.txt, final: final || '', ok: ok }); chrome.storage.local.set({ vqLog: l.slice(-300) }); }); } catch (e) { } }
+  function vqPinta() {
+    if (!VQ.length) { if (VQ_EL) VQ_EL.remove(); VQ_EL = null; return; }
+    var q = VQ[0];
+    if (!VQ_EL) { VQ_EL = document.createElement('div'); VQ_EL.id = 'pfwa-vq'; document.body.appendChild(VQ_EL);
+      VQ_EL.addEventListener('click', function (ev) { var b = ev.target.closest('[data-vq]'); if (b) vqAcao(b.getAttribute('data-vq')); }); }
+    var por = q.modo === 'vacuo' ? 'sem resposta há ' + q.min + ' min' : q.modo === 'lig' ? 'ligou e você não atendeu' : 'você está no modo foco';
+    VQ_EL.innerHTML = '<div class="vq-hd"><b>Posso mandar isto?</b>' + (VQ.length > 1 ? '<span>1 de ' + VQ.length + '</span>' : '') + '<i data-vq="fechar" title="Decidir depois">✕</i></div>' +
+      '<div class="vq-bd"><div class="vq-nm">' + esc(q.c.nome) + ' <small>· ' + esc(por) + '</small></div>' +
+      '<div class="vq-ele"><small>Ele mandou</small>' + esc(q.ele || '📎 arquivo') + '</div>' +
+      '<small class="vq-lb">Vou responder</small><textarea class="vq-tx" rows="3">' + esc(q.txt) + '</textarea>' +
+      '<div class="vq-ab"><span data-vq="abrir">Abrir a conversa ›</span></div></div>' +
+      '<div class="vq-ft"><button data-vq="nao">Não mandar</button><button class="ok" data-vq="sim">Mandar</button></div>';
+  }
+  async function vqAcao(a) {
+    var q = VQ[0]; if (!q) return;
+    if (a === 'fechar') { VQ.shift(); vqPinta(); return; } // decide depois: volta na próxima olhada
+    if (a === 'abrir') { try { flAbrir(q.c.nome, q.c.id); } catch (e) { } return; }
+    VQ.shift();
+    if (a === 'nao') { VQ_NAO[q.c.nome] = Date.now(); try { chrome.storage.local.set({ vqNao: VQ_NAO }); } catch (e) { } vqLog(q, false); focoD(q.c.nome, 'você disse pra não mandar'); vqPinta(); return; }
+    var t = ((VQ_EL && VQ_EL.querySelector('.vq-tx')) || {}).value || q.txt; t = String(t).trim(); vqPinta();
+    if (!t) return; vqLog(q, true, t);
+    var sr = await mandarAuto(q.c, t); if (!sr.ok) { cmToast('Não consegui mandar pro ' + q.c.nome + (sr.erro ? ': ' + sr.erro : '')); return; }
+    try { await q.fim(t, sr); } catch (e) { } cmToast('✔ Mandei pro ' + q.c.nome);
+  }
   async function vacRodada() {
     if (vacOcup || !vivo() || !motorOk) return; vacOcup = true;
     try {
@@ -3971,7 +4026,7 @@
         var ultCli = ms[ms.length - 1]; if (!/image|video|document|ptt|audio/.test(ultCli.tipo || '') && vacFecho(ultCli.txt)) continue; // 27.6 - a última dele só fecha o assunto ("ok", "obrigado") = não está esperando
         var refV = Math.max((ve && !ve.skip && ve.t) || 0, (autoPend[c.nome] && autoPend[c.nome].ts) || 0, (FOCO.env[c.nome] && !FOCO.env[c.nome].skip && FOCO.env[c.nome].t) || 0);
         var euDepois = !refV || ms.some(function (x) { return x.eu && x.t > refV && !aut[String(x.txt || '').trim()]; }); // 27.6 - você respondeu de verdade depois do último aviso?
-        out.push({ nome: c.nome, id: c.id, tel: c.tel || '', t: t0, falei: faleiV, avis: avis || (!euDepois && refV) || 0, euDepois: euDepois, txt: (tx || '📎 mandou arquivo').slice(0, 90) }); }
+        out.push({ nao: vacNaoAvisa(ms, agora), nome: c.nome, id: c.id, tel: c.tel || '', t: t0, falei: faleiV, avis: avis || (!euDepois && refV) || 0, euDepois: euDepois, txt: (tx || '📎 mandou arquivo').slice(0, 90) }); }
       VAC = out.sort(function (a, b) { return a.t - b.t; }); vacT = agora; focoPintar();
       if (FCFG.vacEnv !== false && !FOCO.on && autoNoHorario()) await vacMandar(VAC);
     } catch (e) { } finally { vacOcup = false; }
@@ -3987,6 +4042,7 @@
     for (var i = 0; i < L.length && n < 4; i++) {
       var c = L[i]; if (c.t < d0.getTime() || c.nome === aberta) continue;
       var ve = VAC_ENV[c.nome]; if (ve && ve.b >= c.t - 1000) continue; // já avisei essa vez
+      if (c.nao) { focoD(c.nome, 'vácuo: não avisei — ' + c.nao); continue; } // 28.1
       if (!c.euDepois) continue; // 27.6 - A pedido do Vitor ("se a pessoa mandar outra, não deve mandar outra"): já recebeu aviso e você ainda não respondeu = nada mais
       if ((autoPend[c.nome] && autoPend[c.nome].ts > c.t) || (FOCO.env[c.nome] && FOCO.env[c.nome].t > c.t) || c.avis > c.t) continue;
       if (focoHist.length >= 20) break;
@@ -3994,13 +4050,17 @@
       if (sit.tipo === 'colega' || sit.tipo === 'fornecedor') { VAC_ENV[c.nome] = { b: c.t, t: agora, skip: 1 }; continue; }
       var txt; _autoCtx = { falei: !!c.falei, escrevi: false }; try { txt = focoTexto(c.nome, 1, '', Math.round((agora - c.t) / 60000)); } finally { _autoCtx = null; }
       await dormir(1500 + Math.random() * 2500);
+      if (vqPerguntando()) { if (vqTem(c.nome) || vqRecusado(c.nome, c.t)) continue; (function (c) { vqAdd({ c: c, modo: 'vacuo', ele: c.txt, txt: txt, min: Math.round((Date.now() - c.t) / 60000), fim: async function (t, sr) {
+        VAC_ENV[c.nome] = { b: c.t, t: Date.now(), txt: t }; autoUlt[c.nome] = t; autoPend[c.nome] = { ts: Date.now(), txt: t, aus: '' }; focoHist.push(Date.now());
+        try { chrome.storage.local.set({ vacEnv: VAC_ENV }); autoGravar(); } catch (x) { } focoD(c.nome, '✔ vácuo: você aprovou e mandei'); msg({ t: 'acao', acao: 'autoSaud', arg: { nome: c.nome, tel: c.tel || '', texto: t, modo: 'vacuo' } });
+        if (AUTO.naoLida !== false) { await dormir(700); await motor('naoLida', { id: c.id }, 10000); } } }); })(c); focoD(c.nome, '🤖 vácuo: esperando você aprovar a resposta'); n++; continue; } // 28.1
       var sr = await mandarAuto(c, txt); if (!sr.ok) { focoD(c.nome, sr.espera ? '⏳ vácuo: motor falhou — mando pela tela no seu próximo respiro' : '✖ vácuo: não consegui mandar: ' + sr.erro); continue; }
       VAC_ENV[c.nome] = { b: c.t, t: Date.now(), txt: txt }; c.avis = Date.now(); autoUlt[c.nome] = txt; autoPend[c.nome] = { ts: Date.now(), txt: txt, aus: '' }; focoHist.push(Date.now()); n++;
       try { chrome.storage.local.set({ vacEnv: VAC_ENV }); autoGravar(); } catch (x) { }
       focoD(c.nome, '✔ vácuo: aviso mandado' + (sr.tela ? ' (pela tela)' : '')); msg({ t: 'acao', acao: 'autoSaud', arg: { nome: c.nome, tel: c.tel || '', texto: txt, modo: 'vacuo' } });
       if (AUTO.naoLida !== false) { await dormir(700); await motor('naoLida', { id: c.id }, 10000); }
     }
-    if (n) { cmToast('📭 Mandei aviso pra ' + n + ' no vácuo'); focoPintar(); }
+    if (n && !vqPerguntando()) { cmToast('📭 Mandei aviso pra ' + n + ' no vácuo'); focoPintar(); }
   }
   setInterval(function () { vacRodada().catch(function () { }); }, 60000); setTimeout(function () { vacRodada().catch(function () { }); }, 15000);
   // botão no título + coluna + janelinha
@@ -4073,6 +4133,7 @@
         '<div class="fo-aji"><b>Quando você está conversando:</b> liga com ' + num('conv') + ' mensagens suas na mesma conversa em 5 min<small>Ex.: você mandou 3 mensagens pro João em 5 min — o PF entende que está tratando um assunto com ele, e quem chamar nas outras conversas recebe o aviso.</small></div>' +
         '<div class="fo-aji"><b>Esperar antes de avisar:</b> ' + num('espera') + ' min<small>Ex.: o Tiago mandou mensagem às 10:00. Se você não responder até 10:03, ele recebe "Bom dia, Tiago! Tô fechando uma cotação aqui, já te respondo 👍". Se você responder antes, nada é mandado.</small></div>' +
         '<div class="fo-aji"><b>2ª mensagem ("tô finalizando"):</b> depois de ' + num('seg') + ' min <small>(0 = não manda)</small><small>Ex.: o Tiago recebeu o aviso às 10:03 e continua sem resposta. Às 10:18 recebe "Tô finalizando aqui, já já falo com você 🙏". Nunca passa de 2 mensagens pra mesma pessoa.</small></div>' +
+        '<div class="fo-aji">' + sw('perguntar', '<b>Me perguntar antes de mandar</b>') + '<small>Ex.: o Reginaldo perguntou "qual o valor?" e ficou sem resposta. Em vez de mandar sozinho, aparece um cartão no canto: "Posso mandar isto?" com a frase pronta — você ajusta, manda ou diz que não. Serve pra gente calibrar as frases.</small></div>' +
         '<div class="fo-aji">' + sw('vacEnv', '<b>Avisar quem está no vácuo</b>') + '<small>Ex.: você está em outra conversa e o Reginaldo perguntou "qual o valor?" há 5 min. Mesmo com o foco desligado ele recebe 1 aviso "Tô fechando uma cotação aqui, já te respondo 👍" — e só 1, mesmo que mande mais mensagens. Se ele só disse "ok"/"obrigado", nada. Só no horário das mensagens automáticas (seg–sex 8h–18h).</small></div>' +
         '<div class="fo-aji">' + sw('ligacao', '<b>Avisar quem ligou</b>') + '<small>Ex.: o Rafael ligou pelo WhatsApp e você não atendeu. Ele recebe "Vi sua ligação! Tô fechando uma cotação aqui, já te retorno 👍".</small></div>' +
         '<div class="fo-aji">' + sw('posFila', '<b>Dizer quantos estão na frente</b>') + '<small>Ex.: a mensagem sai com "(tem 2 na sua frente)" no fim. Vem desligado: pode soar como central de atendimento e fica estranho se você responder fora da ordem.</small></div></div>' : '') +

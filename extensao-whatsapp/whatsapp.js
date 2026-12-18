@@ -4010,7 +4010,7 @@
     for (var j = ms.length - 1; j >= 0 && !ms[j].eu; j--) { var x = ms[j], tp = x.tipo || ''; t0 = x.t; if (/sticker|reaction|revoked/.test(tp)) continue; if (!x.fw) so = false; if (/image|video|document|ptt|audio/.test(tp) && !x.fw) midia = true; if (x.txt && !x.fw) bl.unshift(x.txt); }
     var ult = ms[ms.length - 1]; if (agora - ult.t > 60 * 60000) return 'mensagem dele de mais de 1 h — não mando "já te respondo" atrasado';
     var prevEu = 0; for (var k = ms.length - 1; k >= 0; k--) if (ms[k].eu && !aut[String(ms[k].txt || '').trim()] && ms[k].t < t0) { prevEu = ms[k].t; break; }
-    if (prevEu && t0 - prevEu < 3 * 3600000) return 'vocês já estão conversando (você falou com ele às ' + new Date(prevEu).toTimeString().slice(0, 5) + ') — não mando aviso';
+    if (prevEu && t0 - prevEu < 40 * 60000) return 'vocês já estão conversando (você falou com ele às ' + new Date(prevEu).toTimeString().slice(0, 5) + ') — não mando aviso';
     if (so) return 'só figurinha ou mensagem encaminhada';
     var tx = bl.join(' ').trim(); if (!midia && !VAC_PEDE.test(tx)) return 'não parece pergunta/pedido ("' + tx.slice(0, 25) + '")';
     if (!midia && vacFecho(bl[bl.length - 1] || '')) return 'só fechou o assunto';
@@ -4072,7 +4072,7 @@
     focoD(c.nome, '🧠 aprendi o jeito que você pediu um tempinho: “' + t.slice(0, 60) + '”');
   }
   async function vacRodada() {
-    if (vacOcup || !vivo() || !motorOk) return; vacOcup = true;
+    if (vacOcup || !vivo()) return; if (!motorOk && !(await motorChecar())) { if (!FOCO.on) { focoDiag.st = '⚠ motor desligado — sem ele não vejo quem está esperando'; focoDiag.t = Date.now(); } return; } vacOcup = true; // 28.9
     try {
       var agora = Date.now(), r = await motor('recentes', { desde: agora - VAC_MAX }, 20000), L = (r && Array.isArray(r.l)) ? r.l : [], out = [];
       L = L.filter(function (c) { return c.nome && agora - c.t >= VAC_MIN * 60000; }).sort(function (a, b) { return b.t - a.t; }).slice(0, 30);
@@ -4091,7 +4091,11 @@
         var euDepois = !refV || ms.some(function (x) { return x.eu && x.t > refV && !aut[String(x.txt || '').trim()]; }); // 27.6 - você respondeu de verdade depois do último aviso?
         out.push({ ms: ms.slice(-12), nao: vacNaoAvisa(ms, agora), nome: c.nome, id: c.id, tel: c.tel || '', t: t0, falei: faleiV, avis: avis || (!euDepois && refV) || 0, euDepois: euDepois, txt: (tx || '📎 mandou arquivo').slice(0, 90) }); }
       VAC = out.sort(function (a, b) { return a.t - b.t; }); vacT = agora; focoPintar();
-      if (FCFG.vacEnv !== false && !FOCO.on && autoNoHorario()) await vacMandar(VAC);
+      // 28.9 - A pedido do Vitor ("o modo foco não tá funcionando. não recebi nada pra enviar"): com o foco LIGADO o vácuo não rodava e o foco só olha conversa NÃO LIDA
+      // (abriu e não respondeu = ninguém pegava). Agora o vácuo roda ligado ou desligado; fora do horário fica escrito no "O que fiz".
+      if (FCFG.vacEnv === false) { if (!FOCO.on) focoDiag.st = 'aviso do vácuo desligado nos ⚙️ Ajustes'; }
+      else if (!autoNoHorario()) { if (!FOCO.on) focoDiag.st = 'fora do horário das mensagens automáticas — vácuo não avisa agora'; }
+      else await vacMandar(VAC);
     } catch (e) { } finally { vacOcup = false; }
   }
   // 27.5 - A pedido do Vitor ("essa porra não tá mandando msg pros caras… tô em outra conversa e o Reginaldo estava no vácuo"): quem está no 📭 vácuo

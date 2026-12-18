@@ -2112,7 +2112,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3385</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3386</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2295,7 +2295,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3385</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3386</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -51068,6 +51068,7 @@ function rmaVerDetalhe(id){
     +'<div style="margin-bottom:14px">'+itensHtml+'</div>'
     +(r.observacao?'<div style="font-size:12px;color:var(--pf-fx-textoSec,#607080);background:#FFF3CD;border-radius:8px;padding:8px 10px;margin-bottom:14px">'+pfEscHtml(r.observacao)+'</div>':'')
     +pfGarBlocoHtml(r) // v115.2132 - garantia DANA
+    +(r.tipo==='cliente'?pfNfdRmaBlocoHtml(r):'') // v115.3386 - 🧾 conferir NF de devolução
     +'<div style="font-size:11px;font-weight:700;color:var(--pf-fx-textoSec,#607080);text-transform:uppercase;margin-bottom:6px">Status atual: <span style="color:'+st.cor+'">'+st.label+'</span></div>'
     +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">'+botoesStatus+'</div>'
     +'<button onclick="rmaExcluir(\''+r.id+'\')" style="background:none;border:1px solid #C0392B;color:#C0392B;border-radius:8px;padding:8px 14px;font-size:12px;cursor:pointer">🗑 Excluir RMA</button>'
@@ -72246,6 +72247,258 @@ function pfCredFichaHtml(c,card,hh){var D=pfCredDe(c.k),stK=JSON.stringify(c.k).
 function pfCredAvisoCot(c,cad){if(!c)return null;var k=pfCredKDoCliente(c),s=pfCredSaldo(k);if(!(s>0))return null;
   return {cor:'z',ic:'💰',html:'<b>Crédito do cliente: '+pfCredFmt(s)+'</b> — não vence.',link:'Usar crédito',acao:'pfCredAbrir('+pfEscHtml(JSON.stringify(k))+')'};}
 // ══════════════════════════════════════════════════════════════
+// v115.3386 - 🧾 CONFERIR NF DE DEVOLUÇÃO. A pedido do Vitor (DANFE da Equip, CFOP 5202: "como a gente pode fz uma conferência de NF de devolução? ver se o cliente
+// tá emitindo corretamente" + "na extensão tbm, com botão direito… abrir uma tela me pedindo pra subir arquivo ou colar print da NF que eu mandei o material" +
+// "conferir se o cliente colocou na observação o número da minha NF" + "além do XML" + "pesquisa legal sobre leis fiscais pra gente não validar errado" +
+// prévias docs/referencias/nf-devolucao/ aprovadas + "quero imagem tbm"). Lê a NF do cliente e a NOSSA NF (XML = sem IA; PDF da DANFE ou print = IA) e compara.
+// ✕ só regra clara (fontes: rejeições 321/267 da NF-e; RICMS-SP arts. 57 e 127 / Respostas à Consulta SEFAZ-SP 25888/2022, 26680/2022, 29933/2024):
+//   não citar a NF de origem (referenciada nem observação), ICMS com base/alíquota diferente da nossa venda (proporcional na devolução parcial), ST da venda sem
+//   base/valor nas informações complementares, IPI da venda não devolvido (vIPI ou vIPIDevol), nota pra outro CNPJ (matriz × filial), CFOP 5 × 6 trocado, conta que não fecha.
+// ! conferir (depende do que o PF não vê): CFOP pelo tipo do cliente (revenda x202/x411, uso e consumo x556/x413, ativo x553), CST de origem diferente, quem devolve ≠ quem comprou.
+// Pro cliente vão só os ✕ (texto no WhatsApp ou imagem) — nunca os "conferir" nem código interno da Triex.
+// Regra/CFOP novo → mexer só em PF_NFD_CFOP / pfNfdConferir.
+// ══════════════════════════════════════════════════════════════
+var PF_NFD_TRIEX_RAIZ='00609213';
+var PF_NFD_CFOP={devol:['201','202','208','209','210','410','411','412','413','503','553','556','660','661','662','918','919'],
+  revenda:['202','411'],consumo:['556','413'],ativo:['553'],industria:['201','410'],
+  nome:{'201':'devolução de compra pra industrialização','202':'devolução de compra pra revenda','410':'devolução de compra pra industrialização com ST','411':'devolução de compra pra revenda com ST',
+    '413':'devolução de compra pra uso e consumo com ST','553':'devolução de compra pro ativo imobilizado','556':'devolução de compra pra uso e consumo'}};
+var PF_NFD_PROMPT='Leia esta Nota Fiscal eletrônica (DANFE em PDF, foto ou print). Responda SÓ com um JSON, sem texto antes ou depois, neste formato:\n'+
+  '{"num":"","serie":"","chave":"44 dígitos sem espaço","fin":"4 se for devolução, 1 se for normal, vazio se não aparecer","natOp":"natureza da operação","emissao":"AAAA-MM-DD",'+
+  '"emit":{"cnpj":"","nome":"","uf":""},"dest":{"cnpj":"","nome":"","uf":""},"refs":["chaves de 44 dígitos de NF referenciadas, se aparecerem"],'+
+  '"infCpl":"texto INTEIRO das informações complementares / observações / dados adicionais",'+
+  '"itens":[{"cod":"","desc":"","ncm":"","cst":"","cfop":"","qtd":0,"vUn":0,"vProd":0,"vBC":0,"pICMS":0,"vICMS":0,"vIPI":0,"pIPI":0}],'+
+  '"tot":{"vProd":0,"vBC":0,"vICMS":0,"vBCST":0,"vST":0,"vIPI":0,"vIPIDevol":0,"vFrete":0,"vSeg":0,"vDesc":0,"vOutro":0,"vNF":0}}\n'+
+  'Números com PONTO decimal (1950.00). CNPJ só dígitos. NÃO invente: o que não aparecer na nota fica vazio ou 0. Copie todos os itens da tabela de produtos.';
+function pfNfdN(v){if(typeof v==='number')return v;var s=String(v==null?'':v).trim();if(!s)return 0;if(/,\d{1,4}$/.test(s))s=s.replace(/\./g,'').replace(',','.');return parseFloat(s.replace(/[^\d.\-]/g,''))||0;}
+function pfNfdDig(v){return String(v||'').replace(/\D/g,'');}
+function pfNfdNumLimpo(v){return pfNfdDig(v).replace(/^0+/,'');}
+function pfNfdFmt(v){return 'R$ '+(+v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function pfNfdNumFmt(v){var n=pfNfdNumLimpo(v);return n?n.replace(/\B(?=(\d{3})+(?!\d))/g,'.'):String(v||'');}
+function pfNfdCnpjFmt(v){var d=pfNfdDig(v);return d.length===14?d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5'):d;}
+// NF-e em XML (nfeProc ou NFe) → objeto completo
+function pfNfdXml(txt){var doc=null;try{doc=new DOMParser().parseFromString(String(txt||''),'text/xml');}catch(e){return null;}if(!doc||doc.getElementsByTagName('parsererror').length)return null;
+  var g=function(el,n){var x=el&&el.getElementsByTagName(n)[0];return x?String(x.textContent||'').trim():'';};
+  var ide=doc.getElementsByTagName('ide')[0],emit=doc.getElementsByTagName('emit')[0],dest=doc.getElementsByTagName('dest')[0];if(!ide||!emit)return null;
+  var inf=doc.getElementsByTagName('infNFe')[0],chave=inf?String(inf.getAttribute('Id')||'').replace(/^NFe/,''):'',ender=function(e){return e&&(e.getElementsByTagName('enderEmit')[0]||e.getElementsByTagName('enderDest')[0]);};
+  var refs=[],refNums=[];[].slice.call(doc.getElementsByTagName('NFref')).forEach(function(r){var k=g(r,'refNFe');if(k)refs.push(k);var nn=g(r,'nNF');if(nn)refNums.push(pfNfdNumLimpo(nn));});
+  var itens=[].slice.call(doc.getElementsByTagName('det')).map(function(d){var p=d.getElementsByTagName('prod')[0],im=d.getElementsByTagName('imposto')[0],ic=im&&im.getElementsByTagName('ICMS')[0],ip=im&&im.getElementsByTagName('IPI')[0];
+    return {cod:g(p,'cProd'),desc:g(p,'xProd'),ncm:g(p,'NCM'),cfop:g(p,'CFOP'),qtd:pfNfdN(g(p,'qCom')),vUn:pfNfdN(g(p,'vUnCom')),vProd:pfNfdN(g(p,'vProd')),
+      orig:g(ic,'orig'),cst:g(ic,'CST')||g(ic,'CSOSN'),vBC:pfNfdN(g(ic,'vBC')),pICMS:pfNfdN(g(ic,'pICMS')),vICMS:pfNfdN(g(ic,'vICMS')),
+      vBCST:pfNfdN(g(ic,'vBCST')||g(ic,'vBCSTRet')),vICMSST:pfNfdN(g(ic,'vICMSST')||g(ic,'vICMSSTRet')),vIPI:pfNfdN(g(ip,'vIPI')),vIPIDevol:pfNfdN(g(d,'vIPIDevol'))};});
+  var T=doc.getElementsByTagName('ICMSTot')[0],em=g(ide,'dhEmi')||g(ide,'dEmi');
+  return {de:'xml',num:g(ide,'nNF'),serie:g(ide,'serie'),chave:chave,fin:g(ide,'finNFe'),natOp:g(ide,'natOp'),emissao:em?new Date(em).getTime():0,
+    emit:{cnpj:g(emit,'CNPJ')||g(emit,'CPF'),nome:g(emit,'xFant')||g(emit,'xNome'),razao:g(emit,'xNome'),uf:g(ender(emit),'UF')},
+    dest:{cnpj:g(dest,'CNPJ')||g(dest,'CPF'),nome:g(dest,'xNome'),uf:g(ender(dest),'UF')},refs:refs,refNums:refNums,
+    infCpl:[g(doc.getElementsByTagName('infAdic')[0],'infCpl'),g(doc.getElementsByTagName('infAdic')[0],'infAdFisco')].filter(Boolean).join(' '),itens:itens,
+    tot:{vProd:pfNfdN(g(T,'vProd')),vBC:pfNfdN(g(T,'vBC')),vICMS:pfNfdN(g(T,'vICMS')),vBCST:pfNfdN(g(T,'vBCST')),vST:pfNfdN(g(T,'vST')),vIPI:pfNfdN(g(T,'vIPI')),vIPIDevol:pfNfdN(g(T,'vIPIDevol')),
+      vFrete:pfNfdN(g(T,'vFrete')),vSeg:pfNfdN(g(T,'vSeg')),vDesc:pfNfdN(g(T,'vDesc')),vOutro:pfNfdN(g(T,'vOutro')),vNF:pfNfdN(g(T,'vNF'))}};}
+// resposta da IA → mesmo formato do XML
+function pfNfdDaIA(txt){var s=String(txt||''),a=s.indexOf('{'),b=s.lastIndexOf('}');if(a<0||b<a)return null;var j=null;try{j=JSON.parse(s.slice(a,b+1).replace(/,\s*([}\]])/g,'$1'));}catch(e){return null;}
+  var o=function(x){x=x||{};return {cnpj:pfNfdDig(x.cnpj),nome:String(x.nome||''),razao:String(x.nome||''),uf:String(x.uf||'').toUpperCase().slice(0,2)};};
+  var em=j.emissao?new Date(String(j.emissao).slice(0,10)+'T12:00:00').getTime():0,cst=function(c){c=pfNfdDig(c);return c.length>=3?{o:c.slice(0,1),c:c.slice(1)}:{o:'',c:c};};
+  var itens=(j.itens||[]).map(function(i){var cs=cst(i.cst);return {cod:String(i.cod||''),desc:String(i.desc||''),ncm:pfNfdDig(i.ncm),cfop:pfNfdDig(i.cfop),qtd:pfNfdN(i.qtd),vUn:pfNfdN(i.vUn),vProd:pfNfdN(i.vProd)||pfNfdN(i.qtd)*pfNfdN(i.vUn),
+    orig:cs.o,cst:cs.c,vBC:pfNfdN(i.vBC),pICMS:pfNfdN(i.pICMS),vICMS:pfNfdN(i.vICMS),vBCST:0,vICMSST:0,vIPI:pfNfdN(i.vIPI),vIPIDevol:0};}).filter(function(i){return i.desc||i.cod;});
+  var t=j.tot||{},T={};['vProd','vBC','vICMS','vBCST','vST','vIPI','vIPIDevol','vFrete','vSeg','vDesc','vOutro','vNF'].forEach(function(k){T[k]=pfNfdN(t[k]);});
+  var refs=(j.refs||[]).map(pfNfdDig).filter(function(k){return k.length===44;});
+  return {de:'ia',num:String(j.num||''),serie:String(j.serie||''),chave:pfNfdDig(j.chave),fin:pfNfdDig(j.fin),natOp:String(j.natOp||''),emissao:em,emit:o(j.emit),dest:o(j.dest),refs:refs,refNums:[],
+    infCpl:String(j.infCpl||''),itens:itens,tot:T};}
+async function pfNfdLerArquivo(f){
+  var nome=String(f.name||''),tipo=String(f.type||'');
+  if(/\.xml$/i.test(nome)||/xml/i.test(tipo)){var tx=await f.text();var x=pfNfdXml(tx);if(!x)throw new Error('Esse XML não parece uma NF-e.');return x;}
+  if(!/pdf|image\//i.test(tipo)&&!/\.(pdf|png|jpe?g|webp)$/i.test(nome)){var t0=await f.text().catch(function(){return '';});if(/<(nfeProc|NFe|infNFe)\b/.test(t0)){var x0=pfNfdXml(t0);if(x0)return x0;}}
+  var r=await _anthropicReadDoc(f,PF_NFD_PROMPT,'conferir NF de devolução');var n=pfNfdDaIA(r);if(!n||!(n.itens||[]).length)throw new Error('Não consegui ler os itens dessa nota.');return n;}
+// número da NF de origem citado no texto (observações) — pega "NF 648231", "NF-e nº 648.231", "nota fiscal 648231"
+function pfNfdNumsCitados(t){var out=[],re=/(?:NF-?e?|NOTA\s*FISCAL|N\.?\s*F\.?)\s*(?:N[º°O.]*|NUM(?:ERO)?\.?|:)?\s*(\d[\d.]{2,12})/gi,m;t=String(t||'').toUpperCase();while((m=re.exec(t))){var n=pfNfdNumLimpo(m[1]);if(n&&n.length>=3&&out.indexOf(n)<0)out.push(n);}return out;}
+function pfNfdCita(texto,num,chave){var t=String(texto||'').toUpperCase(),n=pfNfdNumLimpo(num);if(chave&&pfNfdDig(t).indexOf(chave)>=0)return true;if(!n)return false;
+  return new RegExp('(^|[^0-9])0*'+n.replace(/(\d)(?=(\d{3})+$)/g,'$1\\.?')+'([^0-9]|$)').test(t);}
+function pfNfdIgual(a,b,tol){return Math.abs((+a||0)-(+b||0))<=(tol==null?0.05:tol);}
+function pfNfdTok(s){return String(s||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/[^A-Z0-9]+/).filter(function(w){return w.length>=3;});}
+// acha o item da NOSSA nota pra cada item da nota dele (código pode ser o dele — conta descrição, NCM e preço)
+function pfNfdParear(dev,ori){var usados={};return dev.itens.map(function(d){var best=null,bs=0;ori.itens.forEach(function(o,i){var s=0;
+    if(pfBuscaAN(d.cod)&&pfBuscaAN(d.cod)===pfBuscaAN(o.cod))s+=6;if(d.ncm&&d.ncm===o.ncm)s+=1;if(pfNfdIgual(d.vUn,o.vUn,0.02))s+=3;
+    var td=pfNfdTok(d.desc),to=pfNfdTok(o.desc),c=td.filter(function(w){return to.indexOf(w)>=0;}).length;if(c)s+=Math.min(4,c*1.5);
+    if(usados[i])s-=2;if(s>bs){bs=s;best=i;}});
+  if(bs>=4){usados[best]=1;return {d:d,o:ori.itens[best],oi:best};}return {d:d,o:null};});}
+function pfNfdCadDoCnpj(cnpj){var d=pfNfdDig(cnpj);if(!d)return null;try{return (cadLoad(CLIE_KEY)||[]).find(function(c){return pfNfdDig(c.cnpj)===d;})||null;}catch(e){return null;}}
+// a conferência — devolve [{s:'ok'|'er'|'wr',t,d,cli}]
+function pfNfdConferir(dev,ori,cad){var R=[],add=function(s,t,d,cli){R.push({s:s,t:t,d:d||'',cli:cli||''});};
+  if(!dev)return R;var dNum=pfNfdNumFmt(dev.num),oNum=ori?pfNfdNumFmt(ori.num):'',oData=ori&&ori.emissao?new Date(ori.emissao).toLocaleDateString('pt-BR'):'';
+  // 1) é nota de devolução?
+  if(String(dev.fin)==='4')add('ok','Nota de devolução','Finalidade 4 (devolução).');
+  else if(dev.fin)add('er','A nota não está como devolução','Finalidade '+dev.fin+' — nota de devolução precisa da finalidade 4 (devolução de mercadoria).','Emitir com a finalidade 4 — devolução de mercadoria.');
+  // 2) pra quem foi emitida (o CNPJ que vendeu)
+  var dd=pfNfdDig(dev.dest.cnpj);
+  if(ori&&dd&&pfNfdDig(ori.emit.cnpj)){if(dd===pfNfdDig(ori.emit.cnpj))add('ok','Emitida pro CNPJ certo',pfNfdCnpjFmt(dd)+' — o mesmo que vendeu.');
+    else add('er','Emitida pro CNPJ errado','A nota está pra '+pfNfdCnpjFmt(dd)+', mas quem vendeu foi '+pfNfdCnpjFmt(ori.emit.cnpj)+(dd.slice(0,8)===pfNfdDig(ori.emit.cnpj).slice(0,8)?' (matriz × filial).':'.'),
+      'Emitir a devolução para o CNPJ '+pfNfdCnpjFmt(ori.emit.cnpj)+' ('+(ori.emit.razao||ori.emit.nome)+'), que foi quem vendeu.');}
+  else if(dd&&dd.slice(0,8)!==PF_NFD_TRIEX_RAIZ)add('er','Emitida pra outra empresa','O destinatário ('+pfNfdCnpjFmt(dd)+') não é a Triex.','Emitir a devolução para o CNPJ da Triex que vendeu.');
+  else if(dd)add('ok','Emitida pra Triex',pfNfdCnpjFmt(dd)+(dd.slice(8,12)==='0002'?' (filial SC).':' (matriz SP).'));
+  // 3) quem devolve = quem comprou
+  if(ori&&pfNfdDig(ori.dest.cnpj)&&pfNfdDig(dev.emit.cnpj)&&pfNfdDig(ori.dest.cnpj)!==pfNfdDig(dev.emit.cnpj))
+    add('wr','Quem devolve não é quem comprou','A nossa NF foi pra '+pfNfdCnpjFmt(ori.dest.cnpj)+' e a devolução vem de '+pfNfdCnpjFmt(dev.emit.cnpj)+'. Confira se é a mesma empresa (filial?).');
+  // 4) cita a nossa NF? (referenciada + observações)
+  var cits=pfNfdNumsCitados(dev.infCpl);
+  if(ori){var oChave=pfNfdDig(ori.chave),noRef=(dev.refs||[]).some(function(k){return pfNfdDig(k)===oChave;})||(dev.refNums||[]).indexOf(pfNfdNumLimpo(ori.num))>=0,
+      noObs=pfNfdCita(dev.infCpl,ori.num,oChave);
+    if(noRef&&noObs)add('ok','Cita a nossa NF '+oNum,'Nas notas referenciadas e nas observações.');
+    else if(dev.de==='ia'&&!noRef&&noObs)add('ok','Cita a nossa NF '+oNum,'Nas observações (a nota referenciada só aparece no XML — se tiver o XML dele, dá pra conferir).');
+    else if(noRef&&!noObs)add('er','Faltou o nº da nossa NF nas observações','Está nas notas referenciadas, mas não nas observações.','Colocar nas observações: "Devolução referente à NF nº '+oNum+(oData?' de '+oData:'')+'".');
+    else add('er','Não cita a nossa NF '+oNum,(cits.length?'As observações citam '+cits.map(pfNfdNumFmt).join(', ')+', não a '+oNum+'. ':'')+'Nota de devolução sem a NF de origem é rejeitada pela SEFAZ (rejeição 321).',
+      'Informar a NF nº '+oNum+(oData?' de '+oData:'')+(oChave.length===44?' (chave '+oChave+')':'')+' nas notas referenciadas e nas observações.');}
+  else if(!(dev.refs||[]).length&&!cits.length)add('er','Não cita nenhuma NF de origem','Nem nas notas referenciadas nem nas observações (rejeição 321).','Informar a nossa NF de origem nas notas referenciadas e nas observações.');
+  else add('ok','Cita a NF de origem',cits.length?'Observações citam a NF '+cits.map(pfNfdNumFmt).join(', ')+'.':'Tem nota referenciada.');
+  // 5) CFOP
+  var uO=String(dev.emit.uf||'').toUpperCase(),uD=String(dev.dest.uf||'').toUpperCase(),pref=uO&&uD?(uO===uD?'5':'6'):'',tp=cad?pfTipoCliX(cad):'',temST=ori&&ori.itens.some(function(i){return i.vICMSST>0;});
+  var cfs={};dev.itens.forEach(function(i){if(i.cfop)cfs[i.cfop]=1;});var cfl=Object.keys(cfs);
+  if(cfl.length){var esp=tp==='revenda'?PF_NFD_CFOP.revenda:(tp==='consumo'||tp==='rental'||tp==='servico')?PF_NFD_CFOP.consumo:null;
+    var espBase=esp?(temST?esp[1]:esp[0]):'';
+    cfl.forEach(function(cf){var p=cf.slice(0,1),f=cf.slice(1);
+      if(PF_NFD_CFOP.devol.indexOf(f)<0){add('wr','CFOP '+cf+' não é de devolução','Confira: devolução costuma ser 5202/6202 (revenda), 5556/6556 (uso e consumo), 5553 (ativo).');return;}
+      if(pref&&p!==pref){add('er','CFOP '+cf+' com o começo errado',(pref==='5'?'Dentro do mesmo estado':'Entre estados')+' ('+uO+' → '+uD+') o CFOP começa com '+pref+'.','Trocar o CFOP '+cf+' por '+pref+f+' ('+(uO===uD?'dentro do estado':'entre estados')+').');return;}
+      if(espBase&&f!==espBase&&!(tp==='revenda'&&PF_NFD_CFOP.revenda.indexOf(f)>=0&&!temST))add('wr','CFOP '+cf+' — confira','O cliente está no PF como '+(tp==='revenda'?'revenda':tp==='servico'?'oficina/serviço':tp==='rental'?'rental':'consumidor')+': o normal seria '+(pref||p)+espBase+' ('+(PF_NFD_CFOP.nome[espBase]||'')+'). Depende de como ele lançou a compra na entrada.');
+      else add('ok','CFOP '+cf+' certo',(PF_NFD_CFOP.nome[f]||'devolução')+(pref?', '+(pref==='5'?'dentro do estado':'entre estados'):'')+(tp?' · cliente '+(tp==='revenda'?'revenda':tp)+' no PF':'')+'.');});}
+  // 6) itens, ICMS, ST, IPI (só com a nossa NF)
+  if(ori){var P=pfNfdParear(dev,ori),probItens=[],probIcms=[],probIpi=[],probOrig=[],stEsp=0,ipiEsp=0,ipiTem=0;
+    P.forEach(function(x){var d=x.d,o=x.o,nm=(d.desc||d.cod||'item').slice(0,40);
+      if(!o){probItens.push(nm+' não está na nossa NF '+oNum);return;}
+      if(d.qtd>o.qtd+0.001)probItens.push(nm+': devolvendo '+d.qtd+' e a nossa NF tem '+o.qtd);
+      if(o.vUn&&d.vUn&&!pfNfdIgual(d.vUn,o.vUn,0.02))probItens.push(nm+': preço '+pfNfdFmt(d.vUn)+' (na nossa NF '+pfNfdFmt(o.vUn)+')');
+      var fr=o.qtd?d.qtd/o.qtd:1;
+      if(o.pICMS>0){var vEsp=o.vICMS*fr;if(d.pICMS&&!pfNfdIgual(d.pICMS,o.pICMS,0.01))probIcms.push(nm+': '+d.pICMS+'% (na nossa venda '+o.pICMS+'%)');
+        else if(!pfNfdIgual(d.vICMS,vEsp,Math.max(0.1,vEsp*0.01)))probIcms.push(nm+': ICMS '+pfNfdFmt(d.vICMS)+' (o certo: '+pfNfdFmt(vEsp)+' = '+o.pICMS+'% sobre '+pfNfdFmt(o.vBC*fr)+')');}
+      else if(d.vICMS>0.01)probIcms.push(nm+': destacou ICMS '+pfNfdFmt(d.vICMS)+', mas a nossa venda não teve ICMS próprio');
+      if(o.vICMSST>0)stEsp+=o.vICMSST*fr;
+      if(o.vIPI>0){ipiEsp+=o.vIPI*fr;ipiTem+=(d.vIPI||0)+(d.vIPIDevol||0);}
+      if(o.orig&&d.orig&&o.orig!==d.orig)probOrig.push(nm+': origem '+d.orig+' (na nossa '+o.orig+')');});
+    if(probItens.length)add('er','Itens não batem com a NF '+oNum,probItens.join(' · '),'Itens/quantidades/preços iguais aos da NF '+oNum+': '+probItens.join('; ')+'.');
+    else add('ok','Itens, quantidades e preços','Batem com a NF '+oNum+(P.length<ori.itens.length?' (devolução parcial: '+P.length+' de '+ori.itens.length+' itens).':'.'));
+    if(probIcms.length)add('er','ICMS diferente da nossa venda',probIcms.join(' · ')+'. Na devolução o ICMS usa a mesma base e alíquota da nota de origem (proporcional se for parcial).',
+      'ICMS com a mesma base e alíquota da nossa NF '+oNum+': '+probIcms.join('; ')+'.');
+    else if(ori.itens.some(function(i){return i.pICMS>0;}))add('ok','ICMS igual ao da nossa venda','Mesma alíquota e valor proporcional.');
+    if(stEsp>0.01){var stOk=pfNfdIgual(dev.tot.vST,stEsp,Math.max(0.1,stEsp*0.02))||/\bST\b|SUBSTITUI|ICMS[\s-]*ST/i.test(dev.infCpl||'');
+      if(stOk)add('ok','ICMS-ST informado','A nossa venda teve ST ('+pfNfdFmt(stEsp)+' nesta devolução).');
+      else add('er','Faltou o ICMS-ST','A nossa venda teve ICMS-ST: na devolução a base e o valor do ST ('+pfNfdFmt(stEsp)+') vão nas informações complementares e somam no total da nota.',
+        'Informar nas informações complementares a base e o valor do ICMS-ST da nossa NF ('+pfNfdFmt(stEsp)+' proporcional) e somar no total da nota.');}
+    if(ipiEsp>0.01){if(pfNfdIgual(ipiTem,ipiEsp,Math.max(0.1,ipiEsp*0.02))||pfNfdIgual(dev.tot.vIPI+dev.tot.vIPIDevol,ipiEsp,Math.max(0.1,ipiEsp*0.02)))add('ok','IPI devolvido','Igual ao da nossa venda ('+pfNfdFmt(ipiEsp)+').');
+      else add('er','IPI da venda não devolvido certo','A nossa venda teve IPI de '+pfNfdFmt(ipiEsp)+' (proporcional) e a devolução tem '+pfNfdFmt(ipiTem||dev.tot.vIPI+dev.tot.vIPIDevol)+'. Quem não é contribuinte de IPI usa o campo "IPI devolvido" (vIPIDevol), que soma no total.',
+        'Devolver o IPI da nossa NF: '+pfNfdFmt(ipiEsp)+' (proporcional), no campo do IPI devolvido, somando no total da nota.');}
+    if(probOrig.length)add('wr','CST de origem diferente',probOrig.join(' · ')+'. Pode ser só cadastro diferente no sistema dele.');}
+  else add('wr','Sem a nossa NF, não conferi itens, ICMS, ST e IPI','Suba a NF da Triex que mandou o material pra conferir o resto.');
+  // 7) contas da nota
+  var T=dev.tot||{},somaIt=dev.itens.reduce(function(s,i){return s+(i.vProd||0);},0);
+  if(T.vProd&&somaIt&&!pfNfdIgual(T.vProd,somaIt,0.1))add('er','A soma dos itens não fecha','Itens somam '+pfNfdFmt(somaIt)+' e o total dos produtos está '+pfNfdFmt(T.vProd)+'.','Conferir o total dos produtos: os itens somam '+pfNfdFmt(somaIt)+'.');
+  if(T.vNF&&T.vProd){var calc=T.vProd-T.vDesc+T.vST+T.vFrete+T.vSeg+T.vOutro+T.vIPI+T.vIPIDevol;
+    if(!pfNfdIgual(T.vNF,calc,0.1))add('er','O total da nota não fecha','Produtos '+pfNfdFmt(T.vProd)+(T.vST?' + ST '+pfNfdFmt(T.vST):'')+(T.vIPI||T.vIPIDevol?' + IPI '+pfNfdFmt(T.vIPI+T.vIPIDevol):'')+(T.vFrete?' + frete '+pfNfdFmt(T.vFrete):'')+(T.vDesc?' − desconto '+pfNfdFmt(T.vDesc):'')+' = '+pfNfdFmt(calc)+', mas a nota está '+pfNfdFmt(T.vNF)+'.',
+      'Conferir o total da nota: pelas parcelas dá '+pfNfdFmt(calc)+' e está '+pfNfdFmt(T.vNF)+'.');
+    else add('ok','Total da nota fecha',pfNfdFmt(T.vNF)+'.');}
+  var ord={er:0,wr:1,ok:2};return R.sort(function(a,b){return ord[a.s]-ord[b.s];});}
+// ── janela ──
+function pfNfdAbrir(o){o=o||{};pfJnCssGarantir();var S=window._pfNfd={dev:null,ori:null,st:{},err:{},res:null,k:o.k||'',nome:o.nome||'',tel:o.tel||'',pessoa:o.pessoa||'',rma:o.rma||'',de:o.de||''};
+  var ex=document.getElementById('pfNfdJan');if(ex)ex.remove();
+  var ov=document.createElement('div');ov.id='pfNfdJan';ov.className='pfJnOv';ov.style.zIndex='100060';document.body.appendChild(ov);
+  var fechar=function(){try{S._esc&&S._esc();}catch(e){}document.removeEventListener('paste',S._paste,true);ov.remove();if(window._pfNfd===S)window._pfNfd=null;};S._fechar=fechar;
+  S._esc=pfJnEscLigar(ov,null,fechar);
+  var md=false;ov.onmousedown=function(e){md=e.target===ov;};ov.onclick=function(e){if(e.target===ov&&md)fechar();};
+  S._paste=function(e){if(!document.body.contains(ov))return;var t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'))return;var cd=e.clipboardData;if(!cd)return;
+    var f=null;[].slice.call(cd.items||[]).forEach(function(it){if(!f&&it.kind==='file')f=it.getAsFile();});
+    var tx=!f&&cd.getData('text');if(!f&&tx&&/<(nfeProc|NFe|infNFe)\b/.test(tx))f=new File([tx],'nota.xml',{type:'text/xml'});
+    if(!f)return;e.preventDefault();pfNfdCarregar(S.dev||S.st.dev==='lendo'?'ori':'dev',f);};
+  document.addEventListener('paste',S._paste,true);
+  if(o.devFile)pfNfdCarregar('dev',o.devFile);
+  pfNfdRender();return S;}
+function pfNfdFechar(){var S=window._pfNfd;if(S&&S._fechar)S._fechar();}
+async function pfNfdCarregar(lado,f){var S=window._pfNfd;if(!S||!f)return;S.st[lado]='lendo';S.err[lado]='';S.res=null;pfNfdRender();
+  try{var n=await pfNfdLerArquivo(f);if(window._pfNfd!==S)return;S[lado]=n;S.st[lado]='ok';
+    if(lado==='dev'&&!S.k){var cad=pfNfdCadDoCnpj(n.emit.cnpj);if(cad){S.cad=cad;S.nome=S.nome||cad.fantasia||cad.razao;}}
+    if(S.dev&&S.ori)S.res=pfNfdConferir(S.dev,S.ori,pfNfdCad(S));}
+  catch(e){if(window._pfNfd!==S)return;S.st[lado]='erro';S.err[lado]=String(e&&e.message||e);}
+  pfNfdRender();}
+function pfNfdCad(S){if(S.cad)return S.cad;var c=null;try{if(S.k){var x=pfCrmClienteOuCadastro(S.k);c=x&&x.cad;}}catch(e){}if(!c&&S.dev)c=pfNfdCadDoCnpj(S.dev.emit.cnpj);S.cad=c;return c;}
+function pfNfdArq(lado,inp){var f=inp&&inp.files&&inp.files[0];if(inp)inp.value='';if(f)pfNfdCarregar(lado,f);}
+async function pfNfdColar(lado){try{var its=await navigator.clipboard.read();for(var i=0;i<its.length;i++){var ty=its[i].types.find(function(t){return /^image\//.test(t);});
+      if(ty){var b=await its[i].getType(ty);pfNfdCarregar(lado,new File([b],'nota.png',{type:ty}));return;}}
+    pfChToast('Não tem imagem copiada — tire o print da nota (ou use Ctrl+V)');}catch(e){pfChToast('Use Ctrl+V com a janela aberta pra colar o print');}}
+function pfNfdTirar(lado){var S=window._pfNfd;if(!S)return;S[lado]=null;S.st[lado]='';S.res=null;pfNfdRender();}
+function pfNfdConferirAgora(){var S=window._pfNfd;if(!S||!S.dev)return;S.res=pfNfdConferir(S.dev,S.ori,pfNfdCad(S));pfNfdRender();}
+function pfNfdSlotHtml(lado){var S=window._pfNfd,n=S[lado],st=S.st[lado],tit=lado==='dev'?'1 · NF do cliente (a devolução)':'2 · NF da Triex (a que mandou o material)';
+  var h='<div class="pfJnRot">'+tit+'</div>';
+  if(st==='lendo')return h+'<div class="pfNfdBox" style="text-align:center;color:#7a8596;padding:22px 10px">⏳ Lendo a nota…</div>';
+  if(n){var it=(n.itens||[]).slice(0,3).map(function(i){return '<div style="font-size:11.5px;color:#5b6676;margin-top:2px">'+pfEscHtml((i.desc||i.cod||'').slice(0,42))+' · '+(i.qtd||0)+' × '+pfNfdFmt(i.vUn)+(i.pICMS?' · ICMS '+i.pICMS+'%':'')+'</div>';}).join('');
+    return h+'<div class="pfNfdBox"><div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0"><b>NF '+pfEscHtml(pfNfdNumFmt(n.num))+'</b> <span class="pfNfdPill">'+(n.de==='xml'?'XML':'lida pela IA')+'</span>'+
+      '<div style="font-size:12px;margin-top:3px">'+pfEscHtml(n.emit.razao||n.emit.nome||'')+' → '+pfEscHtml(n.dest.nome||'')+'</div>'+
+      '<div style="font-size:11.5px;color:#7a8596">'+(n.emissao?new Date(n.emissao).toLocaleDateString('pt-BR')+' · ':'')+(n.natOp?pfEscHtml(n.natOp.slice(0,40))+' · ':'')+'Total '+pfNfdFmt(n.tot&&n.tot.vNF)+'</div>'+it+
+      ((n.itens||[]).length>3?'<div style="font-size:11px;color:#7a8596">+ '+((n.itens.length)-3)+' itens</div>':'')+'</div>'+
+      '<button class="pfJnBt leve" onclick="pfNfdTirar(\''+lado+'\')">trocar</button></div></div>';}
+  var cita='';if(lado==='ori'&&S.dev){var cs=pfNfdNumsCitados(S.dev.infCpl);if(cs.length)cita='<div class="pfNfdDica">🔎 A nota dele cita a NF <b>'+cs.map(pfNfdNumFmt).join(', ')+'</b> nas observações — suba essa.</div>';}
+  return h+cita+'<div class="pfNfdDrop" data-nfd="'+lado+'"><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">'+pfBtnColarPrintHtml(32,'pfNfdColar(\''+lado+'\')')+pfBtnCarregarArquivoHtml(32,'pfNfdIn_'+lado,'.xml,.pdf,image/*,text/xml','pfNfdArq(\''+lado+'\',this)')+'</div>'+
+    '<div style="font-size:11.5px;color:#7a8596;margin-top:8px">ou arraste aqui · Ctrl+V — XML, PDF da DANFE ou foto/print</div>'+(S.err[lado]?'<div style="color:#d93b3b;font-size:12px;margin-top:6px">⚠ '+pfEscHtml(S.err[lado])+'</div>':'')+'</div>';}
+function pfNfdRender(){var S=window._pfNfd,ov=document.getElementById('pfNfdJan');if(!S||!ov)return;
+  if(!document.getElementById('pfNfdCss')){var cs=document.createElement('style');cs.id='pfNfdCss';cs.textContent='.pfNfdBox{background:#f6f8fa;border:1px solid #eef1f5;border-radius:10px;padding:10px 12px}'+
+    '.pfNfdDrop{border:2px dashed #c9d3df;border-radius:12px;padding:14px;text-align:center}.pfNfdDrop.on{border-color:#1e8a4c;background:#e6f4ec}'+
+    '.pfNfdPill{display:inline-block;border-radius:9px;padding:1px 7px;font-size:10.5px;font-weight:700;background:#eef1f5;color:#5b6676}.pfNfdDica{background:#fdf1e2;color:#a65f08;border-radius:10px;padding:7px 10px;font-size:12px;margin-bottom:6px}'+
+    '.pfNfdCk{display:flex;gap:9px;padding:8px 10px;border-radius:10px;margin-top:6px;align-items:flex-start}.pfNfdCk i{width:20px;height:20px;border-radius:50%;color:#fff;font-style:normal;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:12px;flex:none}'+
+    '.pfNfdCk small{display:block;color:#5b6676;margin-top:2px;line-height:1.35}.pfNfdCk.ok{background:#f2faf5}.pfNfdCk.ok i{background:#1e8a4c}.pfNfdCk.wr{background:#fdf1e2}.pfNfdCk.wr i{background:#a65f08}.pfNfdCk.er{background:#fdecec}.pfNfdCk.er i{background:#d93b3b}';
+    document.head.appendChild(cs);}
+  var nEr=S.res?S.res.filter(function(r){return r.s==='er';}).length:0,nWr=S.res?S.res.filter(function(r){return r.s==='wr';}).length:0;
+  var res='';if(S.res){res='<div class="pfJnRot" style="margin-top:14px">Resultado — '+(nEr?'<span style="color:#d93b3b">'+nEr+' pra corrigir</span>':'<span style="color:#1e8a4c">nada pra corrigir</span>')+(nWr?' · <span style="color:#a65f08">'+nWr+' pra conferir</span>':'')+'</div>'+
+    S.res.map(function(r){return '<div class="pfNfdCk '+r.s+'"><i>'+(r.s==='ok'?'✓':r.s==='er'?'✕':'!')+'</i><div><b>'+pfEscHtml(r.t)+'</b><small>'+pfEscHtml(r.d)+'</small></div></div>';}).join('')+
+    '<div style="font-size:11px;color:#7a8596;margin-top:8px">Pro cliente vai só o que tem ✕ (os ! são pra você conferir).</div>';}
+  var ft=S.res?('<button class="pfJnBt" onclick="pfNfdCopiar()">📋 Copiar texto</button><button class="pfJnBt" onclick="pfNfdImagem()">🖼 Copiar imagem</button>'+
+      (S.rma?'<button class="pfJnBt" onclick="pfNfdGuardarRma()">📎 Guardar no RMA</button>':'')+'<button class="pfJnBt verde" onclick="pfNfdWhats()">💬 Mandar pro cliente</button>')
+    :('<button class="pfJnBt" onclick="pfNfdFechar()">Fechar</button>'+(S.dev&&!S.ori?'<button class="pfJnBt" onclick="pfNfdConferirAgora()">Conferir sem a nossa</button>':'')+
+      '<button class="pfJnBt verde"'+(S.dev&&S.ori?'':' disabled style="opacity:.5"')+' onclick="pfNfdConferirAgora()">✔ Conferir</button>');
+  var sb=ov.querySelector('.pfJnBd'),top=sb?sb.scrollTop:0;
+  ov.innerHTML='<div class="pfJnCard" style="max-width:820px;'+pfJnAltMax()+'"><div class="pfJnHd"><div><b>🧾 Conferir NF de devolução</b><small>'+pfEscHtml(S.nome||'Lê XML, PDF da DANFE ou print — confere com a nossa NF')+'</small></div>'+
+    '<button class="pfJnX" onclick="pfNfdFechar()" title="Fechar">'+pfXGlossyHtml(22)+'</button></div>'+
+    '<div class="pfJnBd"><div class="pfJnG2"><div>'+pfNfdSlotHtml('dev')+'</div><div>'+pfNfdSlotHtml('ori')+'</div></div>'+res+'</div><div class="pfJnFt">'+ft+'</div></div>';
+  var nb=ov.querySelector('.pfJnBd');if(nb)nb.scrollTop=top;
+  [].slice.call(ov.querySelectorAll('.pfNfdDrop')).forEach(function(d){var lado=d.getAttribute('data-nfd');
+    d.ondragover=function(e){e.preventDefault();d.classList.add('on');};d.ondragleave=function(){d.classList.remove('on');};
+    d.ondrop=function(e){e.preventDefault();d.classList.remove('on');var f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];if(f)pfNfdCarregar(lado,f);};});}
+// ── o que vai pro cliente ──
+function pfNfdTexto(){var S=window._pfNfd;if(!S||!S.res)return '';var er=S.res.filter(function(r){return r.s==='er';}),dNum=pfNfdNumFmt(S.dev&&S.dev.num);
+  var saud='';try{saud=pfSaudacaoHorario();}catch(e){var h=new Date().getHours();saud=h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';}
+  var nm='';try{nm=S.pessoa?pfPrimeiroNome(S.pessoa):'';}catch(e){}
+  if(!er.length)return saud+(nm?', '+nm:'')+'! Conferi a NF de devolução nº '+dNum+' e está tudo certo — pode mandar a mercadoria 👍';
+  return saud+(nm?', '+nm:'')+'! Conferi a NF de devolução nº '+dNum+' e precisa de '+(er.length===1?'1 ajuste':er.length+' ajustes')+' antes de mandar a mercadoria:\n\n'+
+    er.map(function(r,i){return (i+1)+') '+r.t+'\n   '+(r.cli||r.d);}).join('\n\n')+'\n\nAssim que corrigir, me manda a nova que eu confiro de novo 👍';}
+function pfNfdCopiar(){var t=pfNfdTexto();try{navigator.clipboard.writeText(t).then(function(){pfChToast('✔ Copiado — cole na conversa');},function(){pfCopiarFallback(t);pfChToast('✔ Copiado');});}catch(e){pfCopiarFallback(t);pfChToast('✔ Copiado');}}
+function pfNfdWhats(){var S=window._pfNfd;if(!S)return;var tel=S.tel;
+  if(!tel){try{var c=pfNfdCad(S),cts=pfCrmContatos(c);var w=(cts||[]).find(function(x){return x.tel;});tel=w?w.tel:'';}catch(e){}}
+  pfWhatsAbrir(tel,pfNfdTexto());}
+function pfNfdCanvas(){var S=window._pfNfd;if(!S||!S.res)return null;var er=S.res.filter(function(r){return r.s==='er';}),ok=S.res.filter(function(r){return r.s==='ok';});
+  var W=840,c=document.createElement('canvas'),g=c.getContext('2d'),wrap=function(t,max,font){g.font=font;var ws=String(t||'').split(' '),L=[],l='';ws.forEach(function(w){var x=l?l+' '+w:w;if(g.measureText(x).width>max&&l){L.push(l);l=w;}else l=x;});if(l)L.push(l);return L;};
+  var rows=er.concat(ok).map(function(r){var tl=wrap(r.t,W-150,'bold 26px Segoe UI, Arial'),dl=wrap(r.s==='er'?(r.cli||r.d):r.d,W-150,'21px Segoe UI, Arial').slice(0,4);return {r:r,tl:tl,dl:dl,h:24+tl.length*32+dl.length*28};});
+  var H=150+30+rows.reduce(function(s,x){return s+x.h+12;},0)+30+80;c.width=W;c.height=H;
+  g.fillStyle='#fff';g.fillRect(0,0,W,H);var gr=g.createLinearGradient(0,0,W,150);gr.addColorStop(0,'#0d2137');gr.addColorStop(.6,'#1F4E79');gr.addColorStop(1,'#2e6fa3');g.fillStyle=gr;g.fillRect(0,0,W,150);
+  g.fillStyle='#fff';g.font='bold 36px Segoe UI, Arial';g.fillText('Conferência da NF de devolução',44,70);
+  g.fillStyle='rgba(255,255,255,.8)';g.font='23px Segoe UI, Arial';var sub='NF '+pfNfdNumFmt(S.dev&&S.dev.num)+' · '+String((S.dev&&(S.dev.emit.razao||S.dev.emit.nome))||'').slice(0,34)+' · '+new Date().toLocaleDateString('pt-BR');g.fillText(sub,44,112);
+  var y=180;rows.forEach(function(x){var e=x.r.s==='er';g.fillStyle=e?'#fdecec':'#f2faf5';var rr=14,x0=36,w=W-72,h=x.h;g.beginPath();g.moveTo(x0+rr,y);g.arcTo(x0+w,y,x0+w,y+h,rr);g.arcTo(x0+w,y+h,x0,y+h,rr);g.arcTo(x0,y+h,x0,y,rr);g.arcTo(x0,y,x0+w,y,rr);g.fill();
+    g.fillStyle=e?'#d93b3b':'#1e8a4c';g.beginPath();g.arc(76,y+30,16,0,Math.PI*2);g.fill();g.fillStyle='#fff';g.font='bold 20px Segoe UI, Arial';g.textAlign='center';g.fillText(e?'✕':'✓',76,y+37);g.textAlign='left';
+    var yy=y+38;g.fillStyle='#1c2940';g.font='bold 26px Segoe UI, Arial';x.tl.forEach(function(l){g.fillText(l,112,yy);yy+=32;});
+    g.fillStyle='#5b6676';g.font='21px Segoe UI, Arial';x.dl.forEach(function(l){g.fillText(l,112,yy-4);yy+=28;});y+=x.h+12;});
+  g.fillStyle='#f4f6f9';g.fillRect(0,H-80,W,80);g.fillStyle='#607080';g.font='22px Segoe UI, Arial';var t=er.length?'Corrija e mande a nova nota pra conferência.':'Tudo certo — pode mandar a mercadoria.';g.fillText(t,(W-g.measureText(t).width)/2,H-34);
+  return c;}
+function pfNfdImagem(){var c=pfNfdCanvas();if(!c)return;c.toBlob(function(b){try{navigator.clipboard.write([new ClipboardItem({'image/png':b})]).then(function(){pfChToast('✔ Imagem copiada — cole na conversa (Ctrl+V)');},function(){pfNfdBaixar(c);});}catch(e){pfNfdBaixar(c);}},'image/png');}
+function pfNfdBaixar(c){var a=document.createElement('a');a.href=c.toDataURL('image/png');a.download='conferencia-nf-devolucao.png';a.click();pfChToast('Baixei a imagem (conferencia-nf-devolucao.png)');}
+function pfNfdGuardarRma(){var S=window._pfNfd;if(!S||!S.rma||!S.res)return;var l=rmaLoad(),r=l.find(function(x){return x.id===S.rma;});if(!r){pfChToast('Não achei o RMA');return;}
+  r.nfDev={em:Date.now(),por:(typeof pfNomeUsuario==='function'?pfNomeUsuario():''),devNum:S.dev&&S.dev.num,oriNum:S.ori&&S.ori.num,
+    nEr:S.res.filter(function(x){return x.s==='er';}).length,nWr:S.res.filter(function(x){return x.s==='wr';}).length,itens:S.res.map(function(x){return {s:x.s,t:x.t,d:x.d};})};
+  r.ts=Date.now();r.tsMod=Date.now();rmaSave(l);pfChToast('📎 Guardado no RMA');try{if(document.getElementById('rmaDetalheOverlay'))rmaVerDetalhe(S.rma);}catch(e){}}
+function pfNfdRmaBlocoHtml(r){var n=r&&r.nfDev,b='<button onclick="pfNfdDoRma(\''+r.id+'\')" style="background:#1c2940;color:#fff;border:none;border-radius:10px;height:32px;padding:0 14px;font-size:12.5px;font-weight:700;cursor:pointer">🧾 Conferir NF de devolução</button>';
+  if(!n)return '<div style="margin-bottom:14px">'+b+'</div>';
+  return '<div style="background:'+(n.nEr?'#fdecec':'#f2faf5')+';border-radius:10px;padding:9px 12px;margin-bottom:14px;font-size:12px"><b>🧾 NF de devolução '+pfEscHtml(pfNfdNumFmt(n.devNum))+'</b> conferida em '+new Date(n.em).toLocaleDateString('pt-BR')+
+    (n.oriNum?' com a nossa NF '+pfEscHtml(pfNfdNumFmt(n.oriNum)):'')+' — '+(n.nEr?'<b style="color:#d93b3b">'+n.nEr+' pra corrigir</b>':'<b style="color:#1e8a4c">tudo certo</b>')+(n.nWr?' · '+n.nWr+' pra conferir':'')+
+    (n.itens||[]).filter(function(x){return x.s==='er';}).map(function(x){return '<div style="color:#5b6676;margin-top:3px">✕ '+pfEscHtml(x.t)+'</div>';}).join('')+'<div style="margin-top:8px">'+b+'</div></div>';}
+function pfNfdDoRma(id){var r=rmaLoad().find(function(x){return x.id===id;});if(!r)return;var cad=null;try{var nn=pfBuscaAN(r.nome);cad=(cadLoad(CLIE_KEY)||[]).find(function(c){return pfBuscaAN(c.razao)===nn||pfBuscaAN(c.fantasia)===nn;})||null;}catch(e){}
+  var S=pfNfdAbrir({rma:id,nome:r.nome});if(cad)S.cad=cad;}
+// extensão: botão direito na nota do cliente
+function pfExtNfDev(a){a=a||{};var f=null;try{if(a.img){var m=String(a.img).match(/^data:([^;]+);base64,(.*)$/);if(m){var bin=atob(m[2]),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+      var mime=a.mime||m[1],nome=a.nome||('nota.'+(/pdf/.test(mime)?'pdf':/xml/.test(mime)?'xml':'png'));f=new File([u],nome,{type:mime});}}}catch(e){}
+  var nm='';try{var c=a.k?pfExtClienteCad(a.k):null;nm=c?(c.nome||c.razao):'';}catch(e){}
+  pfNfdAbrir({devFile:f,k:a.k||'',nome:nm||a.contato||'',pessoa:a.pessoa||'',de:'whatsapp'});return {ok:true};}
+// ══════════════════════════════════════════════════════════════
 // v115.2610 - 📋 QUADRO DE VENDAS (Kanban automático). A pedido do Vitor (revisão do Watidy, "1 Quadro AUTOMÁTICO"): as colunas
 // Novo contato → Cotando → Proposta enviada → Negociando → Fechou / Perdeu são montadas pelo PF — ninguém precisa arrastar:
 //  · 💬 Novo contato = cliente com conversa registrada (WhatsApp/CRM) nos últimos 7 dias e sem cotação nesse período (cartão do cliente)
@@ -86764,6 +87017,7 @@ function pfExtAcao(acao,arg){
   if(acao==='cotarImg')return pfExtCotarImg(arg||{});
   if(acao==='souDono')return {ok:pfEhVitorGmail()}; /* v115.3345 - só o Vitor vê o Subir Data Sheet/catálogo */
   if(acao==='subirDoc')return pfExtSubirDoc(arg||{}); /* v115.3346 tipo bol = boletim técnico */ /* v115.3345 - 📄 Data Sheet / 📖 Catálogo pelo WhatsApp */
+  if(acao==='nfDev')return pfExtNfDev(arg||{}); // v115.3386 - 🧾 conferir NF de devolução
   if(acao==='pedLer')return pfExtPedLer(arg||{}); // v115.2942 - 🧾 ler como pedido de compra
   if(acao==='plaqueta')return pfExtPlaqueta(arg||{}); // v115.2807
   if(acao==='cotExcluirWa')return pfExtCotExcluirWa(arg||{}); // v115.3044
@@ -88260,7 +88514,7 @@ function pfExtBaixarZip(){
 function pfExtBaixarZipSimples(){var a=document.createElement('a');a.href=PF_EXT_ZIP;a.download='partsflow-whatsapp.zip';document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},200);}
 // v115.2601 - A pedido do Vitor ("tá atualizada a extensão?" — estava na 1.5 com a 1.9 publicada): versão mais nova = a do manifest.
 // Subiu a "version" do extensao-whatsapp/manifest.json → subir aqui também.
-var PF_EXT_VER_NOVA='26.8'; /* v115.3383 - 🎯 Modo foco */ /* v115.3355 */ /* v115.3345 */ /* v115.3332 - extensão no padrão B1/C4 */ /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
+var PF_EXT_VER_NOVA='26.9'; /* v115.3383 - 🎯 Modo foco */ /* v115.3355 */ /* v115.3345 */ /* v115.3332 - extensão no padrão B1/C4 */ /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
  var _pfExtVerAnt='4.75'; // v115.2760 - manifest 4.75 (quem mandou a última mensagem) · // v115.2757 - manifest 4.74 (ler PDF da conversa) · v115.2756 - manifest 4.73 (mensagem só com código conta como pedido) · // v115.2745 - manifest 4.71 · v115.2739 - manifest 4.67 (📦 Pedido a emitir + card de ajustes no PF)
 function pfExtVerMenor(a,b){a=String(a||'0').split('.').map(Number);b=String(b||'0').split('.').map(Number);for(var i=0;i<Math.max(a.length,b.length);i++){var x=a[i]||0,y=b[i]||0;if(x!==y)return x<y;}return false;}
 function pfExtInstalarAbrir(){

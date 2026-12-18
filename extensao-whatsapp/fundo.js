@@ -294,3 +294,39 @@ chrome.contextMenus.onClicked.addListener(function (info, tab) {
   if (!tab || !tab.id) return;
   try { chrome.tabs.sendMessage(tab.id, { t: 'cmClick', id: info.menuItemId, sel: info.selectionText || '', src: info.srcUrl || '' }, function () { void chrome.runtime.lastError; }); } catch (e) { }
 });
+// 27.7 - A pedido do Vitor ("uma maneira de eu baixar a nova versão da extensão, só pela extensão mesmo"): a extensão confere a lista de arquivos publicada
+// (arquivos.json, junto do PF no GitHub Pages), baixa cada arquivo por cima na pasta Downloads/partsflow-whatsapp (a pasta que a janela do PF manda carregar)
+// e se recarrega. Se a extensão estiver carregada de OUTRA pasta, depois de recarregar a versão não muda → o WhatsApp mostra como resolver (1 vez só).
+var UPD_BASE = 'https://vitoregee-dotcom.github.io/dashV/extensao-whatsapp/';
+function updMaior(a, b) { a = String(a || '').split('.').map(Number); b = String(b || '').split('.').map(Number); for (var i = 0; i < Math.max(a.length, b.length); i++) { var x = a[i] || 0, y = b[i] || 0; if (x !== y) return x > y; } return false; }
+async function updInfo() { var r = await fetch(UPD_BASE + 'arquivos.json?v=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('não consegui ler a lista (' + r.status + ')'); return r.json(); }
+function updEsperar(id) { return new Promise(function (res, rej) { var n = 0; (function vez() { chrome.downloads.search({ id: id }, function (l) { var d = l && l[0]; if (d && d.state === 'complete') return res(d); if (!d || d.state === 'interrupted') return rej(new Error((d && d.error) || 'download parou')); if (++n > 240) return rej(new Error('demorou demais')); setTimeout(vez, 250); }); })(); }); }
+async function updBaixar() {
+  var info = await updInfo(), L = info.arquivos || [], feitos = 0, pasta = '';
+  if (!L.length) throw new Error('lista vazia');
+  for (var i = 0; i < L.length; i += 4) {
+    await Promise.all(L.slice(i, i + 4).map(async function (p) {
+      var id = await chrome.downloads.download({ url: UPD_BASE + p + '?v=' + encodeURIComponent(info.versao), filename: 'partsflow-whatsapp/' + p, conflictAction: 'overwrite', saveAs: false });
+      var d = await updEsperar(id); if (!pasta && /manifest\.json$/.test(p)) pasta = String(d.filename || '').replace(/[\\/]manifest\.json$/, '');
+      try { chrome.downloads.erase({ id: id }); } catch (e) { } feitos++;
+    }));
+  }
+  await chrome.storage.local.set({ updEsperado: info.versao, updPasta: pasta, updEm: Date.now(), updErro: '' });
+  return { n: feitos, versao: info.versao, pasta: pasta };
+}
+chrome.runtime.onMessage.addListener(function (m, sender, send) {
+  if (!m) return;
+  if (m.t === 'updChecar') { updInfo().then(function (i) { var at = chrome.runtime.getManifest().version; send({ ok: 1, atual: at, nova: i.versao, tem: updMaior(i.versao, at) }); }, function (e) { send({ ok: 0, erro: String(e && e.message || e) }); }); return true; }
+  if (m.t === 'updBaixar') { updBaixar().then(function (r) { send({ ok: 1, n: r.n, versao: r.versao, pasta: r.pasta }); setTimeout(function () { chrome.runtime.reload(); }, 1200); }, function (e) { send({ ok: 0, erro: String(e && e.message || e) }); }); return true; }
+  if (m.t === 'abrirExtPagina') { chrome.tabs.create({ url: 'chrome://extensions/?id=' + chrome.runtime.id }); send({ ok: 1 }); return; }
+  if (m.t === 'updLimpar') { chrome.storage.local.set({ updErro: '', updEsperado: '' }); send({ ok: 1 }); return; }
+});
+chrome.runtime.onInstalled.addListener(function () {
+  chrome.storage.local.get(['updEsperado', 'updEm', 'updPasta'], function (s) {
+    if (!s || !s.updEsperado || Date.now() - (s.updEm || 0) > 10 * 60000) return;
+    var at = chrome.runtime.getManifest().version;
+    if (at === s.updEsperado) chrome.storage.local.set({ updEsperado: '', updErro: '', updOk: at });
+    else chrome.storage.local.set({ updErro: 'pasta', updErroVer: s.updEsperado, updEsperado: '' });
+    chrome.tabs.query({ url: 'https://web.whatsapp.com/*' }, function (ts) { (ts || []).forEach(function (t) { chrome.tabs.reload(t.id); }); });
+  });
+});

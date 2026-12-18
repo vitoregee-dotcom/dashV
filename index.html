@@ -2112,7 +2112,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
         </svg>
       </div>
       <p style="font-size:13px;color:var(--pf-fx-textoSec,#607080);margin:0">Linha Off-Highway</p>
-      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3409</div>
+      <div style="font-size:15px;color:var(--pf-fx-textoEscuro,#1a2332);font-weight:800;margin-top:2px">v115.3410</div>
     </div>
     <div class="authErr authErrRed" id="authErr"></div>
     <div id="viewLogin">
@@ -2295,7 +2295,7 @@ html.pfCelCapa body>*:not(#pfVisitas):not(#pfCelCapa){visibility:hidden!importan
 <div id="pfSidebar">
   <div id="pfLogo" onclick="pfIrParaHome()" title="Início">
     <div id="pfLogoIcon"><svg width="32" height="32" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="10" fill="#0F1F35"></rect><rect x="9" y="8" width="4" height="22" rx="1.5" fill="#fff"></rect><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"></line><circle cx="30" cy="33" r="2" fill="#E67E22"></circle></svg></div>
-  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3409</div></div></div></div>
+  <div><div id="pfLogoName">Parts<span style="color:var(--pf-accent)">Flow</span></div><div style="display:flex;align-items:center;gap:6px"><div id="pfLogoSub">LINHA OFF-HIGHWAY</div><div id="pfVersionBadge" style="font-size:14px;font-weight:700;color:var(--pf-text-muted)">v115.3410</div></div></div></div>
   <nav id="pfNav">
     <div class="pf-nav-item active" id="navCompras" onclick="pfNavigate(&#39;compras&#39;)" title="Compras" style="display: flex;">
       <span class="pf-nav-icon" data-pf-atalho-id="nav_compras"><img src="icons/pack/pf-icon-154.png" style="width:36px;height:36px;object-fit:contain"></span>
@@ -83600,7 +83600,7 @@ function pfExtLerPedido(msgs){
         if(_mAntes||_carOk){B.codCli=A.codCli||A.cod;B.marcaPed=_mAntes||B.marcaPed||A.marcaPed||(_carOk?'CARRARO':'');if(!B.marcaPed)delete B.marcaPed;if(!B.qtd&&A.qtd)B.qtd=A.qtd;if(B.grax==null)B.grax=A.grax;it.splice(it.indexOf(A),1);}}}catch(e){}
     });
   });
-  it.forEach(function(x){if(!x.qtd)x.qtd=geral||1;});
+  it.forEach(function(x){x.qExp=!!(x.qtd||geral);if(!x.qtd)x.qtd=geral||1;}); /* v115.3410 - qExp = cliente escreveu a quantidade (cotação rápida do WhatsApp) */
   var pede=(msgs||[]).some(function(m){return !m.eu&&PF_EXT_COT_RE.test(m.t||'');});
   return {itens:it.slice(0,40),geral:geral,pede:pede};}
 function pfExtClienteCad(k){var c=pfExtClientes().find(function(x){return x.k===k;});return c||null;}
@@ -84638,9 +84638,11 @@ function pfFhProximasReal(){if(!pfFhEu())return {on:false};var c=pfFhChecarLogin
      peça de cardan, que nem está na pasta da Encopel. Agora, sem a lista (ou com mais de 1 dia), a extensão só abre a pasta pra ler a lista (a cada 20 min) e nada é procurado às cegas. */
   var PZ0=pfFhPasta();if(!PZ0||Date.now()-(PZ0.ts||0)>864e5){var ul=+localStorage.getItem('pf_fh_lista_tent')||0;if(Date.now()-ul<20*60000)return {on:true,semLista:1};
     try{localStorage.setItem('pf_fh_lista_tent',String(Date.now()));}catch(e){}return {on:true,url:PF_FOTOS_PASTA_URL,itens:[],soLista:1};}
-  var feitos=c.hoje.length,meta=pfFhMeta(c);if(!meta||feitos>=c.porDia)return {on:true,fora:!meta};
-  var falta=meta-feitos;if(falta<=0)return {on:true};if(falta<3&&Math.random()<0.4)return {on:true}; /* sorteio: não roda sempre no mesmo minuto */
-  var L=pfFhPendentes(c).slice(0,Math.min(3,falta));if(!L.length)return {on:true,acabou:1};
+  /* v115.3410 - A pedido do Vitor ("o dia todo achou 1 item. precisa melhorar isso"): o ritmo contava as PROCURADAS (19, quase todas de cardan, de antes da lista da pasta)
+     e achava que já tinha batido a meta. Agora conta as ACHADAS (+ as que estão indo); procura até 3× a meta por dia e até 5 por rodada. */
+  var feitos=c.hoje.filter(function(h){return h.st==='ok'||h.st==='indo';}).length,meta=pfFhMeta(c);if(!meta||feitos>=c.porDia||c.hoje.length>=c.porDia*3)return {on:true,fora:!meta};
+  var falta=meta-feitos;if(falta<=0)return {on:true};if(falta<2&&Math.random()<0.4)return {on:true}; /* sorteio: não roda sempre no mesmo minuto */
+  var L=pfFhPendentes(c).slice(0,Math.min(5,falta));if(!L.length)return {on:true,acabou:1};
   L.forEach(function(x){c.hoje.push({cod:x.cod,desc:x.desc,marca:x.marca,fam:x.fam,alts:x.alts,st:'indo',em:Date.now()});if(c.prio)delete c.prio[String(x.cod||'').toUpperCase().replace(/[^A-Z0-9]/g,'')];});c.ultRodada=Date.now();pfFhGravar(c);
   return {on:true,url:PF_FOTOS_PASTA_URL,itens:L.map(function(x){return {cod:x.cod,alts:x.alts,fam:x.fam};})};}
 function pfFhMarcar(a){var c=pfFhCfg(),N=function(x){return String(x||'').toUpperCase().replace(/[^A-Z0-9]/g,'');},k=N(a.cod),h=c.hoje.filter(function(x){return N(x.cod)===k;})[0];
@@ -86708,11 +86710,29 @@ async function pfAudTx(a){a=a||{};if(!a.id)return {erro:'sem id'};
 // v115.3402 - A pedido do Vitor ("o certo seria a IA, quando tiver no modo foco, ler o que ele mandou e pensar em como pedir um tempinho" + "ir armazenando motivos
 // pra ir ganhando tempo sem deixar o cliente falando sozinho"): a extensão manda as últimas mensagens da conversa e a IA (Haiku, barato) escreve UMA mensagem curta
 // no jeito do Vitor que mostra que entendeu o pedido e pede um tempo, usando os motivos e frases que ele já aprovou. Devolve {txt, motivo}; o gasto entra no 🧠 resumo.
+/* v115.3410 - A pedido do Vitor ("se fosse até 5 itens com quantidade e código, já subisse… às vezes vale a pena eu parar o que tô fazendo" + "2 min já tá bom"):
+   cliente esperando 2 min com 1 a 5 itens, TODOS com código e quantidade escrita = o PF monta a cotação MINIMIZADA (regras de sempre) e devolve o resumo pro
+   cartão "Posso mandar isto?" da extensão. Nada vai pro cliente sem o Vitor aprovar. Mais de 5 itens / item sem quantidade / código não achado = não cria. */
+var PF_COT_RAPIDA_MAX=5;
+async function pfExtCotRapida(a){a=a||{};var msgs=(a.msgs||[]).filter(function(m){return m&&!m.eu&&m.t;});if(!msgs.length)return {ok:false,motivo:'sem texto'};
+  var P;try{P=pfExtLerPedido(msgs);}catch(e){return {ok:false,motivo:'não li os itens'};}
+  var its=P.itens||[];if(!its.length)return {ok:false,motivo:'sem código'};
+  if(its.length>PF_COT_RAPIDA_MAX)return {ok:false,motivo:its.length+' itens (cotação rápida é até '+PF_COT_RAPIDA_MAX+')'};
+  if(its.some(function(x){return !x.qExp;}))return {ok:false,motivo:'tem item sem quantidade'};
+  var R=await pfExtCotarEsperando({k:a.k,contato:a.contato,msgs:msgs});if(!R||R.erro)return {ok:false,motivo:'não consegui cotar'};
+  if(R.carregando)return {ok:false,motivo:'o PF ainda está carregando',tentar:1};
+  var L=(R.itens||[]).filter(function(o){return o.cod;});if(!L.length||L.some(function(o){return !o.achou;}))return {ok:false,motivo:'código que o PF não achou — confira à mão'};
+  var t0=Date.now(),texto=msgs.map(function(m){return m.t;}).join('\n');
+  try{pfExtAbrirCot({k:a.k,minimizar:true,nova:true,pessoa:a.pessoa||'',itens:L.map(function(o){return {cod:o.cod,qtd:o.qtd,marca:o.marca,desc:o.desc,marcaPed:o.marcaPed,marcaOk:o.marcaOk,codCli:o.codCli};})});}catch(e){return {ok:false,motivo:'não consegui abrir a cotação'};}
+  var num='';for(var i=0;i<20&&!num;i++){await new Promise(function(r){setTimeout(r,800);});try{var q=pfExtCotAchaWa({texto:texto,k:a.k,desde:t0});if(q&&q.num)num=q.num;}catch(e){}}
+  var tot=0,nOk=0;L.forEach(function(o){if(o.preco>0)tot+=o.preco*o.qtd;if(o.saldo>=o.qtd)nOk++;});
+  return {ok:true,num:num,total:Math.round(tot*100)/100,nOk:nOk,itens:L.map(function(o){var pz='';try{if(!(o.saldo>=o.qtd))pz=o.saldo>0?('só '+o.saldo+' de '+o.qtd):'sem saldo';}catch(e){}return {cod:o.cod,marca:o.marca||'',desc:String(o.desc||'').slice(0,40),qtd:o.qtd,preco:o.preco||0,saldo:o.saldo||0,pz:pz};})};}
 async function pfFocoIA(a){var key=localStorage.getItem('anthropic_key')||'';if(!key)return {ok:false,erro:'sem a chave da IA neste navegador'};
   var ms=(a.msgs||[]).slice(-12).map(function(m){return (m.eu?'VITOR: ':'CLIENTE: ')+(m.txt||('['+(m.tipo||'arquivo')+']'));}).join('\n');
   var p='Você é o Vitor, vendedor de autopeças (cardan, eixo, transmissão, motor) da Triex, conversando no WhatsApp. Agora você está ocupado e o cliente '+(a.cham||'')+' está esperando resposta'+(a.espMin?' há '+a.espMin+' min':'')+'.\n'+
     'Escreva UMA mensagem curta (até 25 palavras) pra ele não ficar falando sozinho: mostre que viu e entendeu o que ele pediu (cite a peça/assunto com as palavras dele) e peça um tempinho dando um MOTIVO plausível.\n'+
     'Regras: NÃO prometa preço, prazo, estoque nem resposta definitiva; NÃO invente informação; sem assinatura; no máximo 1 emoji; português do dia a dia, do jeito do Vitor.\n'+
+    'TOM INFORMAL sempre (o mercado não exige formalidade): use "tô", "tá", "já te passo", "um minutinho"; NUNCA "já estou", "estou", "aguarde", "prezado", "senhor". Escreva como o Vitor escreveria no celular.\n'+(a.cot?'Você JÁ MONTOU a cotação dele ('+a.cot+'): diga que tá montando/fechando a cotação e já passa (sem preço).\n':'')+ /* v115.3410 - A pedido do Vitor ("eu não escrevo já estou" + "não falo formal com quase ninguém") */
     (a.falei?'Vocês já se falaram hoje: NÃO cumprimente (sem bom dia/boa tarde).\n':'Comece com um cumprimento curto do jeito dele'+(a.sd?' (ex.: "'+a.sd+'")':'')+'.\n')+
     (a.alm?'Você está no horário de almoço: diga que volta às '+a.alm+'.\n':'')+(a.tipo==='lig'?'Ele LIGOU e você não atendeu: diga que viu a ligação.\n':'')+(a.n>=2?'Ele já recebeu um aviso antes: agora diga que está terminando, sem repetir a mesma desculpa.\n':'')+
     ((a.motivos||[]).length?'Motivos que o Vitor costuma usar (prefira estes quando fizerem sentido): '+a.motivos.join(' | ')+'\n':'')+
@@ -86989,6 +87009,8 @@ function pfExtAcao(acao,arg){
   if(acao==='crmVarrer')return pfCrmVarrer(arg||{});
   if(acao==='resumoConv')return pfResConv(arg||{});
   if(acao==='focoIA')return pfFocoIA(arg||{}); // v115.3402
+  if(acao==='cotRapida')return pfExtCotRapida(arg||{}); // v115.3410
+  if(acao==='cotAbrirNum'){try{pfCrmAbrirCot(String((arg||{}).num||''));return {ok:true};}catch(e){return {ok:false};}} // v115.3410
   if(acao==='audioTx')return pfAudTx(arg||{}); /* v115.3289 */ /* v115.3236 - 🧠 resumo da conversa */
   if(acao==='resumoEst')return pfResEstimar(arg||{});
   if(acao==='crmCfg')return pfCrmCfg();
@@ -88574,7 +88596,7 @@ function pfExtBaixarZip(){
 function pfExtBaixarZipSimples(){var a=document.createElement('a');a.href=PF_EXT_ZIP;a.download='partsflow-whatsapp.zip';document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},200);}
 // v115.2601 - A pedido do Vitor ("tá atualizada a extensão?" — estava na 1.5 com a 1.9 publicada): versão mais nova = a do manifest.
 // Subiu a "version" do extensao-whatsapp/manifest.json → subir aqui também.
-var PF_EXT_VER_NOVA='28.9'; /* v115.3392 */ /* v115.3383 - 🎯 Modo foco */ /* v115.3355 */ /* v115.3345 */ /* v115.3332 - extensão no padrão B1/C4 */ /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
+var PF_EXT_VER_NOVA='29.0'; /* v115.3392 */ /* v115.3383 - 🎯 Modo foco */ /* v115.3355 */ /* v115.3345 */ /* v115.3332 - extensão no padrão B1/C4 */ /* v115.3018 */ // v115.2930 (cartão do anel com 2 s parado)
  var _pfExtVerAnt='4.75'; // v115.2760 - manifest 4.75 (quem mandou a última mensagem) · // v115.2757 - manifest 4.74 (ler PDF da conversa) · v115.2756 - manifest 4.73 (mensagem só com código conta como pedido) · // v115.2745 - manifest 4.71 · v115.2739 - manifest 4.67 (📦 Pedido a emitir + card de ajustes no PF)
 function pfExtVerMenor(a,b){a=String(a||'0').split('.').map(Number);b=String(b||'0').split('.').map(Number);for(var i=0;i<Math.max(a.length,b.length);i++){var x=a[i]||0,y=b[i]||0;if(x!==y)return x<y;}return false;}
 function pfExtInstalarAbrir(){

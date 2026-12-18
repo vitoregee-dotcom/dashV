@@ -3881,7 +3881,7 @@
       var ap = AUTO.aprend || {}, ex = []; Object.keys(ap.fr || {}).forEach(function (k) { (ap.fr[k] || []).forEach(function (x) { if (x.n > 0) ex.push({ t: String(x.t).replace(/\{nome\}/g, 'Fulano'), n: x.n }); }); });
       ex = ex.sort(function (a, b) { return b.n - a.n; }).slice(0, 6).map(function (x) { return x.t; });
       var mot = (ap.mot || []).filter(function (x) { return x.n > 0; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 8).map(function (x) { return x.t; });
-      var arg = { nome: c.nome, cham: ft.cham || '', msgs: (ms || []).slice(-12).map(function (m) { return { eu: !!m.eu, txt: String(m.txt || '').slice(0, 300), tipo: m.tipo || '' }; }), espMin: espMin, n: n, tipo: tipo, falei: !!falei, alm: focoAlmoco() || '', sd: ft.sd || '', motivos: mot, exemplos: ex };
+      var arg = { cot: c.cot ? ('nº ' + (c.cot.num || '?') + ', ' + (c.cot.itens || []).length + ' itens') : '', nome: c.nome, cham: ft.cham || '', msgs: (ms || []).slice(-12).map(function (m) { return { eu: !!m.eu, txt: String(m.txt || '').slice(0, 300), tipo: m.tipo || '' }; }), espMin: espMin, n: n, tipo: tipo, falei: !!falei, alm: focoAlmoco() || '', sd: ft.sd || '', motivos: mot, exemplos: ex };
       var r = await Promise.race([msg({ t: 'acao', acao: 'focoIA', arg: arg }), new Promise(function (res) { setTimeout(function () { res(null); }, 25000); })]);
       if (r && r.ok && r.txt) { focoTexto._ult = { modo: ft.modo, sd: '', frase: r.txt, minha: true, cham: ft.cham, ia: 1, motivo: r.motivo || '' }; return r.txt; }
     } catch (e) { }
@@ -3996,7 +3996,7 @@
   // 27.4 - A pedido do Vitor ("Fabio não recebeu nada. será que é bom fazer varredura nos que chamaram antes de o foco ligar? pra ver se não tem gente no vácuo"):
   // 📭 No vácuo = conversa (lida ou não) cuja ÚLTIMA mensagem é do cliente há 5 min ou mais (até 8 h), mesmo com o foco desligado.
   // com o foco ligado, quem esperou muito recebe "Desculpa a demora…" (focoTexto) em vez do "tô fechando uma cotação".
-  var VAC = [], vacT = 0, vacOcup = false, VAC_MIN = 5, VAC_MAX = 8 * 3600000;
+  var VAC = [], vacT = 0, vacOcup = false, VAC_MIN = 5, VAC_MAX = 8 * 3600000, VAC_RAP = 2, COT_RAP = {}; // 29.0 - cotação rápida: 2 min
   // 27.6 - A pedido do Vitor ("às vezes ele fala OK, aí você vai falar pra esperar"): mensagem que só fecha o assunto não pede resposta
   var VAC_FECHO = /^(ok|okay|oks|okk|blz|beleza|valeu|vlw|obrigad[oa]s?|obg|brigad[oa]|tmj|show|top|perfeito|certo|combinado|joia|jóia|fechado|entendi|entendido|ta|tá|bom|beleza|sim|isso|aguardo|aguardando|no|fico|de|nada|então|entao|demoro|demorou|fechou|falou|sussa|suave|combinou|bele|beleuza|firmeza|firme|dahora|daora|pode|deixa|deixo|vou|ver|verificar|aguardar|espero|esperando|qualquer|coisa|aviso|avisa|demais|massa|tranquilo|tranquila|mano|chefe|chefia|brother|irmao|irmão|parceiro|parça|amigo|amiga|querido|querida|meu|show|blz|valew|perfect|grato|ótimo|otimo|legal|maravilha|abraço|abraco|abs|grato|grata|agradeço|agradeco|disponha|igualmente|vc|você|voce|também|tambem|muito|mto|mt)$/i;
   function vacFecho(t) { var s = String(t || '').toLowerCase().replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu, ' ').replace(/[!.,;:?…]+/g, ' ').trim(); if (!s) return /[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u.test(String(t || '')); var w = s.split(/\s+/); return w.length <= 6 && w.every(function (x) { return VAC_FECHO.test(x) || /^(obrigad\w*|valeu\w*|vale+u+|brigad\w*|ok+|blz+|top+|show+|ha(ha)+h?|ah?(ha)+|k{3,}|rs+|hehe+|hihi+|uhu+|aham+|isso+|beleza+)$/i.test(x); }); }
@@ -4027,6 +4027,12 @@
   function vqRecusado(nome, t0) { return (VQ_NAO[nome] || 0) >= (t0 || 0) - 1000; }
   function vqAdd(q) { if (vqTem(q.c.nome)) return; VQ.push(q); vqPinta(); try { cmToast('🤖 Tenho uma resposta pra você aprovar'); } catch (e) { } }
   function vqLog(q, ok, final) { try { chrome.storage.local.get(['vqLog'], function (r) { var l = (r && r.vqLog) || []; l.push({ ts: Date.now(), nome: q.c.nome, modo: q.modo, ele: q.ele, sug: q.txt, final: final || '', ok: ok }); chrome.storage.local.set({ vqLog: l.slice(-300) }); }); } catch (e) { } }
+  // 29.0 - bloco da cotação que o PF montou sozinho (até 5 itens com código e quantidade)
+  function vqMoeda(v) { return 'R$ ' + (+v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function vqCotHtml(k) { if (!k || !k.itens) return '';
+    return '<div class="vq-cot"><div class="vq-coth">📄 Cotação' + (k.num ? ' nº ' + esc(k.num) : '') + ' montada<span>minimizada no PF</span></div>' +
+      k.itens.map(function (o) { return '<div class="vq-it"><div><b>' + esc(o.cod) + '</b>' + (o.marca ? ' · ' + esc(o.marca) : '') + '<div class="vq-d">' + esc(o.desc || '') + ' <span class="vq-t ' + (o.pz ? 'wr' : 'ok') + '">' + (o.pz ? esc(o.pz) : 'saldo ' + o.saldo) + '</span></div></div><div class="vq-q">' + o.qtd + '</div><div class="vq-p">' + (o.preco ? vqMoeda(o.preco) : '—') + '</div></div>'; }).join('') +
+      '<div class="vq-tot">' + k.itens.length + (k.itens.length > 1 ? ' itens' : ' item') + ' · ' + k.nOk + ' com saldo<span>' + vqMoeda(k.total) + '</span></div></div>'; }
   function vqPinta() {
     if (!VQ.length) { if (VQ_EL) VQ_EL.remove(); VQ_EL = null; return; }
     var q = VQ[0];
@@ -4036,14 +4042,16 @@
     VQ_EL.innerHTML = '<div class="vq-hd"><b>Posso mandar isto?</b>' + (VQ.length > 1 ? '<span>1 de ' + VQ.length + '</span>' : '') + '<i data-vq="fechar" title="Decidir depois">✕</i></div>' +
       '<div class="vq-bd"><div class="vq-nm">' + esc(q.c.nome) + ' <small>· ' + esc(por) + '</small></div>' +
       '<div class="vq-ele"><small>Ele mandou</small>' + esc(q.ele || '📎 arquivo') + '</div>' +
+      vqCotHtml(q.cot) +
       '<small class="vq-lb">Vou responder' + (q.ft && q.ft.ia ? ' <b class="vq-ia">IA' + (q.ft.motivo ? ' · motivo: ' + esc(q.ft.motivo) : '') + '</b>' : '') + '</small><textarea class="vq-tx" rows="3">' + esc(q.txt) + '</textarea>' +
       '<div class="vq-ab"><span data-vq="abrir">Abrir a conversa ›</span></div></div>' +
-      '<div class="vq-ft"><button data-vq="nao">Não mandar</button><button class="ok" data-vq="sim">Mandar</button></div>';
+      '<div class="vq-ft">' + (q.cot && q.cot.num ? '<button class="vq-cb" data-vq="cot">📄 Abrir cotação</button><span class="vq-sp"></span>' : '') + '<button data-vq="nao">Não mandar</button><button class="ok" data-vq="sim">Mandar</button></div>';
   }
   async function vqAcao(a) {
     var q = VQ[0]; if (!q) return;
     if (a === 'fechar') { VQ.shift(); vqPinta(); return; } // decide depois: volta na próxima olhada
     if (a === 'abrir') { try { flAbrir(q.c.nome, q.c.id); } catch (e) { } return; }
+    if (a === 'cot') { if (q.cot && q.cot.num) msg({ t: 'acao', acao: 'cotAbrirNum', arg: { num: q.cot.num }, focar: true }); return; } // 29.0
     VQ.shift();
     if (a === 'nao') { VQ_NAO[q.c.nome] = Date.now(); try { chrome.storage.local.set({ vqNao: VQ_NAO }); } catch (e) { } vqLog(q, false); vqAprender(q, false); focoD(q.c.nome, 'você disse pra não mandar'); vqPinta(); return; }
     var t = ((VQ_EL && VQ_EL.querySelector('.vq-tx')) || {}).value || q.txt; t = String(t).trim(); vqPinta();
@@ -4075,7 +4083,7 @@
     if (vacOcup || !vivo()) return; if (!motorOk && !(await motorChecar())) { if (!FOCO.on) { focoDiag.st = '⚠ motor desligado — sem ele não vejo quem está esperando'; focoDiag.t = Date.now(); } return; } vacOcup = true; // 28.9
     try {
       var agora = Date.now(), r = await motor('recentes', { desde: agora - VAC_MAX }, 20000), L = (r && Array.isArray(r.l)) ? r.l : [], out = [];
-      L = L.filter(function (c) { return c.nome && agora - c.t >= VAC_MIN * 60000; }).sort(function (a, b) { return b.t - a.t; }).slice(0, 30);
+      L = L.filter(function (c) { return c.nome && agora - c.t >= VAC_RAP * 60000; }).sort(function (a, b) { return b.t - a.t; }).slice(0, 30);
       for (var i = 0; i < L.length; i++) { var c = L[i], s = sitCache[c.nome] || {};
         if (s.tipo === 'colega' || s.tipo === 'fornecedor' || (AUTO.nunca || []).indexOf(c.nome) >= 0 || cmdAutorizado(c.nome, c.tel)) continue;
         var m = await motor('msgs', { id: c.id, n: 12 }, 10000), ms = (m && Array.isArray(m.l)) ? m.l.slice().sort(function (a, b) { return a.t - b.t; }) : [];
@@ -4086,10 +4094,11 @@
         var d0v = new Date(); d0v.setHours(0, 0, 0, 0); var faleiV = ms.some(function (x) { return x.eu && x.t >= d0v.getTime(); });
         var bl = [], t0 = ms[ms.length - 1].t, arq = false; for (var j = ms.length - 1; j >= 0 && !ms[j].eu; j--) { if (ms[j].txt) bl.unshift(ms[j].txt); if (/image|video|document|ptt|audio/.test(ms[j].tipo || '')) arq = true; t0 = ms[j].t; }
         var tx = bl.join(' ').trim(); if (!tx && !arq) continue;
+        var cand = !!tx && linhaQtdCod(bl.join('\n')); if (agora - ms[ms.length - 1].t < VAC_MIN * 60000 && !cand) continue; // 29.0 - de 2 a 5 min só quem mandou código + quantidade
         var ultCli = ms[ms.length - 1]; if (!/image|video|document|ptt|audio/.test(ultCli.tipo || '') && vacFecho(ultCli.txt)) continue; // 27.6 - a última dele só fecha o assunto ("ok", "obrigado") = não está esperando
         var refV = Math.max((ve && !ve.skip && ve.t) || 0, (autoPend[c.nome] && autoPend[c.nome].ts) || 0, (FOCO.env[c.nome] && !FOCO.env[c.nome].skip && FOCO.env[c.nome].t) || 0);
         var euDepois = !refV || ms.some(function (x) { return x.eu && x.t > refV && !aut[String(x.txt || '').trim()]; }); // 27.6 - você respondeu de verdade depois do último aviso?
-        out.push({ ms: ms.slice(-12), nao: vacNaoAvisa(ms, agora), nome: c.nome, id: c.id, tel: c.tel || '', t: t0, falei: faleiV, avis: avis || (!euDepois && refV) || 0, euDepois: euDepois, txt: (tx || '📎 mandou arquivo').slice(0, 90) }); }
+        out.push({ ms: ms.slice(-12), nao: vacNaoAvisa(ms, agora), nome: c.nome, id: c.id, tel: c.tel || '', t: t0, falei: faleiV, avis: avis || (!euDepois && refV) || 0, euDepois: euDepois, cand: cand, bl: bl.slice(-8), k: s.k || '', txt: (tx || '📎 mandou arquivo').slice(0, 90) }); }
       VAC = out.sort(function (a, b) { return a.t - b.t; }); vacT = agora; focoPintar();
       // 28.9 - A pedido do Vitor ("o modo foco não tá funcionando. não recebi nada pra enviar"): com o foco LIGADO o vácuo não rodava e o foco só olha conversa NÃO LIDA
       // (abriu e não respondeu = ninguém pegava). Agora o vácuo roda ligado ou desligado; fora do horário fica escrito no "O que fiz".
@@ -4115,9 +4124,15 @@
       if (focoHist.length >= 20) break;
       var sit = {}; try { sit = await autoSitDe({ nome: c.nome, tel: c.tel }); } catch (x) { }
       if (sit.tipo === 'colega' || sit.tipo === 'fornecedor') { VAC_ENV[c.nome] = { b: c.t, t: agora, skip: 1 }; continue; }
+      // 29.0 - A pedido do Vitor ("se fosse até 5 itens com quantidade e código, já subisse" + "2 min já tá bom"): monta a cotação MINIMIZADA no PF e mostra no cartão
+      c.cot = null; if (c.cand) { var ck = c.nome + '|' + c.t, cr = COT_RAP[ck];
+        if (!cr || (cr.tentar && agora - cr.em > 60000)) { focoD(c.nome, '📄 montando a cotação rápida…'); var rr = null; try { rr = await msg({ t: 'acao', acao: 'cotRapida', arg: { k: c.k || sit.k || '', nome: c.nome, msgs: (c.bl || []).map(function (t) { return { t: t, eu: false }; }), pessoa: (svPartes(c.nome)[0] || '') } }); } catch (x) { }
+          cr = COT_RAP[ck] = { em: Date.now(), r: rr && rr.ok ? rr : null, motivo: (rr && rr.motivo) || 'o PF não respondeu', tentar: !!(rr && rr.tentar) || !rr }; }
+        if (cr.r) c.cot = cr.r; else focoD(c.nome, 'cotação rápida não montei — ' + cr.motivo); }
+      if (!c.cot && agora - c.t < VAC_MIN * 60000) continue; // 29.0 - antes dos 5 min só vale com a cotação montada
       var txt; _autoCtx = { falei: !!c.falei, escrevi: false }; try { txt = await focoTextoIA(c, c.ms, 1, '', Math.round((agora - c.t) / 60000), c.falei); } finally { _autoCtx = null; }
       await dormir(1500 + Math.random() * 2500);
-      if (vqPerguntando()) { if (vqTem(c.nome) || vqRecusado(c.nome, c.t)) continue; (function (c) { vqAdd({ c: c, modo: 'vacuo', ele: c.txt, txt: txt, ft: focoTexto._ult, min: Math.round((Date.now() - c.t) / 60000), fim: async function (t, sr) {
+      if (vqPerguntando()) { if (vqTem(c.nome) || vqRecusado(c.nome, c.t)) continue; (function (c) { vqAdd({ c: c, cot: c.cot, modo: 'vacuo', ele: c.txt, txt: txt, ft: focoTexto._ult, min: Math.round((Date.now() - c.t) / 60000), fim: async function (t, sr) {
         VAC_ENV[c.nome] = { b: c.t, t: Date.now(), txt: t }; autoUlt[c.nome] = t; autoPend[c.nome] = { ts: Date.now(), txt: t, aus: '' }; focoHist.push(Date.now());
         try { chrome.storage.local.set({ vacEnv: VAC_ENV }); autoGravar(); } catch (x) { } focoD(c.nome, '✔ vácuo: você aprovou e mandei'); msg({ t: 'acao', acao: 'autoSaud', arg: { nome: c.nome, tel: c.tel || '', texto: t, modo: 'vacuo' } });
         if (AUTO.naoLida !== false) { await dormir(700); await motor('naoLida', { id: c.id }, 10000); } } }); })(c); focoD(c.nome, '🤖 vácuo: esperando você aprovar a resposta'); n++; continue; } // 28.1

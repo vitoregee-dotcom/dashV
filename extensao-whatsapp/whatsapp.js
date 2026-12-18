@@ -3822,7 +3822,8 @@
       : '<b>📷 Fotos de hoje' + (FH.pausa ? ' · pausado' : '') + '</b>' +
         '<div class="fh-n"><span><em>' + f + '</em> procuradas</span><span class="ok"><em>' + ok + '</em> achadas</span><span class="cf"><em>' + cf + '</em> pra conferir</span></div>' +
         '<div class="fh-bar"><i class="f" style="width:' + pF + '%"></i><i class="ok" style="width:' + pOk + '%"></i></div>' +
-        '<div class="fh-t">Meta de hoje: ' + meta + ' peças · ' + ok + ' de ' + meta + ' com foto' + (cf ? '<br>Pra conferir = não achei foto na pasta; veja se a peça tem outro código.' : '') + '<br>Clique no 📷 pra abrir no PF.</div>';
+        '<div class="fh-t">Meta de hoje: ' + meta + ' peças · ' + ok + ' de ' + meta + ' com foto' + (cf ? '<br>Pra conferir = não achei foto na pasta; veja se a peça tem outro código.' : '') + '<br>Clique no 📷 pra abrir no PF.</div>' +
+        (FH.pasta ? '<div class="fh-t" style="color:#1e8a4c">✔ A pasta tem ' + FH.pasta + ' fotos — só procuro peça que está lá.</div>' : '<div class="fh-t" style="color:#a65f08">⏳ Ainda não li a lista de fotos da pasta — sem ela não procuro nada.' + (FH.pastaErro ? '<br>Última tentativa: ' + esc(FH.pastaErro) : '') + '</div>'); // 28.6
     var r = d.getBoundingClientRect(); FHP.style.display = 'block'; FHP.style.left = (r.right + 10) + 'px'; FHP.style.top = Math.max(8, Math.min(window.innerHeight - FHP.offsetHeight - 8, r.top - 10)) + 'px';
   }
   document.addEventListener('mouseover', function (e) { var d = e.target && e.target.closest && e.target.closest('.pfwa-railfh'); if (d) { clearTimeout(fhpTmr); fhpTmr = setTimeout(function () { try { fhPopAbrir(d); } catch (x) { } }, 250); } else if (FHP && FHP.style.display === 'block' || fhpTmr) { clearTimeout(fhpTmr); fhpTmr = 0; if (FHP) FHP.style.display = 'none'; } }, true);

@@ -119,7 +119,7 @@ async function fhTick() {
     if (j && j.tab) { var vivo = null; try { vivo = await chrome.tabs.get(j.tab); } catch (e) { } if (vivo && Date.now() - j.ts < 12 * 60000) return; if (vivo) try { await chrome.tabs.remove(j.tab); } catch (e) { } await chrome.storage.session.remove('fhJob'); }
     var id = await acharPF(); if (!id) return;
     var r = null; try { r = await chrome.tabs.sendMessage(id, { t: 'acao', acao: 'fhProximas' }); } catch (e) { return; }
-    if (!r || !r.url || !r.itens || !r.itens.length) return;
+    if (!r || !r.url || !r.itens || (!r.itens.length && !r.soLista)) return; // 28.6 - soLista = só ler a lista da pasta
     var w = null; try { var ws = await chrome.windows.getAll({ windowTypes: ['normal'] }); w = ws.length ? ws[0].id : null; } catch (e) { }
     var tab = await chrome.tabs.create(Object.assign({ url: r.url, active: false }, w ? { windowId: w } : {}));
     await chrome.storage.session.set({ fhJob: { tab: tab.id, itens: r.itens, ts: Date.now() } });

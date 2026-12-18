@@ -7479,8 +7479,8 @@
     // 24.3 - esperando o PF responder (conversa nova): um só "carregando…" no lugar de mostrar "salvar" e depois trocar
     if (window._pfwaQuemEsp && !resp && contatoAt && !contatoAt.grupo) return '<span class="fxg fxk k-bl"><span class="fxt">PF</span><span class="fxr">' + fxChip('', '⏳', '', 'carregando…', '', 'Buscando este contato no PF', '…') + '</span></span>';
     if (CFG.salvar && contatoAt && !contatoAt.grupo) {
-      var ok = resp && resp.achou && resp.tipo !== 'colega', col = resp && resp.tipo === 'colega';
-      partes.push(['CONTATO', fxChip('sv', col ? '👔' : '👤', '', ok ? 'Contato' : col ? 'Colega' : 'Salvar contato', 'fxsv' + (ok || col ? ' ok' : ''), ok ? 'Contato já ligado no PF — clique pra conferir ou mudar' : 'Salvar este contato no PF', ok ? '✔' : '+')]);
+      /* 27.0 - A pedido do Vitor ("bom aparecer o cargo aqui tbm"): chip do colega mostra o cargo */ var ok = resp && resp.achou && resp.tipo !== 'colega', col = resp && resp.tipo === 'colega';
+      partes.push(['CONTATO', fxChip('sv', col ? '👔' : '👤', '', ok ? 'Contato' : col ? ('Colega' + (resp.cargo ? ' · ' + resp.cargo : '')) : 'Salvar contato', 'fxsv' + (ok || col ? ' ok' : ''), ok ? 'Contato já ligado no PF — clique pra conferir ou mudar' : col ? ('Colega da empresa' + (resp.cargo ? ' · ' + resp.cargo : '') + ' — clique pra mudar') : 'Salvar este contato no PF', ok ? '✔' : '+')]);
     }
     var R = (!rsOculto[ultimo] && rsDados()) || null;
     if (R && R.etq && R.etq.length) {

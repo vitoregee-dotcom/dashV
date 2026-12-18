@@ -41,11 +41,26 @@
       }
     } catch (e) {
       // v115.3256 - A pedido do Vitor: pasta muito grande (+5 mil fotos) = a lista simples dá erro 500 → lê pela lista paginada do SharePoint
-      L = await listarStream(P).catch(function () { return null; });
-      if (!L) throw new Error('a Microsoft não deixou listar a pasta (' + (st || '?') + ')');
+      // 28.6 - A pedido do Vitor ("não to crendo q vc não conseguiu baixar uma foto"): mais um jeito de ler a lista (API v2.0 do OneDrive, de 1.000 em 1.000, sem o limite de 5 mil)
+      var e1 = '', e2 = '';
+      L = await listarV2(P).catch(function (x) { e1 = String(x && x.message || x); return null; });
+      if (!L || !L.length) L = await listarStream(P).catch(function (x) { e2 = String(x && x.message || x); return null; });
+      if (!L) throw new Error('a Microsoft não deixou listar a pasta (' + (st || '?') + (e1 ? ' · ' + e1 : '') + (e2 ? ' · ' + e2 : '') + ')');
     }
     if (L.length) { try { sessionStorage.setItem(ck, JSON.stringify({ t: Date.now(), l: L })); } catch (e) { } }
     return (LISTA = L);
+  }
+  async function listarV2(P) {
+    var i = P.path.indexOf('/Documents'); if (i < 0) throw new Error('v2 sem Documents');
+    var rel = P.path.slice(i + '/Documents'.length), L = [];
+    var url = P.web + '/_api/v2.0/drive/root:' + encodeURI(rel).replace(/#/g, '%23') + ':/children?$top=999&$select=name';
+    for (var g = 0; url && g < 40; g++) {
+      var r = await fetch(url, { credentials: 'include', headers: { Accept: 'application/json' } });
+      if (!r.ok) throw new Error('v2 ' + r.status);
+      var j = await r.json(); (j.value || []).forEach(function (f) { var n = f.name || ''; if (/\.(png|jpe?g|webp)$/i.test(n)) L.push({ n: n, u: P.path + '/' + n }); });
+      url = j['@odata.nextLink'] || '';
+    }
+    return L;
   }
   async function digest(P) {
     var r = await fetch(P.web + '/_api/contextinfo', { method: 'POST', credentials: 'include', headers: { Accept: 'application/json;odata=nometadata' } });
@@ -219,7 +234,8 @@
     ach.sort(ordem); return ach; }
   async function fhRodar() { if (!FH || !FH.itens) return;
     // v115.3398 - manda a lista de fotos da pasta pro PF (a fila passa a escolher só peça que está aqui e não tem foto)
-    try { var LP = await listar(); if (LP && LP.length) { var u = {}; LP.forEach(function (f) { var k = N(baseNome(f.n)); if (k) u[k] = 1; }); await msg({ t: 'acao', acao: 'fhPasta', arg: { cods: Object.keys(u) } }); } } catch (e) { }
+    try { var LP = await listar(); if (LP && LP.length) { var u = {}; LP.forEach(function (f) { var k = N(baseNome(f.n)); if (k) u[k] = 1; }); await msg({ t: 'acao', acao: 'fhPasta', arg: { cods: Object.keys(u) } }); } else await msg({ t: 'acao', acao: 'fhPasta', arg: { erro: 'a lista da pasta veio vazia' } }); }
+    catch (e) { try { await msg({ t: 'acao', acao: 'fhPasta', arg: { erro: String(e && e.message || e).slice(0, 200) } }); } catch (x) { } } // 28.6 - o PF fica sabendo por que não leu
     for (var i = 0; i < FH.itens.length; i++) { var it = FH.itens[i], cods = [it.cod].concat(it.alts || []), achou = [], codF = it.cod;
       for (var c = 0; c < cods.length && !achou.length; c++) { achou = await fhAchar(cods[c]); if (achou.length) codF = cods[c]; }
       if (!achou.length) { await msg({ t: 'acao', acao: 'fhMarcar', arg: { cod: it.cod, st: 'nao' } }); continue; }

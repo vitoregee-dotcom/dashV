@@ -948,7 +948,7 @@
     if (ac === 'svUsarForn') { svUsarForn(arg); return; } // 4.60
     if (ac === 'svFornAbrir') { if (svFornId) msg({ t: 'acao', acao: 'irTela', arg: { tela: 'cadforn', cod: svFornId }, focar: true }); return; } // 4.60
     if (ac === 'svWa') { svWa(); return; }
-    if (ac === 'updAgora') { updBaixarAgora(); return; } // 27.8
+    if (ac === 'updAgora') { updChecar(true); return; } // 27.9 - a bolinha abre o cartão (Atualizar agora / Depois)
     if (ac === 'conexao') { if (conEst === 'off') { msg({ t: 'abrirPF' }); setTimeout(conChecar, 6000); return; } conPintar(''); conChecar(); updChecar(true); return; } // 27.7 - clicar na versão também procura atualização
     // 24.8 - A pedido do Vitor ("coloca para abrir o PF em nova guia… para qnd fechar eu abrir de novo, por aqui"): o "PF" da linha do título abre o PartsFlow
     // (já aberto = vai pra guia dele; fechado = guia nova). A pílula "PF fechado" do painel também abre.
@@ -1807,27 +1807,32 @@
   // 27.7 - A pedido do Vitor ("uma maneira de eu baixar a nova versão da extensão, só pela extensão mesmo"): confere sozinha se tem versão nova (20 s depois
   // de abrir e a cada 30 min) e mostra um cartão "⬆ Atualizar agora" → o fundo baixa os arquivos por cima em Downloads/partsflow-whatsapp e recarrega.
   var UPDC = null, updInfoUlt = null;
+  // 27.9 - A pedido do Vitor ("botão não tem nada a ver com nosso sistema"): cartão no padrão do card do Alt+B (faixa escura, corpo branco, botões 32 px)
   function updCartao(html, cor) { if (!UPDC) { UPDC = document.createElement('div'); UPDC.id = 'pfwa-upd'; document.body.appendChild(UPDC);
       UPDC.addEventListener('click', function (e) { var b = e.target.closest('[data-upd]'); if (!b) return; var a = b.getAttribute('data-upd');
         if (a === 'ir') updBaixarAgora(); else if (a === 'dep') { chrome.storage.local.set({ updAdiar: Date.now() }); UPDC.style.display = 'none'; }
         else if (a === 'ok') { msg({ t: 'updLimpar' }); chrome.storage.local.set({ updOk: '' }); UPDC.style.display = 'none'; }
         else if (a === 'ext') msg({ t: 'abrirExtPagina' }); }); }
     UPDC.className = cor || ''; UPDC.innerHTML = html; UPDC.style.display = html ? 'block' : 'none'; }
+  function updHtml(tit, txt, bts, fechar) {
+    var b = function (a, t, v) { return '<button data-upd="' + a + '"' + (v ? ' class="v"' : '') + '>' + t + '</button>'; };
+    return '<div class="u-hd"><span>' + tit + '</span>' + (fechar ? '<i data-upd="' + fechar + '" title="Fechar">✕</i>' : '') + '</div><div class="u-bd">' + txt + '</div>' + (bts && bts.length ? '<div class="u-ft">' + bts.map(function (x) { return b(x[0], x[1], x[2]); }).join('') + '</div>' : '');
+  }
   async function updChecar(manual) {
     var st = {}; try { st = await chrome.storage.local.get(['updErro', 'updErroVer', 'updOk', 'updAdiar']); } catch (e) { }
-    if (st.updOk) { updCartao('<b>✔ Extensão atualizada pra v' + esc(st.updOk) + '</b><div class="u-t">Já está valendo — não precisa fazer mais nada.</div>', 'ok'); setTimeout(function () { chrome.storage.local.set({ updOk: '' }); if (UPDC && UPDC.className === 'ok') UPDC.style.display = 'none'; }, 8000); return; }
-    if (st.updErro === 'pasta') { updCartao('<b>⚠ Baixei a v' + esc(st.updErroVer || '') + ', mas a extensão está carregada de outra pasta</b><div class="u-t">Só desta vez: em <b>chrome://extensions</b> clique em <b>Remover</b> na PartsFlow no WhatsApp, depois <b>Carregar sem compactação</b> e escolha a pasta <b>Downloads › partsflow-whatsapp</b> (os arquivos novos já estão lá). Depois disso o “Atualizar agora” faz tudo sozinho.</div><div class="u-bt"><button data-upd="ext" class="v">Abrir chrome://extensions</button><button data-upd="ok">Ok</button></div>', 'er'); return; }
+    if (st.updOk) { updCartao(updHtml('Extensão atualizada', 'Você já está na <b>v' + esc(st.updOk) + '</b>. Não precisa fazer mais nada.', null, 'ok'), 'ok'); setTimeout(function () { chrome.storage.local.set({ updOk: '' }); if (UPDC && UPDC.className === 'ok') UPDC.style.display = 'none'; }, 8000); return; }
+    if (st.updErro === 'pasta') { updCartao(updHtml('Falta um passo (uma vez só)', 'Baixei a <b>v' + esc(st.updErroVer || '') + '</b>, mas a extensão está carregada de outra pasta. Em <b>chrome://extensions</b>: <b>Remover</b> a PartsFlow no WhatsApp → <b>Carregar sem compactação</b> → pasta <b>Downloads › partsflow-whatsapp</b>. Depois disso o Atualizar faz tudo sozinho.', [['ok', 'Ok'], ['ext', 'Abrir chrome://extensions', 1]], 'ok'), 'er'); return; }
     var r = await msg({ t: 'updChecar' }); var antesT = !!(updInfoUlt && updInfoUlt.tem); updInfoUlt = r; if (antesT !== !!(r && r.tem)) { try { if (MENU) { MENU._h = ''; pintarMenu(); } } catch (e) { } }
     if (!r || !r.ok) { if (manual) cmToast('Não consegui conferir a versão' + (r && r.erro ? ' (' + r.erro + ')' : '')); return; }
-    if (!r.tem) { if (manual) cmToast('✔ Você já está na versão mais nova (v' + r.atual + ')'); if (UPDC && !/er|ok/.test(UPDC.className)) UPDC.style.display = 'none'; return; }
+    if (!r.tem) { if (manual) cmToast('Você já está na versão mais nova (v' + r.atual + ')'); if (UPDC && !/er|ok/.test(UPDC.className)) UPDC.style.display = 'none'; return; }
     if (!manual && st.updAdiar && Date.now() - st.updAdiar < 4 * 3600000) return;
-    updCartao('<b>⬆ Versão nova da extensão: v' + esc(r.nova) + '</b><div class="u-t">Você está na v' + esc(r.atual) + '. Eu baixo os arquivos e recarrego sozinha (uns segundos; o WhatsApp atualiza a página).</div><div class="u-bt"><button data-upd="ir" class="v">⬆ Atualizar agora</button><button data-upd="dep">Depois</button></div>');
+    updCartao(updHtml('Versão nova da extensão', 'Saiu a <b>v' + esc(r.nova) + '</b> (você está na v' + esc(r.atual) + '). Eu baixo e recarrego sozinha — leva uns segundos e o WhatsApp atualiza a página.', [['dep', 'Depois'], ['ir', 'Atualizar agora', 1]], 'dep'));
   }
   async function updBaixarAgora() {
-    updCartao('<b>⏳ Baixando a versão nova…</b><div class="u-t">Não feche o Chrome. Quando terminar a extensão recarrega e esta aba atualiza sozinha.</div>');
+    updCartao(updHtml('Atualizando…', 'Baixando os arquivos da versão nova. Não feche o Chrome — quando terminar, a extensão recarrega e esta aba atualiza sozinha.'));
     var r = await msg({ t: 'updBaixar' });
-    if (!r || !r.ok) { updCartao('<b>⚠ Não consegui atualizar</b><div class="u-t">' + esc((r && r.erro) || 'sem resposta da extensão') + '. Dá pra baixar pela janela 🧩 PartsFlow no WhatsApp, no PF.</div><div class="u-bt"><button data-upd="ir" class="v">Tentar de novo</button><button data-upd="dep">Depois</button></div>', 'er'); return; }
-    updCartao('<b>✔ Baixei ' + r.n + ' arquivos da v' + esc(r.versao) + '</b><div class="u-t">Recarregando a extensão…</div>', 'ok');
+    if (!r || !r.ok) { updCartao(updHtml('Não consegui atualizar', esc((r && r.erro) || 'sem resposta da extensão') + '. Dá pra baixar pela janela PartsFlow no WhatsApp, no PF.', [['dep', 'Depois'], ['ir', 'Tentar de novo', 1]], 'dep'), 'er'); return; }
+    updCartao(updHtml('Atualizando…', 'Baixei ' + r.n + ' arquivos da <b>v' + esc(r.versao) + '</b>. Recarregando a extensão…'), 'ok');
   }
   setTimeout(function () { updChecar(false); }, 20000); setInterval(function () { updChecar(false); }, 10 * 60000);
   // 2.7 - 👤+ Salvar contato rápido (pedido do Vitor: "do lado do contato… um botão de salvar o contato do cliente mais rápido, igual tem no Watidy").
@@ -4321,7 +4326,7 @@
     (grpLista || []).forEach(function (c) { if (_vis[c.nome]) return; _vis[c.nome] = 1; var s = c.s || {}; if (s.emitir) nEmit++; if (s.pend) nPend++; });
     var gSel = menuFiltro.indexOf('g:') === 0 ? menuFiltro.slice(2) : (menuFiltro === 'semg' ? 'semg' : '');
     var h = '<span class="pfm-logo" data-acao="abrirPF" title="Abrir o PartsFlow (se estiver fechado, abre numa guia nova atrás, sem sair do WhatsApp)">PF</span>'; /* 24.8 */
-    if (updInfoUlt && updInfoUlt.tem) h += '<span class="pfm-gb pfm-upd" data-acao="updAgora" title="Versão nova da extensão: v' + esc(updInfoUlt.nova) + ' (você tem v' + esc(updInfoUlt.atual) + '). Clique pra baixar e recarregar.">⬆ <span class="pfm-tx">Atualizar </span>v' + esc(updInfoUlt.nova) + '</span>'; /* 27.8 - A pedido do Vitor: botão de baixar a versão nova logo ao lado do PF */
+    if (updInfoUlt && updInfoUlt.tem) h += '<span class="pfm-gb pfm-upd" data-acao="updAgora" title="Versão nova da extensão: v' + esc(updInfoUlt.nova) + ' (você tem v' + esc(updInfoUlt.atual) + ') — clique pra atualizar"><svg class="pfm-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M6 10l6-6 6 6M5 20h14"/></svg><i></i></span>'; /* 27.9 - A pedido do Vitor ("botão ridículo"): botão igual aos outros da linha, só o ícone, com bolinha verde */
     if (gSel) h += '<span class="pfm-gb on" data-acao="menuDD" title="Trocar o grupo">' + (gSel === 'semg' ? '❔' : '<i class="pfm-dot" style="background:' + esc(gCor[gSel] || '#8a96a8') + '"></i>') + '<span class="pfm-tx">' + (gSel === 'semg' ? 'Sem grupo' : esc(gSel)) + '</span> <b>' + (gSel === 'semg' ? nSemG : (gN[gSel] || 0)) + '</b></span><span class="pfm-gx" data-acao="menuFiltro" data-arg="" title="Ver todas as conversas">✕</span>';
     else h += '<span class="pfm-gb" data-acao="menuDD" title="Ver só as conversas de um grupo"><svg class="pfm-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg><span class="pfm-tx"> Grupo</span> ▾</span>';
     h += focoBtnHtml(); // 26.6

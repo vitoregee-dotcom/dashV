@@ -4050,6 +4050,26 @@
     var sr = await mandarAuto(q.c, t); if (!sr.ok) { cmToast('Não consegui mandar pro ' + q.c.nome + (sr.erro ? ': ' + sr.erro : '')); return; }
     try { await q.fim(t, sr); } catch (e) { } cmToast('✔ Mandei pro ' + q.c.nome);
   }
+  // 28.3 - A pedido do Vitor ("quero sim. quero q ele aprenda"): o que você DIGITA direto no WhatsApp pra pedir um tempinho também ensina.
+  // Cliente mandou, a sua 1ª resposta (de verdade, não automática) foi curta e de pedir tempo ("já te passo", "tô vendo aqui", "um minutinho")
+  // e sem preço/código = vira modelo seu (o nome dele vira {nome}, a saudação do começo sai), igual às frases que você muda no cartão.
+  var APR_DIG = {}; try { chrome.storage.local.get(['aprDig'], function (r) { APR_DIG = (r && r.aprDig) || {}; }); } catch (e) { }
+  var APR_DIG_RE = /\b(j[aá] (te )?(passo|respondo|retorno|falo|vejo|mando|confiro|verifico|aviso)|(um|1) (minut|instante|momento|segund)|minutinho|instantinho|momentinho|s[oó] um (minut|instante|momento)|aguarda|aguenta|t[oô] (vendo|verificando|conferindo|olhando|checando|levantando|procurando|fechando|terminando|finalizando|no telefone|atendendo|em reuni)|vou (ver|verificar|conferir|olhar|checar|levantar|procurar)|deixa eu (ver|verificar|conferir|olhar|checar)|daqui a pouco|logo (te|j[aá])|em instantes|(te )?retorno (j[aá]|logo|em))/i;
+  function aprDigitado(c, ms, aut) {
+    var e = ms.length - 1; if (!ms[e] || !ms[e].eu) return;
+    var ini = e; while (ini > 0 && ms[ini - 1].eu) ini--; if (ini === 0) return; // a resposta tem que vir depois de mensagem dele
+    var r = ms[ini], cli = ms[ini - 1]; if (!r || !r.txt || aut[String(r.txt).trim()]) return;
+    var k = (r.id || (c.nome + '|' + r.t)); if (APR_DIG[k]) return;
+    var t = String(r.txt).trim(), pal = t.split(/\s+/).length, gap = r.t - cli.t;
+    if (pal > 25 || t.length < 6 || gap > 2 * 3600000 || gap < 0 || /R\$|\d{4,}|\d+[.,]\d{2}\b/.test(t) || !APR_DIG_RE.test(t)) return;
+    APR_DIG[k] = Date.now(); var lim = Date.now() - 20 * 86400000; Object.keys(APR_DIG).forEach(function (x) { if (APR_DIG[x] < lim) delete APR_DIG[x]; });
+    try { chrome.storage.local.set({ aprDig: APR_DIG }); } catch (x) { }
+    var sd = (t.match(/^(bom dia|boa tarde|boa noite|opa|oi+|ol[aá]|fala|e a[ií]|salve)\b[^,!.\n]{0,25}[,!.]+\s*/i) || [''])[0];
+    var mod = focoAlmoco() ? 'alm' : (gap > 30 * 60000 ? 'dem' : 'pri');
+    vqAprender({ ft: { modo: mod, frase: '', minha: false, ia: 0, cham: autoChamar(c.nome), sd: sd } }, true, t);
+    vqLog({ c: { nome: c.nome }, modo: 'digitado', ele: String(cli.txt || '').slice(0, 120), txt: '' }, 1, t);
+    focoD(c.nome, '🧠 aprendi o jeito que você pediu um tempinho: “' + t.slice(0, 60) + '”');
+  }
   async function vacRodada() {
     if (vacOcup || !vivo() || !motorOk) return; vacOcup = true;
     try {
@@ -4060,6 +4080,7 @@
         var m = await motor('msgs', { id: c.id, n: 12 }, 10000), ms = (m && Array.isArray(m.l)) ? m.l.slice().sort(function (a, b) { return a.t - b.t; }) : [];
         var aut = atdAutoTxts(), ve = VAC_ENV[c.nome], avis = 0; if (ve && ve.txt) aut[String(ve.txt).trim()] = 1;
         while (ms.length && ms[ms.length - 1].eu && aut[String(ms[ms.length - 1].txt || '').trim()]) { avis = ms[ms.length - 1].t; ms.pop(); } // 27.5 - a nossa mensagem automática não conta como resposta
+        if (ms.length && ms[ms.length - 1].eu) { try { aprDigitado(c, ms, aut); } catch (x) { } }
         if (!ms.length || ms[ms.length - 1].eu) continue;
         var d0v = new Date(); d0v.setHours(0, 0, 0, 0); var faleiV = ms.some(function (x) { return x.eu && x.t >= d0v.getTime(); });
         var bl = [], t0 = ms[ms.length - 1].t, arq = false; for (var j = ms.length - 1; j >= 0 && !ms[j].eu; j--) { if (ms[j].txt) bl.unshift(ms[j].txt); if (/image|video|document|ptt|audio/.test(ms[j].tipo || '')) arq = true; t0 = ms[j].t; }
@@ -4394,16 +4415,32 @@
       if (r.left > ini && r.left < m) m = r.left; });
     return m;
   }
+  function menuTitObstFim(cy, sr) {
+    var meio = sr.left + (sr.right - sr.left) * 0.62, fim = 0;
+    function conta(r) { if (!r.width || !r.height || r.bottom < cy - 12 || r.top > cy + 12 || r.left < sr.left - 4 || r.left > meio) return; if (r.right > fim) fim = r.right; }
+    var root = document.querySelector('#side') || document.body;
+    var tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null), n, k = 0;
+    while ((n = tw.nextNode()) && k++ < 4000) {
+      if (!n.nodeValue || !n.nodeValue.trim()) continue; var pe = n.parentElement; if (!pe || pe.closest('[id^="pfwa"]') || pe.closest('#pane-side') || pe.closest('#main')) continue;
+      var rg = document.createRange(); rg.selectNodeContents(n); conta(rg.getBoundingClientRect());
+    }
+    document.querySelectorAll('svg,img').forEach(function (el) { if (el.closest('[id^="pfwa"]') || el.closest('#pane-side') || el.closest('#main') || el.closest('button,[role="button"]')) return; var r = el.getBoundingClientRect(); if (r.width >= 40) conta(r); });
+    return fim;
+  }
   function menuPosTit() {
     if (!MENU || !menuLig) return; var T = menuTituloEl(), sr, left, cy, temTit = false;
     if (T && T.r) { var r = T.r; sr = T.sd; left = r.right + 12; cy = r.top + r.height / 2; temTit = true; }
     else if (T && T.bq) { sr = T.sd; left = sr.left + 130; cy = T.bq.top - 30; }
     else { var sd = document.querySelector('#side'); sr = sd ? sd.getBoundingClientRect() : { left: 64, right: 420, top: 0 }; left = sr.left + 130; cy = sr.top + 30; }
     if (cy < 14) cy = 14;
+    // 28.3 - A pedido do Vitor ("esse tipo de coisa. não pode acontecer" — o PF caindo em cima do "WhatsApp"): antes de pôr, mede todo texto/desenho
+    // do lado esquerdo da linha do título e começa DEPOIS do que estiver mais à direita (vale mesmo quando o título não foi achado).
+    var _ob = 0; try { _ob = menuTitObstFim(cy, sr); if (_ob && left < _ob + 12) left = _ob + 12; } catch (e) { }
     var lim = Math.min(sr.right - 8, menuBotoesWaEsq(cy, temTit ? left - 4 : sr.left + 60, sr.right) - 8);
     MENU.classList.remove('pfm-cmp'); MENU.style.left = Math.round(left) + 'px';
     if (left + MENU.scrollWidth > lim) MENU.classList.add('pfm-cmp');
     if (left + MENU.scrollWidth > lim) left = Math.max(sr.left + 8, lim - MENU.scrollWidth);
+    MENU.classList.remove('pfm-cmp2'); if (_ob && left < _ob + 12) { left = _ob + 12; if (left + MENU.scrollWidth > lim) MENU.classList.add('pfm-cmp2'); } // 28.3 - nunca volta pra cima do título: sem espaço, encolhe (maxWidth) em vez de sobrepor
     MENU.style.left = Math.round(left) + 'px';
     MENU.style.maxWidth = Math.max(60, Math.round(lim - left)) + 'px';
     MENU.style.top = Math.round(cy - ((MENU.querySelector('.pfm-gb') || MENU).offsetHeight || 28) / 2) + 'px';

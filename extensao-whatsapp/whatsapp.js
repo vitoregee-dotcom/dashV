@@ -6911,12 +6911,25 @@
     if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyB') { e.preventDefault(); e.stopPropagation(); abAbrir(String(window.getSelection() || '').trim()); return; }
     if (e.key === 'Escape' && AB && AB.style.display === 'block') { AB.style.display = 'none'; e.stopPropagation(); }
   }, true);
+  // 28.5 - teclas digitadas na busca do Alt+B não chegam no WhatsApp (ele pegava a tecla antes e jogava pra caixa de mensagem)
+  window.addEventListener('keydown', function (e) {
+    var t = e.target; if (!t || !t.classList || !t.classList.contains('ab-in')) return;
+    if (e.key === 'Escape') return;
+    e.stopImmediatePropagation();
+    if (e.key === 'Enter') { e.preventDefault(); abAbrir(t.value.trim()); }
+  }, true);
   var AB_CAB = '<div class="ab-cab"><b>🔎 PartsFlow</b><span class="ab-x" data-ab="x" title="Fechar (Esc)">✕</span></div>';
   async function abAbrir(texto) {
     var el = abEl(); el.style.display = 'block';
     if (!texto) {
       el.innerHTML = AB_CAB + '<div class="ab-q"><input class="ab-in" placeholder="Código da peça (ex.: 5-515X)"><button data-ab="buscar">🔎</button></div><div class="ab-dica">Dica: selecione o código na mensagem e aperte <b>Alt+B</b> (ou botão direito → 🧩 PartsFlow → Ver no PF).</div>';
-      var i = el.querySelector('.ab-in'); i.focus(); i.onkeydown = function (ev) { if (ev.key === 'Enter') abAbrir(i.value.trim()); ev.stopPropagation(); }; return;
+      var i = el.querySelector('.ab-in'); i.focus(); i.onkeydown = function (ev) { if (ev.key === 'Enter') abAbrir(i.value.trim()); ev.stopPropagation(); };
+      // 28.5 - A pedido do Vitor ("qnd dou alt+b, não ta indo para a caixa da busca, ta indo para a caixa do whats"): o WhatsApp devolve o cursor pra caixa dele logo depois;
+      // nas primeiras 2 s, se o cursor sair pra caixa do WhatsApp (sem clique seu), volta pra busca; teclas da busca não chegam no WhatsApp.
+      ['keyup', 'keypress', 'input'].forEach(function (tp) { i.addEventListener(tp, function (ev) { ev.stopPropagation(); }); });
+      var t0 = Date.now(), clicou = false; document.addEventListener('mousedown', function md() { clicou = true; document.removeEventListener('mousedown', md, true); }, true);
+      (function volta() { if (clicou || !i.isConnected || el.style.display === 'none' || Date.now() - t0 > 2000) return; if (document.activeElement !== i) { var vv = i.value; i.focus(); try { i.setSelectionRange(vv.length, vv.length); } catch (e) { } } setTimeout(volta, 60); })();
+      return;
     }
     el.innerHTML = AB_CAB + '<div class="ab-car">Procurando no PF…</div>';
     // 21.5 - A pedido do Vitor ("alt+b da extensão esta demorando muito… não resolveu nada"): 1º o PF manda só os dados (rápido) e o cartão já aparece;

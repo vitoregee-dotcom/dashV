@@ -4393,3 +4393,4 @@
   → `pastel.html?g=<código>`: cada pessoa escolhe, escreve o nome e "✔ Pôr meu pedido no pedido da galera" (`gMandar` → `formulario_submissoes` dados {tipo:'pastel',nome,itens,obs}; apertar de novo atualiza — vale o mais novo de cada nome).
   A janela do PF puxa a cada 12 s (`gPuxar`, por `parent.sbFetch`) e põe cada pessoa no pedido (toast "🥟 Pedido de X chegou"); depois é o 💬 Mandar pro Zé Loko de sempre. "Começar um pedido novo" / Limpar = link novo.
   `pfFormClienteChecarSubmissoes` só marca as submissões `pastel` como processadas (não viram pendência). A galera NÃO vê o pedido dos outros (o anônimo não lê submissões).
+- v115.3389 + extensão **27.0** ("bom aparecer o cargo aqui tbm né?" — chip "👔 Colega" na faixa embaixo do nome da conversa): o chip do colega mostra o cargo salvo ("Colega · Estoque", `resp.cargo` do `pfExtQuem`), também no title.

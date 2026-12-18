@@ -3779,8 +3779,21 @@
   // número verde = fotos achadas hoje, laranja = tem peça pra você conferir, "!" = login da Microsoft. Clique abre a janela 📷 Fotos de hoje no PF.
   function fhPintar() { try { var d = RAIL && RAIL.querySelector('.pfwa-railfh'); if (!d) return; var vis = FH.login || FH.on; d.style.display = vis ? '' : 'none'; if (!vis) return;
     d.classList.toggle('lg', !!FH.login); d.innerHTML = railSvg('cam') + (FH.login ? '<b>!</b>' : (FH.conf ? '<b class="cf">' + FH.conf + '</b>' : (FH.ok ? '<b class="ok">' + FH.ok + '</b>' : '')));
-    d.title = FH.login ? '⚠ Fotos de hoje: a pasta da Encopel não respondeu' + (FH.txt ? ' (' + FH.txt + ')' : '') + ' — clique pra abrir a pasta e entrar na conta da Microsoft. Depois ele baixa sozinho.'
+    d.removeAttribute('title'); if (0) d.title = FH.login ? '⚠ Fotos de hoje: a pasta da Encopel não respondeu' + (FH.txt ? ' (' + FH.txt + ')' : '') + ' — clique pra abrir a pasta e entrar na conta da Microsoft. Depois ele baixa sozinho.'
       : '📷 Fotos de hoje ' + (FH.pausa ? '(pausado hoje)' : 'funcionando') + ': ' + (FH.ok || 0) + ' com foto de ' + (FH.feitos || 0) + ' procuradas hoje (meta ' + (FH.porDia || 25) + ')' + (FH.conf ? ' · o número laranja = ' + FH.conf + ' peças que não achei foto na pasta da Encopel, pra você conferir se tem outro código' : '') + ' — clique pra abrir no PF'; } catch (e) { } }
+  // 27.3 - A pedido do Vitor ("barrinha pra eu saber quantas procurou e quantas achou… prefiro quando eu colocar o mouse em cima"): cartão ao passar o mouse no 📷
+  var FHP = null, fhpTmr = 0;
+  function fhPopAbrir(d) {
+    if (!FHP) { FHP = document.createElement('div'); FHP.id = 'pfwa-fhpop'; document.body.appendChild(FHP); }
+    var f = +FH.feitos || 0, ok = +FH.ok || 0, cf = +FH.conf || 0, meta = +FH.porDia || 25, pOk = Math.min(100, Math.round(ok / meta * 100)), pF = Math.min(100, Math.round(f / meta * 100));
+    FHP.innerHTML = FH.login ? '<b>⚠ Fotos de hoje parado</b><div class="fh-t">A pasta da Encopel não respondeu' + (FH.txt ? ' (' + esc(FH.txt) + ')' : '') + '. Clique no 📷 pra abrir a pasta e entrar na conta da Microsoft.</div>'
+      : '<b>📷 Fotos de hoje' + (FH.pausa ? ' · pausado' : '') + '</b>' +
+        '<div class="fh-n"><span><em>' + f + '</em> procuradas</span><span class="ok"><em>' + ok + '</em> achadas</span><span class="cf"><em>' + cf + '</em> pra conferir</span></div>' +
+        '<div class="fh-bar"><i class="f" style="width:' + pF + '%"></i><i class="ok" style="width:' + pOk + '%"></i></div>' +
+        '<div class="fh-t">Meta de hoje: ' + meta + ' peças · ' + ok + ' de ' + meta + ' com foto' + (cf ? '<br>Pra conferir = não achei foto na pasta; veja se a peça tem outro código.' : '') + '<br>Clique no 📷 pra abrir no PF.</div>';
+    var r = d.getBoundingClientRect(); FHP.style.display = 'block'; FHP.style.left = (r.right + 10) + 'px'; FHP.style.top = Math.max(8, Math.min(window.innerHeight - FHP.offsetHeight - 8, r.top - 10)) + 'px';
+  }
+  document.addEventListener('mouseover', function (e) { var d = e.target && e.target.closest && e.target.closest('.pfwa-railfh'); if (d) { clearTimeout(fhpTmr); fhpTmr = setTimeout(function () { try { fhPopAbrir(d); } catch (x) { } }, 250); } else if (FHP && FHP.style.display === 'block' || fhpTmr) { clearTimeout(fhpTmr); fhpTmr = 0; if (FHP) FHP.style.display = 'none'; } }, true);
   // ═══ 26.6 - 🎯 MODO FOCO ═══ (A pedido do Vitor: "quando estou fazendo uma cotação os clientes ficam chamando, ligando… mensagens humanizadas pedindo pra aguardar"
   // → prévia docs/referencias/modo-foco/previa.png + "JBoss antigo não é web" + "às vezes tô no WhatsApp mesmo tratando um assunto" + "mandar outra msg tipo finalizando?").
   // Liga sozinho: 1 min fora do Chrome (JBoss antigo, Excel…) ou você conversando com alguém (3 mensagens suas na mesma conversa em 5 min). Quem chamar e esperar

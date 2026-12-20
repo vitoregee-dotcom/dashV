@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "1.2"
+VERSAO = "1.3"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -137,14 +137,25 @@ class Spotify:
     def entrar(self, page):
         log("\n🎧 Abrindo o Spotify…")
         page.goto("https://open.spotify.com/", wait_until="domcontentloaded")
-        for i in range(600):
+        CONECTAR.clear()
+        for i in range(1800):
+            if CONECTAR.is_set():
+                CONECTAR.clear()
+                self.token = None
+                try:
+                    page.bring_to_front()
+                    page.goto("https://accounts.spotify.com/pt-BR/login?continue=https%3A%2F%2Fopen.spotify.com%2F",
+                              wait_until="domcontentloaded")
+                    log("   👉 Abri a tela de login do Spotify na janela do Chrome. Entre lá.")
+                except Exception:
+                    pass
             if self.token and self._logado():
                 log("   ✔ Spotify conectado.")
                 return True
             if i == 10:
                 log("   Se pedir, entre na sua conta do Spotify na janela do navegador.")
                 log("   (Fico esperando. Depois do login a página abre sozinha.)")
-            if i and i % 20 == 0:
+            if i and i % 20 == 0 and "accounts.spotify" not in (page.url or ""):
                 self.token = None
                 try:
                     page.reload(wait_until="domcontentloaded")
@@ -427,6 +438,21 @@ def montar_playlists(lista):
 # ---------------------------------------------------------------- trabalho (fica no 1º plano)
 
 CHROME_PORTA = 9333
+CONECTAR = threading.Event()
+CHROME_PID = [None]
+
+def trazer_chrome():
+    """Traz a janela do Chrome do BPM Hunter pra frente (Mac)."""
+    if sys.platform != "darwin":
+        return
+    pid = CHROME_PID[0]
+    scr = ('tell application "System Events" to set frontmost of (first process whose unix id is %d) to true' % pid) if pid \
+        else 'tell application "Google Chrome" to activate'
+    try:
+        subprocess.Popen(["osascript", "-e", scr], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception:
+        pass
+
 CHROME_APPS = ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
                os.path.expanduser("~/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")]
 
@@ -444,10 +470,11 @@ def abrir_chrome_real(pw):
         app = next((a for a in CHROME_APPS if os.path.exists(a)), None)
         if not app:
             return None
-        subprocess.Popen([app, "--remote-debugging-port=%d" % CHROME_PORTA,
+        pr = subprocess.Popen([app, "--remote-debugging-port=%d" % CHROME_PORTA,
                           "--user-data-dir=" + str(CASA / "chrome-real"),
                           "--no-first-run", "--no-default-browser-check", "about:blank"],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        CHROME_PID[0] = pr.pid
         for _ in range(60):
             if vivo():
                 break
@@ -470,7 +497,7 @@ class Trabalho:
             lista = musicas_dos_csv(a.csv)
             muda(spotify="csv")
         else:
-            muda(spotify="entrando", aviso="Se pedir, entre na sua conta do Spotify na janela do navegador que abriu.")
+            muda(spotify="entrando", aviso="Clique em 🎧 Conectar Spotify (lá em cima) e entre na sua conta na janela do Chrome.")
             pg = self.ctx.pages[0] if self.ctx.pages else self.ctx.new_page()
             if not self.sp.entrar(pg):
                 muda(spotify="erro", aviso="Não consegui entrar no Spotify. Feche e abra de novo.")
@@ -750,6 +777,9 @@ class Web(BaseHTTPRequestHandler):
         ac = c.get("acao")
         if ac == "parar":
             PARAR.set()
+        elif ac == "conectar":
+            CONECTAR.set()
+            trazer_chrome()
         elif ac == "pasta":
             alvo = EST["pasta"]
             if c.get("playlist"):

@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "1.6"
+VERSAO = "1.7"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -180,8 +180,9 @@ class Spotify:
                         log("   ⚠ O Spotify ainda diz 'conteúdo protegido'. Feche o BPM Hunter (⏻) e abra de novo pelo ícone.")
                 except Exception:
                     pass
-            if i and i % 20 == 0 and "accounts.spotify" not in (page.url or ""):
-                self.token = None
+            if i and i % 20 == 0 and "accounts.spotify" not in (page.url or "") and not self.token:
+                if i % 60 == 0:
+                    log("   … a página do Spotify está aberta mas ainda não peguei a chave. Recarregando.")
                 try:
                     page.reload(wait_until="domcontentloaded")
                 except Exception:
@@ -198,8 +199,26 @@ class Spotify:
         return r.json()
 
     def _logado(self):
-        j = self._get("https://api.spotify.com/v1/me")
-        return bool(j and j.get("id"))
+        # v1.7: conta no log o que o Spotify respondeu (antes ficava calado)
+        try:
+            r = self.ctx.request.get("https://api.spotify.com/v1/me",
+                                     headers={"Authorization": "Bearer " + self.token})
+            st = r.status
+            ok = r.ok and bool((r.json() or {}).get("id"))
+        except Exception as e:
+            st, ok = str(e)[:80], False
+        if not ok and st != getattr(self, "_ult_st", None):
+            self._ult_st = st
+            if st == 429:
+                log("   ⏳ O Spotify pediu pra esperar um pouco (muitas perguntas). Tento de novo sozinho.")
+            else:
+                log("   ⚠ Peguei a chave do Spotify, mas ele respondeu %s. Tentando de novo…" % st)
+        if st == 429:
+            time.sleep(15)
+            return False
+        if not ok:
+            self.token = None
+        return ok
 
     def playlists(self):
         out, url = [], "https://api.spotify.com/v1/me/playlists?limit=50"

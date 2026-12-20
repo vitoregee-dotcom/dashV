@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "1.5"
+VERSAO = "1.6"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -128,6 +128,16 @@ def pergunta(txt):
         return ""
 
 
+FAKE_DRM_JS = r"""(()=>{try{if(!/spotify\.com$/.test(location.hostname))return;
+const sess=()=>({addEventListener(){},removeEventListener(){},generateRequest(){return new Promise(()=>{})},load(){return Promise.resolve(false)},update(){return Promise.resolve()},remove(){return Promise.resolve()},close(){return Promise.resolve()},closed:new Promise(()=>{}),keyStatuses:new Map(),sessionId:'',expiration:NaN,onmessage:null,onkeystatuseschange:null});
+const keys=()=>({createSession:sess,setServerCertificate(){return Promise.resolve(true)}});
+const fake=(ks,cfg)=>({keySystem:ks,getConfiguration(){return (cfg&&cfg[0])||{}},createMediaKeys(){return Promise.resolve(keys())}});
+const orig=navigator.requestMediaKeySystemAccess?navigator.requestMediaKeySystemAccess.bind(navigator):null;
+Object.defineProperty(navigator,'requestMediaKeySystemAccess',{configurable:true,value:function(ks,cfg){return (orig?orig(ks,cfg):Promise.reject(new Error('x'))).catch(()=>fake(ks,cfg))}});
+if(window.HTMLMediaElement&&HTMLMediaElement.prototype.setMediaKeys){const sm=HTMLMediaElement.prototype.setMediaKeys;HTMLMediaElement.prototype.setMediaKeys=function(k){return sm.call(this,k).catch(()=>{})}}
+}catch(e){}})();"""
+
+
 # ---------------------------------------------------------------- Spotify
 class Spotify:
     def __init__(self, ctx):
@@ -164,6 +174,12 @@ class Spotify:
             if i == 10:
                 log("   Se pedir, entre na sua conta do Spotify na janela do navegador.")
                 log("   (Fico esperando. Depois do login a página abre sozinha.)")
+            if i and i % 30 == 0:
+                try:
+                    if page.get_by_text("conteúdo protegido").count() or page.get_by_text("protected content").count():
+                        log("   ⚠ O Spotify ainda diz 'conteúdo protegido'. Feche o BPM Hunter (⏻) e abra de novo pelo ícone.")
+                except Exception:
+                    pass
             if i and i % 20 == 0 and "accounts.spotify" not in (page.url or ""):
                 self.token = None
                 try:
@@ -680,6 +696,14 @@ class Trabalho:
                 self.ctx.add_init_script(
                     "Object.defineProperty(navigator,'webdriver',{get:()=>undefined})")
                 log("⚠ Não achei o Google Chrome instalado — usando o Chromium (pode pedir captcha).")
+            # v1.6: o Chromium não tem o "Widevine" (conteúdo protegido) e o Spotify
+            # web não abria ("A reprodução de conteúdo protegido não está ativa").
+            # A gente só precisa LER as playlists, não tocar: finge que tem e o
+            # Spotify abre normal.
+            try:
+                self.ctx.add_init_script(FAKE_DRM_JS)
+            except Exception as e:
+                log("⚠ Não consegui preparar o Spotify (%s)." % e)
             self.sp = Spotify(self.ctx)
             self.mj = MuzJet(self.ctx, DIAG)
             try:

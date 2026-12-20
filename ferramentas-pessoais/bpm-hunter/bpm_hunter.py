@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "1.1"
+VERSAO = "1.2"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -425,6 +425,40 @@ def montar_playlists(lista):
 
 
 # ---------------------------------------------------------------- trabalho (fica no 1º plano)
+
+CHROME_PORTA = 9333
+CHROME_APPS = ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+               os.path.expanduser("~/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")]
+
+def abrir_chrome_real(pw):
+    """Abre o Google Chrome de verdade (processo normal, perfil só do BPM Hunter)
+    e conecta por depuração. Devolve o contexto ou None se não tiver Chrome."""
+    import urllib.request
+    url = "http://127.0.0.1:%d" % CHROME_PORTA
+    def vivo():
+        try:
+            urllib.request.urlopen(url + "/json/version", timeout=1).read(); return True
+        except Exception:
+            return False
+    if not vivo():
+        app = next((a for a in CHROME_APPS if os.path.exists(a)), None)
+        if not app:
+            return None
+        subprocess.Popen([app, "--remote-debugging-port=%d" % CHROME_PORTA,
+                          "--user-data-dir=" + str(CASA / "chrome-real"),
+                          "--no-first-run", "--no-default-browser-check", "about:blank"],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for _ in range(60):
+            if vivo():
+                break
+            time.sleep(0.5)
+        else:
+            return None
+    b = pw.chromium.connect_over_cdp(url)
+    log("🌐 Usando o seu Google Chrome (janela própria do BPM Hunter).")
+    return b.contexts[0] if b.contexts else b.new_context()
+
+
 class Trabalho:
     def __init__(self, a, pasta):
         self.a, self.pasta = a, pasta
@@ -560,21 +594,18 @@ class Trabalho:
     def rodar(self):
         cfg_ler()
         with sync_playwright() as pw:
-            # Sem a marca de "navegador automatizado" (é ela que faz o Spotify pedir
-            # captcha sem fim). Usa o Google Chrome de verdade se estiver instalado.
-            opc = dict(headless=False, accept_downloads=True, no_viewport=True,
-                       locale="pt-BR",
-                       ignore_default_args=["--enable-automation"],
-                       args=["--disable-blink-features=AutomationControlled",
-                             "--start-maximized"])
-            try:
-                self.ctx = pw.chromium.launch_persistent_context(
-                    str(PERFIL) + "-chrome", channel="chrome", **opc)
-                log("🌐 Usando o seu Google Chrome (janela separada).")
-            except Exception:
+            # v1.2: abre o SEU Google Chrome como um programa normal (sem nada de
+            # "controlado por software de teste") e só se conecta nele. É isso que
+            # faz o Spotify parar de pedir captcha sem fim.
+            self.ctx = abrir_chrome_real(pw)
+            if self.ctx is None:
+                opc = dict(headless=False, accept_downloads=True, no_viewport=True,
+                           locale="pt-BR", ignore_default_args=["--enable-automation"],
+                           args=["--disable-blink-features=AutomationControlled", "--start-maximized"])
                 self.ctx = pw.chromium.launch_persistent_context(str(PERFIL), **opc)
-            self.ctx.add_init_script(
-                "Object.defineProperty(navigator,'webdriver',{get:()=>undefined})")
+                self.ctx.add_init_script(
+                    "Object.defineProperty(navigator,'webdriver',{get:()=>undefined})")
+                log("⚠ Não achei o Google Chrome instalado — usando o Chromium (pode pedir captcha).")
             self.sp = Spotify(self.ctx)
             self.mj = MuzJet(self.ctx, DIAG)
             try:
@@ -584,7 +615,10 @@ class Trabalho:
                     self.rodada_auto()
                 self.laco()
             finally:
-                self.ctx.close()
+                try:
+                    self.ctx.close()
+                except Exception:
+                    pass
 
     def laco(self):
         while True:

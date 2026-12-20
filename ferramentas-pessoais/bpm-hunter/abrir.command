@@ -12,4 +12,10 @@ if [ ! -x .venv/bin/python ] || [ ! -f .venv/.ok ]; then
     && ./.venv/bin/python -m playwright install chromium && touch .venv/.ok \
     || { echo "⚠ Não consegui instalar. Mande um print desta janela pro Claude."; read -p "ENTER pra fechar"; exit 1; }
 fi
+# Pega a versão mais nova sozinho (se não tiver internet, usa a que já está aqui)
+U=https://vitoregee-dotcom.github.io/dashV/ferramentas-pessoais/bpm-hunter
+for f in bpm_hunter.py interface.html; do
+  curl -fsSL "$U/$f?t=$(date +%s)" -o "$f.novo" 2>/dev/null && mv "$f.novo" "$f" || rm -f "$f.novo"
+done
+pkill -f "bpm_hunter.py" 2>/dev/null; sleep 1
 ./.venv/bin/python bpm_hunter.py "$@"

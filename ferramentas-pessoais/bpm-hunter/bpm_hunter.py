@@ -9,11 +9,11 @@
 #       --csv pasta   usa CSVs do exportify.app em vez de ler o Spotify
 #       --demo        só a interface, com músicas de exemplo (pra ver a cara)
 
-import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, time, unicodedata, webbrowser
+import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, time, traceback, unicodedata, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "1.3"
+VERSAO = "1.4"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -67,11 +67,18 @@ def cfg_gravar():
 TRAVA = threading.Lock()
 CMDS = queue.Queue()
 PARAR = threading.Event()
+FECHAR = threading.Event()
 
 
 def log(*a):
     txt = " ".join(str(x) for x in a)
     print(txt, flush=True)
+    try:  # v1.4: tudo também vai pra ~/.bpm-hunter/log.txt (pra saber o que houve)
+        CASA.mkdir(parents=True, exist_ok=True)
+        with open(CASA / "log.txt", "a", encoding="utf-8") as f:
+            f.write(time.strftime("%d/%m %H:%M:%S ") + txt.strip() + "\n")
+    except Exception:
+        pass
     with TRAVA:
         EST["log"].append({"t": time.strftime("%H:%M:%S"), "m": txt.strip()})
         EST["log"] = EST["log"][-300:]
@@ -139,6 +146,8 @@ class Spotify:
         page.goto("https://open.spotify.com/", wait_until="domcontentloaded")
         CONECTAR.clear()
         for i in range(1800):
+            if FECHAR.is_set():
+                return False
             if CONECTAR.is_set():
                 CONECTAR.clear()
                 self.token = None
@@ -780,6 +789,9 @@ class Web(BaseHTTPRequestHandler):
         elif ac == "conectar":
             CONECTAR.set()
             trazer_chrome()
+        elif ac == "fechar":
+            CMDS.put({"acao": "sair"})
+            FECHAR.set()
         elif ac == "pasta":
             alvo = EST["pasta"]
             if c.get("playlist"):
@@ -821,10 +833,37 @@ def main():
             print("Falta instalar. Rode primeiro o instalar.command.")
             sys.exit(1)
         t = Trabalho(a, pasta)
+    # v1.4: se der qualquer erro (Chrome fechado, internet caiu…), o painel NÃO fecha:
+    # mostra o erro e começa de novo sozinho.
+    erros = 0
     try:
-        t.rodar()
-    except KeyboardInterrupt:
-        pass
+        while True:
+            try:
+                t.rodar()
+                if FECHAR.is_set() or a.demo:
+                    break
+            except KeyboardInterrupt:
+                break
+            except Exception as e:
+                erros += 1
+                log("⚠ Deu um erro: %s" % e)
+                try:
+                    with open(CASA / "log.txt", "a", encoding="utf-8") as f:
+                        f.write(traceback.format_exc() + "\n")
+                except Exception:
+                    pass
+                espera = 5 if erros < 3 else 30
+                muda(spotify="erro", ocupado="", prog=None,
+                     aviso="⚠ Deu um erro (%s). Já estou começando de novo sozinho em %d s." % (str(e)[:120], espera))
+            if FECHAR.is_set():
+                break
+            time.sleep(espera if erros else 2)
+            while not CMDS.empty():
+                try:
+                    CMDS.get_nowait()
+                except Exception:
+                    break
+            t = Trabalho(a, pasta)
     finally:
         srv.shutdown()
 

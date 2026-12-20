@@ -67,12 +67,14 @@ if ! defaults read com.apple.dock persistent-apps 2>/dev/null | grep -q "BPM%20H
   killall Dock 2>/dev/null
 fi
 
+# v2.6: o Mac não dorme enquanto o BPM Hunter está aberto (pra usar pelo celular fora de casa)
+CAF=""; command -v caffeinate >/dev/null 2>&1 && CAF="caffeinate -ims"
 ESC=0; [ "$1" = "--escondido" ] && { ESC=1; shift; }
 pkill -f "bpm_hunter.py" 2>/dev/null; sleep 1
 if [ $ESC = 0 ]; then
   # Abriu pelo Terminal: roda escondido também (pode fechar o Terminal) e mostra o painel
-  nohup ./.venv/bin/python bpm_hunter.py "$@" >> "$HOME/.bpm-hunter/log.txt" 2>&1 &
+  nohup $CAF ./.venv/bin/python bpm_hunter.py "$@" >> "$HOME/.bpm-hunter/log.txt" 2>&1 &
   echo "✔ BPM Hunter aberto. Pode fechar esta janela. Da próxima vez, use o ícone do BPM Hunter no Dock."
   sleep 2; exit 0
 fi
-exec ./.venv/bin/python bpm_hunter.py "$@"
+exec $CAF ./.venv/bin/python bpm_hunter.py "$@"

@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "2.5"
+VERSAO = "2.6"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -1360,6 +1360,120 @@ class Demo(Trabalho):
         muda(ocupado="", prog=None)
 
 
+# ---------------------------------------------------------------- v2.6: celular (Tailscale) + atualizar de longe
+REMOTO_ARQ = CASA / "remoto.json"
+ATU_URL = "https://vitoregee-dotcom.github.io/dashV/ferramentas-pessoais/bpm-hunter"
+REMOTO = {"pin": "", "nova": "", "ips": [], "conf": 0}
+
+
+def remoto_pin():
+    if REMOTO["pin"]:
+        return REMOTO["pin"]
+    try:
+        REMOTO["pin"] = json.loads(REMOTO_ARQ.read_text(encoding="utf-8")).get("pin", "")
+    except Exception:
+        pass
+    if not REMOTO["pin"]:
+        import secrets
+        REMOTO["pin"] = "%06d" % secrets.randbelow(10 ** 6)
+        try:
+            CASA.mkdir(parents=True, exist_ok=True)
+            REMOTO_ARQ.write_text(json.dumps({"pin": REMOTO["pin"]}), encoding="utf-8")
+        except Exception:
+            pass
+    return REMOTO["pin"]
+
+
+def remoto_ips():
+    """Endereços pra abrir no celular: o do Tailscale (100.x) e o da rede de casa."""
+    ips = []
+    for cmd in (["tailscale", "ip", "-4"], ["/Applications/Tailscale.app/Contents/MacOS/Tailscale", "ip", "-4"]):
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=4)
+            for l in r.stdout.split():
+                if l.startswith("100.") and l not in ips:
+                    ips.append(("tailscale", l))
+            if ips:
+                break
+        except Exception:
+            pass
+    nome = ""
+    try:
+        r = subprocess.run(["scutil", "--get", "LocalHostName"], capture_output=True, text=True, timeout=3)
+        nome = r.stdout.strip()
+    except Exception:
+        pass
+    try:
+        import socket
+        so = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        so.connect(("8.8.8.8", 80))
+        ips.append(("casa", so.getsockname()[0]))
+        so.close()
+    except Exception:
+        pass
+    REMOTO["ips"] = [{"tipo": t, "ip": i} for t, i in ips]
+    REMOTO["nome"] = nome
+
+
+def ver_tupla(v):
+    try:
+        return tuple(int(x) for x in str(v).split("."))
+    except Exception:
+        return (0,)
+
+
+def remoto_vigia():
+    """A cada 30 min: tem versão nova? Tailscale ligado?"""
+    while True:
+        try:
+            remoto_ips()
+        except Exception:
+            pass
+        try:
+            import urllib.request
+            txt = urllib.request.urlopen(ATU_URL + "/bpm_hunter.py?t=%d" % time.time(), timeout=15).read(4000).decode("utf-8", "ignore")
+            mt = re.search(r'VERSAO = "([\d.]+)"', txt)
+            REMOTO["nova"] = mt.group(1) if mt and ver_tupla(mt.group(1)) > ver_tupla(VERSAO) else ""
+        except Exception:
+            pass
+        time.sleep(1800)
+
+
+def atualizar_app():
+    """Baixa a versão nova e recomeça sozinho (dá pra fazer pelo celular)."""
+    import urllib.request
+    log("⬆ Atualizando o BPM Hunter…")
+    for f in ("bpm_hunter.py", "interface.html", "icone.png", "abrir.command"):
+        try:
+            dado = urllib.request.urlopen(ATU_URL + "/" + f + "?t=%d" % time.time(), timeout=30).read()
+            if f == "bpm_hunter.py":
+                compile(dado, f, "exec")  # não troca por um arquivo quebrado
+            tmp = AQUI / (f + ".novo")
+            tmp.write_bytes(dado)
+            os.replace(tmp, AQUI / f)
+        except Exception as e:
+            log("⚠ Não consegui baixar %s (%s) — continuo nesta versão." % (f, e))
+            return False
+    try:
+        os.chmod(AQUI / "abrir.command", 0o755)
+    except Exception:
+        pass
+    log("✔ Versão nova baixada. Recomeçando em 3 s…")
+
+    def _rec():
+        time.sleep(3)
+        try:
+            subprocess.run(["pkill", "-f", "remote-debugging-port=%d" % CHROME_PORTA], timeout=5)
+        except Exception:
+            pass
+        subprocess.Popen(["bash", str(AQUI / "abrir.command"), "--sem-abrir"], cwd=str(AQUI),
+                         start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        time.sleep(1)
+        os._exit(0)
+    threading.Thread(target=_rec, daemon=True).start()
+    return True
+
+
 # ---------------------------------------------------------------- interface (servidor local)
 class Web(BaseHTTPRequestHandler):
     def log_message(self, *a):
@@ -1373,17 +1487,41 @@ class Web(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b)
 
+    def _local(self):
+        return self.client_address[0] in ("127.0.0.1", "::1")
+
+    def _pode(self):
+        """v2.6: do próprio Mac sempre; do celular só com o PIN."""
+        if self._local():
+            return True
+        pin = self.headers.get("X-Pin") or ""
+        return bool(pin) and pin == remoto_pin()
+
     def do_GET(self):
         if self.path in ("/", "/index.html"):
             return self._resp(200, (AQUI / "interface.html").read_bytes(), "text/html")
+        if self.path.startswith("/icone.png"):
+            try:
+                return self._resp(200, (AQUI / "icone.png").read_bytes(), "image/png")
+            except Exception:
+                return self._resp(404, "{}")
         if self.path.startswith("/api/estado"):
+            if not self._pode():
+                return self._resp(401, '{"pin":true}')
             with TRAVA:
-                return self._resp(200, json.dumps(EST, ensure_ascii=False))
+                d = dict(EST)
+            d["nova"] = REMOTO["nova"]
+            d["remoto"] = not self._local()
+            if self._local():
+                d["acesso"] = {"pin": remoto_pin(), "ips": REMOTO["ips"], "nome": REMOTO.get("nome", ""), "porta": PORTA}
+            return self._resp(200, json.dumps(d, ensure_ascii=False))
         self._resp(404, "{}")
 
     def do_POST(self):
         if not self.path.startswith("/api/cmd"):
             return self._resp(404, "{}")
+        if not self._pode():
+            return self._resp(401, '{"pin":true}')
         n = int(self.headers.get("Content-Length") or 0)
         try:
             c = json.loads(self.rfile.read(n) or b"{}")
@@ -1427,6 +1565,9 @@ class Web(BaseHTTPRequestHandler):
                     pass
                 os._exit(0)
             threading.Thread(target=_sair, daemon=True).start()
+        elif ac == "atualizar_app":
+            if not atualizar_app():
+                return self._resp(200, '{"ok":false}')
         elif ac == "pasta":
             alvo = EST["pasta"]
             if c.get("playlist"):
@@ -1452,8 +1593,14 @@ def main():
     CASA.mkdir(parents=True, exist_ok=True)
     muda(pasta=str(pasta))
 
-    srv = ThreadingHTTPServer(("127.0.0.1", a.porta), Web)
+    # v2.6: escuta também na rede (Tailscale/Wi-Fi) — de fora só entra com o PIN
+    try:
+        srv = ThreadingHTTPServer(("0.0.0.0", a.porta), Web)
+    except Exception:
+        srv = ThreadingHTTPServer(("127.0.0.1", a.porta), Web)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
+    remoto_pin()
+    threading.Thread(target=remoto_vigia, daemon=True).start()
     url = "http://127.0.0.1:%d/" % a.porta
     print("🎛  BPM Hunter v%s — interface em %s" % (VERSAO, url))
     print("    Músicas em: %s" % pasta)

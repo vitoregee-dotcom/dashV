@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "2.2"
+VERSAO = "2.3"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -639,6 +639,228 @@ def montar_playlists(lista):
     return out
 
 
+# ---------------------------------------------------------------- v2.3: biblioteca do Mac
+# Procura as músicas que você já tem no Mac (Música, Downloads, Mesa, Documentos e
+# HDs externos), limpa a "sujeira" do nome ([www.site.com], 320kbps, Free Download…)
+# e, quando uma música de playlist já existe, COPIA pra pasta da playlist com o nome
+# limpo "Artista - Música". O arquivo original não é mexido (Rekordbox/Serato
+# continuam achando ele).
+AUDIO = (".mp3", ".wav", ".aiff", ".aif", ".flac", ".m4a")
+BIB_ARQ = CASA / "biblioteca.json"
+BIB = {"arqs": [], "idx": {}, "ts": 0}
+URL_RE = re.compile(r"(https?://\S+|www\.\S+|\b[\w-]+\.(com|net|org|ru|info|biz|me|io|co|br|club|fm|to|cc|xyz|pro|online|site|top|eu|us|uk|in|at|de|fr|es|it|pl|tv|ws)(\.br)?\b\S*)", re.I)
+SUJO = re.compile(r"\b(free\s*download|download|baixar|320\s*kbps|\d{3}\s*kbps|kbps|official\s*(music\s*)?(video|audio|lyric video|visualizer)?|"
+                  r"music\s*video|lyrics?|letra|legendado|hq|hd|4k|clipe\s*oficial|video\s*oficial|audio\s*oficial|clipe|mp3|wav|flac|"
+                  r"promo\s*only|dj\s*pool|djcity|bpm\s*supreme|zipdj|hearthis|soundcloud|youtube|full\s*song|exclusive|premiere)\b", re.I)
+# grupos entre ( ) ou [ ] que são só sujeira (site, kbps, "official video"…)
+GRUPO_SUJO = re.compile(r"\s*[\(\[\{]([^)\]\}]*)[\)\]\}]")
+
+
+def limpa_desc(s):
+    """Tira site, kbps, 'official video'… e deixa só o nome."""
+    s = (s or "").replace("_", " ")
+    def _g(mt):
+        dentro = mt.group(1)
+        if URL_RE.search(dentro) or SUJO.search(dentro) or re.fullmatch(r"\s*\d*\s*", dentro):
+            return ""
+        return mt.group(0)
+    s = GRUPO_SUJO.sub(_g, s)
+    s = URL_RE.sub(" ", s)
+    s = SUJO.sub(" ", s)
+    s = re.sub(r"^\s*\d{1,3}\s*[-._)]\s+", "", s)          # "01 - " / "07. " do começo
+    s = re.sub(r"\s+[-–—|~]+\s*$", "", s)
+    s = re.sub(r"^\s*[-–—|~]+\s*", "", s)
+    s = re.sub(r"\s{2,}", " ", s).strip(" -–—.,|")
+    return s
+
+
+def _tags(f):
+    try:
+        from mutagen import File as MF
+        t = MF(str(f), easy=True)
+        if not t or not t.tags:
+            return "", ""
+        return (t.tags.get("artist") or [""])[0], (t.tags.get("title") or [""])[0]
+    except Exception:
+        return "", ""
+
+
+def garantir_mutagen():
+    try:
+        import mutagen  # noqa
+        return True
+    except ImportError:
+        try:
+            log("   (instalando a peça que lê as etiquetas das músicas…)")
+            subprocess.run([sys.executable, "-m", "pip", "install", "-q", "mutagen"], timeout=180)
+            import mutagen  # noqa
+            return True
+        except Exception:
+            log("⚠ Não consegui instalar o leitor de etiquetas — vou usar só o nome do arquivo.")
+            return False
+
+
+def pastas_do_mac(pasta_bpm):
+    h = Path.home()
+    out = [h / "Music", h / "Downloads", h / "Desktop", h / "Documents"]
+    vol = Path("/Volumes")
+    if vol.exists():
+        for v in vol.iterdir():
+            if v.is_dir() and not v.name.startswith(".") and v.resolve() != Path("/"):
+                out.append(v)
+    return [p for p in out if p.exists()]
+
+
+PULAR = {"Library", "node_modules", ".Trash", "Applications", "System", ".git", "venv", ".venv", "site-packages"}
+
+
+def varrer_mac(pasta_bpm, prog=None):
+    garantir_mutagen()
+    try:
+        cache = {d["p"]: d for d in json.loads(BIB_ARQ.read_text(encoding="utf-8")).get("arqs", [])}
+    except Exception:
+        cache = {}
+    arqs, vistos, n = [], 0, 0
+    bpm = str(Path(pasta_bpm).resolve())
+    for raiz in pastas_do_mac(pasta_bpm):
+        for dp, dns, fns in os.walk(raiz, onerror=lambda e: None):
+            if dp.startswith(bpm):
+                dns[:] = []
+                continue
+            dns[:] = [d for d in dns if not d.startswith(".") and d not in PULAR and not d.endswith((".app", ".photoslibrary", ".logicx", ".band"))]
+            for fn in fns:
+                if fn.startswith("._") or not fn.lower().endswith(AUDIO):
+                    continue
+                p = os.path.join(dp, fn)
+                try:
+                    st = os.stat(p)
+                except Exception:
+                    continue
+                if st.st_size < 500_000:  # menos de ~0,5 MB = trecho/sample, não música
+                    continue
+                vistos += 1
+                c = cache.get(p)
+                if c and c.get("s") == st.st_size and c.get("m") == int(st.st_mtime):
+                    arqs.append(c)
+                    continue
+                ta, tt = _tags(p)
+                stem = Path(fn).stem
+                fa, ft = "", limpa_desc(stem)
+                if " - " in ft:
+                    fa, ft = [x.strip() for x in ft.split(" - ", 1)]
+                art = limpa_desc(ta) or fa
+                tit = limpa_desc(tt) or ft
+                arqs.append({"p": p, "s": st.st_size, "m": int(st.st_mtime), "a": art, "t": tit,
+                             "x": norm("%s %s %s" % (art, tit, limpa_desc(stem)))})
+                n += 1
+                if prog and n % 200 == 0:
+                    prog(vistos)
+    BIB["arqs"], BIB["ts"] = arqs, time.time()
+    _bib_indice()
+    try:
+        BIB_ARQ.write_text(json.dumps({"arqs": arqs, "ts": BIB["ts"]}, ensure_ascii=False), encoding="utf-8")
+    except Exception:
+        pass
+    return len(arqs)
+
+
+def _bib_indice():
+    idx = {}
+    for i, a in enumerate(BIB["arqs"]):
+        for w in set(a["x"].split()):
+            if len(w) > 2:
+                idx.setdefault(w, []).append(i)
+    BIB["idx"] = idx
+
+
+def bib_carregar():
+    if BIB["arqs"]:
+        return True
+    try:
+        d = json.loads(BIB_ARQ.read_text(encoding="utf-8"))
+        BIB["arqs"], BIB["ts"] = d.get("arqs") or [], d.get("ts") or 0
+        _bib_indice()
+        return bool(BIB["arqs"])
+    except Exception:
+        return False
+
+
+VERSAO_RE = re.compile(r"\b(remix|rmx|edit|bootleg|vip|mashup|flip|rework|dub|acapella|instrumental|extended|radio|club|live)\b", re.I)
+
+
+def acha_no_mac(m):
+    """A música da playlist já existe em algum lugar do Mac? Devolve o caminho."""
+    if not BIB["arqs"]:
+        return None
+    tit = limpa_titulo(m["titulo"])
+    tw = [w for w in palavras(tit) if len(w) > 2] or palavras(tit)
+    if not tw:
+        return None
+    raro = min(tw, key=lambda w: len(BIB["idx"].get(w, [])) or 10 ** 9)
+    cand = BIB["idx"].get(raro, [])
+    if len(cand) > 4000:
+        return None
+    vers_sp = set(w.lower() for w in VERSAO_RE.findall(m["titulo"]))
+    melhor, nm = None, 0
+    for i in cand:
+        a = BIB["arqs"][i]
+        if not os.path.exists(a["p"]):
+            continue
+        n = nota(a["x"], m["titulo"], m["artista"])
+        # versão diferente (remix x original) não serve
+        vers_f = set(w.lower() for w in VERSAO_RE.findall(a["t"] + " " + Path(a["p"]).stem))
+        if vers_sp != vers_f and (vers_sp or vers_f & {"remix", "rmx", "bootleg", "vip", "mashup", "acapella", "instrumental", "flip", "rework"}):
+            n -= 0.25
+        if n > nm or (abs(n - nm) < 0.01 and melhor and a["s"] > melhor["s"]):
+            melhor, nm = a, n
+    if melhor and nm >= 0.82:
+        return Path(melhor["p"])
+    return None
+
+
+def gravar_tags(f, artista, titulo):
+    """Etiquetas limpas na cópia: só artista e música, sem site/comentário."""
+    try:
+        from mutagen import File as MF
+        t = MF(str(f), easy=True)
+        if t is None:
+            return
+        if t.tags is None:
+            try:
+                t.add_tags()
+            except Exception:
+                return
+        t["artist"], t["title"] = artista, titulo
+        t.save()
+        if str(f).lower().endswith(".mp3"):
+            from mutagen.id3 import ID3
+            id3 = ID3(str(f))
+            for k in list(id3.keys()):
+                if k.startswith(("COMM", "WXXX", "WOAR", "WOAS", "WORS", "WPUB", "WCOM", "WCOP", "USLT")) or \
+                   (k.startswith(("TENC", "TCOP", "TPUB", "TXXX")) and URL_RE.search(str(id3[k]))):
+                    del id3[k]
+            id3.save()
+    except Exception:
+        pass
+
+
+def copiar_do_mac(origem, base, m):
+    import shutil
+    final = base.with_suffix(origem.suffix.lower() if origem.suffix.lower() != ".aif" else ".aiff")
+    base.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(origem, final)
+    gravar_tags(final, m["artista"].split(",")[0].strip(), m["titulo"])
+    return final
+
+
+def ordem_playlists(pls):
+    """v2.3: Pesquisa 29, 28, 27… primeiro; depois as outras."""
+    def k(p):
+        mt = re.match(r"\s*pesquisa\s*(\d+)", p["nome"], re.I)
+        return (0, -int(mt.group(1))) if mt else (1, 0)
+    return sorted(pls, key=k)
+
+
 # ---------------------------------------------------------------- trabalho (fica no 1º plano)
 
 CHROME_PORTA = 9333
@@ -790,7 +1012,7 @@ class Trabalho:
 
     def fila(self, ids, auto=False):
         out, vistos, agora = [], set(), time.time()
-        for pl in EST["playlists"]:
+        for pl in ordem_playlists(EST["playlists"]):
             if ids and pl["id"] not in ids:
                 continue
             if auto and pl["id"] in EST["ignorar"]:
@@ -831,10 +1053,15 @@ class Trabalho:
                 with TRAVA:
                     m["st"], m["det"] = "baixando", ""
                 outra = acha_em_outra(self.pasta, base)
+                do_mac = None if outra else acha_no_mac(m)
                 if outra:
                     import shutil
                     shutil.copy2(outra, base.with_suffix(outra.suffix))
                     sit, det = "copiada", "copiei de “%s”" % outra.parent.name
+                elif do_mac:
+                    copiar_do_mac(do_mac, base, m)
+                    outra = do_mac
+                    sit, det = "copiada", "já tinha no Mac (%s)" % do_mac.parent.name
                 else:
                     try:
                         sit, det = self.mj.baixar(m, base)
@@ -861,6 +1088,45 @@ class Trabalho:
         muda(ocupado="", prog=None)
         cfg_gravar()
         log("🏁 %d baixadas · %d copiadas · %d não achei · %d erro" % (tot["ok"], tot["copiada"], tot["nao_achou"], tot["erro"]))
+
+    def organizar(self, baixar_depois=True):
+        """v2.3: procura no Mac, copia pras playlists com nome limpo e baixa o que falta."""
+        muda(ocupado="Procurando suas músicas no Mac…", prog=None)
+        log("🔎 Procurando as músicas que você já tem no Mac (Música, Downloads, Mesa, Documentos e HDs)…")
+        log("   Se o Mac perguntar se o BPM Hunter pode ver essas pastas, clique em OK.")
+        n = varrer_mac(self.pasta, lambda v: muda(ocupado="Procurando no Mac… %d músicas vistas" % v))
+        log("   ✔ Achei %d músicas no Mac." % n)
+        copiadas = 0
+        for pl in ordem_playlists(EST["playlists"]):
+            if PARAR.is_set():
+                break
+            achei = 0
+            for m in pl["musicas"]:
+                if m["st"] == "tem":
+                    continue
+                base = base_da(self.pasta, pl["nome"], m)
+                f = acha_no_mac(m)
+                if not f:
+                    continue
+                try:
+                    final = copiar_do_mac(f, base, m)
+                except Exception as e:
+                    log("   ⚠ não copiei %s (%s)" % (f.name, e))
+                    continue
+                with TRAVA:
+                    m["st"], m["arq"], m["det"] = "tem", final.name, "já tinha no Mac (%s)" % f.name
+                achei += 1
+            with TRAVA:
+                pl["tem"] = sum(1 for x in pl["musicas"] if x["st"] == "tem")
+            copiadas += achei
+            if pl["total"]:
+                log("📂 %s: %d de %d já estão na pasta%s · faltam %d" % (
+                    pl["nome"], pl["tem"], pl["total"], (" (%d achadas no Mac agora)" % achei) if achei else "", pl["total"] - pl["tem"]))
+        muda(ocupado="", prog=None)
+        log("✔ Organizei: %d músicas copiadas do Mac pras playlists, com o nome limpo (Artista - Música). Os arquivos originais ficaram onde estavam." % copiadas)
+        if baixar_depois and not PARAR.is_set():
+            log("⬇ Agora vou baixar no MuzJet o que falta, começando pela Pesquisa 29…")
+            self.baixar([])
 
     def agendar(self):
         muda(proxima=time.time() + EST["intervalo"] * 60 if EST["auto"] else 0)
@@ -920,6 +1186,9 @@ class Trabalho:
                     muda(muzjet="sair")
                     log("💿 MuzJet: entre na sua conta 1x (clique em MuzJet lá em cima). O navegador lembra depois.")
                 self.carregar()
+                if not bib_carregar() and EST["playlists"]:
+                    log("🆕 1ª vez: vou procurar no Mac as músicas que você já tem antes de baixar.")
+                    self.organizar(baixar_depois=False)
                 if EST["auto"]:
                     log("🤖 Automático ligado: baixando o que falta e conferindo o Spotify a cada %d min." % EST["intervalo"])
                     self.rodada_auto()
@@ -945,6 +1214,9 @@ class Trabalho:
                     return
                 if ac == "atualizar":
                     self.carregar()
+                elif ac == "organizar":
+                    PARAR.clear()
+                    self.organizar()
                 elif ac == "conferir":
                     marcar_situacao(self.pasta)
                     log("✔ Conferi a pasta de novo.")

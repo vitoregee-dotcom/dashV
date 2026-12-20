@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "1.9"
+VERSAO = "2.0"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -317,7 +317,7 @@ class Spotify:
         pg = self.page
         try:
             pg.goto("https://open.spotify.com/playlist/" + pid, wait_until="domcontentloaded")
-            pg.wait_for_selector('[data-testid="tracklist-row"]', timeout=20000)
+            pg.wait_for_selector('[data-testid="tracklist-row"]', timeout=30000)
         except Exception:
             return []
         vis, parado = {}, 0
@@ -426,10 +426,28 @@ class MuzJet:
         self.diag_feito = False
 
     def entrar(self):
-        p = self.page = self.ctx.new_page()
+        if self.page is None or self.page.is_closed():
+            self.page = self.ctx.new_page()
+        p = self.page
         log("\n💿 Abrindo o MuzJet…")
         p.goto(MUZJET, wait_until="domcontentloaded")
-        for i in range(900):
+        try:
+            p.bring_to_front()
+        except Exception:
+            pass
+        trazer_chrome()
+        MJ_FRENTE.clear()
+        for i in range(1800):
+            if FECHAR.is_set() or PARAR.is_set():
+                return False
+            if MJ_FRENTE.is_set():
+                MJ_FRENTE.clear()
+                try:
+                    p.bring_to_front()
+                    if "muzjet" not in p.url:
+                        p.goto(MUZJET, wait_until="domcontentloaded")
+                except Exception:
+                    pass
             host = re.sub(r"^https?://([^/]+).*$", r"\1", p.url)
             if host and host != "muzjet.com" and "muzjet" in host:
                 try:
@@ -588,6 +606,7 @@ def montar_playlists(lista):
 
 CHROME_PORTA = 9333
 CONECTAR = threading.Event()
+MJ_FRENTE = threading.Event()
 CHROME_PID = [None]
 
 def trazer_chrome():
@@ -695,6 +714,10 @@ class Trabalho:
             for k, p in enumerate(pls, 1):
                 muda(ocupado="Lendo playlists… %d de %d" % (k, len(pls)), prog={"feito": k, "total": len(pls), "atual": p["nome"]})
                 p["musicas"] = self.sp.musicas(p["id"])
+                if not p["musicas"]:
+                    time.sleep(2)
+                    p["musicas"] = self.sp.musicas(p["id"])
+                log("   🎵 %s: %d músicas" % (p["nome"], len(p["musicas"])))
                 lista.append(p)
         if quieto and not lista and EST["playlists"]:
             muda(ocupado="", prog=None)
@@ -747,7 +770,7 @@ class Trabalho:
             w = csv.writer(fr)
             w.writerow(["playlist", "artista", "musica", "situacao", "detalhe"])
             for k, (pl, m) in enumerate(fila, 1):
-                if PARAR.is_set():
+                if PARAR.is_set() or (auto and not EST["auto"]):
                     log("⏹ Parado.")
                     break
                 muda(ocupado="Baixando %d de %d" % (k, len(fila)),
@@ -977,6 +1000,24 @@ class Web(BaseHTTPRequestHandler):
             trazer_chrome()
             if EST["spotify"] != "entrando":
                 log("⏳ Ainda estou abrindo o navegador — assim que ele abrir, vai direto pra tela de login do Spotify.")
+        elif ac == "muzjet":
+            MJ_FRENTE.set()
+            trazer_chrome()
+            if EST["muzjet"] != "entrando":
+                CMDS.put({"acao": "muzjet"})
+        elif ac == "auto":
+            muda(auto=bool(c.get("on")))
+            if c.get("intervalo"):
+                muda(intervalo=max(2, int(c["intervalo"])))
+            muda(proxima=time.time() + EST["intervalo"] * 60 if EST["auto"] else 0)
+            cfg_gravar()
+            log("🤖 Automático %s." % ("LIGADO — confiro o Spotify a cada %d min" % EST["intervalo"] if EST["auto"] else "desligado"))
+        elif ac == "ignorar":
+            with TRAVA:
+                ig = set(EST["ignorar"])
+                (ig.add if c.get("on") else ig.discard)(c.get("id"))
+                EST["ignorar"] = sorted(ig)
+            cfg_gravar()
         elif ac == "fechar":
             CMDS.put({"acao": "sair"})
             FECHAR.set()

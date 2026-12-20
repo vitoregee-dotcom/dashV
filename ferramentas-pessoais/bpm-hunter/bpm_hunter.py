@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "1.7"
+VERSAO = "1.8"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -135,7 +135,11 @@ const fake=(ks,cfg)=>({keySystem:ks,getConfiguration(){return (cfg&&cfg[0])||{}}
 const orig=navigator.requestMediaKeySystemAccess?navigator.requestMediaKeySystemAccess.bind(navigator):null;
 Object.defineProperty(navigator,'requestMediaKeySystemAccess',{configurable:true,value:function(ks,cfg){return (orig?orig(ks,cfg):Promise.reject(new Error('x'))).catch(()=>fake(ks,cfg))}});
 if(window.HTMLMediaElement&&HTMLMediaElement.prototype.setMediaKeys){const sm=HTMLMediaElement.prototype.setMediaKeys;HTMLMediaElement.prototype.setMediaKeys=function(k){return sm.call(this,k).catch(()=>{})}}
-}catch(e){}})();"""
+}catch(e){}
+try{const pega=v=>{try{v=String(v||'');if(/^bearer\s+/i.test(v))window.__bpmTok=v.replace(/^bearer\s+/i,'')}catch(e){}};
+const f0=window.fetch;window.fetch=function(a,o){try{const h=(o&&o.headers)||(a&&a.headers);if(h){if(h.get)pega(h.get('authorization'));else for(const k in h)if(k.toLowerCase()==='authorization')pega(h[k])}}catch(e){}return f0.apply(this,arguments)};
+const sh=XMLHttpRequest.prototype.setRequestHeader;XMLHttpRequest.prototype.setRequestHeader=function(k,v){if(String(k).toLowerCase()==='authorization')pega(v);return sh.apply(this,arguments)};}catch(e){}
+})();"""
 
 
 # ---------------------------------------------------------------- Spotify
@@ -168,6 +172,18 @@ class Spotify:
                     log("   👉 Abri a tela de login do Spotify na janela do Chrome. Entre lá.")
                 except Exception:
                     pass
+            # v1.8: pega a chave também de dentro da página (o pedido pode não aparecer pro BPM Hunter)
+            if not self.token:
+                for pg in list(self.ctx.pages):
+                    try:
+                        if "spotify.com" in (pg.url or ""):
+                            t = pg.evaluate("window.__bpmTok||''")
+                            if t:
+                                self.token = t
+                                log("   🔑 Peguei a chave do Spotify. Conferindo…")
+                                break
+                    except Exception:
+                        pass
             if self.token and self._logado():
                 log("   ✔ Spotify conectado.")
                 return True

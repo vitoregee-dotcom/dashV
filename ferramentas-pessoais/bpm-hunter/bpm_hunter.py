@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "2.3"
+VERSAO = "2.4"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -642,9 +642,8 @@ def montar_playlists(lista):
 # ---------------------------------------------------------------- v2.3: biblioteca do Mac
 # Procura as músicas que você já tem no Mac (Música, Downloads, Mesa, Documentos e
 # HDs externos), limpa a "sujeira" do nome ([www.site.com], 320kbps, Free Download…)
-# e, quando uma música de playlist já existe, COPIA pra pasta da playlist com o nome
-# limpo "Artista - Música". O arquivo original não é mexido (Rekordbox/Serato
-# continuam achando ele).
+# e, quando uma música de playlist já existe, MOVE pra pasta da playlist com o nome
+# limpo "Artista - Música" (v2.4: mantém Extended/Remix; mesma música em 2 playlists = link).
 AUDIO = (".mp3", ".wav", ".aiff", ".aif", ".flac", ".m4a")
 BIB_ARQ = CASA / "biblioteca.json"
 BIB = {"arqs": [], "idx": {}, "ts": 0}
@@ -844,13 +843,53 @@ def gravar_tags(f, artista, titulo):
         pass
 
 
-def copiar_do_mac(origem, base, m):
+def versao_do_arquivo(a, titulo_sp):
+    """v2.4: 'Extended Mix', 'Remix'… que está no arquivo e não no título do Spotify — fica no nome."""
+    txt = limpa_desc(a.get("t") or "") or limpa_desc(Path(a["p"]).stem)
+    pedacos = re.findall(r"[\(\[]([^)\]]*)[\)\]]", txt)
+    mt = re.search(r"\s-\s([^-]*(mix|remix|rmx|edit|bootleg|vip|rework|dub|version|flip)[^-]*)$", txt, re.I)
+    if mt:
+        pedacos.append(mt.group(1))
+    sp = norm(titulo_sp)
+    for pc in pedacos:
+        if VERSAO_RE.search(pc) and norm(pc) not in sp:
+            return pc.strip()
+    return ""
+
+
+def mover_do_mac(origem, base, m, pasta_bpm):
+    """v2.4: MOVE o arquivo pra pasta da playlist com o nome limpo (sem cópia repetida).
+    Se ele já foi movido pra outra playlist, faz um link (mesmo arquivo, sem ocupar espaço)."""
     import shutil
-    final = base.with_suffix(origem.suffix.lower() if origem.suffix.lower() != ".aif" else ".aiff")
+    a = next((x for x in BIB["arqs"] if x["p"] == str(origem)), {"p": str(origem), "t": ""})
+    titulo = m["titulo"]
+    v = versao_do_arquivo(a, titulo)
+    if v:
+        titulo = "%s (%s)" % (titulo, v)
+        base = base.parent / nome_arquivo("%s - %s" % (m["artista"].split(",")[0], titulo))
+    ext = origem.suffix.lower() if origem.suffix.lower() != ".aif" else ".aiff"
+    final = base.with_suffix(ext)
     base.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(origem, final)
-    gravar_tags(final, m["artista"].split(",")[0].strip(), m["titulo"])
+    if final.exists():
+        return final
+    ja_no_bpm = str(origem.resolve()).startswith(str(Path(pasta_bpm).resolve()))
+    if ja_no_bpm:
+        try:
+            os.link(origem, final)
+        except Exception:
+            shutil.copy2(origem, final)
+    else:
+        shutil.move(str(origem), str(final))
+        a["p"] = str(final)  # a próxima playlist com a mesma música acha aqui e só faz o link
+    gravar_tags(final, m["artista"].split(",")[0].strip(), titulo)
     return final
+
+
+def bib_salvar():
+    try:
+        BIB_ARQ.write_text(json.dumps({"arqs": BIB["arqs"], "ts": BIB["ts"]}, ensure_ascii=False), encoding="utf-8")
+    except Exception:
+        pass
 
 
 def ordem_playlists(pls):
@@ -1059,9 +1098,11 @@ class Trabalho:
                     shutil.copy2(outra, base.with_suffix(outra.suffix))
                     sit, det = "copiada", "copiei de “%s”" % outra.parent.name
                 elif do_mac:
-                    copiar_do_mac(do_mac, base, m)
+                    org = do_mac.parent.name
+                    mover_do_mac(do_mac, base, m, self.pasta)
+                    bib_salvar()
                     outra = do_mac
-                    sit, det = "copiada", "já tinha no Mac (%s)" % do_mac.parent.name
+                    sit, det = "copiada", "já tinha no Mac (movi de “%s”)" % org
                 else:
                     try:
                         sit, det = self.mj.baixar(m, base)
@@ -1109,9 +1150,9 @@ class Trabalho:
                 if not f:
                     continue
                 try:
-                    final = copiar_do_mac(f, base, m)
+                    final = mover_do_mac(f, base, m, self.pasta)
                 except Exception as e:
-                    log("   ⚠ não copiei %s (%s)" % (f.name, e))
+                    log("   ⚠ não movi %s (%s)" % (f.name, e))
                     continue
                 with TRAVA:
                     m["st"], m["arq"], m["det"] = "tem", final.name, "já tinha no Mac (%s)" % f.name
@@ -1119,11 +1160,12 @@ class Trabalho:
             with TRAVA:
                 pl["tem"] = sum(1 for x in pl["musicas"] if x["st"] == "tem")
             copiadas += achei
+            bib_salvar()
             if pl["total"]:
                 log("📂 %s: %d de %d já estão na pasta%s · faltam %d" % (
                     pl["nome"], pl["tem"], pl["total"], (" (%d achadas no Mac agora)" % achei) if achei else "", pl["total"] - pl["tem"]))
         muda(ocupado="", prog=None)
-        log("✔ Organizei: %d músicas copiadas do Mac pras playlists, com o nome limpo (Artista - Música). Os arquivos originais ficaram onde estavam." % copiadas)
+        log("✔ Organizei: %d músicas movidas pras pastas das playlists em %s, com o nome limpo (Artista - Música, mantendo Extended/Remix). Sem cópias repetidas." % (copiadas, self.pasta))
         if baixar_depois and not PARAR.is_set():
             log("⬇ Agora vou baixar no MuzJet o que falta, começando pela Pesquisa 29…")
             self.baixar([])

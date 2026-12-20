@@ -1,6 +1,6 @@
 #!/bin/bash
 # BPM Hunter — clique duas vezes pra abrir. Na 1ª vez ele instala o que precisa (uns minutos).
-# v1.4: também cria o ícone "BPM Hunter" na sua Mesa (Desktop) — dali pra frente é só dois cliques nele.
+# v1.4: também cria o app "BPM Hunter" (Aplicativos + Mesa + Dock) — dali pra frente é só clicar nele.
 cd "$(dirname "$0")"
 U=https://vitoregee-dotcom.github.io/dashV/ferramentas-pessoais/bpm-hunter
 # Atualiza este próprio arquivo (se mudou, recomeça com o novo)
@@ -20,13 +20,14 @@ if [ ! -x .venv/bin/python ] || [ ! -f .venv/.ok ]; then
     || { echo "⚠ Não consegui instalar. Mande um print desta janela pro Claude."; read -p "ENTER pra fechar"; exit 1; }
 fi
 # Pega a versão mais nova sozinho (se não tiver internet, usa a que já está aqui)
-for f in bpm_hunter.py interface.html; do
+for f in bpm_hunter.py interface.html icone.png; do
   curl -fsSL "$U/$f?t=$(date +%s)" -o "$f.novo" 2>/dev/null && mv "$f.novo" "$f" || rm -f "$f.novo"
 done
 
-# Ícone na Mesa: um app que abre o BPM Hunter sem Terminal (roda escondido e abre o painel)
-D="$(pwd)"; APP="$HOME/Desktop/BPM Hunter.app"
-mkdir -p "$APP/Contents/MacOS" "$HOME/.bpm-hunter"
+# App: abre o BPM Hunter sem Terminal (roda escondido e abre o painel). Fica em ~/Aplicativos, na Mesa e no Dock.
+D="$(pwd)"; APP="$HOME/Applications/BPM Hunter.app"
+[ -d "$HOME/Desktop/BPM Hunter.app" ] && [ ! -L "$HOME/Desktop/BPM Hunter.app" ] && rm -rf "$HOME/Desktop/BPM Hunter.app"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$HOME/.bpm-hunter"
 cat > "$APP/Contents/Info.plist" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -35,6 +36,7 @@ cat > "$APP/Contents/Info.plist" <<PL
 <key>CFBundleIdentifier</key><string>local.bpmhunter</string>
 <key>CFBundleExecutable</key><string>bpmhunter</string>
 <key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleIconFile</key><string>icone</string>
 <key>LSUIElement</key><true/>
 </dict></plist>
 PL
@@ -47,13 +49,28 @@ if [ ! -f .venv/.ok ]; then open -a Terminal "$D/abrir.command"; exit 0; fi
 nohup bash "$D/abrir.command" --escondido >> "\$HOME/.bpm-hunter/log.txt" 2>&1 &
 SH
 chmod +x "$APP/Contents/MacOS/bpmhunter"
+# Desenho do ícone (rosa, das ondas de som)
+if [ -f icone.png ] && command -v iconutil >/dev/null 2>&1; then
+  T="$(mktemp -d)/icone.iconset"; mkdir -p "$T"
+  for z in 16 32 64 128 256 512; do
+    sips -z $z $z icone.png --out "$T/icon_${z}x${z}.png" >/dev/null 2>&1
+    sips -z $((z*2)) $((z*2)) icone.png --out "$T/icon_${z}x${z}@2x.png" >/dev/null 2>&1
+  done
+  iconutil -c icns "$T" -o "$APP/Contents/Resources/icone.icns" 2>/dev/null && touch "$APP"
+fi
+ln -sfn "$APP" "$HOME/Desktop/BPM Hunter.app"
+# Põe no Dock (só uma vez)
+if ! defaults read com.apple.dock persistent-apps 2>/dev/null | grep -q "BPM%20Hunter.app"; then
+  defaults write com.apple.dock persistent-apps -array-add "<dict><key>tile-data</key><dict><key>file-data</key><dict><key>_CFURLString</key><string>file://${APP// /%20}/</string><key>_CFURLStringType</key><integer>15</integer></dict></dict></dict>"
+  killall Dock 2>/dev/null
+fi
 
 ESC=0; [ "$1" = "--escondido" ] && { ESC=1; shift; }
 pkill -f "bpm_hunter.py" 2>/dev/null; sleep 1
 if [ $ESC = 0 ]; then
   # Abriu pelo Terminal: roda escondido também (pode fechar o Terminal) e mostra o painel
   nohup ./.venv/bin/python bpm_hunter.py "$@" >> "$HOME/.bpm-hunter/log.txt" 2>&1 &
-  echo "✔ BPM Hunter aberto. Pode fechar esta janela. Da próxima vez, use o ícone 'BPM Hunter' na Mesa."
+  echo "✔ BPM Hunter aberto. Pode fechar esta janela. Da próxima vez, use o ícone do BPM Hunter no Dock."
   sleep 2; exit 0
 fi
 exec ./.venv/bin/python bpm_hunter.py "$@"

@@ -1,0 +1,757 @@
+#!/usr/bin/env python3
+# BPM Hunter — v1.0
+# Seu organizador de músicas pra montar os sets: lê as playlists do Spotify,
+# mostra o que você já tem na pasta e o que falta, e baixa o que falta do MuzJet
+# (a sua conta paga). Roda no SEU Mac: abre a interface no navegador e uma janela
+# separada onde você entra no Spotify e no MuzJet uma vez (o login fica guardado).
+#
+# Uso:  ./abrir.command        (ou: .venv/bin/python bpm_hunter.py)
+#       --csv pasta   usa CSVs do exportify.app em vez de ler o Spotify
+#       --demo        só a interface, com músicas de exemplo (pra ver a cara)
+
+import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, time, unicodedata, webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+VERSAO = "1.0"
+AQUI = Path(__file__).resolve().parent
+CASA = Path.home() / ".bpm-hunter"
+PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
+DIAG = CASA / "diagnostico"                 # páginas salvas quando algo não dá certo
+PASTA_PADRAO = Path.home() / "Music" / "BPM Hunter"
+MUZJET = "https://srv.muzjet.com/"
+PORTA = 8765
+
+try:
+    from playwright.sync_api import sync_playwright, TimeoutError as PWTimeout
+except ImportError:
+    sync_playwright = None
+    class PWTimeout(Exception):
+        pass
+
+# estado compartilhado com a interface
+EST = {
+    "versao": VERSAO, "pasta": "", "spotify": "desligado", "muzjet": "desligado",
+    "aviso": "", "ocupado": "", "playlists": [], "log": [], "prog": None,
+    "auto": True, "intervalo": 10, "ignorar": [], "proxima": 0, "ultima": 0,
+}
+CFG_ARQ = CASA / "config.json"
+NAO_ACHOU = {}   # "artista|titulo" -> quando não achou (o automático não tenta de novo por 24 h)
+
+
+def chave(m):
+    return (m["artista"].split(",")[0] + "|" + m["titulo"]).lower()
+
+
+def cfg_ler():
+    try:
+        c = json.loads(CFG_ARQ.read_text(encoding="utf-8"))
+    except Exception:
+        c = {}
+    EST["auto"] = c.get("auto", True)
+    EST["intervalo"] = int(c.get("intervalo") or 10)
+    EST["ignorar"] = c.get("ignorar") or []
+    NAO_ACHOU.update(c.get("nao_achou") or {})
+
+
+def cfg_gravar():
+    agora = time.time()
+    for k in [k for k, t in NAO_ACHOU.items() if agora - t > 30 * 86400]:
+        del NAO_ACHOU[k]
+    try:
+        CASA.mkdir(parents=True, exist_ok=True)
+        CFG_ARQ.write_text(json.dumps({"auto": EST["auto"], "intervalo": EST["intervalo"],
+                                       "ignorar": EST["ignorar"], "nao_achou": NAO_ACHOU}, ensure_ascii=False), encoding="utf-8")
+    except Exception as e:
+        print("não gravei a config:", e)
+TRAVA = threading.Lock()
+CMDS = queue.Queue()
+PARAR = threading.Event()
+
+
+def log(*a):
+    txt = " ".join(str(x) for x in a)
+    print(txt, flush=True)
+    with TRAVA:
+        EST["log"].append({"t": time.strftime("%H:%M:%S"), "m": txt.strip()})
+        EST["log"] = EST["log"][-300:]
+
+
+def muda(**kw):
+    with TRAVA:
+        EST.update(kw)
+
+
+# ---------------------------------------------------------------- utilidades
+def norm(s):
+    s = unicodedata.normalize("NFKD", s or "").encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", " ", s).strip()
+
+LIXO = re.compile(r"\s*[\(\[][^)\]]*(remaster|version|edit|mono|stereo|live|ao vivo|feat|ft\.|with|from|deluxe|bonus)[^)\]]*[\)\]]", re.I)
+
+def limpa_titulo(t):
+    t = LIXO.sub("", t or "")
+    t = re.sub(r"\s+-\s+.*(remaster|version|edit|mix|live|ao vivo).*$", "", t, flags=re.I)
+    return t.strip()
+
+def palavras(s):
+    return [w for w in norm(s).split() if len(w) > 1]
+
+def nota(texto, titulo, artista):
+    """0..1: quanto o texto bate com título + artista."""
+    tx = set(palavras(texto))
+    tt, ta = palavras(limpa_titulo(titulo)), palavras(artista)
+    if not tt:
+        return 0
+    pt = sum(1 for w in tt if w in tx) / len(tt)
+    pa = (sum(1 for w in ta if w in tx) / len(ta)) if ta else 0.5
+    return pt * 0.7 + pa * 0.3
+
+def nome_arquivo(s):
+    s = re.sub(r'[\\/:*?"<>|]+', " ", s).strip()
+    return re.sub(r"\s+", " ", s)[:150] or "musica"
+
+def pausa(a=1.5, b=3.5):
+    time.sleep(random.uniform(a, b))
+
+def pergunta(txt):
+    try:
+        return input(txt)
+    except EOFError:
+        return ""
+
+
+# ---------------------------------------------------------------- Spotify
+class Spotify:
+    def __init__(self, ctx):
+        self.ctx, self.token = ctx, None
+        ctx.on("request", self._olha)
+
+    def _olha(self, req):
+        if self.token:
+            return
+        h = req.headers.get("authorization", "")
+        if h.lower().startswith("bearer ") and "spotify.com" in req.url:
+            self.token = h.split(" ", 1)[1]
+
+    def entrar(self, page):
+        log("\n🎧 Abrindo o Spotify…")
+        page.goto("https://open.spotify.com/", wait_until="domcontentloaded")
+        for i in range(600):
+            if self.token and self._logado():
+                log("   ✔ Spotify conectado.")
+                return True
+            if i == 10:
+                log("   Se pedir, entre na sua conta do Spotify na janela do navegador.")
+                log("   (Fico esperando. Depois do login a página abre sozinha.)")
+            if i and i % 20 == 0:
+                self.token = None
+                try:
+                    page.reload(wait_until="domcontentloaded")
+                except Exception:
+                    pass
+            time.sleep(1)
+        return False
+
+    def _get(self, url):
+        r = self.ctx.request.get(url, headers={"Authorization": "Bearer " + self.token})
+        if r.status == 401:
+            return None
+        if not r.ok:
+            return {"_erro": r.status}
+        return r.json()
+
+    def _logado(self):
+        j = self._get("https://api.spotify.com/v1/me")
+        return bool(j and j.get("id"))
+
+    def playlists(self):
+        out, url = [], "https://api.spotify.com/v1/me/playlists?limit=50"
+        while url:
+            j = self._get(url) or {}
+            if "_erro" in j:
+                log("   ⚠ O Spotify não deixou ler as playlists (erro %s)." % j["_erro"])
+                break
+            for p in j.get("items", []) or []:
+                if p:
+                    tot = (p.get("tracks") or p.get("items") or {}).get("total", "?")
+                    out.append({"id": p["id"], "nome": p.get("name") or "Sem nome", "total": tot})
+            url = j.get("next")
+        return out
+
+    def musicas(self, pid):
+        for rota in ("items", "tracks"):
+            out, url = [], "https://api.spotify.com/v1/playlists/%s/%s?limit=100" % (pid, rota)
+            ok = True
+            while url:
+                j = self._get(url) or {}
+                if "_erro" in j:
+                    ok = False
+                    break
+                for it in j.get("items", []) or []:
+                    t = (it or {}).get("track") or (it or {}).get("item") or {}
+                    if not t or t.get("type", "track") != "track" or not t.get("name"):
+                        continue
+                    out.append({
+                        "titulo": t["name"],
+                        "artista": ", ".join(a.get("name", "") for a in t.get("artists", []) if a),
+                        "dur": int((t.get("duration_ms") or 0) / 1000),
+                    })
+                url = j.get("next")
+            if ok:
+                return out
+        return []
+
+
+def musicas_dos_csv(pasta):
+    """CSVs do Exportify (exportify.app): um arquivo por playlist."""
+    lista = []
+    for f in sorted(Path(pasta).expanduser().glob("*.csv")):
+        mus = []
+        with open(f, newline="", encoding="utf-8-sig") as fh:
+            for row in csv.DictReader(fh):
+                t = row.get("Track Name") or row.get("Nome da faixa") or ""
+                a = row.get("Artist Name(s)") or row.get("Nome do(s) artista(s)") or ""
+                if t:
+                    mus.append({"titulo": t, "artista": a.replace(";", ", "), "dur": 0})
+        lista.append({"id": None, "nome": f.stem, "total": len(mus), "musicas": mus})
+    return lista
+
+
+# ---------------------------------------------------------------- MuzJet
+BUSCA_SEL = [
+    'input[type="search"]', 'input[placeholder*="earch" i]', 'input[placeholder*="usca" i]',
+    'input[name*="search" i]', 'input[name="q"]', 'input[name*="query" i]', 'input[class*="search" i]',
+]
+DOWN_SEL = (
+    'a[download], a[href*="download" i], a[href$=".mp3" i], a[href*=".mp3?" i], '
+    '[title*="download" i], [aria-label*="download" i], [data-original-title*="download" i], '
+    '[class*="download" i], [class*="dwnl" i], [class*="fa-download" i], [data-icon*="download" i]'
+)
+
+ACHA_LINHAS_JS = """
+(sel) => {
+  const vis = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  const out = []; const vistos = new Set();
+  const alvos = Array.from(document.querySelectorAll(sel));
+  document.querySelectorAll('a, button').forEach(b => {
+    if (/^\\s*(download|dl|baixar|mp3|wav|aiff?)\\s*$/i.test(b.innerText || '')) alvos.push(b);
+  });
+  // ícone dentro do botão: sobe pro link/botão de verdade
+  const unicos = [];
+  alvos.forEach(b => { const c = b.closest('a, button') || b; if (!unicos.includes(c)) unicos.push(c); });
+  unicos.forEach((b, i) => {
+    if (!vis(b)) return;
+    let row = b, n = 0;
+    while (row.parentElement && n < 8) {
+      const t = (row.innerText || '').trim();
+      if (t.length > 6 && (row.tagName === 'TR' || row.tagName === 'LI' || t.length > 25)) break;
+      row = row.parentElement; n++;
+    }
+    let txt = (row.innerText || '').replace(/\\s+/g, ' ').trim();
+    if (txt.length > 400) txt = txt.slice(0, 400);
+    b.setAttribute('data-crate', String(i));
+    const chave = txt + '|' + (b.getAttribute('href') || '');
+    if (vistos.has(chave)) return; vistos.add(chave);
+    out.push({ i: String(i), txt, href: b.getAttribute('href') || '', rot: (b.innerText || b.title || b.getAttribute('aria-label') || '').trim().slice(0, 40) });
+  });
+  return out;
+}
+"""
+
+
+class MuzJet:
+    def __init__(self, ctx, pasta_diag):
+        self.ctx, self.diag, self.page = ctx, pasta_diag, None
+        self.diag_feito = False
+
+    def entrar(self):
+        p = self.page = self.ctx.new_page()
+        log("\n💿 Abrindo o MuzJet…")
+        p.goto(MUZJET, wait_until="domcontentloaded")
+        for i in range(900):
+            host = re.sub(r"^https?://([^/]+).*$", r"\1", p.url)
+            if host and host != "muzjet.com" and "muzjet" in host:
+                try:
+                    p.wait_for_load_state("networkidle", timeout=15000)
+                except PWTimeout:
+                    pass
+                log("   ✔ MuzJet conectado (%s)." % host)
+                return True
+            if i == 5:
+                log("   Entre na sua conta do MuzJet na janela do navegador.")
+                log("   (Fico esperando. Depois do login ele vai sozinho pra página de busca.)")
+            time.sleep(1)
+        return False
+
+    def _campo_busca(self):
+        p = self.page
+        for s in BUSCA_SEL:
+            loc = p.locator(s)
+            for k in range(min(loc.count(), 5)):
+                el = loc.nth(k)
+                if el.is_visible():
+                    return el
+        loc = p.locator('input[type="text"], input:not([type])')
+        for k in range(min(loc.count(), 10)):
+            el = loc.nth(k)
+            if el.is_visible():
+                return el
+        return None
+
+    def salvar_diag(self, nome):
+        try:
+            self.diag.mkdir(parents=True, exist_ok=True)
+            base = self.diag / nome_arquivo(nome)
+            (base.with_suffix(".html")).write_text(self.page.content(), encoding="utf-8")
+            self.page.screenshot(path=str(base.with_suffix(".png")), full_page=True)
+            log("   📸 Salvei a página em %s (.html e .png) — mande pro Claude se der errado." % base)
+        except Exception as e:
+            log("   (não consegui salvar o diagnóstico: %s)" % e)
+
+    def buscar(self, consulta):
+        campo = self._campo_busca()
+        if not campo:
+            self.salvar_diag("sem-campo-de-busca")
+            raise RuntimeError("não achei o campo de busca do MuzJet")
+        campo.click()
+        campo.fill("")
+        campo.type(consulta, delay=25)
+        campo.press("Enter")
+        try:
+            self.page.wait_for_load_state("networkidle", timeout=12000)
+        except PWTimeout:
+            pass
+        time.sleep(1.2)
+        return self.page.evaluate(ACHA_LINHAS_JS, DOWN_SEL)
+
+    def baixar(self, mus, destino_base):
+        """Procura e baixa. Devolve (situação, detalhe)."""
+        tit, art = mus["titulo"], mus["artista"]
+        principal = art.split(",")[0].strip()
+        tentativas = [principal + " " + limpa_titulo(tit), limpa_titulo(tit)]
+        melhor, nota_m = None, 0
+        for q in tentativas:
+            linhas = self.buscar(q)
+            if not self.diag_feito:
+                self.diag_feito = True
+                self.salvar_diag("primeira-busca")
+            for ln in linhas:
+                n = nota(ln["txt"], tit, art)
+                if n > nota_m:
+                    melhor, nota_m = ln, n
+            if nota_m >= 0.75:
+                break
+            pausa(0.8, 1.6)
+        if not melhor or nota_m < 0.55:
+            return "nao_achou", "melhor resultado: %.0f%%" % (nota_m * 100)
+
+        alvo = self.page.locator('[data-crate="%s"]' % melhor["i"]).first
+        try:
+            with self.page.expect_download(timeout=25000) as dl:
+                alvo.click()
+            d = dl.value
+        except PWTimeout:
+            # alguns sites abrem um menu de versões: tenta o 1º link de download que apareceu
+            novos = self.page.evaluate(ACHA_LINHAS_JS, DOWN_SEL)
+            outros = [x for x in novos if x["i"] != melhor["i"]]
+            if not outros:
+                self.salvar_diag("clique-sem-download " + tit)
+                return "erro", "cliquei mas não veio arquivo"
+            try:
+                with self.page.expect_download(timeout=25000) as dl:
+                    self.page.locator('[data-crate="%s"]' % outros[0]["i"]).first.click()
+                d = dl.value
+            except PWTimeout:
+                self.salvar_diag("clique-sem-download " + tit)
+                return "erro", "cliquei mas não veio arquivo"
+        ext = Path(d.suggested_filename or "").suffix or ".mp3"
+        final = destino_base.with_suffix(ext)
+        d.save_as(str(final))
+        return "ok", "%s (%.0f%%)" % (final.name, nota_m * 100)
+
+
+
+# ---------------------------------------------------------------- pasta / o que já tenho
+EXTS = (".mp3", ".wav", ".aiff", ".aif", ".flac", ".m4a", ".zip")
+
+
+def base_da(pasta, pl_nome, m):
+    return pasta / nome_arquivo(pl_nome) / nome_arquivo("%s - %s" % (m["artista"].split(",")[0], m["titulo"]))
+
+
+def arquivo_de(base):
+    for e in EXTS:
+        if base.with_suffix(e).exists():
+            return base.with_suffix(e)
+    return None
+
+
+def acha_em_outra(pasta, base):
+    """A mesma música já baixada em outra playlist? (aí só copia)"""
+    for e in EXTS:
+        for f in pasta.glob("*/" + base.name + e):
+            if f.parent != base.parent:
+                return f
+    return None
+
+
+def marcar_situacao(pasta):
+    with TRAVA:
+        for pl in EST["playlists"]:
+            tem = 0
+            for m in pl["musicas"]:
+                f = arquivo_de(base_da(pasta, pl["nome"], m))
+                if f:
+                    m["st"], m["arq"] = "tem", f.name
+                    tem += 1
+                elif m.get("st") in (None, "tem", "baixando"):
+                    m["st"], m["arq"] = "falta", ""
+            pl["tem"] = tem
+
+
+def montar_playlists(lista):
+    out = []
+    for i, p in enumerate(lista):
+        mus = []
+        for j, m in enumerate(p.get("musicas") or []):
+            mus.append({"id": "%d-%d" % (i, j), "titulo": m["titulo"], "artista": m["artista"],
+                        "dur": m.get("dur") or 0, "st": None, "det": "", "arq": ""})
+            k = chave(mus[-1])
+            if k in NAO_ACHOU:
+                mus[-1]["st"], mus[-1]["det"] = "nao_achou", "não achei no MuzJet em " + time.strftime("%d/%m %H:%M", time.localtime(NAO_ACHOU[k]))
+        out.append({"id": p.get("id") or "csv%d" % i, "nome": p["nome"], "total": len(mus), "tem": 0, "musicas": mus})
+    return out
+
+
+# ---------------------------------------------------------------- trabalho (fica no 1º plano)
+class Trabalho:
+    def __init__(self, a, pasta):
+        self.a, self.pasta = a, pasta
+        self.ctx = self.sp = self.mj = None
+
+    def carregar(self, quieto=False):
+        a = self.a
+        if a.csv:
+            lista = musicas_dos_csv(a.csv)
+            muda(spotify="csv")
+        else:
+            muda(spotify="entrando", aviso="Se pedir, entre na sua conta do Spotify na janela do navegador que abriu.")
+            pg = self.ctx.pages[0] if self.ctx.pages else self.ctx.new_page()
+            if not self.sp.entrar(pg):
+                muda(spotify="erro", aviso="Não consegui entrar no Spotify. Feche e abra de novo.")
+                return
+            muda(spotify="ok", aviso="", ocupado="Lendo suas playlists…")
+            pls = self.sp.playlists()
+            lista = []
+            for k, p in enumerate(pls, 1):
+                muda(ocupado="Lendo playlists… %d de %d" % (k, len(pls)), prog={"feito": k, "total": len(pls), "atual": p["nome"]})
+                p["musicas"] = self.sp.musicas(p["id"])
+                lista.append(p)
+        if quieto and not lista and EST["playlists"]:
+            muda(ocupado="", prog=None)
+            log("⚠ O Spotify não respondeu agora; tento de novo na próxima.")
+            return
+        muda(playlists=montar_playlists(lista), ocupado="", prog=None)
+        marcar_situacao(self.pasta)
+        n = sum(len(p["musicas"]) for p in EST["playlists"])
+        if not quieto:
+            log("✔ %d playlists, %d músicas." % (len(EST["playlists"]), n))
+
+    def entrar_muzjet(self):
+        if EST["muzjet"] == "ok":
+            return True
+        muda(muzjet="entrando", aviso="Entre na sua conta do MuzJet na janela do navegador (só na 1ª vez).")
+        ok = self.mj.entrar()
+        muda(muzjet="ok" if ok else "erro", aviso="" if ok else "Não consegui entrar no MuzJet.")
+        return ok
+
+    def fila(self, ids, auto=False):
+        out, vistos, agora = [], set(), time.time()
+        for pl in EST["playlists"]:
+            if ids and pl["id"] not in ids:
+                continue
+            if auto and pl["id"] in EST["ignorar"]:
+                continue
+            for m in pl["musicas"]:
+                if m["st"] not in ("falta", "nao_achou", "erro"):
+                    continue
+                if auto and agora - NAO_ACHOU.get(chave(m), 0) < 86400:
+                    continue
+                out.append((pl, m))
+        return out
+
+    def baixar(self, ids, musica=None, auto=False):
+        if musica:
+            fila = [(pl, m) for pl in EST["playlists"] for m in pl["musicas"] if m["id"] == musica]
+        else:
+            fila = self.fila(ids, auto)
+        if not fila:
+            if not auto:
+                log("Nada pra baixar aí — já tem tudo.")
+            return
+        if not self.entrar_muzjet():
+            return
+        PARAR.clear()
+        rel = self.pasta / ("relatorio-%s.csv" % time.strftime("%Y-%m-%d_%H%M"))
+        tot = {"ok": 0, "copiada": 0, "nao_achou": 0, "erro": 0}
+        with open(rel, "w", newline="", encoding="utf-8") as fr:
+            w = csv.writer(fr)
+            w.writerow(["playlist", "artista", "musica", "situacao", "detalhe"])
+            for k, (pl, m) in enumerate(fila, 1):
+                if PARAR.is_set():
+                    log("⏹ Parado.")
+                    break
+                muda(ocupado="Baixando %d de %d" % (k, len(fila)),
+                     prog={"feito": k - 1, "total": len(fila), "atual": "%s — %s" % (m["artista"], m["titulo"])})
+                base = base_da(self.pasta, pl["nome"], m)
+                base.parent.mkdir(parents=True, exist_ok=True)
+                with TRAVA:
+                    m["st"], m["det"] = "baixando", ""
+                outra = acha_em_outra(self.pasta, base)
+                if outra:
+                    import shutil
+                    shutil.copy2(outra, base.with_suffix(outra.suffix))
+                    sit, det = "copiada", "copiei de “%s”" % outra.parent.name
+                else:
+                    try:
+                        sit, det = self.mj.baixar(m, base)
+                    except Exception as e:
+                        sit, det = "erro", str(e)[:140]
+                tot[sit] = tot.get(sit, 0) + 1
+                if sit == "nao_achou":
+                    NAO_ACHOU[chave(m)] = time.time()
+                elif sit in ("ok", "copiada"):
+                    NAO_ACHOU.pop(chave(m), None)
+                w.writerow([pl["nome"], m["artista"], m["titulo"], sit, det])
+                fr.flush()
+                with TRAVA:
+                    m["st"] = "tem" if sit in ("ok", "copiada") else sit
+                    m["det"] = det
+                    if m["st"] == "tem":
+                        f = arquivo_de(base)
+                        m["arq"] = f.name if f else ""
+                        pl["tem"] = sum(1 for x in pl["musicas"] if x["st"] == "tem")
+                sim = {"ok": "✔", "copiada": "✔", "nao_achou": "✖ não achei", "erro": "⚠"}.get(sit, sit)
+                log("%s %s — %s  %s" % (sim, m["artista"], m["titulo"], det))
+                if not outra:
+                    pausa()
+        muda(ocupado="", prog=None)
+        cfg_gravar()
+        log("🏁 %d baixadas · %d copiadas · %d não achei · %d erro" % (tot["ok"], tot["copiada"], tot["nao_achou"], tot["erro"]))
+
+    def agendar(self):
+        muda(proxima=time.time() + EST["intervalo"] * 60 if EST["auto"] else 0)
+
+    def rodada_auto(self):
+        """Confere o Spotify e baixa sozinho o que entrou de novo."""
+        log("🤖 Conferindo o Spotify…")
+        try:
+            antes = {(pl["id"], chave(m)) for pl in EST["playlists"] for m in pl["musicas"]}
+            self.carregar(quieto=True)
+            novas = [m for pl in EST["playlists"] for m in pl["musicas"] if (pl["id"], chave(m)) not in antes]
+            if antes and novas:
+                log("🆕 %d música(s) nova(s) nas playlists." % len(novas))
+            self.baixar([], auto=True)
+        finally:
+            muda(ultima=time.time())
+            self.agendar()
+
+    def rodar(self):
+        cfg_ler()
+        with sync_playwright() as pw:
+            self.ctx = pw.chromium.launch_persistent_context(
+                str(PERFIL), headless=False, accept_downloads=True,
+                viewport={"width": 1200, "height": 820}, locale="pt-BR")
+            self.sp = Spotify(self.ctx)
+            self.mj = MuzJet(self.ctx, DIAG)
+            try:
+                self.carregar()
+                if EST["auto"]:
+                    log("🤖 Automático ligado: baixando o que falta e conferindo o Spotify a cada %d min." % EST["intervalo"])
+                    self.rodada_auto()
+                self.laco()
+            finally:
+                self.ctx.close()
+
+    def laco(self):
+        while True:
+            try:
+                c = CMDS.get(timeout=0.5)
+            except queue.Empty:
+                if EST["auto"] and EST["proxima"] and time.time() >= EST["proxima"]:
+                    self.rodada_auto()
+                continue
+            ac = c.get("acao")
+            try:
+                if ac == "sair":
+                    return
+                if ac == "atualizar":
+                    self.carregar()
+                elif ac == "conferir":
+                    marcar_situacao(self.pasta)
+                    log("✔ Conferi a pasta de novo.")
+                elif ac == "baixar":
+                    self.baixar(c.get("ids") or [], c.get("musica"))
+                elif ac == "muzjet":
+                    self.entrar_muzjet()
+                elif ac == "agora":
+                    self.rodada_auto()
+                elif ac == "auto":
+                    muda(auto=bool(c.get("on")))
+                    if c.get("intervalo"):
+                        muda(intervalo=max(2, int(c["intervalo"])))
+                    self.agendar()
+                    cfg_gravar()
+                    log("🤖 Automático %s." % ("LIGADO — confiro o Spotify a cada %d min" % EST["intervalo"] if EST["auto"] else "desligado"))
+                elif ac == "ignorar":
+                    with TRAVA:
+                        ig = set(EST["ignorar"])
+                        (ig.add if c.get("on") else ig.discard)(c.get("id"))
+                        EST["ignorar"] = sorted(ig)
+                    cfg_gravar()
+            except Exception as e:
+                log("⚠ %s" % e)
+                muda(ocupado="", prog=None)
+
+
+class Demo(Trabalho):
+    """Só pra ver a interface, sem navegador nem downloads."""
+    def rodar(self):
+        ex = [
+            ("Warm-up Sexta", [("Fred again..", "Delilah (pull me out of this)", 274), ("Peggy Gou", "(It Goes Like) Nanana", 217),
+                               ("Disclosure", "Latch", 255), ("Kerri Chandler", "Rain", 418), ("Purple Disco Machine", "Hypnotized", 223),
+                               ("Mochakk", "Jealous", 238), ("Dom Dolla", "Saving Up", 199)]),
+            ("Peak Time", [("Fisher", "Losing It", 249), ("John Summit", "Where You Are", 236), ("Chris Lake", "Turn Off The Lights", 212),
+                           ("Vintage Culture", "Free", 205), ("Solomun", "Home", 310)]),
+            ("Clássicos 2000s", [("Daft Punk", "One More Time", 320), ("Stardust", "Music Sounds Better With You", 261),
+                                 ("Eric Prydz", "Call On Me", 171), ("Benny Benassi", "Satisfaction", 285)]),
+        ]
+        lista = [{"id": "d%d" % i, "nome": n, "musicas": [{"titulo": t, "artista": a, "dur": d} for a, t, d in ms]} for i, (n, ms) in enumerate(ex)]
+        muda(spotify="ok", playlists=montar_playlists(lista))
+        rnd = random.Random(3)
+        with TRAVA:
+            for pl in EST["playlists"]:
+                for m in pl["musicas"]:
+                    m["st"] = "tem" if rnd.random() < 0.45 else "falta"
+                    if m["st"] == "tem":
+                        m["arq"] = "%s - %s.mp3" % (m["artista"], m["titulo"])
+                pl["tem"] = sum(1 for m in pl["musicas"] if m["st"] == "tem")
+        log("✔ Modo demonstração: %d playlists de exemplo." % len(lista))
+        muda(auto=True, ultima=time.time() - 240)
+        self.agendar()
+        self.laco()
+
+    def rodada_auto(self):
+        log("🤖 (demo) conferindo o Spotify…")
+        muda(ultima=time.time())
+        self.agendar()
+
+    def entrar_muzjet(self):
+        muda(muzjet="ok")
+        return True
+
+    def baixar(self, ids, musica=None, auto=False):
+        fila = [(pl, m) for pl in EST["playlists"] for m in pl["musicas"] if m["id"] == musica] if musica else self.fila(ids, auto)
+        PARAR.clear()
+        self.entrar_muzjet()
+        for k, (pl, m) in enumerate(fila, 1):
+            if PARAR.is_set():
+                break
+            muda(ocupado="Baixando %d de %d" % (k, len(fila)), prog={"feito": k - 1, "total": len(fila), "atual": m["titulo"]})
+            with TRAVA:
+                m["st"] = "baixando"
+            time.sleep(1.2)
+            ok = random.random() < 0.8
+            with TRAVA:
+                m["st"] = "tem" if ok else "nao_achou"
+                m["det"] = "" if ok else "melhor resultado: 41%"
+                m["arq"] = "%s - %s.mp3" % (m["artista"], m["titulo"]) if ok else ""
+                pl["tem"] = sum(1 for x in pl["musicas"] if x["st"] == "tem")
+            log(("✔ " if ok else "✖ não achei ") + m["titulo"])
+        muda(ocupado="", prog=None)
+
+
+# ---------------------------------------------------------------- interface (servidor local)
+class Web(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def _resp(self, cod, corpo, tipo="application/json"):
+        b = corpo if isinstance(corpo, bytes) else corpo.encode("utf-8")
+        self.send_response(cod)
+        self.send_header("Content-Type", tipo + "; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(b)
+
+    def do_GET(self):
+        if self.path in ("/", "/index.html"):
+            return self._resp(200, (AQUI / "interface.html").read_bytes(), "text/html")
+        if self.path.startswith("/api/estado"):
+            with TRAVA:
+                return self._resp(200, json.dumps(EST, ensure_ascii=False))
+        self._resp(404, "{}")
+
+    def do_POST(self):
+        if not self.path.startswith("/api/cmd"):
+            return self._resp(404, "{}")
+        n = int(self.headers.get("Content-Length") or 0)
+        try:
+            c = json.loads(self.rfile.read(n) or b"{}")
+        except Exception:
+            c = {}
+        ac = c.get("acao")
+        if ac == "parar":
+            PARAR.set()
+        elif ac == "pasta":
+            alvo = EST["pasta"]
+            if c.get("playlist"):
+                alvo = str(Path(EST["pasta"]) / nome_arquivo(c["playlist"]))
+            Path(alvo).mkdir(parents=True, exist_ok=True)
+            subprocess.Popen(["open", alvo] if sys.platform == "darwin" else ["xdg-open", alvo])
+        else:
+            CMDS.put(c)
+        self._resp(200, '{"ok":true}')
+
+
+def main():
+    ap = argparse.ArgumentParser(description="BPM Hunter")
+    ap.add_argument("--pasta", default=str(PASTA_PADRAO))
+    ap.add_argument("--csv")
+    ap.add_argument("--demo", action="store_true")
+    ap.add_argument("--porta", type=int, default=PORTA)
+    ap.add_argument("--sem-abrir", action="store_true")
+    a = ap.parse_args()
+
+    pasta = Path(a.pasta).expanduser()
+    pasta.mkdir(parents=True, exist_ok=True)
+    CASA.mkdir(parents=True, exist_ok=True)
+    muda(pasta=str(pasta))
+
+    srv = ThreadingHTTPServer(("127.0.0.1", a.porta), Web)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    url = "http://127.0.0.1:%d/" % a.porta
+    print("🎛  BPM Hunter v%s — interface em %s" % (VERSAO, url))
+    print("    Músicas em: %s" % pasta)
+    print("    Pra fechar: Ctrl+C aqui.")
+    if not a.sem_abrir:
+        webbrowser.open(url)
+
+    if a.demo:
+        t = Demo(a, pasta)
+    else:
+        if not sync_playwright:
+            print("Falta instalar. Rode primeiro o instalar.command.")
+            sys.exit(1)
+        t = Trabalho(a, pasta)
+    try:
+        t.rodar()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        srv.shutdown()
+
+
+if __name__ == "__main__":
+    main()

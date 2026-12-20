@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "1.0"
+VERSAO = "1.1"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -560,9 +560,21 @@ class Trabalho:
     def rodar(self):
         cfg_ler()
         with sync_playwright() as pw:
-            self.ctx = pw.chromium.launch_persistent_context(
-                str(PERFIL), headless=False, accept_downloads=True,
-                viewport={"width": 1200, "height": 820}, locale="pt-BR")
+            # Sem a marca de "navegador automatizado" (é ela que faz o Spotify pedir
+            # captcha sem fim). Usa o Google Chrome de verdade se estiver instalado.
+            opc = dict(headless=False, accept_downloads=True, no_viewport=True,
+                       locale="pt-BR",
+                       ignore_default_args=["--enable-automation"],
+                       args=["--disable-blink-features=AutomationControlled",
+                             "--start-maximized"])
+            try:
+                self.ctx = pw.chromium.launch_persistent_context(
+                    str(PERFIL) + "-chrome", channel="chrome", **opc)
+                log("🌐 Usando o seu Google Chrome (janela separada).")
+            except Exception:
+                self.ctx = pw.chromium.launch_persistent_context(str(PERFIL), **opc)
+            self.ctx.add_init_script(
+                "Object.defineProperty(navigator,'webdriver',{get:()=>undefined})")
             self.sp = Spotify(self.ctx)
             self.mj = MuzJet(self.ctx, DIAG)
             try:

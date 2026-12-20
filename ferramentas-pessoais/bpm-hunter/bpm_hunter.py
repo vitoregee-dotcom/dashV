@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "2.1"
+VERSAO = "2.2"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -196,6 +196,11 @@ class Spotify:
         for i in range(1800):
             if FECHAR.is_set():
                 return False
+            if TICK[0]:
+                try:
+                    TICK[0]()
+                except Exception:
+                    pass
             if CONECTAR.is_set():
                 CONECTAR.clear()
                 self.token = None
@@ -425,7 +430,39 @@ class MuzJet:
         self.ctx, self.diag, self.page = ctx, pasta_diag, None
         self.diag_feito = False
 
+    # v2.2: abre o MuzJet numa aba ATRÁS, sem trazer o navegador pra frente.
+    # Já logado (o navegador lembra) = fica verde sozinho.
+    def abrir_fundo(self):
+        try:
+            if self.page is None or self.page.is_closed():
+                self.page = self.ctx.new_page()
+                self.page.goto(MUZJET, wait_until="domcontentloaded", timeout=30000)
+        except Exception as e:
+            log("⚠ MuzJet não abriu agora (%s)." % str(e)[:80])
+
+    def logado(self):
+        try:
+            if self.page is None or self.page.is_closed():
+                return False
+            host = re.sub(r"^https?://([^/]+).*$", r"\1", self.page.url or "")
+            return bool(host) and host != "muzjet.com" and "muzjet" in host
+        except Exception:
+            return False
+
+    def mostrar(self):
+        try:
+            if self.page is None or self.page.is_closed():
+                self.abrir_fundo()
+            self.page.bring_to_front()
+            if "muzjet" not in (self.page.url or ""):
+                self.page.goto(MUZJET, wait_until="domcontentloaded")
+        except Exception:
+            pass
+        trazer_chrome()
+
     def entrar(self):
+        if self.logado():
+            return True
         if self.page is None or self.page.is_closed():
             self.page = self.ctx.new_page()
         p = self.page
@@ -607,6 +644,7 @@ def montar_playlists(lista):
 CHROME_PORTA = 9333
 CONECTAR = threading.Event()
 MJ_FRENTE = threading.Event()
+TICK = [None]  # v2.2: quem confere o MuzJet enquanto o Spotify espera
 CHROME_PID = [None]
 
 def trazer_chrome():
@@ -712,6 +750,7 @@ class Trabalho:
             pls = self.sp.playlists()
             lista = []
             for k, p in enumerate(pls, 1):
+                self.mj_tick()
                 muda(ocupado="Lendo playlists… %d de %d" % (k, len(pls)), prog={"feito": k, "total": len(pls), "atual": p["nome"]})
                 p["musicas"] = self.sp.musicas(p["id"])
                 if not p["musicas"]:
@@ -729,8 +768,20 @@ class Trabalho:
         if not quieto:
             log("✔ %d playlists, %d músicas." % (len(EST["playlists"]), n))
 
+    def mj_tick(self):
+        """v2.2: confere o MuzJet sem parar o resto (lendo playlists, esperando comando)."""
+        if not self.mj:
+            return
+        if MJ_FRENTE.is_set():
+            MJ_FRENTE.clear()
+            self.mj.mostrar()
+        if EST["muzjet"] != "ok" and self.mj.logado():
+            muda(muzjet="ok", aviso="")
+            log("   ✔ MuzJet conectado.")
+
     def entrar_muzjet(self):
-        if EST["muzjet"] == "ok":
+        if EST["muzjet"] == "ok" or (self.mj and self.mj.logado()):
+            muda(muzjet="ok")
             return True
         muda(muzjet="entrando", aviso="Entre na sua conta do MuzJet na janela do navegador (só na 1ª vez).")
         ok = self.mj.entrar()
@@ -853,7 +904,21 @@ class Trabalho:
                 log("⚠ Não consegui preparar o Spotify (%s)." % e)
             self.sp = Spotify(self.ctx)
             self.mj = MuzJet(self.ctx, DIAG)
+            TICK[0] = self.mj_tick
             try:
+                muda(muzjet="entrando")
+                self.mj.abrir_fundo()
+                try:
+                    (self.ctx.pages[0]).bring_to_front()
+                except Exception:
+                    pass
+                time.sleep(3)
+                if self.mj.logado():
+                    muda(muzjet="ok")
+                    log("✔ MuzJet conectado.")
+                else:
+                    muda(muzjet="sair")
+                    log("💿 MuzJet: entre na sua conta 1x (clique em MuzJet lá em cima). O navegador lembra depois.")
                 self.carregar()
                 if EST["auto"]:
                     log("🤖 Automático ligado: baixando o que falta e conferindo o Spotify a cada %d min." % EST["intervalo"])
@@ -870,6 +935,7 @@ class Trabalho:
             try:
                 c = CMDS.get(timeout=0.5)
             except queue.Empty:
+                self.mj_tick()
                 if EST["auto"] and EST["proxima"] and time.time() >= EST["proxima"]:
                     self.rodada_auto()
                 continue
@@ -996,15 +1062,15 @@ class Web(BaseHTTPRequestHandler):
         if ac == "parar":
             PARAR.set()
         elif ac == "conectar":
+            if EST["spotify"] in ("ok", "csv"):
+                return self._resp(200, "{}")
             CONECTAR.set()
             trazer_chrome()
             if EST["spotify"] != "entrando":
                 log("⏳ Ainda estou abrindo o navegador — assim que ele abrir, vai direto pra tela de login do Spotify.")
         elif ac == "muzjet":
+            # v2.2: só mostra a aba do MuzJet (quem confere o login é o mj_tick)
             MJ_FRENTE.set()
-            trazer_chrome()
-            if EST["muzjet"] != "entrando":
-                CMDS.put({"acao": "muzjet"})
         elif ac == "auto":
             muda(auto=bool(c.get("on")))
             if c.get("intervalo"):

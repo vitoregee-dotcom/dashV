@@ -46,7 +46,9 @@ cat > "$APP/Contents/MacOS/bpmhunter" <<SH
 if curl -s -m 2 http://127.0.0.1:8765/api/estado >/dev/null 2>&1; then open http://127.0.0.1:8765/; exit 0; fi
 cd "$D"
 if [ ! -f .venv/.ok ]; then open -a Terminal "$D/abrir.command"; exit 0; fi
-nohup bash "$D/abrir.command" --escondido >> "\$HOME/.bpm-hunter/log.txt" 2>&1 &
+# v1.6: fica rodando aqui mesmo (o Mac fecha o que o app deixa "solto" quando ele termina)
+echo "\$(date '+%d/%m %H:%M') ▶ aberto pelo ícone" >> "\$HOME/.bpm-hunter/log.txt"
+exec bash "$D/abrir.command" --escondido >> "\$HOME/.bpm-hunter/log.txt" 2>&1
 SH
 chmod +x "$APP/Contents/MacOS/bpmhunter"
 # Desenho do ícone (rosa, das ondas de som)

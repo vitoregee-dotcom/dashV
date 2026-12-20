@@ -2,7 +2,7 @@
 # BPM Hunter — clique duas vezes pra abrir. Na 1ª vez ele instala o que precisa (uns minutos).
 # v1.4: também cria o app "BPM Hunter" (Aplicativos + Mesa + Dock) — dali pra frente é só clicar nele.
 cd "$(dirname "$0")"
-U=https://vitoregee-dotcom.github.io/dashV/ferramentas-pessoais/bpm-hunter
+U=https://raw.githubusercontent.com/vitoregee-dotcom/dashV/main/ferramentas-pessoais/bpm-hunter
 # Atualiza este próprio arquivo (se mudou, recomeça com o novo)
 if [ -z "$BPM_NOVO" ] && curl -fsSL "$U/abrir.command?t=$(date +%s)" -o abrir.command.novo 2>/dev/null; then
   if ! cmp -s abrir.command.novo abrir.command; then mv abrir.command.novo abrir.command; chmod +x abrir.command; BPM_NOVO=1 exec bash abrir.command "$@"; fi

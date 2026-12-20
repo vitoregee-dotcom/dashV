@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "2.6"
+VERSAO = "2.7"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -1362,7 +1362,7 @@ class Demo(Trabalho):
 
 # ---------------------------------------------------------------- v2.6: celular (Tailscale) + atualizar de longe
 REMOTO_ARQ = CASA / "remoto.json"
-ATU_URL = "https://vitoregee-dotcom.github.io/dashV/ferramentas-pessoais/bpm-hunter"
+ATU_URL = "https://raw.githubusercontent.com/vitoregee-dotcom/dashV/main/ferramentas-pessoais/bpm-hunter"
 REMOTO = {"pin": "", "nova": "", "ips": [], "conf": 0}
 
 

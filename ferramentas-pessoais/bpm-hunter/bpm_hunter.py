@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "2.4"
+VERSAO = "2.5"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -787,34 +787,44 @@ def bib_carregar():
 VERSAO_RE = re.compile(r"\b(remix|rmx|edit|bootleg|vip|mashup|flip|rework|dub|acapella|instrumental|extended|radio|club|live)\b", re.I)
 
 
-def acha_no_mac(m):
-    """A música da playlist já existe em algum lugar do Mac? Devolve o caminho."""
+def acha_no_mac_todos(m):
+    """v2.5: TODAS as versões dessa música que estão no Mac (original, Remix, Dub, Edit, Extended…).
+    Spotify pede a original e você tem o Remix/Dub/Edit = serve (fica com o nome da versão).
+    Spotify pede uma versão específica (ex.: Remix) = só arquivo com essa versão."""
     if not BIB["arqs"]:
-        return None
+        return []
     tit = limpa_titulo(m["titulo"])
     tw = [w for w in palavras(tit) if len(w) > 2] or palavras(tit)
     if not tw:
-        return None
+        return []
     raro = min(tw, key=lambda w: len(BIB["idx"].get(w, [])) or 10 ** 9)
     cand = BIB["idx"].get(raro, [])
     if len(cand) > 4000:
-        return None
-    vers_sp = set(w.lower() for w in VERSAO_RE.findall(m["titulo"]))
-    melhor, nm = None, 0
+        return []
+    vers_sp = set(w.lower() for w in VERSAO_RE.findall(m["titulo"])) - {"extended", "radio", "club"}
+    por_vers = {}
     for i in cand:
         a = BIB["arqs"][i]
         if not os.path.exists(a["p"]):
             continue
         n = nota(a["x"], m["titulo"], m["artista"])
-        # versão diferente (remix x original) não serve
         vers_f = set(w.lower() for w in VERSAO_RE.findall(a["t"] + " " + Path(a["p"]).stem))
-        if vers_sp != vers_f and (vers_sp or vers_f & {"remix", "rmx", "bootleg", "vip", "mashup", "acapella", "instrumental", "flip", "rework"}):
-            n -= 0.25
-        if n > nm or (abs(n - nm) < 0.01 and melhor and a["s"] > melhor["s"]):
-            melhor, nm = a, n
-    if melhor and nm >= 0.82:
-        return Path(melhor["p"])
-    return None
+        if vers_sp and not (vers_sp <= vers_f):
+            n -= 0.25  # Spotify pediu uma versão que esse arquivo não é
+        if n < 0.82:
+            continue
+        k = norm(versao_do_arquivo(a, m["titulo"])) or "original"
+        b = por_vers.get(k)
+        if not b or n > b[1] + 0.01 or (abs(n - b[1]) <= 0.01 and a["s"] > b[0]["s"]):
+            por_vers[k] = (a, n)
+    res = sorted(por_vers.values(), key=lambda x: -x[1])
+    return [Path(a["p"]) for a, n in res]
+
+
+def acha_no_mac(m):
+    """A música da playlist já existe em algum lugar do Mac? Devolve o caminho (a melhor)."""
+    t = acha_no_mac_todos(m)
+    return t[0] if t else None
 
 
 def gravar_tags(f, artista, titulo):
@@ -1092,17 +1102,19 @@ class Trabalho:
                 with TRAVA:
                     m["st"], m["det"] = "baixando", ""
                 outra = acha_em_outra(self.pasta, base)
-                do_mac = None if outra else acha_no_mac(m)
+                todos_mac = [] if outra else acha_no_mac_todos(m)
+                do_mac = todos_mac[0] if todos_mac else None
                 if outra:
                     import shutil
                     shutil.copy2(outra, base.with_suffix(outra.suffix))
                     sit, det = "copiada", "copiei de “%s”" % outra.parent.name
                 elif do_mac:
                     org = do_mac.parent.name
-                    mover_do_mac(do_mac, base, m, self.pasta)
+                    for f2 in todos_mac:
+                        mover_do_mac(f2, base, m, self.pasta)
                     bib_salvar()
                     outra = do_mac
-                    sit, det = "copiada", "já tinha no Mac (movi de “%s”)" % org
+                    sit, det = "copiada", "já tinha no Mac (movi de “%s”%s)" % (org, " · %d versões" % len(todos_mac) if len(todos_mac) > 1 else "")
                 else:
                     try:
                         sit, det = self.mj.baixar(m, base)
@@ -1146,14 +1158,19 @@ class Trabalho:
                 if m["st"] == "tem":
                     continue
                 base = base_da(self.pasta, pl["nome"], m)
-                f = acha_no_mac(m)
-                if not f:
+                fs = acha_no_mac_todos(m)
+                if not fs:
                     continue
-                try:
-                    final = mover_do_mac(f, base, m, self.pasta)
-                except Exception as e:
-                    log("   ⚠ não movi %s (%s)" % (f.name, e))
+                final = None
+                for f in fs:
+                    try:
+                        r = mover_do_mac(f, base, m, self.pasta)
+                        final = final or r
+                    except Exception as e:
+                        log("   ⚠ não movi %s (%s)" % (f.name, e))
+                if not final:
                     continue
+                f = fs[0]
                 with TRAVA:
                     m["st"], m["arq"], m["det"] = "tem", final.name, "já tinha no Mac (%s)" % f.name
                 achei += 1

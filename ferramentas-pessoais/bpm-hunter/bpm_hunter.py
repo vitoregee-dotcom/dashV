@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "1.4"
+VERSAO = "1.5"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -466,8 +466,10 @@ CHROME_APPS = ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
                os.path.expanduser("~/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")]
 
 def abrir_chrome_real(pw):
-    """Abre o Google Chrome de verdade (processo normal, perfil só do BPM Hunter)
-    e conecta por depuração. Devolve o contexto ou None se não tiver Chrome."""
+    """Abre um navegador como programa NORMAL (sem "controlado por software de teste")
+    e só se conecta nele por depuração. 1º o seu Google Chrome; se ele for velho demais
+    pra conversar (Mac antigo, Chrome sem atualização), o Chromium que veio com o
+    BPM Hunter — também como programa normal. Devolve o contexto ou None."""
     import urllib.request
     url = "http://127.0.0.1:%d" % CHROME_PORTA
     def vivo():
@@ -475,24 +477,60 @@ def abrir_chrome_real(pw):
             urllib.request.urlopen(url + "/json/version", timeout=1).read(); return True
         except Exception:
             return False
-    if not vivo():
-        app = next((a for a in CHROME_APPS if os.path.exists(a)), None)
-        if not app:
-            return None
+    def fechar_porta():
+        # também o Chrome que ficou aberto de uma vez anterior (pid perdido)
+        subprocess.call(["pkill", "-f", "remote-debugging-port=%d" % CHROME_PORTA],
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if CHROME_PID[0]:
+            try:
+                os.kill(CHROME_PID[0], 15)
+            except Exception:
+                pass
+        for _ in range(20):
+            if not vivo():
+                return
+            time.sleep(0.5)
+    def abrir(app, perfil):
         pr = subprocess.Popen([app, "--remote-debugging-port=%d" % CHROME_PORTA,
-                          "--user-data-dir=" + str(CASA / "chrome-real"),
-                          "--no-first-run", "--no-default-browser-check", "about:blank"],
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                               "--user-data-dir=" + str(CASA / perfil),
+                               "--no-first-run", "--no-default-browser-check", "about:blank"]
+                              + (["--headless=new", "--no-sandbox"] if os.environ.get("BPM_TESTE") else []),
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         CHROME_PID[0] = pr.pid
         for _ in range(60):
             if vivo():
-                break
+                return True
             time.sleep(0.5)
-        else:
-            return None
-    b = pw.chromium.connect_over_cdp(url)
-    log("🌐 Usando o seu Google Chrome (janela própria do BPM Hunter).")
-    return b.contexts[0] if b.contexts else b.new_context()
+        return False
+    def conectar(nome):
+        b = pw.chromium.connect_over_cdp(url)
+        log("🌐 Usando %s (janela própria do BPM Hunter)." % nome)
+        return b.contexts[0] if b.contexts else b.new_context()
+
+    # 1) o seu Google Chrome
+    app = next((a for a in CHROME_APPS if os.path.exists(a)), None)
+    if app and not getattr(abrir_chrome_real, "chrome_velho", False):
+        if vivo() or abrir(app, "chrome-real"):
+            try:
+                return conectar("o seu Google Chrome")
+            except Exception as e:
+                log("   ⚠ O seu Google Chrome é antigo demais pra isso (%s). Vou usar o navegador do BPM Hunter." % str(e)[:80])
+                abrir_chrome_real.chrome_velho = True
+                fechar_porta()
+    # 2) o Chromium do BPM Hunter, aberto como programa normal
+    try:
+        exe = pw.chromium.executable_path
+    except Exception:
+        exe = ""
+    if exe and os.path.exists(exe):
+        fechar_porta()
+        if vivo() or abrir(exe, "chromium-real"):
+            try:
+                return conectar("o navegador do BPM Hunter")
+            except Exception as e:
+                log("   ⚠ Não consegui conectar no navegador do BPM Hunter: %s" % str(e)[:120])
+                fechar_porta()
+    return None
 
 
 class Trabalho:
@@ -789,6 +827,8 @@ class Web(BaseHTTPRequestHandler):
         elif ac == "conectar":
             CONECTAR.set()
             trazer_chrome()
+            if EST["spotify"] != "entrando":
+                log("⏳ Ainda estou abrindo o navegador — assim que ele abrir, vai direto pra tela de login do Spotify.")
         elif ac == "fechar":
             CMDS.put({"acao": "sair"})
             FECHAR.set()

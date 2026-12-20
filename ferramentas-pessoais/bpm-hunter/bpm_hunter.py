@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "2.0"
+VERSAO = "2.1"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -1021,6 +1021,15 @@ class Web(BaseHTTPRequestHandler):
         elif ac == "fechar":
             CMDS.put({"acao": "sair"})
             FECHAR.set()
+            # v2.1: fecha de verdade mesmo se o trabalho estiver preso esperando um login
+            def _sair():
+                time.sleep(4)
+                try:
+                    subprocess.run(["pkill", "-f", "remote-debugging-port=9333"], timeout=5)
+                except Exception:
+                    pass
+                os._exit(0)
+            threading.Thread(target=_sair, daemon=True).start()
         elif ac == "pasta":
             alvo = EST["pasta"]
             if c.get("playlist"):

@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "1.8"
+VERSAO = "1.9"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -155,7 +155,41 @@ class Spotify:
         if h.lower().startswith("bearer ") and "spotify.com" in req.url:
             self.token = h.split(" ", 1)[1]
 
+    PL_JS = r"""() => { const out=[], vis=new Set();
+      for (const a of document.querySelectorAll('a[href*="/playlist/"]')) {
+        const m=(a.getAttribute('href')||'').match(/playlist\/([A-Za-z0-9]+)/); if(!m||vis.has(m[1])) continue;
+        const row=a.closest('[role="row"],li,[data-testid="rootlist-item"]')||a;
+        let nome=(row.querySelector('[data-encore-id="text"],p,span')||a).textContent.trim()||a.textContent.trim()||a.getAttribute('title')||'';
+        if(!nome) continue; vis.add(m[1]); out.push({id:m[1],nome:nome});
+      } return out; }"""
+
+    TR_JS = r"""() => { const out=[];
+      for (const r of document.querySelectorAll('[data-testid="tracklist-row"]')) {
+        const ri=(r.closest('[aria-rowindex]')||r).getAttribute('aria-rowindex')||'';
+        const tl=r.querySelector('[data-testid="internal-track-link"]');
+        const titulo=tl?tl.textContent.trim():'';
+        if(!titulo) continue;
+        const arts=[...new Set([...r.querySelectorAll('a[href*="/artist/"]')].map(a=>a.textContent.trim()).filter(Boolean))];
+        let dur=0; for(const el of r.querySelectorAll('div,span')){const t=(el.textContent||'').trim(); if(/^\d{1,2}:\d{2}$/.test(t)&&!el.children.length){const [mm,ss]=t.split(':');dur=(+mm)*60+(+ss);}}
+        out.push({k:ri+'|'+titulo, titulo, artista:arts.join(', '), dur});
+      } return out; }"""
+
+    ROLA_JS = r"""() => { const r=document.querySelector('[data-testid="tracklist-row"]'); let el=r;
+      while(el&&el!==document.body){const cs=getComputedStyle(el); if(/(auto|scroll)/.test(cs.overflowY)&&el.scrollHeight>el.clientHeight+20) break; el=el.parentElement;}
+      if(!el||el===document.body) el=document.querySelector('[data-overlayscrollbars-viewport],main')||document.scrollingElement;
+      const antes=el.scrollTop; el.scrollTop=antes+el.clientHeight*0.8; return el.scrollTop!==antes; }"""
+
+    def _pagina_logada(self, page):
+        try:
+            if "open.spotify.com" not in (page.url or ""):
+                return False
+            return page.locator('[data-testid="user-widget-link"],a[href*="/playlist/"]').count() > 0
+        except Exception:
+            return False
+
     def entrar(self, page):
+        self.page = page
+        self.modo_pagina = False
         log("\n🎧 Abrindo o Spotify…")
         page.goto("https://open.spotify.com/", wait_until="domcontentloaded")
         CONECTAR.clear()
@@ -186,6 +220,12 @@ class Spotify:
                         pass
             if self.token and self._logado():
                 log("   ✔ Spotify conectado.")
+                return True
+            # v1.9: o Spotify bloqueia (429) a leitura pela "porta da frente" com a chave do
+            # web player. Se a página já está logada, lê as playlists direto da página.
+            if i >= 8 and (getattr(self, "_ult_st", None) == 429 or i >= 25) and self._pagina_logada(page):
+                self.modo_pagina = True
+                log("   ✔ Spotify conectado (lendo pela página do Spotify).")
                 return True
             if i == 10:
                 log("   Se pedir, entre na sua conta do Spotify na janela do navegador.")
@@ -230,13 +270,14 @@ class Spotify:
             else:
                 log("   ⚠ Peguei a chave do Spotify, mas ele respondeu %s. Tentando de novo…" % st)
         if st == 429:
-            time.sleep(15)
             return False
         if not ok:
             self.token = None
         return ok
 
     def playlists(self):
+        if getattr(self, "modo_pagina", False):
+            return self._pl_pagina()
         out, url = [], "https://api.spotify.com/v1/me/playlists?limit=50"
         while url:
             j = self._get(url) or {}
@@ -250,7 +291,55 @@ class Spotify:
             url = j.get("next")
         return out
 
+    def _pl_pagina(self):
+        pg = self.page
+        try:
+            pg.goto("https://open.spotify.com/collection/playlists", wait_until="domcontentloaded")
+        except Exception:
+            pass
+        vis = {}
+        for _ in range(40):
+            time.sleep(1.2)
+            try:
+                for p in pg.evaluate(self.PL_JS):
+                    vis.setdefault(p["id"], {"id": p["id"], "nome": p["nome"], "total": "?"})
+                mexeu = pg.evaluate("""() => { let n=0; for (const el of document.querySelectorAll('*')) {
+                    const cs=getComputedStyle(el); if(/(auto|scroll)/.test(cs.overflowY)&&el.scrollHeight>el.clientHeight+20&&el.querySelector('a[href*="/playlist/"]')){
+                    const a=el.scrollTop; el.scrollTop=a+el.clientHeight*0.8; if(el.scrollTop!==a) n++; } } return n; }""")
+            except Exception:
+                mexeu = 0
+            if vis and not mexeu and _ > 3:
+                break
+        log("   📚 Achei %d playlists na página do Spotify." % len(vis))
+        return list(vis.values())
+
+    def _mus_pagina(self, pid):
+        pg = self.page
+        try:
+            pg.goto("https://open.spotify.com/playlist/" + pid, wait_until="domcontentloaded")
+            pg.wait_for_selector('[data-testid="tracklist-row"]', timeout=20000)
+        except Exception:
+            return []
+        vis, parado = {}, 0
+        for _ in range(400):
+            time.sleep(0.9)
+            try:
+                novas = 0
+                for t in pg.evaluate(self.TR_JS):
+                    if t["k"] not in vis:
+                        vis[t["k"]] = t
+                        novas += 1
+                mexeu = pg.evaluate(self.ROLA_JS)
+            except Exception:
+                novas, mexeu = 0, False
+            parado = 0 if (novas or mexeu) else parado + 1
+            if parado >= 3:
+                break
+        return [{"titulo": t["titulo"], "artista": t["artista"], "dur": t["dur"]} for t in vis.values()]
+
     def musicas(self, pid):
+        if getattr(self, "modo_pagina", False):
+            return self._mus_pagina(pid)
         for rota in ("items", "tracks"):
             out, url = [], "https://api.spotify.com/v1/playlists/%s/%s?limit=100" % (pid, rota)
             ok = True

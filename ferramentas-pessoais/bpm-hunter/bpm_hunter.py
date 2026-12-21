@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "2.7"
+VERSAO = "2.8"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -33,7 +33,7 @@ except ImportError:
 EST = {
     "versao": VERSAO, "pasta": "", "spotify": "desligado", "muzjet": "desligado",
     "aviso": "", "ocupado": "", "playlists": [], "log": [], "prog": None,
-    "auto": True, "intervalo": 10, "ignorar": [], "proxima": 0, "ultima": 0,
+    "auto": True, "intervalo": 10, "ignorar": [], "extras": [], "proxima": 0, "ultima": 0,
 }
 CFG_ARQ = CASA / "config.json"
 NAO_ACHOU = {}   # "artista|titulo" -> quando não achou (o automático não tenta de novo por 24 h)
@@ -51,6 +51,7 @@ def cfg_ler():
     EST["auto"] = c.get("auto", True)
     EST["intervalo"] = int(c.get("intervalo") or 10)
     EST["ignorar"] = c.get("ignorar") or []
+    EST["extras"] = c.get("extras") or []
     NAO_ACHOU.update(c.get("nao_achou") or {})
 
 
@@ -61,7 +62,7 @@ def cfg_gravar():
     try:
         CASA.mkdir(parents=True, exist_ok=True)
         CFG_ARQ.write_text(json.dumps({"auto": EST["auto"], "intervalo": EST["intervalo"],
-                                       "ignorar": EST["ignorar"], "nao_achou": NAO_ACHOU}, ensure_ascii=False), encoding="utf-8")
+                                       "ignorar": EST["ignorar"], "extras": EST["extras"], "nao_achou": NAO_ACHOU}, ensure_ascii=False), encoding="utf-8")
     except Exception as e:
         print("não gravei a config:", e)
 TRAVA = threading.Lock()
@@ -341,6 +342,24 @@ class Spotify:
             if parado >= 3:
                 break
         return [{"titulo": t["titulo"], "artista": t["artista"], "dur": t["dur"]} for t in vis.values()]
+
+    def nome_pl(self, pid):
+        """v2.8: nome de uma playlist colada pelo link."""
+        if not getattr(self, "modo_pagina", False):
+            try:
+                j = self._get("https://api.spotify.com/v1/playlists/%s?fields=name" % pid) or {}
+                if j.get("name"):
+                    return j["name"]
+            except Exception:
+                pass
+        try:
+            t = self.page.title() or ""
+            t = re.sub(r"\s*[-|–]\s*(playlist|Spotify).*$", "", t, flags=re.I).strip()
+            if t and "spotify" not in t.lower():
+                return t
+        except Exception:
+            pass
+        return ""
 
     def musicas(self, pid):
         if getattr(self, "modo_pagina", False):
@@ -1019,6 +1038,11 @@ class Trabalho:
                 return
             muda(spotify="ok", aviso="", ocupado="Lendo suas playlists…")
             pls = self.sp.playlists()
+            # v2.8: playlists coladas pelo link (as que ficam em pasta no Spotify não aparecem na lista)
+            ja = {p["id"] for p in pls}
+            for x in EST.get("extras") or []:
+                if x.get("id") and x["id"] not in ja:
+                    pls.append({"id": x["id"], "nome": x.get("nome") or "Playlist", "total": "?", "_extra": True})
             lista = []
             for k, p in enumerate(pls, 1):
                 self.mj_tick()
@@ -1027,6 +1051,14 @@ class Trabalho:
                 if not p["musicas"]:
                     time.sleep(2)
                     p["musicas"] = self.sp.musicas(p["id"])
+                if p.get("_extra"):
+                    nm = self.sp.nome_pl(p["id"])
+                    if nm and nm != p["nome"]:
+                        p["nome"] = nm
+                        for x in EST["extras"]:
+                            if x["id"] == p["id"]:
+                                x["nome"] = nm
+                        cfg_gravar()
                 log("   🎵 %s: %d músicas" % (p["nome"], len(p["musicas"])))
                 lista.append(p)
         if quieto and not lista and EST["playlists"]:
@@ -1565,6 +1597,17 @@ class Web(BaseHTTPRequestHandler):
                     pass
                 os._exit(0)
             threading.Thread(target=_sair, daemon=True).start()
+        elif ac == "addpl":
+            m = re.search(r"playlist[/:]([A-Za-z0-9]{10,})", c.get("url") or "")
+            if not m:
+                return self._resp(200, '{"ok":false,"msg":"Não achei o link de uma playlist. No Spotify: ⋯ › Compartilhar › Copiar link da playlist."}')
+            pid = m.group(1)
+            with TRAVA:
+                if not any(x.get("id") == pid for x in EST["extras"]):
+                    EST["extras"].append({"id": pid, "nome": ""})
+            cfg_gravar()
+            log("➕ Playlist adicionada pelo link. Lendo do Spotify…")
+            CMDS.put({"acao": "atualizar"})
         elif ac == "atualizar_app":
             if not atualizar_app():
                 return self._resp(200, '{"ok":false}')

@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "2.8"
+VERSAO = "2.9"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -1506,6 +1506,54 @@ def atualizar_app():
     return True
 
 
+# v2.9: o painel abre numa guia só. Se já tem uma guia do painel no Chrome, vai pra ela
+# (e fecha as repetidas) em vez de abrir outra.
+PAINEL_AS = r'''
+on run argv
+  set u to item 1 of argv
+  tell application "Google Chrome"
+    set achou to false
+    repeat with w in windows
+      set n to count of tabs of w
+      repeat with i from n to 1 by -1
+        set t to tab i of w
+        if (URL of t) starts with u then
+          if achou then
+            close t
+          else
+            set achou to true
+            set active tab index of w to i
+            set index of w to 1
+          end if
+        end if
+      end repeat
+    end repeat
+    if achou then
+      activate
+      return "ok"
+    end if
+  end tell
+  return "nao"
+end run
+'''
+
+
+def abrir_painel(url):
+    if sys.platform == "darwin":
+        try:
+            ch = subprocess.run(["pgrep", "-x", "Google Chrome"], capture_output=True).returncode == 0
+            if ch:
+                r = subprocess.run(["osascript", "-", url.rstrip("/")], input=PAINEL_AS, capture_output=True,
+                                   text=True, timeout=8)
+                if r.stdout.strip() == "ok":
+                    return
+            subprocess.run(["open", url], timeout=8)
+            return
+        except Exception:
+            pass
+    webbrowser.open(url)
+
+
 # ---------------------------------------------------------------- interface (servidor local)
 class Web(BaseHTTPRequestHandler):
     def log_message(self, *a):
@@ -1537,6 +1585,11 @@ class Web(BaseHTTPRequestHandler):
                 return self._resp(200, (AQUI / "icone.png").read_bytes(), "image/png")
             except Exception:
                 return self._resp(404, "{}")
+        if self.path.startswith("/api/mostrar"):
+            # v2.9: o ícone do Dock pede pra mostrar o painel (sem abrir guia repetida)
+            if self._local():
+                threading.Thread(target=abrir_painel, args=("http://127.0.0.1:%d/" % PORTA,), daemon=True).start()
+            return self._resp(200, "{}")
         if self.path.startswith("/api/estado"):
             if not self._pode():
                 return self._resp(401, '{"pin":true}')
@@ -1649,7 +1702,7 @@ def main():
     print("    Músicas em: %s" % pasta)
     print("    Pra fechar: Ctrl+C aqui.")
     if not a.sem_abrir:
-        webbrowser.open(url)
+        abrir_painel(url)
 
     if a.demo:
         t = Demo(a, pasta)

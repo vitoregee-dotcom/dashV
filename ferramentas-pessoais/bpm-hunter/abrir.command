@@ -43,7 +43,7 @@ PL
 cat > "$APP/Contents/MacOS/bpmhunter" <<SH
 #!/bin/bash
 # Já aberto? só mostra o painel.
-if curl -s -m 2 http://127.0.0.1:8765/api/estado >/dev/null 2>&1; then open http://127.0.0.1:8765/; exit 0; fi
+if curl -s -m 2 http://127.0.0.1:8765/api/estado >/dev/null 2>&1; then curl -sf -m 5 http://127.0.0.1:8765/api/mostrar >/dev/null 2>&1 || open http://127.0.0.1:8765/; exit 0; fi
 cd "$D"
 if [ ! -f .venv/.ok ]; then open -a Terminal "$D/abrir.command"; exit 0; fi
 # v1.6: fica rodando aqui mesmo (o Mac fecha o que o app deixa "solto" quando ele termina)

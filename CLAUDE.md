@@ -17,6 +17,7 @@
 - **📋 REGISTRAR CADA PEDIDO** (Vitor, 01/12/2026: "o tanto de coisa que peço no dia, quero ter isso como parâmetro, registrado"): todo pedido (novo, correção ou prévia) vira uma linha em
   `docs/pedidos/AAAA-MM.md` (data · pedido · tipo · versão) no mesmo commit. O gráfico 📅 Pedidos por dia do 📈 O tamanho do PF conta as versões por dia (`porDia` do `scripts/pf-numeros.py`).
 - Trabalhar na branch da sessão, abrir PR e **fazer o merge (squash) na `main` sem perguntar** — o Vitor autorizou.
+- **Vercel pula commit só do BPM Hunter** (v115.3437, 24/12/2026 — limite de 100 deploys/dia, cada push vira 4): `scripts/vercel-ignore.sh` (ignoreCommand do `vercel.json`) pula o build quando, desde o último deploy, só mudou `ferramentas-pessoais/bpm-hunter*`, `CLAUDE.md`, `docs/pedidos/` e a versão no `index.html`; qualquer outra coisa ou erro = build. Pra desfazer: tirar a linha `ignoreCommand` do `vercel.json`.
 - **Toda mudança sobe a versão** (`v115.NNNN`, aparece em 2 lugares no `index.html`: selo do login e do logo)
   e **sempre informar "a versão mudou de X para Y"**.
 - Comentários no código seguem o padrão `// v115.NNNN - A pedido do Vitor: ...` explicando o porquê.

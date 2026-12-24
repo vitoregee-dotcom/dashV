@@ -1,0 +1,684 @@
+# -*- coding: utf-8 -*-
+"""BPM Hunter v3.0 — 🎛 Sets: biblioteca, classificação (BPM, tom, energia, vocal) e montagem do set.
+
+Tudo roda no próprio Mac. Guarda em ~/.bpm-hunter/faixas.json (classificação) e sets.json (sets salvos).
+"""
+import hashlib, json, math, os, random, re, subprocess, sys, threading, time, unicodedata
+from pathlib import Path
+
+AUDIO = (".mp3", ".wav", ".aiff", ".aif", ".flac", ".m4a")
+CASA = Path.home() / ".bpm-hunter"
+DB_ARQ = CASA / "faixas.json"
+SETS_ARQ = CASA / "sets.json"
+
+DB = {}          # id -> faixa
+SETS = []        # sets salvos
+TR = threading.Lock()
+ST = {"lendo": False, "analise": "", "an_feito": 0, "an_total": 0, "vocal": "", "vo_feito": 0, "vo_total": 0,
+      "libs": "", "ts": 0}
+_LOG = print
+_PASTA = [None]
+VOCAL_PEDIDO = threading.Event()
+VOCAL_PARAR = threading.Event()
+
+VOC_NOMES = ["Sem vocal", "Pouco", "Médio", "Muito"]
+
+
+def init(log, pasta):
+    global _LOG
+    _LOG = log
+    _PASTA[0] = Path(pasta)
+    carregar()
+    threading.Thread(target=_laco, daemon=True).start()
+
+
+def log(*a):
+    try:
+        _LOG(*a)
+    except Exception:
+        print(*a)
+
+
+def _norm(s):
+    s = unicodedata.normalize("NFKD", s or "").encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", " ", s).strip()
+
+
+# ---------------------------------------------------------------- guardar
+def carregar():
+    try:
+        d = json.loads(DB_ARQ.read_text(encoding="utf-8"))
+        DB.clear()
+        DB.update(d.get("faixas") or {})
+    except Exception:
+        pass
+    try:
+        SETS[:] = json.loads(SETS_ARQ.read_text(encoding="utf-8")).get("sets") or []
+    except Exception:
+        pass
+
+
+def gravar():
+    try:
+        CASA.mkdir(parents=True, exist_ok=True)
+        with TR:
+            txt = json.dumps({"faixas": DB, "ts": time.time()}, ensure_ascii=False)
+        tmp = DB_ARQ.with_suffix(".tmp")
+        tmp.write_text(txt, encoding="utf-8")
+        os.replace(tmp, DB_ARQ)
+    except Exception as e:
+        log("⚠ Não gravei a classificação das músicas:", e)
+
+
+def gravar_sets():
+    try:
+        CASA.mkdir(parents=True, exist_ok=True)
+        SETS_ARQ.write_text(json.dumps({"sets": SETS}, ensure_ascii=False), encoding="utf-8")
+    except Exception as e:
+        log("⚠ Não gravei os sets:", e)
+
+
+# ---------------------------------------------------------------- biblioteca
+def _tags(p):
+    """artista, título, gênero e duração pelas etiquetas do arquivo."""
+    a = t = g = ""
+    d = 0
+    try:
+        from mutagen import File as MF
+        f = MF(p, easy=True)
+        if f is not None:
+            if f.tags:
+                a = (f.tags.get("artist") or [""])[0]
+                t = (f.tags.get("title") or [""])[0]
+                g = (f.tags.get("genre") or [""])[0]
+            d = int(getattr(f.info, "length", 0) or 0)
+    except Exception:
+        pass
+    return a, t, g, d
+
+
+def _ident(p):
+    return hashlib.sha1(os.path.realpath(p).encode("utf-8")).hexdigest()[:14]
+
+
+def ler_biblioteca():
+    """Lê ~/Music/BPM Hunter (todas as pastas) e junta com a classificação guardada."""
+    pasta = _PASTA[0]
+    if not pasta or not pasta.exists():
+        return 0
+    ST["lendo"] = True
+    try:
+        vistos, por_inode, novos = set(), {}, 0
+        for dp, dns, fns in os.walk(pasta):
+            dns[:] = [d for d in dns if not d.startswith(".") and d != "Sets"]
+            pl = os.path.relpath(dp, pasta)
+            pl = "" if pl == "." else pl.split(os.sep)[0]
+            for fn in fns:
+                if fn.startswith(".") or not fn.lower().endswith(AUDIO):
+                    continue
+                p = os.path.join(dp, fn)
+                try:
+                    stt = os.stat(p)
+                except Exception:
+                    continue
+                ino = (stt.st_dev, stt.st_ino)
+                if ino in por_inode:              # a mesma música em 2 playlists (link) = uma faixa só
+                    f = DB.get(por_inode[ino])
+                    if f is not None and pl and pl not in f["pls"]:
+                        f["pls"].append(pl)
+                    continue
+                fid = _ident(p)
+                por_inode[ino] = fid
+                vistos.add(fid)
+                with TR:
+                    f = DB.get(fid)
+                    if f and f.get("s") == stt.st_size:
+                        f["p"], f["pls"] = p, [pl] if pl else []
+                        continue
+                a, t, g, d = _tags(p)
+                stem = os.path.splitext(fn)[0]
+                if " - " in stem and not (a and t):
+                    fa, ft = [x.strip() for x in stem.split(" - ", 1)]
+                    a, t = a or fa, t or ft
+                chegou = getattr(stt, "st_birthtime", 0) or stt.st_mtime
+                novo = {"p": p, "s": stt.st_size, "a": a or "", "t": t or stem, "pls": [pl] if pl else [],
+                        "add": int(chegou), "dur": d, "genTag": g or ""}
+                with TR:
+                    velho = DB.get(fid) or {}
+                    for k in ("bpm", "tom", "en", "voc", "vocAuto", "vocPct", "gen", "cla", "anErr", "voErr"):
+                        if k in velho:
+                            novo[k] = velho[k]
+                    if velho.get("s") and velho.get("s") != stt.st_size:
+                        for k in ("bpm", "tom", "en", "vocAuto", "vocPct", "anErr", "voErr"):
+                            novo.pop(k, None)
+                    DB[fid] = novo
+                novos += 1
+        with TR:
+            for k in [k for k in DB if k not in vistos]:
+                del DB[k]
+        ST["ts"] = time.time()
+        if novos:
+            gravar()
+        return len(DB)
+    finally:
+        ST["lendo"] = False
+
+
+# ---------------------------------------------------------------- análise (BPM, tom, energia)
+CAMELOT_MAI = {0: "8B", 7: "9B", 2: "10B", 9: "11B", 4: "12B", 11: "1B", 6: "2B", 1: "3B", 8: "4B", 3: "5B", 10: "6B", 5: "7B"}
+CAMELOT_MEN = {9: "8A", 4: "9A", 11: "10A", 6: "11A", 1: "12A", 8: "1A", 3: "2A", 10: "3A", 5: "4A", 0: "5A", 7: "6A", 2: "7A"}
+KS_MAI = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88]
+KS_MEN = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17]
+
+
+def _pip(*pacotes, rotulo=""):
+    try:
+        log("   (instalando %s — só na 1ª vez, pode levar alguns minutos…)" % (rotulo or " ".join(pacotes)))
+        r = subprocess.run([sys.executable, "-m", "pip", "install", "-q"] + list(pacotes), timeout=3600,
+                           capture_output=True, text=True)
+        if r.returncode != 0:
+            log("⚠ Não consegui instalar %s: %s" % (rotulo or pacotes[0], (r.stderr or "")[-300:]))
+            return False
+        return True
+    except Exception as e:
+        log("⚠ Não consegui instalar %s: %s" % (rotulo or pacotes[0], e))
+        return False
+
+
+def _librosa():
+    try:
+        import librosa  # noqa
+        import numpy  # noqa
+        return True
+    except ImportError:
+        ST["libs"] = "instalando o medidor de BPM e tom…"
+        ok = _pip("librosa", "soundfile", rotulo="o medidor de BPM e tom")
+        ST["libs"] = ""
+        if not ok:
+            return False
+        try:
+            import librosa  # noqa
+            return True
+        except Exception:
+            return False
+
+
+def _carrega(p, dur, seg=60, sr=22050, inicio=None):
+    import librosa
+    off = inicio if inicio is not None else max(0.0, (dur or 0) * 0.35 - 5)
+    y, sr = librosa.load(p, sr=sr, mono=True, offset=off, duration=seg)
+    if len(y) < sr * 10:  # música curta: lê do começo
+        y, sr = librosa.load(p, sr=sr, mono=True, duration=seg)
+    return y, sr
+
+
+def analisar_faixa(p, dur):
+    import numpy as np
+    import librosa
+    y, sr = _carrega(p, dur)
+    tempo, _ = librosa.beat.beat_track(y=y, sr=sr)
+    bpm = float(np.atleast_1d(tempo)[0]) if tempo is not None else 0.0
+    while bpm and bpm < 95:
+        bpm *= 2
+    while bpm > 175:
+        bpm /= 2
+    chroma = librosa.feature.chroma_cqt(y=y, sr=sr).mean(axis=1)
+    melhor, tom = -9, ""
+    for i in range(12):
+        for prof, tab in ((KS_MAI, CAMELOT_MAI), (KS_MEN, CAMELOT_MEN)):
+            c = float(np.corrcoef(chroma, np.roll(prof, i))[0, 1])
+            if c > melhor:
+                melhor, tom = c, tab[i]
+    rms = float(np.sqrt(np.mean(y ** 2)) + 1e-9)
+    onset = float(librosa.onset.onset_strength(y=y, sr=sr).mean())
+    bruto = 20 * math.log10(rms) + onset * 2.0   # mais alto e mais batida = mais energia
+    return round(bpm, 1), tom, round(bruto, 3)
+
+
+def energia_escala():
+    """Transforma a energia bruta em 1–5 (pela posição entre as suas músicas)."""
+    with TR:
+        vals = sorted(f["enB"] for f in DB.values() if isinstance(f.get("enB"), (int, float)))
+    if not vals:
+        return lambda v: None
+    def esc(v):
+        if not isinstance(v, (int, float)):
+            return None
+        i = sum(1 for x in vals if x <= v)
+        return max(1, min(5, int(math.ceil(i / len(vals) * 5))))
+    return esc
+
+
+def _laco():
+    """Fica rodando: relê a biblioteca a cada 5 min e mede o que falta (BPM/tom/energia)."""
+    time.sleep(8)
+    ult = 0
+    while True:
+        try:
+            if time.time() - ult > 300:
+                ler_biblioteca()
+                ult = time.time()
+            with TR:
+                falta = [(k, f["p"], f.get("dur") or 0) for k, f in DB.items() if "bpm" not in f and not f.get("anErr")]
+            if falta and _librosa():
+                ST["an_total"], ST["an_feito"] = len(falta), 0
+                log("🎛 Medindo BPM, tom e energia de %d músicas (só na 1ª vez, roda sozinho)…" % len(falta))
+                for n, (k, p, d) in enumerate(falta):
+                    ST["analise"] = os.path.basename(p)
+                    try:
+                        bpm, tom, enb = analisar_faixa(p, d)
+                        with TR:
+                            if k in DB:
+                                DB[k].update(bpm=bpm, tom=tom, enB=enb)
+                    except Exception as e:
+                        with TR:
+                            if k in DB:
+                                DB[k]["anErr"] = str(e)[:120]
+                    ST["an_feito"] = n + 1
+                    if n % 20 == 19:
+                        gravar()
+                    if VOCAL_PEDIDO.is_set():
+                        break
+                gravar()
+                ST["analise"] = ""
+                if not VOCAL_PEDIDO.is_set():
+                    log("✔ BPM, tom e energia medidos.")
+            if VOCAL_PEDIDO.is_set():
+                VOCAL_PEDIDO.clear()
+                medir_vocal()
+        except Exception as e:
+            log("⚠ Sets: %s" % e)
+        time.sleep(20)
+
+
+# ---------------------------------------------------------------- vocal (separa a voz e mede quanto tem)
+def _demucs():
+    try:
+        import demucs.pretrained  # noqa
+        return True
+    except ImportError:
+        ST["libs"] = "instalando o separador de voz (~1 GB)…"
+        ok = _pip("demucs", rotulo="o separador de voz (uns 1 GB)")
+        ST["libs"] = ""
+        if not ok:
+            return False
+        try:
+            import demucs.pretrained  # noqa
+            return True
+        except Exception:
+            return False
+
+
+def nivel_vocal(pct):
+    if pct < 0.04:
+        return 0
+    if pct < 0.18:
+        return 1
+    if pct < 0.45:
+        return 2
+    return 3
+
+
+def medir_vocal():
+    if not _demucs() or not _librosa():
+        ST["vocal"] = ""
+        return
+    import numpy as np
+    import torch
+    import librosa
+    from demucs.pretrained import get_model
+    from demucs.apply import apply_model
+    VOCAL_PARAR.clear()
+    with TR:
+        falta = [(k, f["p"], f.get("dur") or 0) for k, f in DB.items() if "vocAuto" not in f and not f.get("voErr")]
+    if not falta:
+        log("✔ Vocal: todas as músicas já estão medidas.")
+        return
+    log("🎤 Medindo o vocal de %d músicas (separa a voz do resto; demora um pouco por música)…" % len(falta))
+    model = get_model("htdemucs")
+    model.eval()
+    vi = model.sources.index("vocals")
+    ST["vo_total"], ST["vo_feito"] = len(falta), 0
+    for n, (k, p, d) in enumerate(falta):
+        if VOCAL_PARAR.is_set():
+            log("⏹ Medição do vocal parada (continua de onde parou na próxima vez).")
+            break
+        ST["vocal"] = os.path.basename(p)
+        try:
+            tot = vox = 0
+            for frac in (0.2, 0.45, 0.7):           # 3 trechos de 15 s ao longo da música
+                ini = max(0.0, (d or 180) * frac)
+                y, sr = librosa.load(p, sr=model.samplerate, mono=False, offset=ini, duration=15)
+                if y.ndim == 1:
+                    y = np.stack([y, y])
+                if y.shape[1] < sr * 3:
+                    continue
+                wav = torch.tensor(y, dtype=torch.float32)
+                ref = wav.mean(0)
+                wav = (wav - ref.mean()) / (ref.std() + 1e-8)
+                with torch.no_grad():
+                    fontes = apply_model(model, wav[None], device="cpu", progress=False)[0]
+                voz = fontes[vi].mean(0).numpy()
+                mix = wav.mean(0).numpy()
+                h = int(sr * 0.5)
+                for i in range(0, len(voz) - h, h):
+                    rv = float(np.sqrt(np.mean(voz[i:i + h] ** 2)))
+                    rm = float(np.sqrt(np.mean(mix[i:i + h] ** 2)) + 1e-9)
+                    tot += 1
+                    if rv / rm > 0.22:
+                        vox += 1
+            pct = vox / tot if tot else 0
+            with TR:
+                if k in DB:
+                    DB[k].update(vocAuto=nivel_vocal(pct), vocPct=round(pct, 3))
+        except Exception as e:
+            with TR:
+                if k in DB:
+                    DB[k]["voErr"] = str(e)[:120]
+        ST["vo_feito"] = n + 1
+        if n % 5 == 4:
+            gravar()
+    gravar()
+    ST["vocal"] = ""
+    log("✔ Vocal medido.")
+
+
+# ---------------------------------------------------------------- lista pro painel
+def voc_de(f):
+    return f["voc"] if isinstance(f.get("voc"), int) else f.get("vocAuto")
+
+
+def gen_de(f):
+    return f.get("gen") or f.get("genTag") or ""
+
+
+def faixas_painel():
+    esc = energia_escala()
+    with TR:
+        out = []
+        for k, f in DB.items():
+            out.append({"id": k, "a": f.get("a"), "t": f.get("t"), "pls": f.get("pls") or [], "add": f.get("add"),
+                        "dur": f.get("dur"), "bpm": f.get("bpm"), "tom": f.get("tom"), "en": esc(f.get("enB")),
+                        "voc": voc_de(f), "vocMao": isinstance(f.get("voc"), int), "gen": gen_de(f),
+                        "cla": bool(f.get("cla"))})
+    out.sort(key=lambda x: -(x["add"] or 0))
+    return out
+
+
+def estado():
+    with TR:
+        n = len(DB)
+        med = sum(1 for f in DB.values() if "bpm" in f)
+        voc = sum(1 for f in DB.values() if voc_de(f) is not None)
+        gens = sorted({gen_de(f) for f in DB.values() if gen_de(f)}, key=str.lower)
+        cla = sum(1 for f in DB.values() if f.get("cla"))
+    return dict(ST, n=n, medidas=med, comVocal=voc, generos=gens, classicas=cla,
+                sets=[{"id": s["id"], "nome": s["nome"], "n": len(s["ids"]), "ts": s.get("ts")} for s in SETS])
+
+
+def mexer(c):
+    """Classificação à mão: gênero, vocal, clássica."""
+    fid = c.get("id")
+    with TR:
+        f = DB.get(fid)
+        if not f:
+            return False
+        if "gen" in c:
+            g = (c.get("gen") or "").strip()
+            if g:
+                f["gen"] = g
+            else:
+                f.pop("gen", None)
+        if "voc" in c:
+            v = c.get("voc")
+            if v is None or v == "":
+                f.pop("voc", None)
+            else:
+                f["voc"] = int(v)
+        if "cla" in c:
+            if c.get("cla"):
+                f["cla"] = True
+            else:
+                f.pop("cla", None)
+    gravar()
+    return True
+
+
+# ---------------------------------------------------------------- montar o set
+def _cam(t):
+    m = re.match(r"(\d+)([AB])", t or "")
+    return (int(m.group(1)), m.group(2)) if m else None
+
+
+def combina(a, b):
+    x, y = _cam(a), _cam(b)
+    if not x or not y:
+        return None
+    if x == y:
+        return True
+    if x[1] == y[1] and (abs(x[0] - y[0]) in (1, 11)):
+        return True
+    return x[0] == y[0]
+
+
+def _curva(tipo, x):
+    """Energia alvo (1–5) e fração de BPM (0–1) na posição x (0 = começo, 1 = fim)."""
+    if tipo == "reta":
+        return 3.5, 0.5
+    if tipo == "pico":
+        return 4.6, 0.85
+    pico = 0.7                                       # esquenta → pico (~70%) → fecha
+    if x <= pico:
+        e = 2.2 + 2.6 * (x / pico) ** 1.2
+        b = x / pico
+    else:
+        e = 4.8 - 1.6 * ((x - pico) / (1 - pico))
+        b = 1 - 0.5 * ((x - pico) / (1 - pico))
+    return e, b
+
+
+def montar(prm):
+    """prm: dur (min), novas/ale/cla (%), dias, porPasta, gens [], vocs [], semRepetir, curva, bmin, bmax, tom, fixas [ids]."""
+    esc = energia_escala()
+    agora = time.time()
+    dias = int(prm.get("dias") or 30)
+    gens = {g.lower() for g in (prm.get("gens") or [])}
+    vocs = set(int(v) for v in (prm.get("vocs") or []))
+    bmin, bmax = float(prm.get("bmin") or 0), float(prm.get("bmax") or 0)
+    with TR:
+        todas = []
+        for k, f in DB.items():
+            if not os.path.exists(f.get("p") or ""):
+                continue
+            g = gen_de(f).lower()
+            if gens and g and not any(x in g for x in gens):
+                continue
+            v = voc_de(f)
+            if vocs and v is not None and v not in vocs:
+                continue
+            if bmin and f.get("bpm") and f["bpm"] < bmin - 2:
+                continue
+            if bmax and f.get("bpm") and f["bpm"] > bmax + 2:
+                continue
+            todas.append(dict(f, id=k, en=esc(f.get("enB"))))
+    if not todas:
+        return {"ok": False, "msg": "Nenhuma música passa nesses filtros. Afrouxe o gênero, o vocal ou o BPM."}
+    durT = int(prm.get("dur") or 90) * 60
+    med = sum((f.get("dur") or 240) for f in todas) / len(todas)
+    alvoN = max(3, int(round(durT / max(120, med))))
+    pct = {"nova": float(prm.get("novas") or 0), "ale": float(prm.get("ale") or 0), "cla": float(prm.get("cla") or 0)}
+    soma = sum(pct.values()) or 1
+    cla = [f for f in todas if f.get("cla")]
+    novas = [f for f in todas if not f.get("cla") and agora - (f.get("add") or 0) < dias * 86400]
+    idn = {f["id"] for f in novas}
+    resto = [f for f in todas if not f.get("cla") and f["id"] not in idn]
+    # aleatórias: até N de cada pasta antiga
+    por_pasta = {}
+    for f in resto:
+        por_pasta.setdefault((f.get("pls") or ["?"])[0], []).append(f)
+    npp = int(prm.get("porPasta") or 2)
+    ale = []
+    for pl, lst in por_pasta.items():
+        random.shuffle(lst)
+        ale += lst[:npp]
+    random.shuffle(cla)
+    random.shuffle(novas)
+    random.shuffle(ale)
+    quero = {k: (max(1, int(round(alvoN * v / soma))) if v > 0 else 0) for k, v in pct.items()}
+    fixas = set(prm.get("fixas") or [])
+    esc_ = []
+    usados, artistas = set(), set()
+    sem_rep = prm.get("semRepetir", True)
+
+    def pega(lst, n, orig):
+        for f in lst:
+            if n <= 0:
+                break
+            if f["id"] in usados:
+                continue
+            art = _norm((f.get("a") or "").split(",")[0])
+            if sem_rep and art and art in artistas:
+                continue
+            usados.add(f["id"])
+            if art:
+                artistas.add(art)
+            esc_.append(dict(f, orig=orig))
+            n -= 1
+        return n
+
+    for f in todas:                      # as que você travou ficam
+        if f["id"] in fixas:
+            usados.add(f["id"])
+            esc_.append(dict(f, orig="fixa"))
+    sobra = pega(novas, quero["nova"], "nova")
+    sobra += pega(ale, quero["ale"], "ale")
+    sobra += pega(cla, quero["cla"], "cla")
+    if sobra > 0:                         # faltou de algum tipo: completa com o que tiver
+        pega(novas + ale + resto, sobra, "ale")
+    ordem = ordenar(esc_, prm.get("curva") or "arco", bmin, bmax, bool(prm.get("tom", True)))
+    return {"ok": True, "faixas": [_saida(f) for f in ordem]}
+
+
+def ordenar(lst, curva, bmin, bmax, tom):
+    if not lst:
+        return []
+    bpms = [f["bpm"] for f in lst if f.get("bpm")]
+    lo = bmin or (min(bpms) if bpms else 120)
+    hi = bmax or (max(bpms) if bpms else 128)
+    rest = list(lst)
+    out = []
+    n = len(rest)
+    while rest:
+        x = len(out) / max(1, n - 1)
+        e_al, b_fr = _curva(curva, x)
+        b_al = lo + (hi - lo) * b_fr
+        ant = out[-1] if out else None
+        def custo(f):
+            c = abs((f.get("en") or 3) - e_al)
+            if f.get("bpm"):
+                c += abs(f["bpm"] - b_al) / 3.0
+                if ant and ant.get("bpm"):
+                    c += max(0, abs(f["bpm"] - ant["bpm"]) - 3) / 2.0
+            else:
+                c += 1.0
+            if tom and ant:
+                ok = combina(ant.get("tom"), f.get("tom"))
+                c += 0 if ok else (1.6 if ok is False else 0.6)
+            return c + random.random() * 0.3
+        f = min(rest, key=custo)
+        rest.remove(f)
+        out.append(f)
+    return out
+
+
+def _saida(f):
+    return {"id": f["id"], "a": f.get("a"), "t": f.get("t"), "pls": f.get("pls") or [], "dur": f.get("dur"),
+            "bpm": f.get("bpm"), "tom": f.get("tom"), "en": f.get("en"), "voc": voc_de(f), "gen": gen_de(f),
+            "cla": bool(f.get("cla")), "orig": f.get("orig")}
+
+
+def trocar(prm, ids, pos):
+    """Troca a música da posição pos por outra parecida (BPM, tom, energia, vocal), que não esteja no set."""
+    esc = energia_escala()
+    with TR:
+        cur = DB.get(ids[pos])
+        if not cur:
+            return None
+        ant = DB.get(ids[pos - 1]) if pos > 0 else None
+        cand = []
+        for k, f in DB.items():
+            if k in ids or not os.path.exists(f.get("p") or ""):
+                continue
+            c = abs((esc(f.get("enB")) or 3) - (esc(cur.get("enB")) or 3))
+            if f.get("bpm") and cur.get("bpm"):
+                c += abs(f["bpm"] - cur["bpm"]) / 3
+            else:
+                c += 1
+            if ant:
+                ok = combina(ant.get("tom"), f.get("tom"))
+                c += 0 if ok else 1
+            if (voc_de(f) or 0) != (voc_de(cur) or 0):
+                c += 0.7
+            g1, g2 = gen_de(f).lower(), gen_de(cur).lower()
+            if g1 and g2 and g1 != g2:
+                c += 1
+            cand.append((c + random.random() * 0.8, k))
+    if not cand:
+        return None
+    cand.sort()
+    k = cand[0][1]
+    with TR:
+        f = dict(DB[k], id=k, en=esc(DB[k].get("enB")), orig="troca")
+    return _saida(f)
+
+
+def salvar_set(nome, ids, prm, sid=None):
+    nome = (nome or "Set").strip()[:80]
+    s = next((x for x in SETS if x["id"] == sid), None) if sid else None
+    if s is None:
+        s = {"id": hashlib.sha1(("%s%f" % (nome, time.time())).encode()).hexdigest()[:10]}
+        SETS.insert(0, s)
+    s.update(nome=nome, ids=list(ids), prm=prm or {}, ts=time.time())
+    gravar_sets()
+    return s["id"]
+
+
+def abrir_set(sid):
+    s = next((x for x in SETS if x["id"] == sid), None)
+    if not s:
+        return None
+    esc = energia_escala()
+    out = []
+    with TR:
+        for k in s["ids"]:
+            f = DB.get(k)
+            if f:
+                out.append(_saida(dict(f, id=k, en=esc(f.get("enB")), orig="")))
+    return {"id": s["id"], "nome": s["nome"], "prm": s.get("prm") or {}, "faixas": out}
+
+
+def apagar_set(sid):
+    SETS[:] = [x for x in SETS if x["id"] != sid]
+    gravar_sets()
+
+
+def exportar(nome, ids):
+    """Cria a playlist .m3u8 em ~/Music/BPM Hunter/Sets (o Rekordbox e o Serato importam)."""
+    pasta = _PASTA[0] / "Sets"
+    pasta.mkdir(parents=True, exist_ok=True)
+    arq = pasta / (re.sub(r'[\\/:*?"<>|]+', " ", nome or "Set").strip() + ".m3u8")
+    linhas = ["#EXTM3U"]
+    with TR:
+        for k in ids:
+            f = DB.get(k)
+            if f:
+                linhas.append("#EXTINF:%d,%s - %s" % (f.get("dur") or 0, f.get("a") or "", f.get("t") or ""))
+                linhas.append(f["p"])
+    arq.write_text("\n".join(linhas) + "\n", encoding="utf-8")
+    return str(arq)
+
+
+def caminho(fid):
+    with TR:
+        f = DB.get(fid)
+        return f.get("p") if f else None

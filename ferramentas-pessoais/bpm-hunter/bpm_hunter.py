@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "3.2"
+VERSAO = "3.3"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -988,7 +988,7 @@ def abrir_chrome_real(pw):
     def abrir(app, perfil):
         pr = subprocess.Popen([app, "--remote-debugging-port=%d" % CHROME_PORTA,
                                "--user-data-dir=" + str(CASA / perfil),
-                               "--no-first-run", "--no-default-browser-check", "http://127.0.0.1:%d/" % PORTA]
+                               "--no-first-run", "--no-default-browser-check", "about:blank"]
                               + (["--headless=new", "--no-sandbox"] if os.environ.get("BPM_TESTE") else []),
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         CHROME_PID[0] = pr.pid
@@ -1269,7 +1269,6 @@ class Trabalho:
                 self.ctx.add_init_script(FAKE_DRM_JS)
             except Exception as e:
                 log("⚠ Não consegui preparar o Spotify (%s)." % e)
-            painel_frente(self.ctx)
             self.sp = Spotify(self.ctx)
             self.mj = MuzJet(self.ctx, DIAG)
             TICK[0] = self.mj_tick
@@ -1554,47 +1553,38 @@ def ehpainel(pg):
 
 
 def painel_frente(ctx):
-    """v3.2: o painel é a 1ª guia do navegador do BPM Hunter e fica na frente."""
+    """v3.3: o painel NÃO fica no navegador do BPM Hunter (só Spotify/MuzJet lá).
+    Fecha guia do painel que tenha ficado lá e mostra o painel no SEU navegador."""
     try:
-        pg = next((x for x in ctx.pages if ehpainel(x)), None)
-        if pg is None:
-            pg = ctx.new_page()
-            pg.goto("http://127.0.0.1:%d/" % PORTA, wait_until="domcontentloaded", timeout=15000)
-        pg.bring_to_front()
-    except Exception as e:
-        log("⚠ Não consegui pôr o painel na frente (%s)." % str(e)[:80])
-    trazer_chrome()
+        for x in list(ctx.pages):
+            if ehpainel(x) and len(ctx.pages) > 1:
+                x.close()
+    except Exception:
+        pass
+    abrir_painel("http://127.0.0.1:%d/" % PORTA)
+
+
+ULT_ABRIU = [0.0]
+ULT_LOCAL = [0.0]  # v3.3: última vez que o painel aberto no seu navegador (neste Mac) perguntou o estado
 
 
 def abrir_painel(url, esperar=0):
-    """v3.2: abre/mostra o painel DENTRO do navegador do BPM Hunter (guia principal),
-    pela porta de depuração — sem AppleScript, sem o aviso "bash quer controlar o Chrome".
-    Sem esse navegador aberto, abre no navegador padrão."""
-    import urllib.request
-    base = "http://127.0.0.1:%d" % CHROME_PORTA
-    fim = time.time() + esperar
-    while True:
-        try:
-            lst = json.loads(urllib.request.urlopen(base + "/json/list", timeout=2).read())
-            alvo = next((x for x in lst if x.get("type") == "page" and (x.get("url") or "").startswith(url.rstrip("/"))), None)
-            if alvo:
-                urllib.request.urlopen(base + "/json/activate/" + alvo["id"], timeout=3).read()
-            else:
-                rq = urllib.request.Request(base + "/json/new?" + url, method="PUT")
-                urllib.request.urlopen(rq, timeout=3).read()
-            trazer_chrome()
-            return
-        except Exception:
-            if time.time() >= fim:
-                break
-            time.sleep(1)
+    """v3.3: abre o painel no SEU navegador (o Chrome que você usa, com a sua conta),
+    não no navegador do BPM Hunter. Se o painel já está aberto (perguntou o estado
+    há poucos segundos), não abre guia repetida: só traz o seu navegador pra frente."""
+    if sys.platform != "darwin":
+        webbrowser.open(url)
+        return
     try:
-        if sys.platform == "darwin":
-            subprocess.run(["open", url], timeout=8)
+        if time.time() - ULT_LOCAL[0] < 5 or time.time() - ULT_ABRIU[0] < 30:
+            app = "/Applications/Google Chrome.app"
+            if os.path.exists(app):
+                subprocess.run(["open", "-a", app], timeout=8)
             return
+        ULT_ABRIU[0] = time.time()
+        subprocess.run(["open", url], timeout=8)
     except Exception:
-        pass
-    webbrowser.open(url)
+        webbrowser.open(url)
 
 
 # ---------------------------------------------------------------- interface (servidor local)
@@ -1647,6 +1637,8 @@ class Web(BaseHTTPRequestHandler):
                 return self._resp(200, json.dumps(SETS_MOD.faixas_painel(), ensure_ascii=False))
             return self._resp(200, json.dumps(SETS_MOD.estado(), ensure_ascii=False))
         if self.path.startswith("/api/estado"):
+            if self._local():
+                ULT_LOCAL[0] = time.time()
             if not self._pode():
                 return self._resp(401, '{"pin":true}')
             with TRAVA:
@@ -1845,8 +1837,8 @@ def main():
     print("🎛  BPM Hunter v%s — interface em %s" % (VERSAO, url))
     print("    Músicas em: %s" % pasta)
     print("    Pra fechar: Ctrl+C aqui.")
-    if not a.sem_abrir and a.demo:
-        abrir_painel(url)
+    if not a.sem_abrir:
+        abrir_painel(url)  # v3.3: no seu navegador
     # v3.2: no normal, o painel abre como 1ª guia do navegador do BPM Hunter (abrir_chrome_real)
 
     if a.demo:

@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "3.1"
+VERSAO = "3.2"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -943,16 +943,17 @@ CONECTAR = threading.Event()
 MJ_FRENTE = threading.Event()
 TICK = [None]  # v2.2: quem confere o MuzJet enquanto o Spotify espera
 CHROME_PID = [None]
+CHROME_APP = [None]  # v3.2: o .app do navegador do BPM Hunter (pra trazer pra frente sem pedir permissão)
 
 def trazer_chrome():
     """Traz a janela do Chrome do BPM Hunter pra frente (Mac)."""
     if sys.platform != "darwin":
         return
-    pid = CHROME_PID[0]
-    scr = ('tell application "System Events" to set frontmost of (first process whose unix id is %d) to true' % pid) if pid \
-        else 'tell application "Google Chrome" to activate'
+    # v3.2: "open -a" no .app do navegador — não precisa da permissão de "controlar" (o aviso do Mac)
+    if not CHROME_APP[0]:
+        return
     try:
-        subprocess.Popen(["osascript", "-e", scr], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.Popen(["open", "-a", CHROME_APP[0]], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except Exception:
         pass
 
@@ -987,10 +988,12 @@ def abrir_chrome_real(pw):
     def abrir(app, perfil):
         pr = subprocess.Popen([app, "--remote-debugging-port=%d" % CHROME_PORTA,
                                "--user-data-dir=" + str(CASA / perfil),
-                               "--no-first-run", "--no-default-browser-check", "about:blank"]
+                               "--no-first-run", "--no-default-browser-check", "http://127.0.0.1:%d/" % PORTA]
                               + (["--headless=new", "--no-sandbox"] if os.environ.get("BPM_TESTE") else []),
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         CHROME_PID[0] = pr.pid
+        mt = re.search(r"^(.*?\.app)/", app)
+        CHROME_APP[0] = mt.group(1) if mt else None
         for _ in range(60):
             if vivo():
                 return True
@@ -1039,7 +1042,7 @@ class Trabalho:
             muda(spotify="csv")
         else:
             muda(spotify="entrando", aviso="Clique em 🎧 Conectar Spotify (lá em cima) e entre na sua conta na janela do Chrome.")
-            pg = self.ctx.pages[0] if self.ctx.pages else self.ctx.new_page()
+            pg = next((x for x in self.ctx.pages if not ehpainel(x)), None) or self.ctx.new_page()
             if not self.sp.entrar(pg):
                 muda(spotify="erro", aviso="Não consegui entrar no Spotify. Feche e abra de novo.")
                 return
@@ -1266,16 +1269,14 @@ class Trabalho:
                 self.ctx.add_init_script(FAKE_DRM_JS)
             except Exception as e:
                 log("⚠ Não consegui preparar o Spotify (%s)." % e)
+            painel_frente(self.ctx)
             self.sp = Spotify(self.ctx)
             self.mj = MuzJet(self.ctx, DIAG)
             TICK[0] = self.mj_tick
             try:
                 muda(muzjet="entrando")
                 self.mj.abrir_fundo()
-                try:
-                    (self.ctx.pages[0]).bring_to_front()
-                except Exception:
-                    pass
+                painel_frente(self.ctx)
                 time.sleep(3)
                 if self.mj.logado():
                     muda(muzjet="ok")
@@ -1545,19 +1546,54 @@ end run
 '''
 
 
-def abrir_painel(url):
-    if sys.platform == "darwin":
+def ehpainel(pg):
+    try:
+        return (pg.url or "").startswith("http://127.0.0.1:%d" % PORTA)
+    except Exception:
+        return False
+
+
+def painel_frente(ctx):
+    """v3.2: o painel é a 1ª guia do navegador do BPM Hunter e fica na frente."""
+    try:
+        pg = next((x for x in ctx.pages if ehpainel(x)), None)
+        if pg is None:
+            pg = ctx.new_page()
+            pg.goto("http://127.0.0.1:%d/" % PORTA, wait_until="domcontentloaded", timeout=15000)
+        pg.bring_to_front()
+    except Exception as e:
+        log("⚠ Não consegui pôr o painel na frente (%s)." % str(e)[:80])
+    trazer_chrome()
+
+
+def abrir_painel(url, esperar=0):
+    """v3.2: abre/mostra o painel DENTRO do navegador do BPM Hunter (guia principal),
+    pela porta de depuração — sem AppleScript, sem o aviso "bash quer controlar o Chrome".
+    Sem esse navegador aberto, abre no navegador padrão."""
+    import urllib.request
+    base = "http://127.0.0.1:%d" % CHROME_PORTA
+    fim = time.time() + esperar
+    while True:
         try:
-            ch = subprocess.run(["pgrep", "-x", "Google Chrome"], capture_output=True).returncode == 0
-            if ch:
-                r = subprocess.run(["osascript", "-", url.rstrip("/")], input=PAINEL_AS, capture_output=True,
-                                   text=True, timeout=8)
-                if r.stdout.strip() == "ok":
-                    return
-            subprocess.run(["open", url], timeout=8)
+            lst = json.loads(urllib.request.urlopen(base + "/json/list", timeout=2).read())
+            alvo = next((x for x in lst if x.get("type") == "page" and (x.get("url") or "").startswith(url.rstrip("/"))), None)
+            if alvo:
+                urllib.request.urlopen(base + "/json/activate/" + alvo["id"], timeout=3).read()
+            else:
+                rq = urllib.request.Request(base + "/json/new?" + url, method="PUT")
+                urllib.request.urlopen(rq, timeout=3).read()
+            trazer_chrome()
             return
         except Exception:
-            pass
+            if time.time() >= fim:
+                break
+            time.sleep(1)
+    try:
+        if sys.platform == "darwin":
+            subprocess.run(["open", url], timeout=8)
+            return
+    except Exception:
+        pass
     webbrowser.open(url)
 
 
@@ -1780,6 +1816,7 @@ class Web(BaseHTTPRequestHandler):
 
 
 def main():
+    global PORTA
     ap = argparse.ArgumentParser(description="BPM Hunter")
     ap.add_argument("--pasta", default=str(PASTA_PADRAO))
     ap.add_argument("--csv")
@@ -1788,6 +1825,7 @@ def main():
     ap.add_argument("--sem-abrir", action="store_true")
     a = ap.parse_args()
 
+    PORTA = a.porta  # v3.2: o painel no navegador usa a porta escolhida
     pasta = Path(a.pasta).expanduser()
     pasta.mkdir(parents=True, exist_ok=True)
     CASA.mkdir(parents=True, exist_ok=True)
@@ -1807,8 +1845,9 @@ def main():
     print("🎛  BPM Hunter v%s — interface em %s" % (VERSAO, url))
     print("    Músicas em: %s" % pasta)
     print("    Pra fechar: Ctrl+C aqui.")
-    if not a.sem_abrir:
+    if not a.sem_abrir and a.demo:
         abrir_painel(url)
+    # v3.2: no normal, o painel abre como 1ª guia do navegador do BPM Hunter (abrir_chrome_real)
 
     if a.demo:
         t = Demo(a, pasta)

@@ -8,6 +8,17 @@ if [ -z "$BPM_NOVO" ] && curl -fsSL "$U/abrir.command?t=$(date +%s)" -o abrir.co
   if ! cmp -s abrir.command.novo abrir.command; then mv abrir.command.novo abrir.command; chmod +x abrir.command; BPM_NOVO=1 exec bash abrir.command "$@"; fi
   rm -f abrir.command.novo
 fi
+# v3.1: o Mac não deixa o ícone do Dock abrir coisas da pasta Downloads/Mesa/Documentos ("Operation not permitted").
+# Aberto pelo Terminal (que tem permissão), muda o BPM Hunter pra ~/.bpm-hunter/app — dali o ícone funciona.
+DEST="$HOME/.bpm-hunter/app"
+case "$(pwd)" in
+  "$HOME/Downloads"*|"$HOME/Desktop"*|"$HOME/Documents"*)
+    echo "📦 Mudando o BPM Hunter pra $DEST (o Mac bloqueia o ícone na pasta Downloads)…"
+    mkdir -p "$DEST" && cp -R . "$DEST"/ && cd "$DEST" || { echo "⚠ Não consegui mudar de pasta."; read -p "ENTER pra fechar"; exit 1; }
+    [ -x .venv/bin/python ] && ./.venv/bin/python -c "import playwright" 2>/dev/null || rm -f .venv/.ok
+    echo "✔ Pronto. A pasta antiga (em Downloads) pode ser apagada depois."
+    BPM_NOVO=1 exec bash "$DEST/abrir.command" "$@" ;;
+esac
 if ! command -v python3 >/dev/null 2>&1; then
   echo "Falta o Python. O Mac vai oferecer instalar as 'ferramentas de linha de comando' — aceite e abra de novo."
   xcode-select --install 2>/dev/null

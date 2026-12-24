@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "3.3"
+VERSAO = "3.4"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -43,6 +43,7 @@ EST = {
     "auto": True, "intervalo": 10, "ignorar": [], "extras": [], "proxima": 0, "ultima": 0,
 }
 CFG_ARQ = CASA / "config.json"
+PERFIL = [""]    # v3.4: perfil do Chrome onde o painel abre ("" = ainda não escolheu, "padrao" = navegador padrão)
 NAO_ACHOU = {}   # "artista|titulo" -> quando não achou (o automático não tenta de novo por 24 h)
 
 
@@ -59,6 +60,7 @@ def cfg_ler():
     EST["intervalo"] = int(c.get("intervalo") or 10)
     EST["ignorar"] = c.get("ignorar") or []
     EST["extras"] = c.get("extras") or []
+    PERFIL[0] = c.get("perfil") or ""
     NAO_ACHOU.update(c.get("nao_achou") or {})
 
 
@@ -69,7 +71,7 @@ def cfg_gravar():
     try:
         CASA.mkdir(parents=True, exist_ok=True)
         CFG_ARQ.write_text(json.dumps({"auto": EST["auto"], "intervalo": EST["intervalo"],
-                                       "ignorar": EST["ignorar"], "extras": EST["extras"], "nao_achou": NAO_ACHOU}, ensure_ascii=False), encoding="utf-8")
+                                       "ignorar": EST["ignorar"], "extras": EST["extras"], "perfil": PERFIL[0], "nao_achou": NAO_ACHOU}, ensure_ascii=False), encoding="utf-8")
     except Exception as e:
         print("não gravei a config:", e)
 TRAVA = threading.Lock()
@@ -1568,7 +1570,24 @@ ULT_ABRIU = [0.0]
 ULT_LOCAL = [0.0]  # v3.3: última vez que o painel aberto no seu navegador (neste Mac) perguntou o estado
 
 
-def abrir_painel(url, esperar=0):
+CHROME_USUARIO = "/Applications/Google Chrome.app"
+
+
+def chrome_perfis():
+    """v3.4: as contas (perfis) do Google Chrome deste Mac, pra escolher onde o painel abre."""
+    try:
+        ls = json.loads((Path.home() / "Library/Application Support/Google/Chrome/Local State").read_text(encoding="utf-8"))
+        ic = (ls.get("profile") or {}).get("info_cache") or {}
+        r = []
+        for d, v in ic.items():
+            r.append({"dir": d, "nome": v.get("name") or d, "email": v.get("user_name") or ""})
+        r.sort(key=lambda x: (x["dir"] != "Default", x["nome"].lower()))
+        return r
+    except Exception:
+        return []
+
+
+def abrir_painel(url, esperar=0, forcar=False):
     """v3.3: abre o painel no SEU navegador (o Chrome que você usa, com a sua conta),
     não no navegador do BPM Hunter. Se o painel já está aberto (perguntou o estado
     há poucos segundos), não abre guia repetida: só traz o seu navegador pra frente."""
@@ -1576,13 +1595,18 @@ def abrir_painel(url, esperar=0):
         webbrowser.open(url)
         return
     try:
-        if time.time() - ULT_LOCAL[0] < 5 or time.time() - ULT_ABRIU[0] < 30:
-            app = "/Applications/Google Chrome.app"
-            if os.path.exists(app):
-                subprocess.run(["open", "-a", app], timeout=8)
+        tem_chrome = os.path.exists(CHROME_USUARIO)
+        if not forcar and (time.time() - ULT_LOCAL[0] < 5 or time.time() - ULT_ABRIU[0] < 30):
+            if tem_chrome:
+                subprocess.run(["open", "-a", CHROME_USUARIO], timeout=8)
             return
         ULT_ABRIU[0] = time.time()
-        subprocess.run(["open", url], timeout=8)
+        pf = PERFIL[0]
+        if tem_chrome and pf and pf != "padrao":
+            # abre na conta do Chrome que você escolheu (uma vez só)
+            subprocess.run(["open", "-na", CHROME_USUARIO, "--args", "--profile-directory=" + pf, url], timeout=8)
+        else:
+            subprocess.run(["open", url], timeout=8)
     except Exception:
         webbrowser.open(url)
 
@@ -1647,6 +1671,8 @@ class Web(BaseHTTPRequestHandler):
             d["remoto"] = not self._local()
             if self._local():
                 d["acesso"] = {"pin": remoto_pin(), "ips": REMOTO["ips"], "nome": REMOTO.get("nome", ""), "porta": PORTA}
+                d["perfil"] = PERFIL[0]
+                d["perfis"] = chrome_perfis()
             return self._resp(200, json.dumps(d, ensure_ascii=False))
         self._resp(404, "{}")
 
@@ -1782,6 +1808,13 @@ class Web(BaseHTTPRequestHandler):
                     pass
                 os._exit(0)
             threading.Thread(target=_sair, daemon=True).start()
+        elif ac == "perfil":
+            PERFIL[0] = str(c.get("dir") or "")
+            cfg_gravar()
+            if PERFIL[0]:
+                log("🌐 O painel vai abrir sempre nessa conta do Chrome.")
+                threading.Thread(target=abrir_painel, args=("http://127.0.0.1:%d/" % PORTA, 0, True), daemon=True).start()
+            return self._resp(200, '{"ok":true}')
         elif ac == "addpl":
             m = re.search(r"playlist[/:]([A-Za-z0-9]{10,})", c.get("url") or "")
             if not m:

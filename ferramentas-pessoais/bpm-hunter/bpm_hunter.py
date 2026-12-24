@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "2.9"
+VERSAO = "3.0"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -21,6 +21,13 @@ DIAG = CASA / "diagnostico"                 # páginas salvas quando algo não d
 PASTA_PADRAO = Path.home() / "Music" / "BPM Hunter"
 MUZJET = "https://srv.muzjet.com/"
 PORTA = 8765
+
+try:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import sets as SETS_MOD   # v3.0: 🎛 Sets
+except Exception as _e:
+    SETS_MOD = None
+    print("sets.py não carregou:", _e)
 
 try:
     from playwright.sync_api import sync_playwright, TimeoutError as PWTimeout
@@ -1475,7 +1482,7 @@ def atualizar_app():
     """Baixa a versão nova e recomeça sozinho (dá pra fazer pelo celular)."""
     import urllib.request
     log("⬆ Atualizando o BPM Hunter…")
-    for f in ("bpm_hunter.py", "interface.html", "icone.png", "abrir.command"):
+    for f in ("bpm_hunter.py", "sets.py", "interface.html", "icone.png", "abrir.command"):
         try:
             dado = urllib.request.urlopen(ATU_URL + "/" + f + "?t=%d" % time.time(), timeout=30).read()
             if f == "bpm_hunter.py":
@@ -1575,6 +1582,9 @@ class Web(BaseHTTPRequestHandler):
         if self._local():
             return True
         pin = self.headers.get("X-Pin") or ""
+        if not pin:  # v3.0: o tocador (<audio>) não manda cabeçalho — vai no endereço
+            mt = re.search(r"[?&]pin=(\d+)", self.path)
+            pin = mt.group(1) if mt else ""
         return bool(pin) and pin == remoto_pin()
 
     def do_GET(self):
@@ -1590,6 +1600,16 @@ class Web(BaseHTTPRequestHandler):
             if self._local():
                 threading.Thread(target=abrir_painel, args=("http://127.0.0.1:%d/" % PORTA,), daemon=True).start()
             return self._resp(200, "{}")
+        if self.path.startswith("/api/audio") or self.path.startswith("/api/sets"):
+            if not self._pode():
+                return self._resp(401, '{"pin":true}')
+            if SETS_MOD is None:
+                return self._resp(500, '{"msg":"sets.py faltando"}')
+            if self.path.startswith("/api/audio"):
+                return self._audio()
+            if self.path.startswith("/api/sets/faixas"):
+                return self._resp(200, json.dumps(SETS_MOD.faixas_painel(), ensure_ascii=False))
+            return self._resp(200, json.dumps(SETS_MOD.estado(), ensure_ascii=False))
         if self.path.startswith("/api/estado"):
             if not self._pode():
                 return self._resp(401, '{"pin":true}')
@@ -1602,6 +1622,84 @@ class Web(BaseHTTPRequestHandler):
             return self._resp(200, json.dumps(d, ensure_ascii=False))
         self._resp(404, "{}")
 
+    def _audio(self):
+        """v3.0: toca a música no painel (Mac ou iPad), com pulo pro meio (Range)."""
+        from urllib.parse import urlparse, parse_qs
+        fid = (parse_qs(urlparse(self.path).query).get("id") or [""])[0]
+        p = SETS_MOD.caminho(fid)
+        if not p or not os.path.exists(p):
+            return self._resp(404, "{}")
+        tam = os.path.getsize(p)
+        ext = os.path.splitext(p)[1].lower()
+        tipo = {".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".wav": "audio/wav", ".flac": "audio/flac",
+                ".aiff": "audio/aiff", ".aif": "audio/aiff"}.get(ext, "application/octet-stream")
+        ini, fim = 0, tam - 1
+        rg = self.headers.get("Range")
+        mt = re.match(r"bytes=(\d*)-(\d*)", rg or "")
+        if mt:
+            if mt.group(1):
+                ini = int(mt.group(1))
+                if mt.group(2):
+                    fim = min(tam - 1, int(mt.group(2)))
+            elif mt.group(2):
+                ini = max(0, tam - int(mt.group(2)))
+        self.send_response(206 if mt else 200)
+        self.send_header("Content-Type", tipo)
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(fim - ini + 1))
+        if mt:
+            self.send_header("Content-Range", "bytes %d-%d/%d" % (ini, fim, tam))
+        self.end_headers()
+        try:
+            with open(p, "rb") as f:
+                f.seek(ini)
+                falta = fim - ini + 1
+                while falta > 0:
+                    b = f.read(min(65536, falta))
+                    if not b:
+                        break
+                    self.wfile.write(b)
+                    falta -= len(b)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def _sets_cmd(self, ac, c):
+        M = SETS_MOD
+        if M is None:
+            return {"ok": False, "msg": "sets.py faltando — atualize o BPM Hunter."}
+        if ac == "set_montar":
+            return M.montar(c.get("prm") or {})
+        if ac == "set_trocar":
+            f = M.trocar(c.get("prm") or {}, c.get("ids") or [], int(c.get("pos") or 0))
+            return {"ok": bool(f), "faixa": f}
+        if ac == "set_salvar":
+            return {"ok": True, "id": M.salvar_set(c.get("nome"), c.get("ids") or [], c.get("prm"), c.get("sid"))}
+        if ac == "set_abrir":
+            r = M.abrir_set(c.get("sid"))
+            return {"ok": bool(r), "set": r}
+        if ac == "set_apagar":
+            M.apagar_set(c.get("sid"))
+            return {"ok": True}
+        if ac == "set_exportar":
+            arq = M.exportar(c.get("nome"), c.get("ids") or [])
+            log("💾 Set exportado: %s (no Rekordbox: Arquivo › Importar › Playlist)" % arq)
+            if c.get("abrir") and self._local():
+                subprocess.Popen(["open", "-R", arq] if sys.platform == "darwin" else ["xdg-open", os.path.dirname(arq)])
+            return {"ok": True, "arq": arq}
+        if ac == "set_mexer":
+            return {"ok": M.mexer(c)}
+        if ac == "set_vocal":
+            if c.get("parar"):
+                M.VOCAL_PARAR.set()
+            else:
+                M.VOCAL_PEDIDO.set()
+                log("🎤 Vou medir o vocal das músicas assim que der (na 1ª vez instala o separador de voz, ~1 GB).")
+            return {"ok": True}
+        if ac == "set_reler":
+            threading.Thread(target=M.ler_biblioteca, daemon=True).start()
+            return {"ok": True}
+        return {"ok": False}
+
     def do_POST(self):
         if not self.path.startswith("/api/cmd"):
             return self._resp(404, "{}")
@@ -1613,6 +1711,12 @@ class Web(BaseHTTPRequestHandler):
         except Exception:
             c = {}
         ac = c.get("acao")
+        if ac and ac.startswith("set_"):
+            try:
+                r = self._sets_cmd(ac, c)
+            except Exception as e:
+                r = {"ok": False, "msg": str(e)}
+            return self._resp(200, json.dumps(r, ensure_ascii=False))
         if ac == "parar":
             PARAR.set()
         elif ac == "conectar":
@@ -1697,6 +1801,8 @@ def main():
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     remoto_pin()
     threading.Thread(target=remoto_vigia, daemon=True).start()
+    if SETS_MOD is not None:
+        SETS_MOD.init(log, pasta)
     url = "http://127.0.0.1:%d/" % a.porta
     print("🎛  BPM Hunter v%s — interface em %s" % (VERSAO, url))
     print("    Músicas em: %s" % pasta)

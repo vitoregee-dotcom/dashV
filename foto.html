@@ -60,6 +60,9 @@ async function sbFetch(path,opts){
   return fetch(SB_URL+path,opts);
 }
 
+// v115.3438 - Segurança: a página não mexe mais direto na tabela (ela ficava aberta sem login); só chama as funções do banco
+function sbRpc(nome,args){return sbFetch('/rest/v1/rpc/'+nome,{method:'POST',body:JSON.stringify(args||{})});}
+
 function resizeImagem(file,maxDim,qualidade){
   return new Promise(function(resolve,reject){
     var reader=new FileReader();
@@ -85,15 +88,15 @@ function resizeImagem(file,maxDim,qualidade){
 async function carregarSolicitacao(idAlvo){
   app.innerHTML='<div class="loading">🔎 Carregando...</div>';
   try{
-    var r=await sbFetch('/rest/v1/fotos_solicitacoes?id=eq.'+encodeURIComponent(idAlvo)+'&select=*');
+    var r=await sbRpc('pf_foto_ver',{p_id:idAlvo});
     if(!r.ok)throw new Error('HTTP '+r.status);
-    var rows=await r.json();
-    if(!rows||!rows[0]){
+    var sol=await r.json();
+    if(!sol){
       app.innerHTML='<div class="erro" style="padding:40px">Solicitação não encontrada (pode já ter sido excluída).</div>';
       return;
     }
     id=idAlvo;
-    render(rows[0]);
+    render(sol);
   }catch(e){
     app.innerHTML='<div class="erro" style="padding:40px">Não consegui carregar a solicitação: '+esc(e.message)+'<br><br><button onclick="location.reload()" style="padding:8px 16px;border-radius:8px;border:1px solid #ccc;background:#fff;cursor:pointer">Tentar de novo</button></div>';
   }
@@ -108,7 +111,7 @@ async function carregarSolicitacao(idAlvo){
 async function mostrarListaPendentes(){
   app.innerHTML='<div class="loading">🔎 Carregando solicitações pendentes...</div>';
   try{
-    var r=await sbFetch('/rest/v1/fotos_solicitacoes?status=eq.pendente&select=*&order=criado_em.asc');
+    var r=await sbRpc('pf_foto_pendentes');
     if(!r.ok)throw new Error('HTTP '+r.status);
     var rows=await r.json();
     var listaHtml=(!rows||!rows.length)
@@ -150,7 +153,7 @@ function render(s){
     (s.obs?'<div class="obs">'+esc(s.obs)+'</div>':'')+
     '<div class="status" id="status"></div>'+
     (fotos.length?'<div style="color:#2A6A28;font-weight:700;font-size:13px;margin-bottom:8px">✅ '+fotos.length+' foto'+(fotos.length>1?'s enviadas':' enviada')+'</div>':'')+
-    '<div class="fotos">'+fotos.map(function(f){return '<img src="'+f+'">';}).join('')+'</div>'+
+    '<div class="fotos">'+fotos.map(function(f){return '<img src="'+esc(f)+'">';}).join('')+'</div>'+
     '<label class="btn-cam">📷 Adicionar foto<input type="file" accept="image/*" multiple id="inCam"></label>'+
     '<div style="margin-top:6px"><a href="foto.html" style="color:#8a9ab0;font-size:12px;text-decoration:none">← Ver outras solicitações pendentes</a></div>'+
     '<div class="rodape">PartsFlow · Solicitação de Fotos</div>';
@@ -174,21 +177,9 @@ async function enviar(input,s){
       fotosNovas.push(b64);
     }
     passo('3/4 · Enviando pro servidor...');
-    var fotosFinal=(s.fotos||[]).concat(fotosNovas);
-    var r=await sbFetch('/rest/v1/fotos_solicitacoes?id=eq.'+encodeURIComponent(id),{
-      method:'PATCH',
-      headers:{'Prefer':'return=representation'},
-      body:JSON.stringify({
-        fotos:fotosFinal,
-        status:'atendida',
-        atendido_por:(localStorage.getItem('sf_nome_atendente')||'').trim()||'Estoque',
-        atendido_em:new Date().toISOString(),
-        processado:false
-      })
-    });
-    if(!r.ok){throw new Error('Servidor recusou salvar (HTTP '+r.status+').');}
-    var atualizado=await r.json();
-    s=atualizado&&atualizado[0]?atualizado[0]:s;
+    var r=await sbRpc('pf_foto_enviar',{p_id:id,p_fotos:fotosNovas,p_por:(localStorage.getItem('sf_nome_atendente')||'').trim()});
+    if(!r.ok){var eSrv=null;try{eSrv=await r.json();}catch(eJ){}throw new Error((eSrv&&eSrv.message)||('Servidor recusou salvar (HTTP '+r.status+').'));}
+    s=(await r.json())||s;
     passo('4/4 · ✅ Enviado! Obrigado.','#2A6A28');
     // Avisa por email quem solicitou a foto, com data/hora de quando foi atendida
     try{

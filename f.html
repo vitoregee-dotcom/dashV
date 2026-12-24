@@ -26,13 +26,13 @@ const SB_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZ
 function pfEscHtml(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 async function pfFormClienteBuscarPorCodigo(codigo){
   try{
-    var r=await fetch(SB_URL+'/rest/v1/formulario_links?codigo=eq.'+encodeURIComponent(codigo)+'&select=atalho_id,atalho_nome,texto,tipo,expira_em,aceita_arquivos',{
-      headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY}
+    // v115.3438 - Segurança: pede só ESTE link pela função (antes a tabela inteira ficava aberta sem login)
+    var r=await fetch(SB_URL+'/rest/v1/rpc/pf_form_link',{method:'POST',
+      headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_codigo:codigo})
     });
     if(!r.ok)return null;
-    var linhas=await r.json();
-    if(!linhas||!linhas[0])return null;
-    var L=linhas[0];
+    var L=await r.json();
+    if(!L)return null;
     if(L.expira_em&&new Date(L.expira_em).getTime()<Date.now())return null; // v115.2126 - link vencido
     // v115.2126 - pré-preenchimento do cliente (função que devolve só deste link)
     var pre={};

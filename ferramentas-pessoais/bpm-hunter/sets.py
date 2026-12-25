@@ -212,11 +212,25 @@ def ler_biblioteca():
     ST["lendo"] = True
     try:
         vistos, por_inode, novos = set(), {}, 0
+        lista = []
         for dp, dns, fns in os.walk(pasta):
             dns[:] = [d for d in dns if not d.startswith(".") and d != "Sets"]
             pl = os.path.relpath(dp, pasta)
             pl = "" if pl == "." else pl.split(os.sep)[0]
             for fn in fns:
+                lista.append((dp, fn, pl))
+        # v3.18: as músicas do Mac que ficaram nas pastas de sempre (quem organiza do seu jeito) também entram
+        try:
+            bpm = str(pasta.resolve())
+            nao = re.compile(r"(PioneerDJ|rekordbox|Serato|Ableton|Logic|GarageBand|Native Instruments|Splice|Samples?\b|Sample Packs?)", re.I)
+            for a in json.loads((CASA / "biblioteca.json").read_text(encoding="utf-8")).get("arqs") or []:
+                q = a.get("p") or ""
+                if q and not q.startswith(bpm) and not nao.search(q):
+                    lista.append((os.path.dirname(q), os.path.basename(q), os.path.basename(os.path.dirname(q))))
+        except Exception:
+            pass
+        if True:
+            for dp, fn, pl in lista:
                 if fn.startswith(".") or not fn.lower().endswith(AUDIO):
                     continue
                 p = os.path.join(dp, fn)

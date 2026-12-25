@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "3.17"
+VERSAO = "3.18"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -41,6 +41,7 @@ EST = {
     "versao": VERSAO, "pasta": "", "spotify": "desligado", "muzjet": "desligado",
     "aviso": "", "ocupado": "", "playlists": [], "log": [], "prog": None,
     "auto": True, "intervalo": 10, "ignorar": [], "extras": [], "proxima": 0, "ultima": 0,
+    "varr": {}, "varrRel": None,   # v3.18: autorização da varredura e o relatório dela
 }
 CFG_ARQ = CASA / "config.json"
 PERFIL = [""]    # v3.4: perfil do Chrome onde o painel abre ("" = ainda não escolheu, "padrao" = navegador padrão)
@@ -60,6 +61,7 @@ def cfg_ler():
     EST["intervalo"] = int(c.get("intervalo") or 10)
     EST["ignorar"] = c.get("ignorar") or []
     EST["extras"] = c.get("extras") or []
+    EST["varr"] = c.get("varr") or {}
     PERFIL[0] = c.get("perfil") or ""
     NAO_ACHOU.update(c.get("nao_achou") or {})
 
@@ -71,7 +73,7 @@ def cfg_gravar():
     try:
         CASA.mkdir(parents=True, exist_ok=True)
         CFG_ARQ.write_text(json.dumps({"auto": EST["auto"], "intervalo": EST["intervalo"],
-                                       "ignorar": EST["ignorar"], "extras": EST["extras"], "perfil": PERFIL[0], "nao_achou": NAO_ACHOU}, ensure_ascii=False), encoding="utf-8")
+                                       "ignorar": EST["ignorar"], "extras": EST["extras"], "varr": EST["varr"], "perfil": PERFIL[0], "nao_achou": NAO_ACHOU}, ensure_ascii=False), encoding="utf-8")
     except Exception as e:
         print("não gravei a config:", e)
 TRAVA = threading.Lock()
@@ -780,15 +782,18 @@ def limpa_desc(s):
     return s
 
 
-def _tags(f):
+def _tags(f, tudo=False):
     try:
         from mutagen import File as MF
         t = MF(str(f), easy=True)
         if not t or not t.tags:
-            return "", ""
-        return (t.tags.get("artist") or [""])[0], (t.tags.get("title") or [""])[0]
+            return ("", "", "", "") if tudo else ("", "")
+        a, ti = (t.tags.get("artist") or [""])[0], (t.tags.get("title") or [""])[0]
+        if tudo:   # v3.18: data e gênero pro relatório da varredura
+            return a, ti, str((t.tags.get("originaldate") or t.tags.get("date") or [""])[0] or ""), (t.tags.get("genre") or [""])[0]
+        return a, ti
     except Exception:
-        return "", ""
+        return ("", "", "", "") if tudo else ("", "")
 
 
 def garantir_mutagen():
@@ -846,10 +851,10 @@ def varrer_mac(pasta_bpm, prog=None):
                     continue
                 vistos += 1
                 c = cache.get(p)
-                if c and c.get("s") == st.st_size and c.get("m") == int(st.st_mtime):
+                if c and c.get("s") == st.st_size and c.get("m") == int(st.st_mtime) and "g" in c:
                     arqs.append(c)
                     continue
-                ta, tt = _tags(p)
+                ta, tt, td, tg = _tags(p, True)
                 stem = Path(fn).stem
                 fa, ft = "", limpa_desc(stem)
                 if " - " in ft:
@@ -857,7 +862,7 @@ def varrer_mac(pasta_bpm, prog=None):
                 art = limpa_desc(ta) or fa
                 tit = limpa_desc(tt) or ft
                 arqs.append({"p": p, "s": st.st_size, "m": int(st.st_mtime), "a": art, "t": tit,
-                             "x": norm("%s %s %s" % (art, tit, limpa_desc(stem)))})
+                             "x": norm("%s %s %s" % (art, tit, limpa_desc(stem))), "d": td, "g": tg or ""})
                 n += 1
                 if prog and n % 200 == 0:
                     prog(vistos)
@@ -1000,6 +1005,128 @@ def mover_do_mac(origem, base, m, pasta_bpm):
         a["p"] = str(final)  # a próxima playlist com a mesma música acha aqui e só faz o link
     gravar_tags(final, m["artista"].split(",")[0].strip(), titulo)
     return final
+
+
+# ---------------------------------------------------------------- v3.18: as que não estão no Spotify
+# A pedido do Vitor: "o que não encontrar no Spotify, procure no Beatport" — analisadas e renomeadas.
+BP_ARQ = CASA / "beatport.json"          # o que o Beatport respondeu (pra não perguntar 2x)
+ARRUMA_ARQ = CASA / "arrumacao.json"     # de onde veio cada arquivo (↩ desfazer)
+NAO_MEXER = re.compile(r"(PioneerDJ|rekordbox|Serato|Ableton|Logic|GarageBand|Native Instruments|Splice|Samples?\b|Sample Packs?)", re.I)
+PASTA_DO_MAC = "Do Mac"
+
+
+def gravar_tags_bp(f, artista, titulo, info):
+    """Etiquetas limpas + o que veio do Beatport (gênero, data, gravadora, BPM, tom)."""
+    gravar_tags(f, artista, titulo)
+    if not info:
+        return
+    try:
+        from mutagen import File as MF
+        t = MF(str(f), easy=True)
+        if t is None:
+            return
+        for k, v in (("genre", info.get("genero")), ("date", info.get("data")), ("organization", info.get("gravadora")),
+                     ("bpm", str(int(round(info["bpm"]))) if info.get("bpm") else "")):
+            if v:
+                try:
+                    t[k] = v
+                except Exception:
+                    pass
+        t.save()
+        if str(f).lower().endswith(".mp3") and info.get("tom"):
+            from mutagen.id3 import ID3, TKEY
+            id3 = ID3(str(f))
+            id3.add(TKEY(encoding=3, text=info["tom"]))
+            id3.save()
+    except Exception:
+        pass
+
+
+def _bp_faixas(dado):
+    """Acha as músicas dentro do JSON da página do Beatport (o formato muda, então procura por forma)."""
+    out = []
+    def nome_de(x):
+        return (x.get("artist_name") or x.get("name") or "") if isinstance(x, dict) else str(x or "")
+    def anda(o, prof=0):
+        if prof > 14:
+            return
+        if isinstance(o, dict):
+            nm = o.get("track_name") or (o.get("name") if ("mix_name" in o or "bpm" in o) else None)
+            arts = o.get("artists")
+            if nm and isinstance(arts, list) and arts:
+                g = o.get("genre") or o.get("genres") or ""
+                if isinstance(g, list):
+                    g = nome_de(g[0]) if g else ""
+                elif isinstance(g, dict):
+                    g = g.get("genre_name") or g.get("name") or ""
+                k = o.get("key_name") or o.get("key") or ""
+                if isinstance(k, dict):
+                    k = k.get("name") or ""
+                lb = o.get("label") or o.get("label_name") or ""
+                if isinstance(lb, dict):
+                    lb = lb.get("label_name") or lb.get("name") or ""
+                rel = o.get("release") if isinstance(o.get("release"), dict) else {}
+                if not lb and rel:
+                    lb = (rel.get("label") or {}).get("name", "") if isinstance(rel.get("label"), dict) else ""
+                out.append({"nome": str(nm), "mix": str(o.get("mix_name") or o.get("mix") or ""),
+                            "artistas": [nome_de(a) for a in arts if nome_de(a)][:4],
+                            "remix": [nome_de(a) for a in (o.get("remixers") or []) if nome_de(a)][:3],
+                            "bpm": o.get("bpm") or None, "tom": str(k or ""), "genero": str(g or ""),
+                            "data": str(o.get("release_date") or o.get("publish_date") or o.get("new_release_date") or rel.get("release_date") or ""),
+                            "gravadora": str(lb or "")})
+                return
+            for v in o.values():
+                anda(v, prof + 1)
+        elif isinstance(o, list):
+            for v in o:
+                anda(v, prof + 1)
+    anda(dado)
+    vis, res = set(), []
+    for x in out:
+        k = (x["nome"].lower(), x["mix"].lower(), tuple(a.lower() for a in x["artistas"]))
+        if k not in vis:
+            vis.add(k)
+            res.append(x)
+    return res
+
+
+def nome_limpo_de(a):
+    """O nome que o arquivo deveria ter: 'Artista - Música (versão)'."""
+    art, tit = (a.get("a") or "").strip(), (a.get("t") or "").strip() or limpa_desc(Path(a["p"]).stem)
+    v = versao_do_arquivo(a, tit)
+    if v and norm(v) not in norm(tit):
+        tit = "%s (%s)" % (tit, v)
+    return nome_arquivo(("%s - %s" % (art, tit)) if art else tit) or Path(a["p"]).stem
+
+
+def relatorio_mac(pasta_bpm):
+    """v3.18: o que tem no Mac — quantas músicas, quantas com nome pra arrumar, sem data, sem gênero."""
+    bpm = str(Path(pasta_bpm).resolve())
+    r = {"ts": time.time(), "total": 0, "renomear": 0, "semData": 0, "semGenero": 0, "semArtista": 0,
+         "protegidas": 0, "noBpm": 0, "pastas": 0, "ex": []}
+    pastas = set()
+    for a in BIB["arqs"]:
+        if str(Path(a["p"]).resolve()).startswith(bpm):
+            r["noBpm"] += 1
+            continue
+        if NAO_MEXER.search(a["p"]):
+            r["protegidas"] += 1
+            continue
+        r["total"] += 1
+        pastas.add(os.path.dirname(a["p"]))
+        stem = Path(a["p"]).stem
+        if nome_limpo_de(a) != nome_arquivo(stem):
+            r["renomear"] += 1
+            if len(r["ex"]) < 6:
+                r["ex"].append([Path(a["p"]).name, nome_limpo_de(a) + Path(a["p"]).suffix.lower()])
+        if not re.match(r"\d{4}", a.get("d") or ""):
+            r["semData"] += 1
+        if not (a.get("g") or "").strip():
+            r["semGenero"] += 1
+        if not (a.get("a") or "").strip():
+            r["semArtista"] += 1
+    r["pastas"] = len(pastas)
+    return r
 
 
 def bib_salvar():
@@ -1381,6 +1508,200 @@ class Trabalho:
             log("⬇ Agora vou baixar no MuzJet o que falta, começando pela Pesquisa 29…")
             self.baixar([])
 
+    def beatport(self, busca):
+        """Pesquisa no Beatport pela página (no navegador escondido do BPM Hunter)."""
+        if not getattr(self, "bp_page", None) or self.bp_page.is_closed():
+            self.bp_page = self.ctx.new_page()
+        pg = self.bp_page
+        import urllib.parse
+        pg.goto("https://www.beatport.com/search/tracks?q=" + urllib.parse.quote(busca), wait_until="domcontentloaded", timeout=30000)
+        txt = ""
+        for _ in range(16):
+            try:
+                txt = pg.evaluate("(document.getElementById('__NEXT_DATA__')||{}).textContent||''")
+            except Exception:
+                txt = ""
+            if txt:
+                break
+            time.sleep(0.5)
+        if not txt:
+            return None                          # não abriu (Cloudflare / sem internet)
+        try:
+            return _bp_faixas(json.loads(txt))
+        except Exception:
+            return []
+
+    def varredura(self):
+        """v3.18: olha a biblioteca do Mac (com a sua autorização) e mostra o relatório no painel."""
+        muda(ocupado="Olhando as músicas do seu Mac…", prog=None)
+        log("🔎 Olhando as músicas do Mac (Música, Downloads, Mesa, Documentos e HDs) — só olhando, não mexo em nada.")
+        varrer_mac(self.pasta, lambda v: muda(ocupado="Olhando o Mac… %d músicas vistas" % v))
+        rel = relatorio_mac(self.pasta)
+        EST["varr"]["olhou"] = time.time()
+        cfg_gravar()
+        muda(ocupado="", varrRel=rel)
+        log("📋 No Mac: %d músicas em %d pastas · %d com o nome pra arrumar · %d sem data de lançamento · %d sem gênero." % (
+            rel["total"], rel["pastas"], rel["renomear"], rel["semData"], rel["semGenero"]))
+        if SETS_MOD is not None:
+            threading.Thread(target=SETS_MOD.ler_biblioteca, daemon=True).start()
+
+    def autorizar(self, modo):
+        """v3.18: autorizou — 1º as que estão nas playlists do Spotify (se tiver), depois as outras."""
+        EST["varr"].update(ok=time.time(), modo=modo)
+        cfg_gravar()
+        if EST["playlists"] and modo == "juntar":
+            self.organizar(baixar_depois=False)
+        self.arrumar_outras(modo)
+        muda(varrRel=relatorio_mac(self.pasta))
+
+    def arrumar_outras(self, modo=None):
+        """v3.18: as músicas do Mac que NÃO estão em playlist do Spotify: procura no Beatport,
+        renomeia (Artista - Música (Mix)), põe gênero/data/gravadora/BPM/tom e move pra
+        Música › BPM Hunter › Do Mac (aí o 🎛 Sets mede e usa). Guarda de onde veio (↩ desfazer)."""
+        import shutil
+        modo = modo or EST["varr"].get("modo") or "lugar"   # lugar = renomeia na pasta de hoje · juntar = Música › BPM Hunter › Do Mac
+        PARAR.clear()
+        if not bib_carregar() or time.time() - BIB["ts"] > 3600:
+            muda(ocupado="Procurando suas músicas no Mac…", prog=None)
+            varrer_mac(self.pasta, lambda v: muda(ocupado="Procurando no Mac… %d músicas vistas" % v))
+        bpm = str(Path(self.pasta).resolve())
+        sobra = [a for a in BIB["arqs"] if not str(Path(a["p"]).resolve()).startswith(bpm)
+                 and os.path.exists(a["p"]) and not NAO_MEXER.search(a["p"])]
+        if not sobra:
+            log("✔ Não sobrou música no Mac fora das playlists.")
+            muda(ocupado="", prog=None)
+            return
+        try:
+            cache = json.loads(BP_ARQ.read_text(encoding="utf-8"))
+        except Exception:
+            cache = {}
+        try:
+            reg = json.loads(ARRUMA_ARQ.read_text(encoding="utf-8"))
+        except Exception:
+            reg = {"rodadas": []}
+        rodada = {"ts": time.time(), "mov": []}
+        reg["rodadas"].append(rodada)
+        juntar = modo == "juntar"
+        if juntar:
+            Path(self.pasta, PASTA_DO_MAC).mkdir(parents=True, exist_ok=True)
+        log("🎧 Arrumando %d músicas do Mac (procuro no Beatport e renomeio%s)…" % (
+            len(sobra), " — vão pra Música › BPM Hunter › " + PASTA_DO_MAC if juntar else " — cada uma fica na pasta onde está"))
+        n_bp = n_ok = falhas = 0
+        for i, a in enumerate(sobra, 1):
+            if PARAR.is_set() or FECHAR.is_set():
+                log("⏹ Parei. Clique de novo pra continuar de onde parou.")
+                break
+            muda(ocupado="Arrumando as do Mac: %d de %d" % (i, len(sobra)), prog={"feito": i - 1, "total": len(sobra)})
+            self.mj_tick() if self.mj else None
+            art, tit = (a.get("a") or "").strip(), (a.get("t") or "").strip()
+            if not tit:
+                tit = limpa_desc(Path(a["p"]).stem)
+            busca = ("%s %s" % (art.split(",")[0], limpa_titulo(tit))).strip()
+            info = None
+            if busca:
+                ck = norm(busca)
+                res = cache.get(ck)
+                if res is None and falhas < 5:
+                    try:
+                        res = self.beatport(busca)
+                    except Exception:
+                        res = None
+                    if res is None:
+                        falhas += 1
+                        if falhas == 5:
+                            log("⚠ O Beatport não está abrindo agora — sigo só limpando o nome (as de agora ficam pra próxima).")
+                    else:
+                        falhas = 0
+                        cache[ck] = res
+                    pausa(1.5, 3.0)
+                melhor, nm = None, 0
+                for r in res or []:
+                    txt = "%s %s %s %s" % (" ".join(r["artistas"]), r["nome"], r["mix"], " ".join(r["remix"]))
+                    n = nota(txt, tit, art or " ".join(r["artistas"]))
+                    vf = set(w.lower() for w in VERSAO_RE.findall(tit + " " + Path(a["p"]).stem))
+                    vb = set(w.lower() for w in VERSAO_RE.findall(r["mix"]))
+                    if vf - {"extended", "radio", "club", "original"} and not (vf - {"extended", "radio", "club", "original"}) & vb:
+                        n -= 0.2                  # o arquivo é um Remix/Dub e o Beatport achou outra versão
+                    if n > nm:
+                        melhor, nm = r, n
+                if melhor and nm >= 0.72:
+                    info = melhor
+            if info:
+                art_n = ", ".join(info["artistas"][:3])
+                mix = info["mix"].strip()
+                tit_n = info["nome"] + (" (%s)" % mix if mix and mix.lower() != "original mix" else "")
+                n_bp += 1
+            else:
+                art_n, tit_n = art, tit
+                v = versao_do_arquivo(a, tit)
+                if v and norm(v) not in norm(tit_n):
+                    tit_n = "%s (%s)" % (tit_n, v)
+            nome = nome_arquivo(("%s - %s" % (art_n, tit_n)) if art_n else tit_n) or Path(a["p"]).stem
+            destino = Path(self.pasta) / PASTA_DO_MAC if juntar else Path(a["p"]).parent
+            ext = Path(a["p"]).suffix.lower()
+            ext = ".aiff" if ext == ".aif" else ext
+            final = destino / (nome + ext)
+            if str(final) == a["p"] or (final.exists() and os.path.samefile(final, a["p"])):
+                gravar_tags_bp(final, art_n.split(",")[0].strip() if art_n else "", tit_n, info)   # nome já certo: só as etiquetas
+                a["ok"] = 1
+                n_ok += 1
+                continue
+            k = 2
+            while final.exists():
+                final = destino / ("%s (%d)%s" % (nome, k, ext))
+                k += 1
+            try:
+                shutil.move(a["p"], str(final))
+            except Exception as e:
+                log("   ⚠ não movi %s (%s)" % (Path(a["p"]).name, e))
+                continue
+            rodada["mov"].append([a["p"], str(final)])
+            a["p"], a["ok"] = str(final), 1
+            a["a"], a["t"] = art_n or a.get("a"), tit_n
+            if info:
+                a["d"], a["g"] = info.get("data") or a.get("d", ""), info.get("genero") or a.get("g", "")
+            gravar_tags_bp(final, art_n.split(",")[0].strip() if art_n else "", tit_n, info)
+            n_ok += 1
+            if n_ok % 20 == 0:
+                ARRUMA_ARQ.write_text(json.dumps(reg, ensure_ascii=False), encoding="utf-8")
+                BP_ARQ.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
+        ARRUMA_ARQ.write_text(json.dumps(reg, ensure_ascii=False), encoding="utf-8")
+        BP_ARQ.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
+        bib_salvar()
+        muda(ocupado="", prog=None)
+        log("✔ Arrumei %d músicas do Mac (%d com os dados do Beatport: gênero, data, gravadora, BPM e tom). %s O 🎛 Sets já mede e usa. ↩ Dá pra desfazer." % (
+            n_ok, n_bp, ("Estão em Música › BPM Hunter › %s." % PASTA_DO_MAC) if juntar else "Cada uma ficou na pasta onde estava."))
+        if SETS_MOD is not None:
+            threading.Thread(target=SETS_MOD.ler_biblioteca, daemon=True).start()
+
+    def desarrumar(self):
+        """↩ Devolve os arquivos da última arrumação pro lugar e nome de antes."""
+        import shutil
+        try:
+            reg = json.loads(ARRUMA_ARQ.read_text(encoding="utf-8"))
+        except Exception:
+            reg = {"rodadas": []}
+        while reg["rodadas"] and not reg["rodadas"][-1].get("mov"):
+            reg["rodadas"].pop()
+        if not reg["rodadas"]:
+            log("Nada pra desfazer.")
+            return
+        rd = reg["rodadas"].pop()
+        n = 0
+        for orig, novo in reversed(rd["mov"]):
+            try:
+                if os.path.exists(novo) and not os.path.exists(orig):
+                    Path(orig).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.move(novo, orig)
+                    n += 1
+            except Exception:
+                pass
+        ARRUMA_ARQ.write_text(json.dumps(reg, ensure_ascii=False), encoding="utf-8")
+        BIB["ts"] = 0
+        log("↩ Desfiz: %d músicas voltaram pro lugar e o nome de antes (as etiquetas limpas ficaram)." % n)
+        if SETS_MOD is not None:
+            threading.Thread(target=SETS_MOD.ler_biblioteca, daemon=True).start()
+
     def agendar(self):
         muda(proxima=time.time() + EST["intervalo"] * 60 if EST["auto"] else 0)
 
@@ -1437,9 +1758,13 @@ class Trabalho:
                     muda(muzjet="sair")
                     log("💿 MuzJet: entre na sua conta 1x (clique em MuzJet lá em cima). O navegador lembra depois.")
                 self.carregar()
-                if not bib_carregar() and EST["playlists"]:
-                    log("🆕 1ª vez: vou procurar no Mac as músicas que você já tem antes de baixar.")
-                    self.organizar(baixar_depois=False)
+                if not EST["varr"].get("olhou") and not EST["varr"].get("nao"):
+                    # v3.18: 1ª vez = PERGUNTA antes de olhar o Mac (cada um organiza de um jeito)
+                    log("🆕 1ª vez: posso olhar as músicas do seu Mac? Responda no quadro lá em cima.")
+                elif bib_carregar() and EST["varr"].get("ok"):
+                    muda(varrRel=relatorio_mac(self.pasta))
+                elif bib_carregar():
+                    muda(varrRel=relatorio_mac(self.pasta))
                 if EST["auto"]:
                     log("🤖 Automático ligado: baixando o que falta e conferindo o Spotify a cada %d min." % EST["intervalo"])
                     self.rodada_auto()
@@ -1468,6 +1793,18 @@ class Trabalho:
                 elif ac == "organizar":
                     PARAR.clear()
                     self.organizar()
+                elif ac == "arrumar":
+                    self.arrumar_outras(c.get("modo"))
+                elif ac == "varr_nao":
+                    EST["varr"]["nao"] = time.time()
+                    cfg_gravar()
+                    muda(varrRel=None)
+                elif ac == "varredura":
+                    self.varredura()
+                elif ac == "autorizar":
+                    self.autorizar(c.get("modo") or "lugar")
+                elif ac == "desarrumar":
+                    self.desarrumar()
                 elif ac == "conferir":
                     marcar_situacao(self.pasta)
                     log("✔ Conferi a pasta de novo.")

@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "3.18"
+VERSAO = "3.19"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -41,7 +41,7 @@ EST = {
     "versao": VERSAO, "pasta": "", "spotify": "desligado", "muzjet": "desligado",
     "aviso": "", "ocupado": "", "playlists": [], "log": [], "prog": None,
     "auto": True, "intervalo": 10, "ignorar": [], "extras": [], "proxima": 0, "ultima": 0,
-    "varr": {}, "varrRel": None,   # v3.18: autorização da varredura e o relatório dela
+    "varr": {}, "varrRel": None, "varrOlhando": False,   # v3.18: autorização da varredura e o relatório dela
 }
 CFG_ARQ = CASA / "config.json"
 PERFIL = [""]    # v3.4: perfil do Chrome onde o painel abre ("" = ainda não escolheu, "padrao" = navegador padrão)
@@ -1129,6 +1129,44 @@ def relatorio_mac(pasta_bpm):
     return r
 
 
+def nome_sujo(p):
+    """v3.19: o nome do arquivo está bagunçado? (site, kbps, '01 - ', sem 'Artista - Música')."""
+    st = Path(p).stem
+    return nome_arquivo(limpa_desc(st)) != nome_arquivo(st) or " - " not in st
+
+
+if SETS_MOD is not None:
+    SETS_MOD.SUJO[0] = nome_sujo
+
+
+VARR_TR = threading.Lock()
+
+
+def varredura_mac(pasta):
+    """v3.18/3.19: olha a biblioteca do Mac e mostra o relatório. Roda à parte (v3.19: antes ficava
+    na fila atrás da leitura das playlists e o "Pode olhar" parecia não fazer nada)."""
+    if not VARR_TR.acquire(blocking=False):
+        log("⏳ Já estou olhando o Mac — espera terminar.")
+        return
+    try:
+        muda(varrOlhando=True)
+        log("🔎 Olhando as músicas do Mac (Música, Downloads, Mesa, Documentos e HDs) — só olhando, não mexo em nada.")
+        n = varrer_mac(pasta, lambda v: muda(varrOlhando=v))
+        rel = relatorio_mac(pasta)
+        EST["varr"]["olhou"] = time.time()
+        cfg_gravar()
+        muda(varrRel=rel, varrOlhando=False)
+        log("📋 No Mac: %d músicas em %d pastas · %d com o nome pra arrumar · %d sem data de lançamento · %d sem gênero." % (
+            rel["total"], rel["pastas"], rel["renomear"], rel["semData"], rel["semGenero"]))
+        if SETS_MOD is not None:
+            threading.Thread(target=SETS_MOD.ler_biblioteca, daemon=True).start()
+    except Exception as e:
+        muda(varrOlhando=False)
+        log("⚠ Não consegui olhar o Mac: %s" % e)
+    finally:
+        VARR_TR.release()
+
+
 def bib_salvar():
     try:
         BIB_ARQ.write_text(json.dumps({"arqs": BIB["arqs"], "ts": BIB["ts"]}, ensure_ascii=False), encoding="utf-8")
@@ -1446,6 +1484,11 @@ class Trabalho:
                     NAO_ACHOU[chave(m)] = time.time()
                 elif sit in ("ok", "copiada"):
                     NAO_ACHOU.pop(chave(m), None)
+                    if sit == "ok" and SETS_MOD is not None:
+                        try:
+                            SETS_MOD.num_baixou()   # v3.19: 📊 números
+                        except Exception:
+                            pass
                 w.writerow([pl["nome"], m["artista"], m["titulo"], sit, det])
                 fr.flush()
                 with TRAVA:
@@ -1532,7 +1575,9 @@ class Trabalho:
             return []
 
     def varredura(self):
-        """v3.18: olha a biblioteca do Mac (com a sua autorização) e mostra o relatório no painel."""
+        varredura_mac(self.pasta)
+
+    def _varredura_velha(self):
         muda(ocupado="Olhando as músicas do seu Mac…", prog=None)
         log("🔎 Olhando as músicas do Mac (Música, Downloads, Mesa, Documentos e HDs) — só olhando, não mexo em nada.")
         varrer_mac(self.pasta, lambda v: muda(ocupado="Olhando o Mac… %d músicas vistas" % v))
@@ -2042,6 +2087,9 @@ def ehpainel(pg):
         return False
 
 
+SEM_ABRIR = [False]   # v3.19: recomeçou pela atualização = o painel que já estava aberto continua (não abre outro)
+
+
 def painel_frente(ctx):
     """v3.3: o painel NÃO fica no navegador do BPM Hunter (só Spotify/MuzJet lá).
     Fecha guia do painel que tenha ficado lá e mostra o painel no SEU navegador."""
@@ -2051,6 +2099,12 @@ def painel_frente(ctx):
                 x.close()
     except Exception:
         pass
+    if SEM_ABRIR[0]:
+        return
+    for _ in range(16):          # v3.19: espera o painel que já estava aberto se reconectar (não abre um 2º)
+        if time.time() - ULT_LOCAL[0] < 5:
+            return
+        time.sleep(0.5)
     abrir_painel("http://127.0.0.1:%d/" % PORTA)
 
 
@@ -2241,6 +2295,15 @@ class Web(BaseHTTPRequestHandler):
             if c.get("abrir") and self._local():
                 subprocess.Popen(["open", "-R", arq] if sys.platform == "darwin" else ["xdg-open", os.path.dirname(arq)])
             return {"ok": True, "arq": arq}
+        if ac == "set_cue":
+            if c.get("parar"):
+                M.CUE_PARAR.set()
+            else:
+                M.CUE_PEDIDO.set()
+                log("🎯 Vou marcar os hot cues assim que der (só nas músicas que ainda não têm).")
+            return {"ok": True}
+        if ac == "set_numeros":
+            return dict(M.numeros(), ok=True)
         if ac == "set_continuar":
             return M.continuar(c.get("prm") or {}, c.get("ids") or [], c.get("mins") or 30, c.get("onde") or "fim")
         if ac == "set_faltam":
@@ -2332,6 +2395,15 @@ class Web(BaseHTTPRequestHandler):
             cfg_gravar()
             log("➕ Playlist adicionada pelo link. Lendo do Spotify…")
             CMDS.put({"acao": "atualizar"})
+        elif ac == "varredura":       # v3.19: na hora, sem esperar a fila
+            threading.Thread(target=varredura_mac, args=(EST["pasta"],), daemon=True).start()
+        elif ac == "varr_nao":
+            EST["varr"]["nao"] = time.time()
+            cfg_gravar()
+            muda(varrRel=None)
+        elif ac in ("autorizar", "arrumar") and EST.get("ocupado"):
+            log("⏳ Vou arrumar assim que terminar o que estou fazendo agora (%s)." % EST["ocupado"])
+            CMDS.put(c)
         elif ac == "atualizar_app":
             if not atualizar_app():
                 return self._resp(200, '{"ok":false}')
@@ -2376,6 +2448,7 @@ def main():
     print("🎛  BPM Hunter v%s — interface em %s" % (VERSAO, url))
     print("    Músicas em: %s" % pasta)
     print("    Pra fechar: Ctrl+C aqui.")
+    SEM_ABRIR[0] = bool(a.sem_abrir)
     if not a.sem_abrir:
         abrir_painel(url)  # v3.3: no seu navegador
     # v3.2: no normal, o painel abre como 1ª guia do navegador do BPM Hunter (abrir_chrome_real)

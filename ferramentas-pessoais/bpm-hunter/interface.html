@@ -124,6 +124,14 @@ body.vSets #setsV{display:grid}
 .mx{display:grid;grid-template-columns:12px 1fr 52px;gap:8px;align-items:center;margin:6px 0 2px}
 .mx i{width:12px;height:12px;border-radius:4px}.mx em{font-style:normal;font-size:13px}.mx em s{display:block;text-decoration:none;color:var(--ap);font-size:11px}
 .mx b{text-align:right}
+.nvT{display:flex;margin:4px 0 6px 20px}.nvT button{flex:1;height:26px;font-size:12px}
+#lnL,#lnB{display:block}.nvF{margin:0 0 6px 20px;font-size:12px;color:#ffb020;cursor:pointer}.nvF:empty{display:none}
+.mais{background:#10261c;border:1px solid #2c6b4d;border-radius:14px;padding:12px;margin:10px 0}
+.mais .t{font-size:11px;letter-spacing:1px;color:#7ff0bf;text-transform:uppercase;margin-bottom:8px}
+.mais .rw{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tr.nv{background:#10261c;border-color:#2c6b4d}
+.flt{display:grid;grid-template-columns:22px 1fr auto auto;gap:8px;align-items:center;padding:7px 10px;border-radius:10px;background:var(--pn2);margin:5px 0;font-size:13px}
+.flt s{display:block;text-decoration:none;color:var(--ap);font-size:11px}
 input[type=range]{width:100%;accent-color:var(--ac)}
 .stk{display:flex;height:10px;border-radius:6px;overflow:hidden;margin-top:6px;background:#232836}
 .chs{display:flex;gap:6px;flex-wrap:wrap}
@@ -239,7 +247,9 @@ input[type=range]{width:100%;accent-color:var(--ac)}
       <div class="blk"><div class="t">Tamanho</div>
         <select class="inp" id="pDur"><option value="30">30 min</option><option value="45">45 min</option><option value="60">1h</option><option value="90" selected>1h 30min</option><option value="120">2h</option><option value="180">3h</option></select></div>
       <div class="blk"><div class="t">Mistura</div>
-        <div class="mx"><i style="background:#ff2e88"></i><em>Novas<s>baixadas nos últimos <input id="pDias" type="number" value="30" min="1" style="width:52px;padding:0 6px;height:26px" class="inp" oninput="mixPinta()"> dias</s></em><b id="mNova">60%</b></div>
+        <div class="mx"><i style="background:#ff2e88"></i><em>Novas<s><span id="lnB">baixadas nos últimos <input id="pDias" type="number" value="30" min="1" style="width:52px;padding:0 6px;height:26px" class="inp" oninput="mixPinta()"> dias</span><span id="lnL">lançadas nos últimos <input id="pDiasL" type="number" value="60" min="1" style="width:52px;padding:0 6px;height:26px" class="inp"> dias</span></s></em><b id="mNova">60%</b></div>
+        <div class="seg nvT" id="pNovT"><button data-n="baixadas" class="on">Baixadas</button><button data-n="lancadas">Lançadas</button><button data-n="duas">As duas</button></div>
+        <div class="nvF" id="pFaltam" onclick="setFaltam()"></div>
         <input type="range" id="rNova" min="0" max="100" value="60" oninput="mixPinta()">
         <div class="mx"><i style="background:#9d7bff"></i><em>Aleatórias<s><input id="pPP" type="number" value="2" min="1" style="width:52px;padding:0 6px;height:26px" class="inp"> de cada pasta antiga</s></em><b id="mAle">30%</b></div>
         <input type="range" id="rAle" min="0" max="100" value="30" oninput="mixPinta()">
@@ -2702,17 +2712,48 @@ $('pCurva').innerHTML=[['reta','Reta'],['arco','Esquenta → pico → fecha'],['
 $('pCurva').onclick=e=>{const c=e.target.closest('[data-c]');if(!c)return;curva=c.dataset.c;[...$('pCurva').children].forEach(x=>x.classList.toggle('on',x===c))};
 $('pVocs').innerHTML=VOC.map((n,i)=>`<span class="ch" data-v="${i}">${n}</span>`).join('');
 $('pVocs').onclick=e=>{const c=e.target.closest('[data-v]');if(!c)return;const v=+c.dataset.v;vocsSel.has(v)?vocsSel.delete(v):vocsSel.add(v);c.classList.toggle('on')};
+let novT='baixadas',MAIS=null;
+function novTPinta(){[...$('pNovT').children].forEach(x=>x.classList.toggle('on',x.dataset.n===novT));
+  $('lnB').style.display=novT==='lancadas'?'none':'';$('lnL').style.display=novT==='baixadas'?'none':'';setFaltamConta()}
+$('pNovT').onclick=e=>{const b=e.target.closest('[data-n]');if(!b)return;novT=b.dataset.n;novTPinta()};
+let FALT=null;
+async function setFaltamConta(){if(novT==='baixadas'){$('pFaltam').textContent='';return}
+  try{const j=await setCmd({acao:'set_faltam',dias:+$('pDiasL').value||60});FALT=j;
+  $('pFaltam').textContent=j.n?('📅 '+j.n+' lançada'+(j.n>1?'s':'')+' nesse tempo que você ainda não tem ›'):''}catch(e){}}
+$('pDiasL').onchange=setFaltamConta;
+async function setFaltam(){const j=await setCmd({acao:'set_faltam',dias:+$('pDiasL').value||60});FALT=j;sAba='set';
+  if(!j.lista||!j.lista.length){alert('Nenhuma lançada nesse tempo que esteja faltando.\n\n(A data de lançamento vem do Spotify — quando ele está "pedindo pra esperar", o BPM Hunter lê pela página e não pega a data.)');return}
+  $('sSub').textContent=`${j.n} lançadas nos últimos ${+$('pDiasL').value||60} dias que estão nas suas playlists e ainda não estão no Mac`;
+  $('sBody').innerHTML=`<div class="mais" style="background:var(--pn);border-color:var(--ln)"><div class="t" style="color:var(--ap)">📅 Lançadas e você ainda não tem</div>`+
+   j.lista.map(x=>`<label class="flt"><input type="checkbox" checked data-fid="${esc(x.id)}" style="accent-color:#1e8a4c"><span><b>${esc(x.t)}</b><s>${esc(x.a)} · ${esc(x.pl)}</s></span><span class="tg">lançada ${esc(fmtL(x.lanc))}</span><span></span></label>`).join('')+
+   `<div class="rw" style="margin-top:10px;display:flex;gap:8px"><button class="bt pri" onclick="setFaltamBaixar()">⬇ Baixar as marcadas no MuzJet</button><button class="bt" onclick="sPinta()">‹ Voltar pro set</button></div></div>`}
+function setFaltamBaixar(){const ids=[...document.querySelectorAll('#sBody [data-fid]')].filter(x=>x.checked).map(x=>x.dataset.fid);
+  if(!ids.length)return alert('Marque pelo menos uma.');cmd({acao:'baixar',musicas:ids});$('sSub').textContent='⬇ Mandei '+ids.length+' pro MuzJet — acompanhe lá embaixo.'}
+const fmtL=v=>{const m=String(v||'').match(/^(\d{4})(?:-(\d\d))?(?:-(\d\d))?/);return m?(m[3]?m[3]+'/'+m[2]+'/'+m[1].slice(2):(m[2]?m[2]+'/'+m[1]:m[1])):''};
+function novaTx(f){if(f.orig!=='nova')return '';const ag=Date.now()/1000;
+  const dB=f.add?Math.floor((ag-f.add)/86400):null;
+  if(novT!=='baixadas'&&f.lanc&&/^\d{4}-\d\d-\d\d/.test(f.lanc))return ' · lanç. '+fmtL(f.lanc).slice(0,5);
+  return dB!=null?' · '+(dB<1?'hoje':dB===1?'ontem':'há '+dB+'d'):''}
+async function setMais(){if(!SET.faixas.length)return;const b=$('mBt');if(b)b.textContent='Procurando…';
+  const onde=document.querySelector('#mOnde .on').dataset.o;
+  const j=await setCmd({acao:'set_continuar',prm:SET.prm||prm(),ids:SET.faixas.map(f=>f.id),mins:+$('mMin').value,onde});
+  if(!j.ok){MAIS=null;sPinta();alert(j.msg||'Não deu.');return}
+  MAIS={faixas:j.faixas,onde};sPinta();setTimeout(()=>{const el=$('maisBox');if(el)el.scrollIntoView({block:'center'})},50)}
+function setMaisPor(){if(!MAIS)return;const n=MAIS.faixas.map(f=>Object.assign({},f,{mais:0}));
+  SET.faixas=MAIS.onde==='comeco'?n.concat(SET.faixas):SET.faixas.concat(n);const q=n.length;MAIS=null;sPinta();
+  $('sSub').textContent='✔ '+q+' músicas a mais no set — as de antes ficaram como estavam. Clique 💾 Salvar pra guardar.'}
+function mOndeSet(b){[...b.parentNode.children].forEach(x=>x.classList.toggle('on',x===b))}
 function mixPinta(){const n=+$('rNova').value,a=+$('rAle').value,c=+$('rCla').value,t=n+a+c||1;
   $('mNova').textContent=Math.round(n/t*100)+'%';$('mAle').textContent=Math.round(a/t*100)+'%';$('mCla').textContent=Math.round(c/t*100)+'%';
   $('mStk').innerHTML=`<i style="flex:${n};background:#ff2e88"></i><i style="flex:${a};background:#9d7bff"></i><i style="flex:${c};background:#ffb020"></i>`}
-mixPinta();
+mixPinta();novTPinta();
 async function setCmd(c){try{const r=await fetch('/api/cmd',{method:'POST',headers:H(),body:JSON.stringify(c)});const j=await r.json();setTimeout(()=>setPuxa(),300);return j}catch(e){return {ok:false,msg:'O BPM Hunter não respondeu.'}}}
 async function setPuxa(faixas){
   try{const r=await fetch('/api/sets/estado',{headers:H()});if(r.status!==200)return;SE=await r.json();
     if(faixas||!SF.length){const r2=await fetch('/api/sets/faixas',{headers:H()});if(r2.status===200)SF=await r2.json()}
     sEstPinta()}catch(e){}}
 function prm(){return {dur:+$('pDur').value,novas:+$('rNova').value,ale:+$('rAle').value,cla:+$('rCla').value,dias:+$('pDias').value||30,porPasta:+$('pPP').value||2,
-  gens:[...gensSel],vocs:[...vocsSel],curva,bmin:+$('pBmin').value||0,bmax:+$('pBmax').value||0,tom:$('pTom').classList.contains('on'),semRepetir:$('pRep').classList.contains('on')}}
+  gens:[...gensSel],vocs:[...vocsSel],curva,novTipo:novT,diasL:+$('pDiasL').value||60,bmin:+$('pBmin').value||0,bmax:+$('pBmax').value||0,tom:$('pTom').classList.contains('on'),semRepetir:$('pRep').classList.contains('on')}}
 function sEstPinta(){if(!SE)return;
   $('nCla').textContent=SE.classicas||0;
   const g=SE.generos||[];
@@ -2730,14 +2771,14 @@ function sEstPinta(){if(!SE)return;
 $('pGens').onclick=e=>{const c=e.target.closest('[data-g]');if(!c)return;const g=c.dataset.g;gensSel.has(g)?gensSel.delete(g):gensSel.add(g);c.classList.toggle('on')};
 async function setMontar(){$('sSub').textContent='Montando…';const j=await setCmd({acao:'set_montar',prm:prm()});
   if(!j.ok){$('sSub').textContent=j.msg||'Não deu pra montar.';return}
-  SET.faixas=j.faixas;SET.prm=prm();sAba='set';sPinta()}
+  SET.faixas=j.faixas;SET.prm=prm();MAIS=null;sAba='set';sPinta()}
 async function setSalvar(){if(!SET.faixas.length)return alert('Monte um set primeiro.');
-  const j=await setCmd({acao:'set_salvar',nome:$('sNome').value,ids:SET.faixas.map(f=>f.id),prm:SET.prm,sid:SET.id});if(j.ok){SET.id=j.id;$('sSub').textContent='✔ Set salvo.'}}
+  const j=await setCmd({acao:'set_salvar',nome:$('sNome').value,ids:SET.faixas.map(f=>f.id),prm:SET.prm,sid:SET.id});if(j.ok){SET.id=j.id;$('sSub').textContent='✔ Set salvo · indo pro Rekordbox e copiando pra Mesa do Mac (pasta "BPM Hunter – Sets", ficam os 2 últimos).'}}
 function rbAjuda(){alert('Seus sets já vão sozinhos pro Rekordbox — é só salvar (💾).\n\nConfigurar 1 vez no Rekordbox:\n1) Preferências › Avançado › Banco de dados\n2) Em "rekordbox xml", clique em Procurar e escolha:\n   Música › BPM Hunter › rekordbox.xml\n3) Em Preferências › Visualização, ligue "rekordbox xml" (no Rekordbox 6 fica em Layout).\n\nDepois: na coluna da esquerda aparece "rekordbox xml › BPM Hunter › Sets". Arraste o set pras suas playlists. Se não aparecer o último, clique com o botão direito em "rekordbox xml" › Atualizar.\n\nVai junto: BPM, tom, gênero, estrelas e um comentário com a classificação.')}
 async function setExportar(){if(!SET.faixas.length)return alert('Monte um set primeiro.');
   const j=await setCmd({acao:'set_exportar',nome:$('sNome').value,ids:SET.faixas.map(f=>f.id),abrir:1});
   if(j.ok)alert('Pronto! A playlist do set ficou em:\n'+j.arq+'\n\nNo Rekordbox: Arquivo › Importar › Playlist (ou arraste o arquivo pra lá).')}
-async function setAbrir(sid){const j=await setCmd({acao:'set_abrir',sid});if(!j.ok)return;SET={id:j.set.id,faixas:j.set.faixas,prm:j.set.prm};$('sNome').value=j.set.nome;
+async function setAbrir(sid){const j=await setCmd({acao:'set_abrir',sid});if(!j.ok)return;MAIS=null;SET={id:j.set.id,faixas:j.set.faixas,prm:j.set.prm};$('sNome').value=j.set.nome;
   document.querySelector('#sAba [data-a=set]').click()}
 async function setTrocar(i){const j=await setCmd({acao:'set_trocar',prm:SET.prm||prm(),ids:SET.faixas.map(f=>f.id),pos:i});if(j.ok){SET.faixas[i]=j.faixa;sPinta()}else alert('Não achei outra parecida.')}
 function setTirar(i){SET.faixas.splice(i,1);sPinta()}
@@ -2754,10 +2795,19 @@ function sPinta(){if(sAba==='cl')return clPinta();
   let h=`<div class="cv"><div class="t"><span>Energia ao longo do set</span><span>${bp.length?'BPM '+Math.round(bp[0])+' → '+Math.round(Math.max(...bp))+' → '+Math.round(bp[bp.length-1]):''}</span></div>
    <svg width="100%" height="90" viewBox="0 0 ${W} 90" preserveAspectRatio="none"><defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#ff2e88"/><stop offset="1" stop-color="#7c4dff"/></linearGradient></defs><path d="${d} L${W},90 L0,90Z" fill="url(#g)" opacity=".18"/><path d="${d}" stroke="url(#g)" stroke-width="3" fill="none" vector-effect="non-scaling-stroke"/></svg></div>`;
   h+=F.map((f,i)=>`<div class="tr${toca===f.id?' toc':''}" draggable="true" data-i="${i}"><span class="no" title="Arraste pra mudar a ordem">${i+1}</span><button class="pp${toca===f.id&&!au.paused?' on':''}" onclick="plTocar('${f.id}')">${toca===f.id&&!au.paused?'❚❚':'▶'}</button>
-   <div class="nm"><b>${esc(f.t)}</b><s>${esc(f.a)}</s></div><span class="or o_${f.orig||'x'}">${esc(f.orig==='ale'||f.orig==='nova'?(ORIG[f.orig]+(f.pls&&f.pls[0]?' · '+f.pls[0]:'')):ORIG[f.orig]||'')}</span>
+   <div class="nm"><b>${esc(f.t)}</b><s>${esc(f.a)}</s></div><span class="or o_${f.orig||'x'}">${esc(f.orig==='nova'?ORIG.nova+novaTx(f):f.orig==='ale'?(ORIG[f.orig]+(f.pls&&f.pls[0]?' · '+f.pls[0]:'')):ORIG[f.orig]||'')}</span>
    <span class="tg">${esc(f.gen||'—')}</span><span class="tg v${f.voc??''}">${f.voc==null?'vocal ?':VOCC[f.voc]+' '+['sem','pouco','médio','muito'][f.voc]}</span>
    <span class="bpm">${f.bpm?Math.round(f.bpm):'–'}</span><span class="tom">${esc(f.tom||'–')}</span>${enHtml(f.en)}
    <span class="acs"><button class="ib" title="Trocar por outra parecida" onclick="setTrocar(${i})">↻</button><button class="ib" title="Tirar do set" onclick="setTirar(${i})">✕</button></span></div>`).join('');
+  const mOn=(MAIS&&MAIS.onde)||'fim';
+  h+=`<div class="mais" id="maisBox"><div class="t">➕ Continuar este set</div><div class="rw">mais
+    <select class="inp" id="mMin" style="width:auto">${[15,30,45,60,90].map(m=>`<option value="${m}"${m===30?' selected':''}>${m<60?m+' min':(m/60)+'h'+(m%60?' 30':'')}</option>`).join('')}</select>
+    <span class="seg" id="mOnde"><button data-o="fim" class="${mOn==='fim'?'on':''}" onclick="mOndeSet(this)">no fim</button><button data-o="comeco" class="${mOn==='comeco'?'on':''}" onclick="mOndeSet(this)">no começo</button></span>
+    <button class="bt pri" id="mBt" onclick="setMais()">${MAIS?'↻ Outras':'🔎 Buscar'}</button></div>
+    <div class="sts">Mesma mistura e filtros${F.length&&F[F.length-1].bpm?' · continua de '+Math.round(F[F.length-1].bpm)+' BPM':''}. As músicas que já estão no set ficam como estão e nada se repete.</div>`;
+  if(MAIS){h+=MAIS.faixas.map(f=>`<div class="tr nv"><span class="no">＋</span><button class="pp${toca===f.id&&!au.paused?' on':''}" onclick="plTocar('${f.id}')">${toca===f.id&&!au.paused?'❚❚':'▶'}</button><div class="nm"><b>${esc(f.t)}</b><s>${esc(f.a)}</s></div><span class="or o_${f.orig||'x'}">novo${f.orig==='nova'?novaTx(f):''}</span><span class="tg">${esc(f.gen||'—')}</span><span class="tg v${f.voc??''}">${f.voc==null?'vocal ?':VOCC[f.voc]}</span><span class="bpm">${f.bpm?Math.round(f.bpm):'–'}</span><span class="tom">${esc(f.tom||'–')}</span>${enHtml(f.en)}<span class="acs"></span></div>`).join('')+
+    `<div class="rw" style="margin-top:8px"><button class="bt pri" onclick="setMaisPor()">➕ Pôr as ${MAIS.faixas.length} no set (${MAIS.onde==='comeco'?'no começo':'no fim'})</button><button class="bt" onclick="MAIS=null;sPinta()">Cancelar</button></div>`}
+  h+='</div>';
   $('sBody').innerHTML=h;
   let de=null;
   $('sBody').querySelectorAll('.tr').forEach(el=>{

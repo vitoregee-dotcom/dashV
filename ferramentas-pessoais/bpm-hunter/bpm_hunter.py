@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "3.16"
+VERSAO = "3.17"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -450,6 +450,7 @@ class Spotify:
                         "titulo": t["name"],
                         "artista": ", ".join(a.get("name", "") for a in t.get("artists", []) if a),
                         "dur": int((t.get("duration_ms") or 0) / 1000),
+                        "lanc": ((t.get("album") or {}).get("release_date") or ""),  # v3.17
                     })
                 url = j.get("next")
             if ok:
@@ -713,6 +714,22 @@ def marcar_situacao(pasta):
                 elif m.get("st") in (None, "tem", "baixando"):
                     m["st"], m["arq"] = "falta", ""
             pl["tem"] = tem
+        # v3.17: data de lançamento pros 🎛 Sets (Novas lançadas) e as lançadas que faltam
+        tem_l, falta_l, vistos = {}, [], set()
+        for pl in EST["playlists"]:
+            for m in pl["musicas"]:
+                if not m.get("lanc"):
+                    continue
+                if m.get("st") == "tem" and m.get("arq"):
+                    tem_l[m["arq"]] = m["lanc"]
+                elif m.get("st") in ("falta", "nao_achou") and chave(m) not in vistos:
+                    vistos.add(chave(m))
+                    falta_l.append({"id": m["id"], "a": m["artista"], "t": m["titulo"], "lanc": m["lanc"], "pl": pl["nome"]})
+    if SETS_MOD is not None and (tem_l or falta_l):
+        try:
+            SETS_MOD.set_lanc(tem_l, falta_l)
+        except Exception:
+            pass
 
 
 def montar_playlists(lista):
@@ -721,7 +738,7 @@ def montar_playlists(lista):
         mus = []
         for j, m in enumerate(p.get("musicas") or []):
             mus.append({"id": "%d-%d" % (i, j), "titulo": m["titulo"], "artista": m["artista"],
-                        "dur": m.get("dur") or 0, "st": None, "det": "", "arq": ""})
+                        "dur": m.get("dur") or 0, "st": None, "det": "", "arq": "", "lanc": m.get("lanc") or ""})
             k = chave(mus[-1])
             if k in NAO_ACHOU:
                 mus[-1]["st"], mus[-1]["det"] = "nao_achou", "não achei no MuzJet em " + time.strftime("%d/%m %H:%M", time.localtime(NAO_ACHOU[k]))
@@ -800,7 +817,7 @@ def pastas_do_mac(pasta_bpm):
     return [p for p in out if p.exists()]
 
 
-PULAR = {"Library", "node_modules", ".Trash", "Applications", "System", ".git", "venv", ".venv", "site-packages"}
+PULAR = {"Library", "node_modules", ".Trash", "Applications", "System", ".git", "venv", ".venv", "site-packages", "BPM Hunter – Sets"}  # v3.17: cópia dos sets na Mesa não entra no Procurar no Mac
 
 
 def varrer_mac(pasta_bpm, prog=None):
@@ -1247,7 +1264,13 @@ class Trabalho:
 
     def baixar(self, ids, musica=None, auto=False):
         if musica:
-            fila = [(pl, m) for pl in EST["playlists"] for m in pl["musicas"] if m["id"] == musica]
+            quer = set(musica) if isinstance(musica, list) else {musica}   # v3.17: várias (lançadas que faltam)
+            fila, vis = [], set()
+            for pl in EST["playlists"]:
+                for m in pl["musicas"]:
+                    if m["id"] in quer and chave(m) not in vis:
+                        vis.add(chave(m))
+                        fila.append((pl, m))
         else:
             fila = self.fila(ids, auto)
         if not fila:
@@ -1449,7 +1472,7 @@ class Trabalho:
                     marcar_situacao(self.pasta)
                     log("✔ Conferi a pasta de novo.")
                 elif ac == "baixar":
-                    self.baixar(c.get("ids") or [], c.get("musica"))
+                    self.baixar(c.get("ids") or [], c.get("musica") or c.get("musicas"))
                 elif ac == "muzjet":
                     self.entrar_muzjet()
                 elif ac == "agora":
@@ -1881,6 +1904,11 @@ class Web(BaseHTTPRequestHandler):
             if c.get("abrir") and self._local():
                 subprocess.Popen(["open", "-R", arq] if sys.platform == "darwin" else ["xdg-open", os.path.dirname(arq)])
             return {"ok": True, "arq": arq}
+        if ac == "set_continuar":
+            return M.continuar(c.get("prm") or {}, c.get("ids") or [], c.get("mins") or 30, c.get("onde") or "fim")
+        if ac == "set_faltam":
+            L = M.faltam_lancadas(c.get("dias") or 60)
+            return {"ok": True, "lista": L[:80], "n": len(L)}
         if ac == "set_mexer":
             return {"ok": M.mexer(c)}
         if ac == "set_vocal":

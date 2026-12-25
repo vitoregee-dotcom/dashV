@@ -3,13 +3,16 @@
 
 Tudo roda no próprio Mac. Guarda em ~/.bpm-hunter/faixas.json (classificação) e sets.json (sets salvos).
 """
-import hashlib, json, math, os, random, re, subprocess, sys, threading, time, unicodedata
+import hashlib, json, math, os, random, re, shutil, subprocess, sys, threading, time, unicodedata
 from pathlib import Path
 
 AUDIO = (".mp3", ".wav", ".aiff", ".aif", ".flac", ".m4a")
 CASA = Path.home() / ".bpm-hunter"
 DB_ARQ = CASA / "faixas.json"
 SETS_ARQ = CASA / "sets.json"
+LANC_ARQ = CASA / "lancamentos.json"   # v3.17: data de lançamento (Spotify)
+MESA_ARQ = CASA / "mesa.json"          # v3.17: cópias dos sets na Mesa
+LANC = {"tem": {}, "falta": []}
 
 DB = {}          # id -> faixa
 SETS = []        # sets salvos
@@ -54,6 +57,10 @@ def carregar():
         pass
     try:
         SETS[:] = json.loads(SETS_ARQ.read_text(encoding="utf-8")).get("sets") or []
+    except Exception:
+        pass
+    try:
+        LANC.update(json.loads(LANC_ARQ.read_text(encoding="utf-8")))
     except Exception:
         pass
 
@@ -175,8 +182,8 @@ def rekordbox_xml():
 
 # ---------------------------------------------------------------- biblioteca
 def _tags(p):
-    """artista, título, gênero e duração pelas etiquetas do arquivo."""
-    a = t = g = ""
+    """artista, título, gênero, duração e data (v3.17) pelas etiquetas do arquivo."""
+    a = t = g = dt = ""
     d = 0
     try:
         from mutagen import File as MF
@@ -186,10 +193,11 @@ def _tags(p):
                 a = (f.tags.get("artist") or [""])[0]
                 t = (f.tags.get("title") or [""])[0]
                 g = (f.tags.get("genre") or [""])[0]
+                dt = str((f.tags.get("originaldate") or f.tags.get("date") or [""])[0] or "")
             d = int(getattr(f.info, "length", 0) or 0)
     except Exception:
         pass
-    return a, t, g, d
+    return a, t, g, d, dt
 
 
 def _ident(p):
@@ -229,15 +237,21 @@ def ler_biblioteca():
                     f = DB.get(fid)
                     if f and f.get("s") == stt.st_size:
                         f["p"], f["pls"] = p, [pl] if pl else []
-                        continue
-                a, t, g, d = _tags(p)
+                        if "lancTag" in f:
+                            continue
+                if f and f.get("s") == stt.st_size:      # v3.17: só falta a data da etiqueta
+                    with TR:
+                        f["lancTag"] = _tags(p)[4]
+                    novos += 1
+                    continue
+                a, t, g, d, dt = _tags(p)
                 stem = os.path.splitext(fn)[0]
                 if " - " in stem and not (a and t):
                     fa, ft = [x.strip() for x in stem.split(" - ", 1)]
                     a, t = a or fa, t or ft
                 chegou = getattr(stt, "st_birthtime", 0) or stt.st_mtime
                 novo = {"p": p, "s": stt.st_size, "a": a or "", "t": t or stem, "pls": [pl] if pl else [],
-                        "add": int(chegou), "dur": d, "genTag": g or ""}
+                        "add": int(chegou), "dur": d, "genTag": g or "", "lancTag": dt or ""}
                 with TR:
                     velho = DB.get(fid) or {}
                     for k in ("bpm", "tom", "en", "voc", "vocAuto", "vocPct", "gen", "cla", "anErr", "voErr"):
@@ -574,6 +588,59 @@ def _curva(tipo, x):
     return e, b
 
 
+# ---------------------------------------------------------------- v3.17: data de lançamento
+def set_lanc(tem, falta):
+    """tem = {nome do arquivo: data do Spotify}; falta = músicas das playlists que ainda não estão no Mac."""
+    LANC["tem"] = {k.lower(): v for k, v in (tem or {}).items() if v}
+    LANC["falta"] = [x for x in (falta or []) if x.get("lanc")]
+    try:
+        CASA.mkdir(parents=True, exist_ok=True)
+        LANC_ARQ.write_text(json.dumps(LANC, ensure_ascii=False), encoding="utf-8")
+    except Exception:
+        pass
+
+
+def _lanc_ts(v):
+    """'2026-12-02' / '2026-12' / '2026' → (timestamp, só o ano?)."""
+    m = re.match(r"(\d{4})(?:-(\d{1,2}))?(?:-(\d{1,2}))?", str(v or "").strip())
+    if not m:
+        return None, False
+    try:
+        y, mo, d = int(m.group(1)), int(m.group(2) or 1), int(m.group(3) or 1)
+        if y < 1950:
+            return None, False
+        return time.mktime((y, mo, d, 12, 0, 0, 0, 0, -1)), not m.group(2)
+    except Exception:
+        return None, False
+
+
+def lanc_de(f):
+    """Data de lançamento: a do Spotify (pelo nome do arquivo) ou a da etiqueta do arquivo."""
+    v = LANC["tem"].get(os.path.basename(f.get("p") or "").lower()) or f.get("lancTag") or ""
+    ts, so_ano = _lanc_ts(v)
+    return ts, so_ano, v
+
+
+def _recente_lanc(f, dias, agora):
+    ts, so_ano, _ = lanc_de(f)
+    if not ts:
+        return False
+    if so_ano and dias < 365:             # só o ano: não dá pra saber se foi há 30 dias
+        return False
+    return agora - ts < dias * 86400 + (366 * 86400 if so_ano else 0)
+
+
+def faltam_lancadas(dias):
+    agora = time.time()
+    out = []
+    for x in LANC.get("falta") or []:
+        ts, so_ano = _lanc_ts(x.get("lanc"))
+        if ts and not so_ano and agora - ts < int(dias or 60) * 86400:
+            out.append(dict(x, ts=ts))
+    out.sort(key=lambda x: -x["ts"])
+    return out
+
+
 def montar(prm):
     """prm: dur (min), novas/ale/cla (%), dias, porPasta, gens [], vocs [], semRepetir, curva, bmin, bmax, tom, fixas [ids]."""
     esc = energia_escala()
@@ -582,10 +649,11 @@ def montar(prm):
     gens = {g.lower() for g in (prm.get("gens") or [])}
     vocs = set(int(v) for v in (prm.get("vocs") or []))
     bmin, bmax = float(prm.get("bmin") or 0), float(prm.get("bmax") or 0)
+    excluir = set(prm.get("excluir") or [])        # v3.17: ➕ continuar o set (as que já estão)
     with TR:
         todas = []
         for k, f in DB.items():
-            if not os.path.exists(f.get("p") or ""):
+            if k in excluir or not os.path.exists(f.get("p") or ""):
                 continue
             g = gen_de(f).lower()
             if gens and g and not any(x in g for x in gens):
@@ -606,7 +674,16 @@ def montar(prm):
     pct = {"nova": float(prm.get("novas") or 0), "ale": float(prm.get("ale") or 0), "cla": float(prm.get("cla") or 0)}
     soma = sum(pct.values()) or 1
     cla = [f for f in todas if f.get("cla")]
-    novas = [f for f in todas if not f.get("cla") and agora - (f.get("add") or 0) < dias * 86400]
+    tipo = prm.get("novTipo") or "baixadas"          # v3.17: baixadas | lancadas | duas
+    diasL = int(prm.get("diasL") or 60)
+
+    def eh_nova(f):
+        b = agora - (f.get("add") or 0) < dias * 86400
+        if tipo == "baixadas":
+            return b
+        lc = _recente_lanc(f, diasL, agora)
+        return lc if tipo == "lancadas" else (b or lc)
+    novas = [f for f in todas if not f.get("cla") and eh_nova(f)]
     idn = {f["id"] for f in novas}
     resto = [f for f in todas if not f.get("cla") and f["id"] not in idn]
     # aleatórias: até N de cada pasta antiga
@@ -626,6 +703,8 @@ def montar(prm):
     esc_ = []
     usados, artistas = set(), set()
     sem_rep = prm.get("semRepetir", True)
+    if sem_rep:
+        artistas |= {_norm(a) for a in (prm.get("artEx") or []) if a}
 
     def pega(lst, n, orig):
         for f in lst:
@@ -652,11 +731,39 @@ def montar(prm):
     sobra += pega(cla, quero["cla"], "cla")
     if sobra > 0:                         # faltou de algum tipo: completa com o que tiver
         pega(novas + ale + resto, sobra, "ale")
+    if prm.get("_cru"):
+        return esc_
     ordem = ordenar(esc_, prm.get("curva") or "arco", bmin, bmax, bool(prm.get("tom", True)))
     return {"ok": True, "faixas": [_saida(f) for f in ordem]}
 
 
-def ordenar(lst, curva, bmin, bmax, tom):
+def continuar(prm, ids, mins, onde):
+    """v3.17: mais N min no MESMO set — busca músicas novas sem mexer nas que já estão."""
+    esc = energia_escala()
+    with TR:
+        ja = [dict(DB[k], id=k, en=esc(DB[k].get("enB"))) for k in ids if k in DB]
+    p = dict(prm or {}, dur=int(mins or 30), excluir=list(ids), artEx=[(f.get("a") or "").split(",")[0] for f in ja],
+             fixas=[], _cru=True)
+    novas = montar(p)
+    if isinstance(novas, dict):
+        return novas
+    if not novas:
+        return {"ok": False, "msg": "Não achei mais músicas nesses filtros que ainda não estão no set."}
+    tom = bool(p.get("tom", True))
+    if onde == "comeco":
+        ponta = ja[0] if ja else None
+        ordem = ordenar(novas, "reta", 0, 0, tom, ant0=ponta)
+        ordem.reverse()                          # a última das novas encaixa na 1ª do set
+    else:
+        ponta = ja[-1] if ja else None
+        b = (ponta or {}).get("bpm")
+        ordem = ordenar(novas, "reta", (b - 1) if b else 0, (b + 3) if b else 0, tom, ant0=ponta)
+    for f in ordem:
+        f["orig"] = f.get("orig") or "ale"
+    return {"ok": True, "faixas": [dict(_saida(f), mais=1) for f in ordem], "onde": onde}
+
+
+def ordenar(lst, curva, bmin, bmax, tom, ant0=None):
     if not lst:
         return []
     bpms = [f["bpm"] for f in lst if f.get("bpm")]
@@ -669,7 +776,7 @@ def ordenar(lst, curva, bmin, bmax, tom):
         x = len(out) / max(1, n - 1)
         e_al, b_fr = _curva(curva, x)
         b_al = lo + (hi - lo) * b_fr
-        ant = out[-1] if out else None
+        ant = out[-1] if out else ant0
         def custo(f):
             c = abs((f.get("en") or 3) - e_al)
             if f.get("bpm"):
@@ -691,7 +798,7 @@ def ordenar(lst, curva, bmin, bmax, tom):
 def _saida(f):
     return {"id": f["id"], "a": f.get("a"), "t": f.get("t"), "pls": f.get("pls") or [], "dur": f.get("dur"),
             "bpm": f.get("bpm"), "tom": f.get("tom"), "en": f.get("en"), "voc": voc_de(f), "gen": gen_de(f),
-            "cla": bool(f.get("cla")), "orig": f.get("orig")}
+            "cla": bool(f.get("cla")), "orig": f.get("orig"), "add": f.get("add"), "lanc": lanc_de(f)[2]}
 
 
 def trocar(prm, ids, pos):
@@ -737,7 +844,83 @@ def salvar_set(nome, ids, prm, sid=None):
         SETS.insert(0, s)
     s.update(nome=nome, ids=list(ids), prm=prm or {}, ts=time.time())
     gravar_sets()
+    threading.Thread(target=copiar_mesa, args=(s["id"], nome, list(ids)), daemon=True).start()
     return s["id"]
+
+
+# ---------------------------------------------------------------- v3.17: cópia dos 2 últimos sets na Mesa
+MESA_NOME = "BPM Hunter – Sets"
+MESA_QTD = 2
+_MESA_TR = threading.Lock()
+
+
+def _nome_arq(s):
+    return re.sub(r'[\\/:*?"<>|]+', " ", s or "").strip()[:110]
+
+
+def copiar_mesa(sid, nome, ids):
+    """Pasta na Mesa do Mac com os arquivos numerados na ordem do set (copia pro pendrive e toca).
+    Ficam só os 2 últimos sets; com o iCloud "Mesa e Documentos" ligado vai pra nuvem."""
+    with _MESA_TR:
+        try:
+            raiz = Path.home() / "Desktop" / MESA_NOME
+            raiz.mkdir(parents=True, exist_ok=True)
+            try:
+                reg = json.loads(MESA_ARQ.read_text(encoding="utf-8"))
+            except Exception:
+                reg = {}
+            velho = reg.get(sid) or {}
+            pasta = raiz / _nome_arq(time.strftime("%Y-%m-%d") + " " + (nome or "Set"))
+            vp = raiz / velho["pasta"] if velho.get("pasta") else None
+            if vp and vp.exists() and vp != pasta:
+                os.replace(vp, pasta)                  # mudou o nome do set: aproveita o que já foi copiado
+            pasta.mkdir(parents=True, exist_ok=True)
+            antes = {}                                 # fid -> arquivo que já está lá
+            for fid, arq in (velho.get("arqs") or {}).items():
+                if (pasta / arq).exists():
+                    antes[fid] = pasta / arq
+            with TR:
+                fs = [(k, DB[k]) for k in ids if k in DB]
+            novos, linhas, tmp = {}, ["#EXTM3U"], []
+            for i, (k, f) in enumerate(fs, 1):
+                src = f.get("p") or ""
+                if not os.path.exists(src):
+                    continue
+                ext = os.path.splitext(src)[1]
+                arq = _nome_arq("%02d - %s - %s" % (i, f.get("a") or "", f.get("t") or "")) + ext
+                if k in antes:
+                    t = pasta / (".mv%d%s" % (i, ext))
+                    os.replace(antes[k], t)
+                    tmp.append((t, pasta / arq))
+                else:
+                    tmp.append((None, pasta / arq, src))
+                novos[k] = arq
+                linhas.append("#EXTINF:%d,%s - %s" % (f.get("dur") or 0, f.get("a") or "", f.get("t") or ""))
+                linhas.append(arq)
+            for x in tmp:
+                if x[0] is not None:
+                    os.replace(x[0], x[1])
+            n_cop = 0
+            for x in tmp:
+                if x[0] is None and not x[1].exists():
+                    shutil.copy2(x[2], x[1])
+                    n_cop += 1
+            manter = set(novos.values()) | {"set.m3u8"}
+            for q in pasta.iterdir():                  # tira o que saiu do set
+                if q.is_file() and q.name not in manter and (q.suffix.lower() in AUDIO or q.name.startswith(".mv")):
+                    q.unlink()
+            (pasta / "set.m3u8").write_text("\n".join(linhas) + "\n", encoding="utf-8")
+            reg[sid] = {"pasta": pasta.name, "arqs": novos, "ts": time.time(), "nome": nome}
+            ordem = sorted(reg.items(), key=lambda kv: -kv[1].get("ts", 0))
+            for k, v in ordem[MESA_QTD:]:              # só os 2 últimos
+                q = raiz / v.get("pasta", "")
+                if v.get("pasta") and q.exists() and q.parent == raiz:
+                    shutil.rmtree(q, ignore_errors=True)
+                reg.pop(k, None)
+            MESA_ARQ.write_text(json.dumps(reg, ensure_ascii=False), encoding="utf-8")
+            log("🖥 Cópia do set na Mesa: %s (%d músicas%s)" % (pasta.name, len(novos), ", %d copiadas agora" % n_cop if n_cop else ""))
+        except Exception as e:
+            log("⚠ Não consegui copiar o set pra Mesa: %s" % e)
 
 
 def abrir_set(sid):

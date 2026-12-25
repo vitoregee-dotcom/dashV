@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "3.9"
+VERSAO = "3.10"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -1804,6 +1804,7 @@ class Web(BaseHTTPRequestHandler):
             return {"ok": True}
         if ac == "set_exportar":
             arq = M.exportar(c.get("nome"), c.get("ids") or [])
+            M.rekordbox_xml()
             log("💾 Set exportado: %s (no Rekordbox: Arquivo › Importar › Playlist)" % arq)
             if c.get("abrir") and self._local():
                 subprocess.Popen(["open", "-R", arq] if sys.platform == "darwin" else ["xdg-open", os.path.dirname(arq)])

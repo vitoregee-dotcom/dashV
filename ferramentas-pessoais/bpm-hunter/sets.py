@@ -76,6 +76,101 @@ def gravar_sets():
         SETS_ARQ.write_text(json.dumps({"sets": SETS}, ensure_ascii=False), encoding="utf-8")
     except Exception as e:
         log("⚠ Não gravei os sets:", e)
+    rekordbox_xml()
+
+
+# ---------------------------------------------------------------- Rekordbox (arquivo XML oficial)
+# v3.10 - A pedido do Vitor: o set salvo vai pro Rekordbox sem exportar. O Rekordbox lê
+# ~/Music/BPM Hunter/rekordbox.xml (Preferências › Avançado › Banco de dados › rekordbox xml)
+# e mostra "BPM Hunter" com os sets e as playlists, com BPM, tom, gênero, estrelas e comentário.
+CAM_TOM = {"1A": "Abm", "2A": "Ebm", "3A": "Bbm", "4A": "Fm", "5A": "Cm", "6A": "Gm", "7A": "Dm", "8A": "Am",
+           "9A": "Em", "10A": "Bm", "11A": "F#m", "12A": "Dbm", "1B": "B", "2B": "F#", "3B": "Db", "4B": "Ab",
+           "5B": "Eb", "6B": "Bb", "7B": "F", "8B": "C", "9B": "G", "10B": "D", "11B": "A", "12B": "E"}
+_XML_ULT = [0.0]
+
+
+def xml_caminho():
+    return (_PASTA[0] / "rekordbox.xml") if _PASTA[0] else None
+
+
+def _x(v):
+    from xml.sax.saxutils import quoteattr
+    return quoteattr("" if v is None else str(v))
+
+
+def rekordbox_xml():
+    """Grava o rekordbox.xml com toda a biblioteca + os sets salvos + as playlists."""
+    arq = xml_caminho()
+    if not arq:
+        return None
+    try:
+        from urllib.parse import quote
+        with TR:
+            fx = [(k, dict(f)) for k, f in DB.items() if os.path.exists(f.get("p") or "")]
+            sets = [dict(s) for s in SETS]
+        tid = {}
+        L = ['<?xml version="1.0" encoding="UTF-8"?>', '<DJ_PLAYLISTS Version="1.0.0">',
+             '  <PRODUCT Name="BPM Hunter" Version="1" Company="BPM Hunter"/>', '  <COLLECTION Entries="%d">' % len(fx)]
+        for n, (k, f) in enumerate(fx, 1):
+            tid[k] = n
+            p = f["p"]
+            ext = os.path.splitext(p)[1].lower().lstrip(".")
+            kind = {"mp3": "MP3 File", "wav": "WAV File", "aiff": "AIFF File", "aif": "AIFF File",
+                    "flac": "FLAC File", "m4a": "M4A File"}.get(ext, "MP3 File")
+            try:
+                tam = os.path.getsize(p)
+            except Exception:
+                tam = 0
+            est = int(f.get("est") or 0)
+            com = []
+            for chave, rot in (("int", ""), ("mom", ""), ("clima", ""), ("desc", "Descobri em: ")):
+                v = f.get(chave)
+                if v:
+                    com.append(rot + (", ".join(v) if isinstance(v, list) else str(v)))
+            if f.get("cla"):
+                com.append("clássica")
+            at = {"TrackID": n, "Name": f.get("t") or os.path.basename(p), "Artist": f.get("a") or "",
+                  "Genre": gen_de(f), "Kind": kind, "Size": tam, "TotalTime": int(f.get("dur") or 0),
+                  "Location": "file://localhost" + quote(p), "Comments": " · ".join(com)}
+            if f.get("bpm"):
+                at["AverageBpm"] = "%.2f" % float(f["bpm"])
+            if f.get("tom"):
+                at["Tonality"] = CAM_TOM.get(str(f["tom"]).upper(), f["tom"])
+            if f.get("ano"):
+                at["Year"] = f["ano"]
+            if f.get("label"):
+                at["Label"] = f["label"]
+            if est:
+                at["Rating"] = {1: 51, 2: 102, 3: 153, 4: 204, 5: 255}.get(est, 0)
+            L.append("    <TRACK " + " ".join("%s=%s" % (a, _x(v)) for a, v in at.items()) + "/>")
+        L.append("  </COLLECTION>")
+        pls = {}
+        for k, f in fx:
+            for pl in (f.get("pls") or []):
+                pls.setdefault(pl, []).append(k)
+        def lista(nome, ids):
+            ids = [i for i in ids if i in tid]
+            out = ['        <NODE Name=%s Type="1" KeyType="0" Entries="%d">' % (_x(nome), len(ids))]
+            out += ['          <TRACK Key="%d"/>' % tid[i] for i in ids]
+            out.append("        </NODE>")
+            return out
+        L += ["  <PLAYLISTS>", '    <NODE Type="0" Name="ROOT" Count="1">',
+              '      <NODE Type="0" Name="BPM Hunter" Count="2">',
+              '      <NODE Type="0" Name="Sets" Count="%d">' % len(sets)]
+        for s in sets:
+            L += lista(s.get("nome") or "Set", s.get("ids") or [])
+        L += ["      </NODE>", '      <NODE Type="0" Name="Playlists" Count="%d">' % len(pls)]
+        for nome in sorted(pls):
+            L += lista(nome, pls[nome])
+        L += ["      </NODE>", "      </NODE>", "    </NODE>", "  </PLAYLISTS>", "</DJ_PLAYLISTS>", ""]
+        tmp = arq.with_suffix(".tmp")
+        tmp.write_text("\n".join(L), encoding="utf-8")
+        os.replace(tmp, arq)
+        _XML_ULT[0] = time.time()
+        return str(arq)
+    except Exception as e:
+        log("⚠ Não gravei o arquivo do Rekordbox:", e)
+        return None
 
 
 # ---------------------------------------------------------------- biblioteca
@@ -258,6 +353,7 @@ def _laco():
             if time.time() - ult > 300:
                 ler_biblioteca()
                 ult = time.time()
+                rekordbox_xml()
             with TR:
                 falta = [(k, f["p"], f.get("dur") or 0) for k, f in DB.items() if "bpm" not in f and not f.get("anErr")]
             if falta and _librosa():
@@ -412,7 +508,8 @@ def estado():
         voc = sum(1 for f in DB.values() if voc_de(f) is not None)
         gens = sorted({gen_de(f) for f in DB.values() if gen_de(f)}, key=str.lower)
         cla = sum(1 for f in DB.values() if f.get("cla"))
-    return dict(ST, n=n, medidas=med, comVocal=voc, generos=gens, classicas=cla,
+    return dict(ST, n=n, medidas=med, comVocal=voc, generos=gens, classicas=cla, xml=str(xml_caminho() or ""),
+                xmlTs=_XML_ULT[0],
                 sets=[{"id": s["id"], "nome": s["nome"], "n": len(s["ids"]), "ts": s.get("ts")} for s in SETS])
 
 

@@ -17,11 +17,14 @@ LANC = {"tem": {}, "falta": []}
 DB = {}          # id -> faixa
 SETS = []        # sets salvos
 TR = threading.Lock()
-ST = {"lendo": False, "analise": "", "an_feito": 0, "an_total": 0, "vocal": "", "vo_feito": 0, "vo_total": 0,
+ST = {"lendo": False, "analise": "", "an_feito": 0, "an_total": 0, "vocal": "", "vo_feito": 0, "vo_total": 0, "cue": "", "cue_feito": 0, "cue_total": 0,
       "libs": "", "ts": 0}
 _LOG = print
 _PASTA = [None]
 VOCAL_PEDIDO = threading.Event()
+CUE_PEDIDO = threading.Event()     # v3.19: 🎯 marcar hot cues
+CUE_PARAR = threading.Event()
+SUJO = [None]                      # v3.19: função do bpm_hunter que diz se o nome do arquivo está bagunçado
 VOCAL_PARAR = threading.Event()
 
 VOC_NOMES = ["Sem vocal", "Pouco", "Médio", "Muito"]
@@ -32,6 +35,7 @@ def init(log, pasta):
     _LOG = log
     _PASTA[0] = Path(pasta)
     carregar()
+    num_carregar()
     threading.Thread(target=_laco, daemon=True).start()
 
 
@@ -149,7 +153,16 @@ def rekordbox_xml():
                 at["Label"] = f["label"]
             if est:
                 at["Rating"] = {1: 51, 2: 102, 3: 153, 4: 204, 5: 255}.get(est, 0)
-            L.append("    <TRACK " + " ".join("%s=%s" % (a, _x(v)) for a, v in at.items()) + "/>")
+            cues = f.get("cues") or []
+            if not cues:
+                L.append("    <TRACK " + " ".join("%s=%s" % (a, _x(v)) for a, v in at.items()) + "/>")
+            else:                                  # v3.19: hot cues A–E
+                L.append("    <TRACK " + " ".join("%s=%s" % (a, _x(v)) for a, v in at.items()) + ">")
+                for c in cues:
+                    r, g, b = CUE_COR[c["n"] % 5]
+                    L.append('      <POSITION_MARK Name=%s Type="0" Start="%.3f" Num="%d" Red="%d" Green="%d" Blue="%d"/>' % (
+                        _x(CUE_NOMES[c["n"] % 5]), c["t"], c["n"], r, g, b))
+                L.append("    </TRACK>")
         L.append("  </COLLECTION>")
         pls = {}
         for k, f in fx:
@@ -410,9 +423,189 @@ def _laco():
             if VOCAL_PEDIDO.is_set():
                 VOCAL_PEDIDO.clear()
                 medir_vocal()
+            if CUE_PEDIDO.is_set():
+                CUE_PEDIDO.clear()
+                marcar_cues()
         except Exception as e:
             log("⚠ Sets: %s" % e)
         time.sleep(20)
+
+
+# ---------------------------------------------------------------- v3.19: 🎯 hot cues automáticos
+CUE_NOMES = ["Primeira batida", "Entra o grave", "Quebra", "Drop", "Outro"]
+CUE_COR = [(40, 226, 20), (255, 176, 32), (157, 123, 255), (255, 46, 136), (62, 197, 255)]
+
+
+def achar_cues(p, bpm=None):
+    """A primeira batida, onde entra o grave, a quebra, o drop e o começo da outro — encaixados na batida."""
+    import numpy as np
+    import librosa
+    sr = 11025
+    y, sr = librosa.load(p, sr=sr, mono=True)
+    if len(y) < sr * 30:
+        return []
+    hop = 512
+    tempo, beats = librosa.beat.beat_track(y=y, sr=sr, hop_length=hop, start_bpm=float(bpm) if bpm else 120.0, units="frames")
+    bt = librosa.frames_to_time(beats, sr=sr, hop_length=hop)
+    if len(bt) < 64:
+        return []
+    S = np.abs(librosa.stft(y, n_fft=2048, hop_length=hop))
+    fr = librosa.fft_frequencies(sr=sr, n_fft=2048)
+    grave = S[(fr >= 30) & (fr <= 150)].sum(axis=0)
+    # acerta a batida: o tempo do bumbo (grave forte), não o contratempo do chimbal; e volta até o começo da música
+    per = float(np.median(np.diff(bt)))
+    def forca(ts):
+        fs = np.clip(librosa.time_to_frames(ts, sr=sr, hop_length=hop), 0, len(grave) - 1)
+        return float(grave[fs].mean())
+    if forca(bt + per / 2) > forca(bt) * 1.3:
+        bt = bt + per / 2
+    ini = bt[0]
+    while ini - per >= -0.02:
+        ini -= per
+    bt = np.concatenate([np.arange(ini, bt[0] - per / 2, per), bt])
+    bt = bt[bt < len(y) / sr]
+    beats = np.clip(librosa.time_to_frames(bt, sr=sr, hop_length=hop), 0, len(grave) - 1)
+    # o que SEGURA entre um bumbo e outro (a linha de baixo), não o bumbo: o mais baixo de cada batida
+    gb = np.array([float(np.percentile(grave[beats[i]:beats[i + 1]], 30)) if beats[i + 1] > beats[i] else 0 for i in range(len(beats) - 1)] + [0.0])
+    alto = float(np.percentile(gb, 75)) or 1.0
+    gb = gb / alto
+    n = len(gb)
+    # a primeira batida "de verdade" = começo da grade (compassos de 4)
+    a0 = 0
+    grade = list(range(a0, n, 16))                    # de 4 em 4 compassos
+    def media(i, j):
+        i, j = max(0, i), min(n, j)
+        return float(gb[i:j].mean()) if j > i else 0.0
+    cues = [(0, bt[a0])]
+    b = next((i for i in grade if i >= 16 and media(i, i + 16) > 0.6 and media(i - 16, i) < 0.45), None)
+    if b is None:
+        b = next((i for i in grade if media(i, i + 16) > 0.6), None)
+    if b is not None:
+        cues.append((1, bt[b]))
+        c = next((i for i in grade if i > b + 16 and media(i, i + 8) < 0.35), None)
+        if c is not None:
+            cues.append((2, bt[c]))
+            d = next((i for i in grade if i > c and media(i, i + 16) > 0.6), None)
+            if d is not None:
+                cues.append((3, bt[d]))
+    e = next((i for i in reversed(grade) if i > (b or 0) + 32 and media(i - 16, i) > 0.55 and media(i, i + 16) < media(i - 16, i) * 0.7), None)
+    if e is None and n > 48:
+        e = grade[-3] if len(grade) > 3 else None
+    if e is not None and bt[e] > cues[-1][1] + 8:
+        cues.append((4, bt[e]))
+    return [{"n": k, "t": round(float(t), 3)} for k, t in cues]
+
+
+def marcar_cues():
+    """Marca os hot cues nas músicas que ainda não têm (as que você marcou no Rekordbox não passam por aqui)."""
+    if not _librosa():
+        return
+    CUE_PARAR.clear()
+    with TR:
+        falta = [(k, f["p"], f.get("bpm")) for k, f in DB.items() if "cues" not in f and not f.get("cueErr") and os.path.exists(f.get("p") or "")]
+    ST["cue_total"], ST["cue_feito"] = len(falta), 0
+    if not falta:
+        log("🎯 Todas as músicas já têm hot cue.")
+        return
+    log("🎯 Marcando hot cues em %d músicas (primeira batida, grave, quebra, drop e outro)…" % len(falta))
+    for i, (k, p, bpm) in enumerate(falta):
+        if CUE_PARAR.is_set():
+            log("⏹ Parei os hot cues. Clique de novo pra continuar de onde parou.")
+            break
+        ST["cue"] = os.path.basename(p)
+        try:
+            cs = achar_cues(p, bpm)
+            with TR:
+                if k in DB:
+                    DB[k]["cues"] = cs
+        except Exception as e:
+            with TR:
+                if k in DB:
+                    DB[k]["cueErr"] = str(e)[:120]
+        ST["cue_feito"] = i + 1
+        if i % 20 == 19:
+            gravar()
+            rekordbox_xml()
+    ST["cue"] = ""
+    gravar()
+    rekordbox_xml()
+    log("✔ Hot cues marcados — no Rekordbox, puxe as músicas do \"rekordbox xml\" pra coleção e eles vêm junto.")
+
+
+# ---------------------------------------------------------------- v3.19: 📊 números do que o BPM Hunter já fez
+NUM_ARQ = CASA / "numeros.json"
+NUM = {"desde": 0, "baixadas": 0}
+
+
+def num_carregar():
+    try:
+        NUM.update(json.loads(NUM_ARQ.read_text(encoding="utf-8")))
+    except Exception:
+        pass
+    if not NUM.get("desde"):
+        NUM["desde"] = time.time()
+        num_gravar()
+
+
+def num_gravar():
+    try:
+        CASA.mkdir(parents=True, exist_ok=True)
+        NUM_ARQ.write_text(json.dumps(NUM, ensure_ascii=False), encoding="utf-8")
+    except Exception:
+        pass
+
+
+def num_baixou(n=1):
+    NUM["baixadas"] = int(NUM.get("baixadas") or 0) + n
+    num_gravar()
+
+
+def _falta(f):
+    """O que falta nessa música agora: nome bagunçado, gênero, data, BPM/tom, hot cue."""
+    sujo = False
+    try:
+        sujo = bool(SUJO[0](f.get("p") or "")) if SUJO[0] else False
+    except Exception:
+        pass
+    return {"n": sujo, "g": not gen_de(f), "d": not lanc_de(f)[0], "b": "bpm" not in f, "c": not f.get("cues")}
+
+
+def numeros():
+    """Antes (como a música estava quando o BPM Hunter viu ela pela 1ª vez) × hoje."""
+    agora = {"n": 0, "g": 0, "d": 0, "b": 0, "c": 0}
+    antes = dict(agora)
+    feitos = {"ren": 0, "eti": 0, "bpm": 0, "cues": 0, "mus": 0}
+    mudou = False
+    with TR:
+        itens = list(DB.items())
+    for k, f in itens:
+        fa = _falta(f)
+        ini = f.get("ini")
+        if ini is None:                       # 1ª vez que vê: guarda como estava
+            ini = {x: (1 if v else 0) for x, v in fa.items()}
+            with TR:
+                if k in DB:
+                    DB[k]["ini"] = ini
+            mudou = True
+        feitos["mus"] += 1
+        for x in agora:
+            if fa[x]:
+                agora[x] += 1
+            if ini.get(x):
+                antes[x] += 1
+        if ini.get("n") and not fa["n"]:
+            feitos["ren"] += 1
+        if (ini.get("g") and not fa["g"]) or (ini.get("d") and not fa["d"]):
+            feitos["eti"] += 1
+        if not fa["b"]:
+            feitos["bpm"] += 1
+        feitos["cues"] += len(f.get("cues") or [])
+    if mudou:
+        gravar()
+    baix = int(NUM.get("baixadas") or 0)
+    horas = (feitos["ren"] * 1 + feitos["eti"] * 1 + feitos["cues"] * 0.5 + baix * 2 + feitos["bpm"] * 0.5) / 60.0
+    return {"desde": NUM.get("desde"), "antes": antes, "hoje": agora, "feitos": feitos, "baixadas": baix,
+            "sets": len(SETS), "horas": round(horas, 1)}
 
 
 # ---------------------------------------------------------------- vocal (separa a voz e mede quanto tem)
@@ -536,7 +729,10 @@ def estado():
         voc = sum(1 for f in DB.values() if voc_de(f) is not None)
         gens = sorted({gen_de(f) for f in DB.values() if gen_de(f)}, key=str.lower)
         cla = sum(1 for f in DB.values() if f.get("cla"))
-    return dict(ST, n=n, medidas=med, comVocal=voc, generos=gens, classicas=cla, xml=str(xml_caminho() or ""),
+    with TR:
+        ncue = sum(1 for f in DB.values() if f.get("cues"))
+        semcue = sum(1 for f in DB.values() if "cues" not in f and not f.get("cueErr"))
+    return dict(ST, n=n, medidas=med, comVocal=voc, comCue=ncue, semCue=semcue, generos=gens, classicas=cla, xml=str(xml_caminho() or ""),
                 xmlTs=_XML_ULT[0],
                 sets=[{"id": s["id"], "nome": s["nome"], "n": len(s["ids"]), "ts": s.get("ts")} for s in SETS])
 

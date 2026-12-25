@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "3.14"
+VERSAO = "3.15"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -1530,7 +1530,7 @@ def ver_tupla(v):
 
 
 def remoto_vigia():
-    """A cada 30 min: tem versão nova? Tailscale ligado?"""
+    """A cada 5 min: tem versão nova? Tailscale ligado? (v3.15: era 30 min, o botão verde demorava)"""
     while True:
         try:
             remoto_ips()
@@ -1543,7 +1543,7 @@ def remoto_vigia():
             REMOTO["nova"] = mt.group(1) if mt and ver_tupla(mt.group(1)) > ver_tupla(VERSAO) else ""
         except Exception:
             pass
-        time.sleep(1800)
+        time.sleep(300)
 
 
 def atualizar_app():

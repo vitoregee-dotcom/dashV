@@ -57,11 +57,35 @@ cat > "$APP/Contents/MacOS/bpmhunter" <<SH
 if curl -s -m 2 http://127.0.0.1:8765/api/estado >/dev/null 2>&1; then curl -sf -m 5 http://127.0.0.1:8765/api/mostrar >/dev/null 2>&1 || open http://127.0.0.1:8765/; exit 0; fi
 cd "$D"
 if [ ! -f .venv/.ok ]; then open -a Terminal "$D/abrir.command"; exit 0; fi
-# v1.6: fica rodando aqui mesmo (o Mac fecha o que o app deixa "solto" quando ele termina)
+# v3.5: roda pelo launchd (fora do app). Antes o app ficava "aberto" pra sempre e,
+# depois de fechar a guia, clicar no Dock não fazia nada (o Mac só "ativava" o app).
 echo "\$(date '+%d/%m %H:%M') ▶ aberto pelo ícone" >> "\$HOME/.bpm-hunter/log.txt"
-exec bash "$D/abrir.command" --escondido >> "\$HOME/.bpm-hunter/log.txt" 2>&1
+PL="\$HOME/Library/LaunchAgents/local.bpmhunter.run.plist"
+launchctl bootout gui/\$(id -u)/local.bpmhunter.run 2>/dev/null
+launchctl bootstrap gui/\$(id -u) "\$PL" 2>/dev/null || { exec bash "$D/abrir.command" --escondido >> "\$HOME/.bpm-hunter/log.txt" 2>&1; }
+for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+  sleep 1; curl -s -m 1 http://127.0.0.1:8765/api/estado >/dev/null 2>&1 && break
+done
+exit 0
 SH
 chmod +x "$APP/Contents/MacOS/bpmhunter"
+# v3.5: tarefa do launchd que roda o BPM Hunter (o app só dá a partida e fecha)
+mkdir -p "$HOME/Library/LaunchAgents"
+cat > "$HOME/Library/LaunchAgents/local.bpmhunter.run.plist" <<LA
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>Label</key><string>local.bpmhunter.run</string>
+<key>ProgramArguments</key><array><string>/bin/bash</string><string>$D/abrir.command</string><string>--escondido</string></array>
+<key>WorkingDirectory</key><string>$D</string>
+<key>RunAtLoad</key><true/>
+<key>KeepAlive</key><false/>
+<key>AbandonProcessGroup</key><true/>
+<key>StandardOutPath</key><string>$HOME/.bpm-hunter/log.txt</string>
+<key>StandardErrorPath</key><string>$HOME/.bpm-hunter/log.txt</string>
+<key>EnvironmentVariables</key><dict><key>PATH</key><string>/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string></dict>
+</dict></plist>
+LA
 # Desenho do ícone (rosa, das ondas de som)
 if [ -f icone.png ] && command -v iconutil >/dev/null 2>&1; then
   T="$(mktemp -d)/icone.iconset"; mkdir -p "$T"
@@ -81,6 +105,11 @@ fi
 # v2.6: o Mac não dorme enquanto o BPM Hunter está aberto (pra usar pelo celular fora de casa)
 CAF=""; command -v caffeinate >/dev/null 2>&1 && CAF="caffeinate -ims"
 ESC=0; [ "$1" = "--escondido" ] && { ESC=1; shift; }
+# v3.5: aberto pelo ícone antigo (dentro do app)? passa pro launchd, pro Dock voltar a funcionar
+if [ $ESC = 1 ] && [ "$XPC_SERVICE_NAME" != "local.bpmhunter.run" ] && [ -f "$HOME/Library/LaunchAgents/local.bpmhunter.run.plist" ] && [ -z "$BPM_SEM_LD" ]; then
+  launchctl bootout gui/$(id -u)/local.bpmhunter.run 2>/dev/null
+  launchctl bootstrap gui/$(id -u) "$HOME/Library/LaunchAgents/local.bpmhunter.run.plist" 2>/dev/null && exit 0
+fi
 pkill -f "bpm_hunter.py" 2>/dev/null; sleep 1
 if [ $ESC = 0 ]; then
   # Abriu pelo Terminal: roda escondido também (pode fechar o Terminal) e mostra o painel

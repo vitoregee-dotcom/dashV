@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "3.11"
+VERSAO = "3.12"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -1047,14 +1047,19 @@ def abrir_chrome_real(pw):
                 return
             time.sleep(0.5)
     def abrir(app, perfil):
-        pr = subprocess.Popen([app, "--remote-debugging-port=%d" % CHROME_PORTA,
-                               "--user-data-dir=" + str(CASA / perfil),
-                               "--no-first-run", "--no-default-browser-check", "about:blank"]
-                              + (["--headless=new", "--no-sandbox"] if os.environ.get("BPM_TESTE") else []),
-                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        CHROME_PID[0] = pr.pid
         mt = re.search(r"^(.*?\.app)/", app)
         CHROME_APP[0] = mt.group(1) if mt else None
+        args = ["--remote-debugging-port=%d" % CHROME_PORTA, "--user-data-dir=" + str(CASA / perfil),
+                "--no-first-run", "--no-default-browser-check", "about:blank"]
+        if sys.platform == "darwin" and CHROME_APP[0] and not os.environ.get("BPM_TESTE"):
+            # v3.12: abre ATRÁS (open -g), sem roubar a tela — a janela do Spotify/MuzJet fica quieta no fundo
+            subprocess.Popen(["open", "-g", "-n", "-a", CHROME_APP[0], "--args"] + args,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            CHROME_PID[0] = None
+        else:
+            pr = subprocess.Popen([app] + args + (["--headless=new", "--no-sandbox"] if os.environ.get("BPM_TESTE") else []),
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            CHROME_PID[0] = pr.pid
         for _ in range(60):
             if vivo():
                 return True
@@ -1066,7 +1071,9 @@ def abrir_chrome_real(pw):
         return b.contexts[0] if b.contexts else b.new_context()
 
     # 1) o seu Google Chrome
-    app = next((a for a in CHROME_APPS if os.path.exists(a)), None)
+    # v3.12: o Google Chrome NÃO é mais usado (abria uma janela do Chrome com outra conta a cada recomeço
+    # e no Mac do Vitor ele é antigo demais e caía no Chromium de qualquer jeito). Só com BPM_CHROME=1.
+    app = next((a for a in CHROME_APPS if os.path.exists(a)), None) if os.environ.get("BPM_CHROME") else None
     if app and not getattr(abrir_chrome_real, "chrome_velho", False):
         if vivo() or abrir(app, "chrome-real"):
             try:

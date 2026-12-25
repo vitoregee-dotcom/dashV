@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "3.19"
+VERSAO = "3.20"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -41,7 +41,7 @@ EST = {
     "versao": VERSAO, "pasta": "", "spotify": "desligado", "muzjet": "desligado",
     "aviso": "", "ocupado": "", "playlists": [], "log": [], "prog": None,
     "auto": True, "intervalo": 10, "ignorar": [], "extras": [], "proxima": 0, "ultima": 0,
-    "varr": {}, "varrRel": None, "varrOlhando": False,   # v3.18: autorização da varredura e o relatório dela
+    "varr": {}, "varrRel": None, "varrOlhando": False, "arr": None,   # v3.18: autorização da varredura e o relatório dela
 }
 CFG_ARQ = CASA / "config.json"
 PERFIL = [""]    # v3.4: perfil do Chrome onde o painel abre ("" = ainda não escolheu, "padrao" = navegador padrão)
@@ -1594,9 +1594,13 @@ class Trabalho:
         """v3.18: autorizou — 1º as que estão nas playlists do Spotify (se tiver), depois as outras."""
         EST["varr"].update(ok=time.time(), modo=modo)
         cfg_gravar()
+        muda(arr={"fase": "Começando…", "feito": 0, "total": 0, "ini": time.time()})
         if EST["playlists"] and modo == "juntar":
             self.organizar(baixar_depois=False)
-        self.arrumar_outras(modo)
+        try:
+            self.arrumar_outras(modo)
+        finally:
+            muda(arr=None)
         muda(varrRel=relatorio_mac(self.pasta))
 
     def arrumar_outras(self, modo=None):
@@ -1608,7 +1612,9 @@ class Trabalho:
         PARAR.clear()
         if not bib_carregar() or time.time() - BIB["ts"] > 3600:
             muda(ocupado="Procurando suas músicas no Mac…", prog=None)
-            varrer_mac(self.pasta, lambda v: muda(ocupado="Procurando no Mac… %d músicas vistas" % v))
+            muda(arr={"fase": "Procurando suas músicas no Mac…", "feito": 0, "total": 0, "ini": time.time()})
+            varrer_mac(self.pasta, lambda v: muda(ocupado="Procurando no Mac… %d músicas vistas" % v,
+                                                  arr={"fase": "Procurando suas músicas no Mac… %d vistas" % v, "feito": 0, "total": 0, "ini": time.time()}))
         bpm = str(Path(self.pasta).resolve())
         sobra = [a for a in BIB["arqs"] if not str(Path(a["p"]).resolve()).startswith(bpm)
                  and os.path.exists(a["p"]) and not NAO_MEXER.search(a["p"])]
@@ -1632,11 +1638,14 @@ class Trabalho:
         log("🎧 Arrumando %d músicas do Mac (procuro no Beatport e renomeio%s)…" % (
             len(sobra), " — vão pra Música › BPM Hunter › " + PASTA_DO_MAC if juntar else " — cada uma fica na pasta onde está"))
         n_bp = n_ok = falhas = 0
+        t_ini = time.time()
         for i, a in enumerate(sobra, 1):
             if PARAR.is_set() or FECHAR.is_set():
                 log("⏹ Parei. Clique de novo pra continuar de onde parou.")
                 break
-            muda(ocupado="Arrumando as do Mac: %d de %d" % (i, len(sobra)), prog={"feito": i - 1, "total": len(sobra)})
+            muda(ocupado="Arrumando as do Mac: %d de %d" % (i, len(sobra)), prog={"feito": i - 1, "total": len(sobra)},
+                 arr={"fase": "Arrumando", "feito": i - 1, "total": len(sobra), "ini": t_ini, "ok": n_ok, "bp": n_bp,
+                      "atual": Path(a["p"]).name, "bpOff": falhas >= 5})
             self.mj_tick() if self.mj else None
             art, tit = (a.get("a") or "").strip(), (a.get("t") or "").strip()
             if not tit:
@@ -2403,6 +2412,7 @@ class Web(BaseHTTPRequestHandler):
             muda(varrRel=None)
         elif ac in ("autorizar", "arrumar") and EST.get("ocupado"):
             log("⏳ Vou arrumar assim que terminar o que estou fazendo agora (%s)." % EST["ocupado"])
+            muda(arr={"fila": 1, "antes": EST["ocupado"]})   # v3.20: o painel mostra que está na fila
             CMDS.put(c)
         elif ac == "atualizar_app":
             if not atualizar_app():

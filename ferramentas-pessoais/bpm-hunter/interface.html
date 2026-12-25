@@ -124,6 +124,18 @@ body.vSets #setsV{display:grid}
 .mx{display:grid;grid-template-columns:12px 1fr 52px;gap:8px;align-items:center;margin:6px 0 2px}
 .mx i{width:12px;height:12px;border-radius:4px}.mx em{font-style:normal;font-size:13px}.mx em s{display:block;text-decoration:none;color:var(--ap);font-size:11px}
 .mx b{text-align:right}
+.vrr{display:none;margin:10px 22px 0;background:var(--pn);border:1px solid var(--ln);border-radius:14px;overflow:hidden}
+.vrr.on{display:block}.vrr .hd{padding:10px 14px;background:#1c2940;font-weight:700;display:flex;gap:8px;align-items:center}
+.vrr .hd s{text-decoration:none;font-weight:400;color:#aab4c4;font-size:12px;margin-left:auto}
+.vrr .bd{padding:12px 14px;font-size:13px;line-height:1.5;color:var(--ap)}
+.vrr .nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:8px 0}
+.vrr .nums div{background:var(--pn2);border-radius:10px;padding:8px 10px}.vrr .nums b{display:block;font-size:20px;color:#fff}
+.vrr .nums .lj b{color:#ffb020}.vrr .ex{font-size:12px;margin:6px 0}.vrr .ex div{display:flex;gap:6px;align-items:center;padding:2px 0}
+.vrr .ex i{font-style:normal;color:#7a8596;text-decoration:line-through;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vrr .ex b{color:#7ff0bf;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vrr .op{display:flex;flex-direction:column;gap:6px;margin:10px 0}.vrr .op label{display:flex;gap:8px;align-items:flex-start;background:var(--pn2);border:1px solid var(--ln);border-radius:10px;padding:8px 10px;cursor:pointer}
+.vrr .op label.on{border-color:#2c6b4d;background:#10261c}.vrr .op s{display:block;text-decoration:none;font-size:12px;color:var(--ap)}
+.vrr .ft{display:flex;gap:8px;justify-content:flex-end;padding:0 14px 12px}
 .nvT{display:flex;margin:4px 0 6px 20px}.nvT button{flex:1;height:26px;font-size:12px}
 #lnL,#lnB{display:block}.nvF{margin:0 0 6px 20px;font-size:12px;color:#ffb020;cursor:pointer}.nvF:empty{display:none}
 .mais{background:#10261c;border:1px solid #2c6b4d;border-radius:14px;padding:12px;margin:10px 0}
@@ -202,6 +214,7 @@ input[type=range]{width:100%;accent-color:var(--ac)}
     <div class="pills">
       <button class="pill" id="pSp" onclick="cmd({acao:'conectar'})"><b></b><span>Spotify</span></button>
       <button class="pill" id="pMj" onclick="cmd({acao:'muzjet'})"><b></b><span>MuzJet</span></button>
+      <button class="bt" onclick="cmd({acao:'varredura'})" title="Olha as músicas do Mac (sem mexer) e mostra quantas têm o nome pra arrumar, sem data, sem gênero — e arruma se você deixar">📋 Biblioteca do Mac</button>
       <button class="bt" onclick="cmd({acao:'organizar'})" title="Procura no Mac as músicas que você já tem, limpa o nome (só Artista - Música), copia pras playlists e baixa o que falta (Pesquisa 29, 28, 27…)">🔎 Procurar no Mac</button>
       <button class="bt nova" id="btNova" onclick="if(confirm('Atualizar o BPM Hunter agora? Ele recomeça sozinho em uns segundos.'))cmd({acao:'atualizar_app'})">⬆ Nova versão</button>
       <button class="bt" id="btPasta" onclick="cmd({acao:'pasta'})" title="Abrir a pasta das músicas no Finder">📁 Pasta</button>
@@ -210,6 +223,7 @@ input[type=range]{width:100%;accent-color:var(--ac)}
     </div>
   </header>
   <div class="aviso" id="aviso"></div>
+  <div class="vrr" id="vrr"></div>
   <div id="perfilBox" style="display:none;margin:10px 22px 0;padding:12px 14px;border-radius:12px;background:#16233a;border:1px solid #2c3d5c;font-size:13px"></div>
   <main>
     <aside>
@@ -2620,6 +2634,24 @@ document.querySelectorAll('#filtro button').forEach(b=>b.onclick=()=>{filtro=b.d
 function pill(el,s){el.className='pill'+(s==='ok'||s==='csv'?' ok':s==='entrando'?' ent':s==='erro'?' er':'');
   if(el.id==='pSp'&&s==='csv')el.lastChild.textContent='CSV'}
 
+let vrrModo='lugar',vrrFechado=false;
+function vrrPinta(){const V=E.varr||{},R=E.varrRel,el=$('vrr');let h='';
+  if(!V.olhou&&!V.nao){
+    h=`<div class="hd">🎧 Posso olhar as músicas do seu Mac?</div><div class="bd">Vou procurar as músicas em Música, Downloads, Mesa, Documentos e nos HDs e te mostrar quantas têm o nome bagunçado, quantas não têm data de lançamento nem gênero.<br><b style="color:#fff">Só olho — não mexo em nada sem você mandar.</b> As pastas do Rekordbox, Serato e de samples ficam de fora.</div>
+      <div class="ft"><button class="bt" onclick="cmd({acao:'varr_nao'})">Agora não</button><button class="bt pri" onclick="cmd({acao:'varredura'})">🔎 Pode olhar</button></div>`}
+  else if(R&&!vrrFechado){
+    const n=(k,t,lj)=>`<div class="${lj&&R[k]?'lj':''}"><b>${(R[k]||0).toLocaleString('pt-BR')}</b>${t}</div>`;
+    h=`<div class="hd">📋 Suas músicas no Mac<s>${R.ts?new Date(R.ts*1000).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):''}</s><button class="ib" title="Fechar" onclick="vrrFechado=true;vrrPinta()">✕</button></div><div class="bd">
+      <div class="nums">${n('total','músicas no Mac')}${n('pastas','pastas')}${n('renomear','com o nome pra arrumar',1)}${n('semData','sem data de lançamento',1)}${n('semGenero','sem gênero',1)}${R.noBpm?n('noBpm','já no BPM Hunter'):''}</div>`;
+    if(R.ex&&R.ex.length)h+=`<div class="ex">Exemplos de como fica:${R.ex.map(x=>`<div><i>${esc(x[0])}</i>→<b>${esc(x[1])}</b></div>`).join('')}</div>`;
+    if(V.ok){h+=`<div>✔ Você já autorizou (${V.modo==='juntar'?'juntando em Música › BPM Hunter › Do Mac':'deixando cada uma na pasta dela'}). As novas que entrarem no Mac: clique em Arrumar de novo.</div></div>
+      <div class="ft"><button class="bt" onclick="if(confirm('Desfazer a última arrumação? Os arquivos voltam pro lugar e o nome de antes.'))cmd({acao:'desarrumar'})">↩ Desfazer a última</button><button class="bt pri" onclick="cmd({acao:'arrumar',modo:'${V.modo||'lugar'}'})">🎧 Arrumar de novo</button></div>`}
+    else{h+=`<div style="margin-top:6px">O que eu faço se você deixar: procuro cada música no <b style="color:#fff">Beatport</b> (as que estão nas suas playlists vêm do Spotify), ponho o nome certo <b style="color:#fff">Artista - Música (Mix)</b> e as informações dentro do arquivo: gênero, data de lançamento, gravadora, BPM e tom. Depois o 🎛 Sets já mede e usa todas.</div>
+      <div class="op"><label class="${vrrModo==='lugar'?'on':''}" onclick="vrrModo='lugar';vrrPinta()"><input type="radio" ${vrrModo==='lugar'?'checked':''} style="accent-color:#1e8a4c"><span><b style="color:#fff">Deixar cada uma na pasta onde está</b><s>Só arrumo o nome e as informações. Do jeito que você já organiza.</s></span></label>
+      <label class="${vrrModo==='juntar'?'on':''}" onclick="vrrModo='juntar';vrrPinta()"><input type="radio" ${vrrModo==='juntar'?'checked':''} style="accent-color:#1e8a4c"><span><b style="color:#fff">Juntar tudo no BPM Hunter</b><s>As das playlists do Spotify vão pra pasta de cada playlist e o resto pra Música › BPM Hunter › Do Mac.</s></span></label></div>
+      <div style="font-size:12px">⚠ Se você usa o Rekordbox: mudar o nome do arquivo faz o Rekordbox perguntar onde ele está (e os pontos de cue ficam). Dá pra desfazer tudo pelo ↩.</div></div>
+      <div class="ft"><button class="bt" onclick="vrrFechado=true;vrrPinta()">Agora não</button><button class="bt pri" onclick="if(confirm('Arrumar as músicas do Mac agora? Dá pra parar no ⏹ e desfazer depois.'))cmd({acao:'autorizar',modo:vrrModo})">✔ Pode arrumar</button></div>`}}
+  el.innerHTML=h;el.classList.toggle('on',!!h)}
 function pinta(){
   if(!E)return;
   $('ver').textContent=E.versao?('v'+E.versao):'';
@@ -2647,7 +2679,7 @@ function pinta(){
   $('auto').classList.toggle('on',!!E.auto);$('autoSw').classList.toggle('on',!!E.auto);
   const agora=Date.now()/1000;
   $('autoTx').textContent=E.auto?(E.proxima>agora?'próxima em '+Math.max(1,Math.ceil((E.proxima-agora)/60))+' min':'conferindo…'):'desligado';
-  $('aviso').textContent=E.aviso||'';$('aviso').classList.toggle('on',!!E.aviso);
+  vrrPinta();$('aviso').textContent=E.aviso||'';$('aviso').classList.toggle('on',!!E.aviso);
   const pls=E.playlists||[];
   let tot=0,tem=0;pls.forEach(p=>{tot+=p.total;tem+=p.tem});
   $('kTot').textContent=pls.length?tot:'–';$('kTem').textContent=pls.length?tem:'–';$('kFal').textContent=pls.length?tot-tem:'–';

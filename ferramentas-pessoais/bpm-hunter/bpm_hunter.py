@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "3.6"
+VERSAO = "3.7"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -1640,7 +1640,7 @@ class Web(BaseHTTPRequestHandler):
         return bool(pin) and pin == remoto_pin()
 
     def do_GET(self):
-        if self.path in ("/", "/index.html"):
+        if self.path.split("?")[0] in ("/", "/index.html"):  # v3.7: o QR code manda /?pin=
             return self._resp(200, (AQUI / "interface.html").read_bytes(), "text/html")
         if self.path.startswith("/icone.png"):
             try:

@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "3.5"
+VERSAO = "3.6"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -1596,15 +1596,17 @@ def abrir_painel(url, esperar=0, forcar=False):
         return
     try:
         tem_chrome = os.path.exists(CHROME_USUARIO)
-        if not forcar and (time.time() - ULT_LOCAL[0] < 5 or time.time() - ULT_ABRIU[0] < 30):
+        if not forcar and (time.time() - ULT_LOCAL[0] < 5 or time.time() - ULT_ABRIU[0] < 8):
             if tem_chrome:
                 subprocess.run(["open", "-a", CHROME_USUARIO], timeout=8)
             return
         ULT_ABRIU[0] = time.time()
         pf = PERFIL[0]
-        if tem_chrome and pf and pf != "padrao":
-            # abre na conta do Chrome que você escolheu (uma vez só)
-            subprocess.run(["open", "-na", CHROME_USUARIO, "--args", "--profile-directory=" + pf, url], timeout=8)
+        if tem_chrome and pf != "padrao":
+            # v3.6: JANELA NOVA só do painel (não uma guia a mais na janela que já estava aberta),
+            # na conta do Chrome que você escolheu
+            ar = ["open", "-na", CHROME_USUARIO, "--args"] + (["--profile-directory=" + pf] if pf else []) + ["--new-window", url]
+            subprocess.run(ar, timeout=8)
         else:
             subprocess.run(["open", url], timeout=8)
     except Exception:

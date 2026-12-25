@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "3.23"
+VERSAO = "3.24"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -391,29 +391,97 @@ class Spotify:
       if(!r.ok) return [];
       const j=await r.json(); (window.__bpmLib=window.__bpmLib||[]).push(j); return []; }"""
 
+    # v3.24: músicas tiradas das respostas que o próprio player baixa (pathfinder) — não depende do desenho da página
+    PFT_JS = r"""() => { const out=[], vis=new Set();
+      const anda=(o,d)=>{ if(!o||typeof o!=='object'||d>14) return;
+        if(Array.isArray(o)){ for(const x of o) anda(x,d+1); return; }
+        const nm=o.name, ar=o.artists, du=o.trackDuration||o.duration;
+        if(typeof nm==='string' && ar && (Array.isArray(ar.items)||Array.isArray(ar)) && (o.__typename==='Track'||du||String(o.uri||'').indexOf('spotify:track:')===0)){
+          const lista=(Array.isArray(ar.items)?ar.items:ar).map(a=>(a&&a.profile&&a.profile.name)||(a&&a.name)||'').filter(Boolean);
+          const ms=(du&&(du.totalMilliseconds||du.milliseconds))||o.duration_ms||0;
+          const k=String(o.uri||'')||(nm+'|'+lista.join(','));
+          if(!vis.has(k)){ vis.add(k); out.push({k:'pf|'+k, titulo:nm, artista:lista.join(', '), dur:Math.round(ms/1000)}); }
+          return; }
+        for(const k in o) anda(o[k],d+1); };
+      // só o que está dentro da playlist (playlistV2); sem isso, tudo
+      const pls=[]; const acha=(o,d)=>{ if(!o||typeof o!=='object'||d>8) return; if(o.playlistV2){pls.push(o.playlistV2);return;} for(const k in o) acha(o[k],d+1); };
+      for(const j of (window.__bpmLib||[])) acha(j,0);
+      if(pls.length){ for(const p of pls) anda(p.content||p,0); } else { for(const j of (window.__bpmLib||[])) anda(j,0); }
+      return out; }"""
+
+    # v3.24: reserva pelo desenho — qualquer linha com link de música
+    TR2_JS = r"""() => { const out=[], vis=new Set();
+      for (const a of document.querySelectorAll('main a[href*="/track/"], [data-testid="playlist-tracklist"] a[href*="/track/"]')) {
+        const m=(a.getAttribute('href')||'').match(/track\/([A-Za-z0-9]+)/); if(!m||vis.has(m[1])) continue;
+        const r=a.closest('[role="row"],[data-testid="tracklist-row"],li')||a.parentElement; const titulo=a.textContent.trim(); if(!titulo) continue;
+        vis.add(m[1]);
+        const arts=[...new Set([...(r?r.querySelectorAll('a[href*="/artist/"]'):[])].map(x=>x.textContent.trim()).filter(Boolean))];
+        let dur=0; if(r) for(const el of r.querySelectorAll('div,span')){const t=(el.textContent||'').trim(); if(/^\d{1,2}:\d{2}$/.test(t)&&!el.children.length){const [mm,ss]=t.split(':');dur=(+mm)*60+(+ss);}}
+        out.push({k:'tk|'+m[1], titulo, artista:arts.join(', '), dur});
+      } return out; }"""
+
     def _mus_pagina(self, pid):
         pg = self.page
         try:
             pg.goto("https://open.spotify.com/playlist/" + pid, wait_until="domcontentloaded")
-            pg.wait_for_selector('[data-testid="tracklist-row"]', timeout=30000)
-        except Exception:
+        except Exception as e:
+            log("   ⚠️ não abri a playlist %s (%s)" % (pid, str(e)[:80]))
             return []
+        # espera aparecer música por qualquer um dos 3 jeitos (até 30 s)
+        t0 = time.time()
+        while time.time() - t0 < 30:
+            time.sleep(1.5)
+            try:
+                n = pg.evaluate("() => document.querySelectorAll('[data-testid=\"tracklist-row\"]').length + document.querySelectorAll('main a[href*=\"/track/\"]').length")
+                n += len(pg.evaluate(self.PFT_JS))
+            except Exception:
+                n = 0
+            if n:
+                break
         vis, parado = {}, 0
+        chaves = set()
+        def junta(lista):
+            nv = 0
+            for t in lista:
+                ch = (t["titulo"].lower().strip(), (t["artista"] or "").lower().split(",")[0].strip())
+                if t["k"] in vis or ch in chaves:
+                    continue
+                vis[t["k"]] = t
+                chaves.add(ch)
+                nv += 1
+            return nv
         for _ in range(400):
             time.sleep(0.9)
             try:
-                novas = 0
-                for t in pg.evaluate(self.TR_JS):
-                    if t["k"] not in vis:
-                        vis[t["k"]] = t
-                        novas += 1
+                novas = junta(pg.evaluate(self.PFT_JS)) + junta(pg.evaluate(self.TR_JS)) + junta(pg.evaluate(self.TR2_JS))
                 mexeu = pg.evaluate(self.ROLA_JS)
             except Exception:
                 novas, mexeu = 0, False
             parado = 0 if (novas or mexeu) else parado + 1
             if parado >= 3:
                 break
+        if not vis:
+            self._diag_playlist(pid)
         return [{"titulo": t["titulo"], "artista": t["artista"], "dur": t["dur"]} for t in vis.values()]
+
+    def _diag_playlist(self, pid):
+        """v3.24: guarda a página da 1ª playlist que veio vazia, pra eu ver o que o Spotify mudou."""
+        if getattr(self, "_diag_pl_feito", False):
+            return
+        self._diag_pl_feito = True
+        try:
+            d = str(CASA / "diagnostico")
+            os.makedirs(d, exist_ok=True)
+            info = self.page.evaluate("""() => ({url:location.href, titulo:document.title,
+                rows:document.querySelectorAll('[data-testid="tracklist-row"]').length,
+                links:document.querySelectorAll('a[href*="/track/"]').length,
+                lib:(window.__bpmLib||[]).length, tok:!!window.__bpmTok})""")
+            log("   🔎 playlist vazia: %s" % json.dumps(info, ensure_ascii=False))
+            with open(os.path.join(d, "playlist-vazia.html"), "w", encoding="utf-8") as f:
+                f.write(self.page.content())
+            self.page.screenshot(path=os.path.join(d, "playlist-vazia.png"))
+        except Exception as e:
+            log("   🔎 diagnóstico da playlist falhou: %s" % str(e)[:100])
 
     def nome_pl(self, pid):
         """v2.8: nome de uma playlist colada pelo link."""

@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "3.8"
+VERSAO = "3.9"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -147,7 +147,11 @@ Object.defineProperty(navigator,'requestMediaKeySystemAccess',{configurable:true
 if(window.HTMLMediaElement&&HTMLMediaElement.prototype.setMediaKeys){const sm=HTMLMediaElement.prototype.setMediaKeys;HTMLMediaElement.prototype.setMediaKeys=function(k){return sm.call(this,k).catch(()=>{})}}
 }catch(e){}
 try{const pega=v=>{try{v=String(v||'');if(/^bearer\s+/i.test(v))window.__bpmTok=v.replace(/^bearer\s+/i,'')}catch(e){}};
-const f0=window.fetch;window.fetch=function(a,o){try{const h=(o&&o.headers)||(a&&a.headers);if(h){if(h.get)pega(h.get('authorization'));else for(const k in h)if(k.toLowerCase()==='authorization')pega(h[k])}}catch(e){}return f0.apply(this,arguments)};
+const hv=(h,n)=>{try{if(!h)return '';if(h.get)return h.get(n)||'';for(const k in h)if(k.toLowerCase()===n)return h[k];}catch(e){}return ''};
+const guarda=(u,r)=>{try{u=String(u||'');const mu=u.match(/\/user\/([^\/?#]+)\//);if(mu)window.__bpmUser=decodeURIComponent(mu[1]);
+if(!/rootlist|pathfinder|library/i.test(u))return;r.clone().json().then(j=>{const L=window.__bpmLib=window.__bpmLib||[];L.push(j);if(L.length>40)L.shift()}).catch(()=>{})}catch(e){}};
+const f0=window.fetch;window.fetch=function(a,o){let u='';try{u=(typeof a==='string')?a:(a&&a.url)||'';const h=(o&&o.headers)||(a&&a.headers);pega(hv(h,'authorization'));const ct=hv(h,'client-token');if(ct)window.__bpmCT=ct;}catch(e){}
+const pr=f0.apply(this,arguments);try{pr.then(r=>guarda(u,r)).catch(()=>{})}catch(e){}return pr};
 const sh=XMLHttpRequest.prototype.setRequestHeader;XMLHttpRequest.prototype.setRequestHeader=function(k,v){if(String(k).toLowerCase()==='authorization')pega(v);return sh.apply(this,arguments)};}catch(e){}
 })();"""
 
@@ -325,8 +329,63 @@ class Spotify:
                 mexeu = 0
             if vis and not mexeu and _ > 3:
                 break
-        log("   📚 Achei %d playlists na página do Spotify." % len(vis))
+        n_dom = len(vis)
+        # v3.9: a página só mostra as playlists de fora das pastas. Pega a lista
+        # completa (com as de dentro das pastas) do jeito que o próprio Spotify usa.
+        extra = []
+        try:
+            extra = pg.evaluate(self.LIB_JS) or []
+        except Exception as e:
+            log("   ⚠ lista completa (página): %s" % str(e)[:80])
+        try:
+            pg.evaluate(self.ROOT_JS)
+            extra += pg.evaluate(self.LIB_JS) or []
+        except Exception as e:
+            log("   ⚠ lista completa (pastas): %s" % str(e)[:80])
+        try:
+            if self.token:
+                url = "https://api.spotify.com/v1/me/playlists?limit=50"
+                while url:
+                    j = self._get(url) or {}
+                    if "_erro" in j:
+                        break
+                    for p in j.get("items", []) or []:
+                        if p:
+                            extra.append({"id": p["id"], "nome": p.get("name") or "", "total": (p.get("tracks") or p.get("items") or {}).get("total", "?")})
+                    url = j.get("next")
+        except Exception:
+            pass
+        for p in extra:
+            if not p.get("id"):
+                continue
+            v = vis.setdefault(p["id"], {"id": p["id"], "nome": p.get("nome") or "Sem nome", "total": "?"})
+            if p.get("nome") and (v["nome"] in ("", "Sem nome")):
+                v["nome"] = p["nome"]
+            if p.get("pasta"):
+                v["pasta"] = p["pasta"]
+            if p.get("total") not in (None, "", "?"):
+                v["total"] = p["total"]
+        log("   📚 Achei %d playlists no Spotify (%d na tela, %d com as das pastas)." % (len(vis), n_dom, len(vis) - n_dom))
         return list(vis.values())
+
+    # v3.9: lê as respostas que o próprio Spotify baixou (lista da biblioteca)
+    LIB_JS = r"""() => { const out=[], vis=new Set();
+      const add=(uri,nome,tot,pasta)=>{const m=String(uri||'').match(/spotify:playlist:([A-Za-z0-9]+)/); if(!m||vis.has(m[1]))return; vis.add(m[1]); out.push({id:m[1],nome:nome||'',total:(tot==null?'?':tot),pasta:pasta||''});};
+      const anda=(o,d)=>{ if(!o||typeof o!=='object'||d>40)return;
+        if(o.contents&&Array.isArray(o.contents.items)){const it=o.contents.items, me=o.contents.metaItems||[]; let pasta=[];
+          it.forEach((x,i)=>{const u=String(x.uri||''); if(u.indexOf(':start-group:')>=0){pasta.push(decodeURIComponent((u.split(':').pop()||'').replace(/\+/g,' ')));return}
+            if(u.indexOf(':end-group:')>=0){pasta.pop();return}
+            const mi=me[i]||{}; add(u,(mi.attributes||{}).name,mi.length,pasta.join(' / '));});}
+        if(typeof o.uri==='string'&&o.uri.indexOf('spotify:playlist:')===0&&typeof o.name==='string') add(o.uri,o.name,(o.content&&o.content.totalCount)||(o.tracks&&o.tracks.total),'');
+        for(const k in o) anda(o[k],d+1); };
+      for(const j of (window.__bpmLib||[])) anda(j,0);
+      return out; }"""
+
+    ROOT_JS = r"""async () => { const u=window.__bpmUser, t=window.__bpmTok; if(!u||!t) return [];
+      const h={'Authorization':'Bearer '+t,'Accept':'application/json'}; if(window.__bpmCT) h['client-token']=window.__bpmCT;
+      const r=await fetch('https://spclient.wg.spotify.com/playlist/v2/user/'+encodeURIComponent(u)+'/rootlist?decorate=revision,length,attributes,timestamp,owner&from=0&length=1000',{headers:h});
+      if(!r.ok) return [];
+      const j=await r.json(); (window.__bpmLib=window.__bpmLib||[]).push(j); return []; }"""
 
     def _mus_pagina(self, pid):
         pg = self.page
@@ -663,7 +722,7 @@ def montar_playlists(lista):
             k = chave(mus[-1])
             if k in NAO_ACHOU:
                 mus[-1]["st"], mus[-1]["det"] = "nao_achou", "não achei no MuzJet em " + time.strftime("%d/%m %H:%M", time.localtime(NAO_ACHOU[k]))
-        out.append({"id": p.get("id") or "csv%d" % i, "nome": p["nome"], "total": len(mus), "tem": 0, "musicas": mus})
+        out.append({"id": p.get("id") or "csv%d" % i, "nome": p["nome"], "pasta": p.get("pasta", ""), "total": len(mus), "tem": 0, "musicas": mus})
     return out
 
 

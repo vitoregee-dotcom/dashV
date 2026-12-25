@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "3.7"
+VERSAO = "3.8"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -1630,9 +1630,16 @@ class Web(BaseHTTPRequestHandler):
         return self.client_address[0] in ("127.0.0.1", "::1")
 
     def _pode(self):
-        """v2.6: do próprio Mac sempre; do celular só com o PIN."""
+        """v2.6: do próprio Mac sempre; do celular só com o PIN.
+        v3.8: pelo Tailscale (100.64–127.x.x) também sem PIN — só os seus aparelhos entram por ele."""
         if self._local():
             return True
+        try:
+            a, b = [int(x) for x in self.client_address[0].split(".")[:2]]
+            if a == 100 and 64 <= b <= 127:
+                return True
+        except Exception:
+            pass
         pin = self.headers.get("X-Pin") or ""
         if not pin:  # v3.0: o tocador (<audio>) não manda cabeçalho — vai no endereço
             mt = re.search(r"[?&]pin=(\d+)", self.path)

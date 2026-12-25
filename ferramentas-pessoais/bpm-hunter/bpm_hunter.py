@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "3.21"
+VERSAO = "3.22"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -1946,6 +1946,8 @@ class Demo(Trabalho):
 # ---------------------------------------------------------------- v2.6: celular (Tailscale) + atualizar de longe
 REMOTO_ARQ = CASA / "remoto.json"
 ATU_URL = "https://raw.githubusercontent.com/vitoregee-dotcom/dashV/main/ferramentas-pessoais/bpm-hunter"
+# v3.22: com o repositório privado o endereço de cima deixa de responder; aí usa o site do PF
+ATU_URL_SITE = "https://vitoregee-dotcom.github.io/dashV/ferramentas-pessoais/bpm-hunter"
 REMOTO = {"pin": "", "nova": "", "ips": [], "conf": 0}
 
 
@@ -2005,6 +2007,16 @@ def ver_tupla(v):
         return (0,)
 
 
+def atu_base():
+    """De onde baixar a versão nova: o GitHub, ou o site do PF se o GitHub não responder (repositório privado)."""
+    import urllib.request
+    try:
+        urllib.request.urlopen(ATU_URL + "/abrir.command?t=%d" % time.time(), timeout=15).read(1)
+        return ATU_URL
+    except Exception:
+        return ATU_URL_SITE
+
+
 def remoto_vigia():
     """A cada 5 min: tem versão nova? Tailscale ligado? (v3.15: era 30 min, o botão verde demorava)"""
     while True:
@@ -2014,7 +2026,7 @@ def remoto_vigia():
             pass
         try:
             import urllib.request
-            txt = urllib.request.urlopen(ATU_URL + "/bpm_hunter.py?t=%d" % time.time(), timeout=15).read(4000).decode("utf-8", "ignore")
+            txt = urllib.request.urlopen(atu_base() + "/bpm_hunter.py?t=%d" % time.time(), timeout=15).read(4000).decode("utf-8", "ignore")
             mt = re.search(r'VERSAO = "([\d.]+)"', txt)
             REMOTO["nova"] = mt.group(1) if mt and ver_tupla(mt.group(1)) > ver_tupla(VERSAO) else ""
         except Exception:
@@ -2026,9 +2038,10 @@ def atualizar_app():
     """Baixa a versão nova e recomeça sozinho (dá pra fazer pelo celular)."""
     import urllib.request
     log("⬆ Atualizando o BPM Hunter…")
+    base = atu_base()
     for f in ("bpm_hunter.py", "sets.py", "interface.html", "icone.png", "abrir.command"):
         try:
-            dado = urllib.request.urlopen(ATU_URL + "/" + f + "?t=%d" % time.time(), timeout=30).read()
+            dado = urllib.request.urlopen(base + "/" + f + "?t=%d" % time.time(), timeout=30).read()
             if f == "bpm_hunter.py":
                 compile(dado, f, "exec")  # não troca por um arquivo quebrado
             tmp = AQUI / (f + ".novo")

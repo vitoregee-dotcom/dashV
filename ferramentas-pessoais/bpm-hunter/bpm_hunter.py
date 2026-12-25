@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "3.12"
+VERSAO = "3.13"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -1673,6 +1673,9 @@ def abrir_painel(url, esperar=0, forcar=False):
             # na conta do Chrome que você escolheu
             ar = ["open", "-na", CHROME_USUARIO, "--args"] + (["--profile-directory=" + pf] if pf else []) + ["--new-window", url]
             subprocess.run(ar, timeout=8)
+            # v3.13: a janela nova às vezes nascia ATRÁS das outras ("tive que ficar procurando") — traz o Chrome pra frente
+            time.sleep(1.2)
+            subprocess.run(["open", "-a", CHROME_USUARIO], timeout=8)
         else:
             subprocess.run(["open", url], timeout=8)
     except Exception:

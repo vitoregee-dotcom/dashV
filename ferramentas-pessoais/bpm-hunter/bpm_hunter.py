@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "3.15"
+VERSAO = "3.16"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -210,6 +210,8 @@ class Spotify:
         for i in range(1800):
             if FECHAR.is_set():
                 return False
+            if not TICK[0]:
+                nav_tick()  # v3.16
             if TICK[0]:
                 try:
                     TICK[0]()
@@ -564,6 +566,7 @@ class MuzJet:
         for i in range(1800):
             if FECHAR.is_set() or PARAR.is_set():
                 return False
+            nav_tick(self)  # v3.16
             if MJ_FRENTE.is_set():
                 MJ_FRENTE.clear()
                 try:
@@ -1006,8 +1009,62 @@ TICK = [None]  # v2.2: quem confere o MuzJet enquanto o Spotify espera
 CHROME_PID = [None]
 CHROME_APP = [None]  # v3.2: o .app do navegador do BPM Hunter (pra trazer pra frente sem pedir permissão)
 
-def trazer_chrome():
+NAV_CTX = [None]
+NAV_LOGIN = [0.0]   # v3.16: última vez que precisou mostrar (login / você pediu)
+NAV_EST = [None]    # "min" | "normal"
+NAV_ULT = [0.0]
+
+
+def nav_janela(estado):
+    """v3.16: minimiza / mostra a janela do navegador do BPM Hunter (pela depuração, sem pedir permissão)."""
+    ctx = NAV_CTX[0]
+    if not ctx or not ctx.pages:
+        return False
+    try:
+        cdp = ctx.new_cdp_session(ctx.pages[0])
+        w = cdp.send("Browser.getWindowForTarget")
+        cdp.send("Browser.setWindowBounds", {"windowId": w["windowId"], "bounds": {"windowState": estado}})
+        try:
+            cdp.detach()
+        except Exception:
+            pass
+        return True
+    except Exception:
+        return False
+
+
+def nav_tick(mj=None):
+    """v3.16: a janela fica escondida; só aparece quando precisa entrar no Spotify/MuzJet."""
+    agora = time.time()
+    if agora - NAV_ULT[0] < 3:
+        return
+    NAV_ULT[0] = agora
+    ctx = NAV_CTX[0]
+    if not ctx:
+        return
+    precisa = agora - NAV_LOGIN[0] < 25
+    try:
+        for pg in list(ctx.pages):
+            u = pg.url or ""
+            if "accounts.spotify.com" in u or "/login" in u:
+                precisa = True
+        if mj is not None and mj.page is not None and not mj.page.is_closed() and not mj.logado():
+            if "muzjet" in (mj.page.url or ""):
+                precisa = True
+    except Exception:
+        pass
+    quer = "normal" if precisa else "minimized"
+    if NAV_EST[0] != quer and nav_janela(quer):
+        if quer == "normal" and NAV_EST[0] == "minimized":
+            trazer_chrome(marcar=False)
+        NAV_EST[0] = quer
+
+
+def trazer_chrome(marcar=True):
     """Traz a janela do Chrome do BPM Hunter pra frente (Mac)."""
+    if marcar:
+        NAV_LOGIN[0] = time.time()
+        NAV_EST[0] = None
     if sys.platform != "darwin":
         return
     # v3.2: "open -a" no .app do navegador — não precisa da permissão de "controlar" (o aviso do Mac)
@@ -1050,7 +1107,10 @@ def abrir_chrome_real(pw):
         mt = re.search(r"^(.*?\.app)/", app)
         CHROME_APP[0] = mt.group(1) if mt else None
         args = ["--remote-debugging-port=%d" % CHROME_PORTA, "--user-data-dir=" + str(CASA / perfil),
-                "--no-first-run", "--no-default-browser-check", "about:blank"]
+                "--no-first-run", "--no-default-browser-check",
+                # v3.16: escondido (minimizado) continua rodando na velocidade normal
+                "--disable-renderer-backgrounding", "--disable-background-timer-throttling",
+                "--disable-backgrounding-occluded-windows", "about:blank"]
         if sys.platform == "darwin" and CHROME_APP[0] and not os.environ.get("BPM_TESTE"):
             # v3.12: abre ATRÁS (open -g), sem roubar a tela — a janela do Spotify/MuzJet fica quieta no fundo
             subprocess.Popen(["open", "-g", "-n", "-a", CHROME_APP[0], "--args"] + args,
@@ -1153,6 +1213,7 @@ class Trabalho:
         """v2.2: confere o MuzJet sem parar o resto (lendo playlists, esperando comando)."""
         if not self.mj:
             return
+        nav_tick(self.mj)  # v3.16
         if MJ_FRENTE.is_set():
             MJ_FRENTE.clear()
             self.mj.mostrar()
@@ -1321,6 +1382,7 @@ class Trabalho:
             # "controlado por software de teste") e só se conecta nele. É isso que
             # faz o Spotify parar de pedir captcha sem fim.
             self.ctx = abrir_chrome_real(pw)
+            NAV_CTX[0] = self.ctx  # v3.16
             if self.ctx is None:
                 opc = dict(headless=False, accept_downloads=True, no_viewport=True,
                            locale="pt-BR", ignore_default_args=["--enable-automation"],

@@ -3,6 +3,8 @@
 # v1.4: também cria o app "BPM Hunter" (Aplicativos + Mesa + Dock) — dali pra frente é só clicar nele.
 cd "$(dirname "$0")"
 U=https://raw.githubusercontent.com/vitoregee-dotcom/dashV/main/ferramentas-pessoais/bpm-hunter
+# v3.11: com o repositório privado o endereço de cima deixa de responder; aí baixa do site do PF
+curl -fsSL -m 15 "$U/abrir.command?t=$(date +%s)" -o /dev/null 2>/dev/null || U=https://vitoregee-dotcom.github.io/dashV/ferramentas-pessoais/bpm-hunter
 # Atualiza este próprio arquivo (se mudou, recomeça com o novo)
 if [ -z "$BPM_NOVO" ] && curl -fsSL "$U/abrir.command?t=$(date +%s)" -o abrir.command.novo 2>/dev/null; then
   if ! cmp -s abrir.command.novo abrir.command; then mv abrir.command.novo abrir.command; chmod +x abrir.command; BPM_NOVO=1 exec bash abrir.command "$@"; fi

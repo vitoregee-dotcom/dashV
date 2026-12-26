@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "3.39"
+VERSAO = "3.40"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -751,7 +751,7 @@ class MuzJet:
     def abrir_fundo(self):
         try:
             if self.page is None or self.page.is_closed():
-                self.page = self.ctx.new_page()
+                self.page = nova_guia(self.ctx)
                 self.page.goto(MUZJET, wait_until="domcontentloaded", timeout=30000)
         except Exception as e:
             log("⚠ MuzJet não abriu agora (%s)." % str(e)[:80])
@@ -780,7 +780,7 @@ class MuzJet:
         if self.logado():
             return True
         if self.page is None or self.page.is_closed():
-            self.page = self.ctx.new_page()
+            self.page = nova_guia(self.ctx)
         p = self.page
         log("\n💿 Abrindo o MuzJet…")
         p.goto(MUZJET, wait_until="domcontentloaded")
@@ -1571,21 +1571,73 @@ NAV_ULT = [0.0]
 
 
 def nav_janela(estado):
-    """v3.16: minimiza / mostra a janela do navegador do BPM Hunter (pela depuração, sem pedir permissão)."""
+    """v3.16: minimiza / mostra a janela do navegador do BPM Hunter (pela depuração, sem pedir permissão).
+    v3.40: vale pra TODAS as janelas dele (antes só a 1ª sumia e as outras ficavam na tela)."""
     ctx = NAV_CTX[0]
     if not ctx or not ctx.pages:
         return False
+    feitas, ok = set(), False
+    for pg in list(ctx.pages):
+        w = janela_de(ctx, pg, None if estado == "normal" and feitas else estado, feitas)
+        ok = ok or bool(w)
+    return ok
+
+
+def janela_de(ctx, pg, estado=None, feitas=None):
+    """O número da janela onde está a guia (e, se pedir, muda o estado dela)."""
     try:
-        cdp = ctx.new_cdp_session(ctx.pages[0])
-        w = cdp.send("Browser.getWindowForTarget")
-        cdp.send("Browser.setWindowBounds", {"windowId": w["windowId"], "bounds": {"windowState": estado}})
+        cdp = ctx.new_cdp_session(pg)
         try:
+            w = cdp.send("Browser.getWindowForTarget")["windowId"]
+            if estado and (feitas is None or w not in feitas):
+                cdp.send("Browser.setWindowBounds", {"windowId": w, "bounds": {"windowState": estado}})
+            if feitas is not None:
+                feitas.add(w)
+            return w
+        finally:
             cdp.detach()
+    except Exception:
+        return None
+
+
+def nova_guia(ctx):
+    """v3.40: guia nova na MESMA janela (o navegador escondido às vezes abria uma janela pra cada site)."""
+    base = next((x for x in ctx.pages if not x.is_closed()), None)
+    if base is not None:
+        try:
+            with ctx.expect_page(timeout=5000) as nv:
+                base.evaluate("() => { window.open('about:blank', '_blank', 'noopener') }")
+            return nv.value
         except Exception:
             pass
-        return True
+    pg = ctx.new_page()
+    if NAV_EST[0] == "minimized":
+        janela_de(ctx, pg, "minimized")
+    return pg
+
+
+def uma_janela_so(ctx):
+    """v3.40: ao abrir, o navegador do BPM Hunter trazia de volta as guias e janelas da outra vez.
+    Fecha todas menos uma e já esconde. (É o navegador próprio dele: as suas guias do Chrome não são mexidas.)"""
+    try:
+        pgs = [x for x in ctx.pages if not x.is_closed()]
+        for x in pgs[1:]:
+            try:
+                x.close()
+            except Exception:
+                pass
+        try:                 # as que o Playwright não enxerga (janela restaurada)
+            c = ctx.new_cdp_session(pgs[0])
+            fica = c.send("Target.getTargetInfo")["targetInfo"]["targetId"]
+            for t in c.send("Target.getTargets")["targetInfos"]:
+                if t["type"] == "page" and t["targetId"] != fica:
+                    c.send("Target.closeTarget", {"targetId": t["targetId"]})
+            c.detach()
+        except Exception:
+            pass
+        NAV_EST[0] = "minimized" if nav_janela("minimized") else None
     except Exception:
-        return False
+        pass
 
 
 # ---------------------------------------------------------------- v3.25: 📶 modo economia (internet do celular)
@@ -1719,10 +1771,11 @@ def abrir_chrome_real(pw):
                 "--no-first-run", "--no-default-browser-check",
                 # v3.16: escondido (minimizado) continua rodando na velocidade normal
                 "--disable-renderer-backgrounding", "--disable-background-timer-throttling",
-                "--disable-backgrounding-occluded-windows", "about:blank"]
+                "--disable-backgrounding-occluded-windows",
+                "--hide-crash-restore-bubble", "--disable-session-crashed-bubble", "about:blank"]
         if sys.platform == "darwin" and CHROME_APP[0] and not os.environ.get("BPM_TESTE"):
             # v3.12: abre ATRÁS (open -g), sem roubar a tela — a janela do Spotify/MuzJet fica quieta no fundo
-            subprocess.Popen(["open", "-g", "-n", "-a", CHROME_APP[0], "--args"] + args,
+            subprocess.Popen(["open", "-g", "-j", "-n", "-a", CHROME_APP[0], "--args"] + args,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             CHROME_PID[0] = None
         else:
@@ -1779,7 +1832,7 @@ class Trabalho:
             muda(spotify="csv")
         else:
             muda(spotify="entrando", aviso="Clique em 🎧 Conectar Spotify (lá em cima) e entre na sua conta na janela do Chrome.")
-            pg = next((x for x in self.ctx.pages if not ehpainel(x)), None) or self.ctx.new_page()
+            pg = next((x for x in self.ctx.pages if not ehpainel(x)), None) or nova_guia(self.ctx)
             if not self.sp.entrar(pg):
                 muda(spotify="erro", aviso="Não consegui entrar no Spotify. Feche e abra de novo.")
                 return
@@ -2077,7 +2130,7 @@ class Trabalho:
     def beatport(self, busca):
         """Pesquisa no Beatport pela página (no navegador escondido do BPM Hunter)."""
         if not getattr(self, "bp_page", None) or self.bp_page.is_closed():
-            self.bp_page = self.ctx.new_page()
+            self.bp_page = nova_guia(self.ctx)
         pg = self.bp_page
         import urllib.parse
         pg.goto("https://www.beatport.com/search/tracks?q=" + urllib.parse.quote(busca), wait_until="domcontentloaded", timeout=30000)
@@ -2414,6 +2467,11 @@ class Trabalho:
             # faz o Spotify parar de pedir captcha sem fim.
             self.ctx = abrir_chrome_real(pw)
             NAV_CTX[0] = self.ctx  # v3.16
+            NAV_EST[0] = None
+            if self.ctx is not None:
+                for _ in range(2):         # as guias de antes podem demorar um pouco a voltar
+                    time.sleep(0.7)
+                    uma_janela_so(self.ctx)
             if self.ctx is None:
                 opc = dict(headless=False, accept_downloads=True, no_viewport=True,
                            locale="pt-BR", ignore_default_args=["--enable-automation"],
@@ -3249,6 +3307,7 @@ def main():
             RADAR_MOD.BLOQ[0] = economia_bloqueia
             RADAR_MOD.MOSTRAR[0] = trazer_chrome
             RADAR_MOD.TIQUE[0] = tique
+            RADAR_MOD.NOVA[0] = nova_guia
         except Exception as e:
             print("Radar não iniciou:", e)
     url = "http://127.0.0.1:%d/" % a.porta

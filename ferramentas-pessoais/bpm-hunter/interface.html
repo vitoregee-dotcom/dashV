@@ -150,7 +150,7 @@ footer{border-top:1px solid var(--ln);background:var(--pn);display:grid;grid-tem
 .bvQr .q.vz{background:#0d1017!important;border:1px dashed #343c50;display:flex;align-items:center;justify-content:center;font-size:12px;padding:14px!important}
 .bvQr .q{width:160px;height:160px;background:#fff;border-radius:10px;padding:5px;margin:8px auto}
 /* v3.26: boas-vindas */
-#mud{position:fixed;inset:0;z-index:290;background:rgba(5,6,10,.78);display:none;align-items:center;justify-content:center;padding:16px}#mud.on{display:flex}
+#mud{position:fixed;inset:0;z-index:290;background:rgba(5,6,10,.78);display:none;align-items:center;justify-content:center;padding:16px}#mud.on,.mdO.on{display:flex}.mdO{position:fixed;inset:0;z-index:290;background:rgba(5,6,10,.78);display:none;align-items:center;justify-content:center;padding:16px}.rpG{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;padding:10px 14px;border-top:1px solid #1b1f2b;font-size:13px;color:#fff}.rpG:first-child{border:0}.rpG input{width:17px;height:17px;accent-color:#1e8a4c;margin:2px 0 0}.rpG div div{overflow-wrap:anywhere}.rpG small{color:#8793a8;display:block;font-size:12px;margin-bottom:5px}.rpG em{font-style:normal;font-weight:700;font-size:11.5px;padding:2px 7px;border-radius:7px;margin-right:6px}.rpG .f{background:#123527;color:#7ff0bf}.rpG .s{background:#3a2a10;color:#ffd58a}
 .mdC{width:min(1080px,100%);height:min(780px,calc(100vh - 32px));background:#12151d;border:1px solid #262b38;border-radius:14px;display:flex;flex-direction:column;overflow:hidden}
 .mdH{background:#1c2940;color:#fff;display:flex;align-items:center;gap:10px;height:44px;padding:0 14px;flex:none;font-size:14px}.mdH s{text-decoration:none;color:#9fb0c8;font-size:12.5px;margin-left:auto}
 .mdF{display:flex;gap:8px;padding:10px 14px;flex:none;flex-wrap:wrap;align-items:center;border-bottom:1px solid #262b38}.mdF input,.mdF .bt{height:32px;box-sizing:border-box;border-radius:10px}.mdF input{flex:1;min-width:180px;background:#1a1e29;border:1px solid #2c3242;color:#fff;padding:0 12px;font-size:13px}
@@ -362,6 +362,7 @@ input[type=range]{width:100%;accent-color:var(--ac)}
       <span class="mn" id="mnBib"><button class="bt" onclick="mnAbre(event)" title="Arrumar e procurar as músicas do Mac">🎧 Músicas do Mac ▾</button>
         <div class="mnL">
           <button onclick="cmd({acao:'varredura'})"><b>📋 Biblioteca do Mac</b><s>Quantas têm o nome pra arrumar, sem data, sem gênero — e arruma se você deixar</s></button>
+          <button onclick="repAbre()"><b>🔎 Tirar repetidas</b><s>Fica um arquivo só de cada música: o de melhor qualidade</s></button>
           <button onclick="mudAbre()"><b>📋 O que mudou</b><s>Antes e depois de cada música: nome, gênero, data e gravadora</s></button>
           <button onclick="cmd({acao:'organizar'})"><b>🔎 Procurar no Mac</b><s>Acha as músicas das playlists do Spotify que você já tem e põe na pasta de cada playlist</s></button>
           <button id="btPasta" onclick="cmd({acao:'pasta'})"><b>📁 Abrir a pasta</b><s>Música › BPM Hunter no Finder</s></button>
@@ -411,6 +412,8 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 
   <div id="mud" onmousedown="this._f=event.target===this" onclick="if(this._f&&event.target===this)mudFecha()"><div class="mdC"><div class="mdH"><b>📋 O que mudou</b><s id="mdSt"></s><button class="ib" title="Fechar" onclick="mudFecha()">✕</button></div>
     <div class="mdF"><span id="mdCh"></span><input id="mdQ" placeholder="Buscar música ou artista" oninput="mudN=150;mudPinta()"><button class="bt" onclick="mudCsv()">⬇ Baixar planilha</button></div><div class="mdL" id="mdL"></div></div></div>
+  <div id="rep" class="mdO" onmousedown="this._f=event.target===this" onclick="if(this._f&&event.target===this)repFecha()"><div class="mdC"><div class="mdH"><b>🔎 Músicas repetidas</b><s id="rpSt"></s><button class="ib" title="Fechar" onclick="repFecha()">✕</button></div>
+    <div class="mdL" id="rpL"></div><div class="mdF" style="border-bottom:0;border-top:1px solid #262b38;justify-content:flex-end" id="rpF"></div></div></div>
   <div id="bv"><div class="bvC"><div class="bvH"><span id="bvT"></span><div class="dots" id="bvD"></div></div><div class="bvB" id="bvB"></div><div class="bvF" id="bvF"></div></div></div>
   <div id="radarV">
     <div class="rSide">
@@ -2829,6 +2832,21 @@ let vrrModo='lugar',vrrFechado=false;
 let NUMS=null,numAberto=false,numTs=0;
 async function numPuxa(){try{const r=await fetch('/api/cmd',{method:'POST',headers:H(),body:JSON.stringify({acao:'set_numeros'})});const j=await r.json();if(j&&j.ok){NUMS=j;numPinta()}}catch(e){}}
 const fN=v=>(v||0).toLocaleString('pt-BR');
+let REPG=[],repOff=new Set();
+const rpT=b=>(b/1048576).toFixed(1).replace('.',',')+' MB',rpD=d=>Math.floor(d/60)+':'+String(Math.floor(d%60)).padStart(2,'0'),rpQ=k=>k===9999?'sem perda':k?k+' kbps':'';
+function repFecha(){$('rep').classList.remove('on')}
+async function repAbre(){$('rep').classList.add('on');$('rpSt').textContent='';$('rpF').innerHTML='';$('rpL').innerHTML='<div class="mdV">Procurando músicas repetidas… pode levar um minuto.</div>';
+  const j=await setCmd({acao:'rep_ver'});if(!j.ok){$('rpL').innerHTML='<div class="mdV">'+esc(j.msg||'Não consegui agora.')+'</div>';return}
+  REPG=j.grupos||[];repOff=new Set();window._rpV=j.volta;repPinta()}
+function repPs(){const o=[];REPG.forEach((g,i)=>{if(!repOff.has(i))g.sai.forEach(x=>o.push(x))});return o}
+function repLin(x,f){return '<div><em class="'+(f?'f':'s')+'">'+(f?'fica':'sai')+'</em>'+esc(x.n)+'</div><small>'+[esc(x.pasta),rpQ(x.kb),rpT(x.s),rpD(x.d)].filter(Boolean).join(' · ')+'</small>'}
+function repPe(){const L=repPs(),b=L.reduce((a,x)=>a+x.s,0);$('rpSt').textContent=REPG.length?REPG.length+' música'+(REPG.length>1?'s':'')+' com cópia':'';
+  $('rpF').innerHTML=(window._rpV?'<button class="bt" onclick="repVolta()">↩ Devolver as últimas</button>':'')+(REPG.length?'<button class="bt pri" '+(L.length?'':'disabled')+' onclick="repTira()">Tirar '+fN(L.length)+' repetida'+(L.length===1?'':'s')+' · '+rpT(b)+'</button>':'')}
+function repPinta(){repPe();$('rpL').innerHTML=REPG.length?REPG.map((g,i)=>'<div class="rpG"><input type="checkbox" checked onchange="this.checked?repOff.delete('+i+'):repOff.add('+i+');repPe()"><div>'+repLin(g.fica,1)+g.sai.map(x=>repLin(x,0)).join('')+'</div></div>').join(''):'<div class="mdV">Nenhuma música repetida. Já tem um arquivo só de cada.</div>'}
+async function repTira(){const L=repPs();if(!L.length||!confirm('Tirar '+L.length+' repetidas?\n\nElas vão pra pasta Música › BPM Hunter – Repetidas (nada é apagado). Dá pra devolver.\n\nSe alguma delas estiver na coleção do Traktor ou do Rekordbox, lá ela vai aparecer como arquivo não encontrado.'))return;
+  $('rpF').innerHTML='';$('rpL').innerHTML='<div class="mdV">Movendo…</div>';const j=await setCmd({acao:'rep_tirar',ps:L.map(x=>x.p)});if(!j.ok){alert(j.msg||'Não consegui.');return repAbre()}
+  REPG=[];window._rpV=1;repPe();$('rpL').innerHTML='<div class="mdV">✔ Tirei '+fN(j.n)+' repetidas'+(j.erros?' ('+j.erros+' não consegui mover)':'')+'. Estão em Música › BPM Hunter – Repetidas.<br><br>Confira e, quando quiser liberar espaço, apague essa pasta.</div>'}
+async function repVolta(){if(!confirm('Devolver as últimas repetidas pro lugar de antes?'))return;const j=await setCmd({acao:'rep_volta'});alert(j.ok?'Devolvi '+fN(j.n)+'.':(j.msg||'Não consegui.'));repFecha()}
 let MUDL=[],mudFil='',mudN=150;
 const MDK=[['a','Artista'],['t','Título'],['g','Gênero'],['d','Data'],['l','Gravadora']];
 function mudDif(x){return MDK.filter(k=>(x.a[k[0]]||'')!==(x.d[k[0]]||''))}
@@ -2920,8 +2938,9 @@ function vrrPinta(){const V=E.varr||{},R=E.varrRel,el=$('vrr');let h='';
     h=`<div class="hd">📋 Suas músicas no Mac<s>${R.ts?new Date(R.ts*1000).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):''}</s><button class="ib" title="Fechar" onclick="vrrFechado=true;vrrPinta()">✕</button></div><div class="bd">
       <div class="nums">${n('total','músicas no Mac')}${n('pastas','pastas')}${n('renomear','com o nome pra arrumar',1)}${n('semData','sem data de lançamento',1)}${n('semGenero','sem gênero',1)}${R.noBpm?n('noBpm','já no BPM Hunter'):''}</div>`;
     if(R.ex&&R.ex.length)h+=`<div class="ex">Exemplos de como fica:${R.ex.map(x=>`<div><i>${esc(x[0])}</i>→<b>${esc(x[1])}</b></div>`).join('')}</div>`;
+    if(R.nRep)h+=`<div style="margin:8px 0;color:#ffb020"><b>${fN(R.nRep)}</b> com (2) no nome porque a mesma música está 2 vezes na pasta. Clique em <b>Tirar repetidas</b> pra ficar com um arquivo só.</div>`;
     if(V.ok){const Z=V.fim;if(Z)h+=`<div style="margin:6px 0;color:#7ff0bf"><b>${Z.parou?'⏹ Você parou':'✔ Terminei de arrumar'}</b> em ${new Date(Z.ts*1000).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} · ${fN(Z.ok)} arrumadas agora${Z.ja?` + ${fN(Z.ja)} que já estavam prontas`:''} · ${fN(Z.bp)} com gênero e data achados · <a href="#" onclick="mudAbre();return false" style="color:#7ff0bf">ver o que mudou ›</a></div>`;h+=`<div>✔ Você já autorizou (${V.modo==='juntar'?'juntando em Música › BPM Hunter › Do Mac':'deixando cada uma na pasta dela'}). As novas que entrarem no Mac: clique em Arrumar de novo.</div></div>
-      <div class="ft"><button class="bt" onclick="if(confirm('Desfazer a última arrumação? Os arquivos voltam pro lugar e o nome de antes.'))cmd({acao:'desarrumar'})">↩ Desfazer a última</button><button class="bt pri" onclick="cmd({acao:'arrumar',modo:'${V.modo||'lugar'}'})">🎧 Arrumar de novo</button></div>`}
+      <div class="ft"><button class="bt" onclick="repAbre()">🔎 Tirar repetidas</button><button class="bt" onclick="if(confirm('Desfazer a última arrumação? Os arquivos voltam pro lugar e o nome de antes.'))cmd({acao:'desarrumar'})">↩ Desfazer a última</button><button class="bt pri" onclick="cmd({acao:'arrumar',modo:'${V.modo||'lugar'}'})">🎧 Arrumar de novo</button></div>`}
     else{h+=`<div style="margin-top:6px">O que eu faço se você deixar: ponho o nome certo <b style="color:#fff">Artista - Música (Mix)</b> e procuro na internet o que falta dentro do arquivo: gênero, data de lançamento e gravadora. Depois o 🎛 Sets já mede e usa todas.</div>
       <div class="op"><label class="${vrrModo==='lugar'?'on':''}" onclick="vrrModo='lugar';vrrPinta()"><input type="radio" ${vrrModo==='lugar'?'checked':''} style="accent-color:#1e8a4c"><span><b style="color:#fff">Deixar cada uma na pasta onde está</b><s>Só arrumo o nome e as informações. Do jeito que você já organiza.</s></span></label>
       <label class="${vrrModo==='juntar'?'on':''}" onclick="vrrModo='juntar';vrrPinta()"><input type="radio" ${vrrModo==='juntar'?'checked':''} style="accent-color:#1e8a4c"><span><b style="color:#fff">Juntar tudo no BPM Hunter</b><s>As das playlists do Spotify vão pra pasta de cada playlist e o resto pra Música › BPM Hunter › Do Mac.</s></span></label></div>
@@ -3094,7 +3113,7 @@ function bvPinta(){if(!$('bv').classList.contains('on'))return;
      +n('Deixe o Mac ligado na tomada.','Fechado na bateria ele dorme. Na internet do celular ele economiza dados sozinho.',6)
      +'</div><div class="bvP">Pra ver isto de novo: botão <b>?</b> lá em cima.</div>';
     f.innerHTML=bvBt('‹ Voltar','','bvPg=1;bvPinta()')+bvBt('Próximo ›','pri','bvPg=3;bvPinta()')}}
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('mud').classList.contains('on')){mudFecha();return}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('rep').classList.contains('on')){repFecha();return}if(e.key==='Escape'&&$('mud').classList.contains('on')){mudFecha();return}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('bv').classList.contains('on'))bvFecha()});
 setInterval(()=>{if($('bv').classList.contains('on')&&bvPg===1)rPuxa();bvPinta()},2500);
 setTimeout(()=>{if(!localStorage.getItem('bpm_bv')&&!/[?&]radar=1/.test(location.search))bvAbrir(0)},1200);

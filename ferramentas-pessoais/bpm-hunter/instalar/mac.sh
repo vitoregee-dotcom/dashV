@@ -3,8 +3,8 @@
 bpm_instala() {
   echo; echo "  🎛  BPM HUNTER — instalando"; echo
   if [ "$(uname)" != "Darwin" ]; then echo "O BPM Hunter roda só no Mac. Abra este link num Mac."; return 1; fi
-  local U=https://raw.githubusercontent.com/vitoregee-dotcom/dashV/main/ferramentas-pessoais/bpm-hunter
-  curl -fsSL -m 15 "$U/abrir.command" -o /dev/null 2>/dev/null || U=https://vitoregee-dotcom.github.io/dashV/ferramentas-pessoais/bpm-hunter
+  local U=https://bpmhunter.vercel.app/baixar
+  curl -fsSL -m 15 "$U/abrir.command" -o /dev/null 2>/dev/null || U=https://raw.githubusercontent.com/vitoregee-dotcom/dashV/main/ferramentas-pessoais/bpm-hunter
 
   # 1) ferramentas da Apple (trazem o Python). O python3 "de fábrica" só funciona depois delas.
   if ! xcode-select -p >/dev/null 2>&1; then

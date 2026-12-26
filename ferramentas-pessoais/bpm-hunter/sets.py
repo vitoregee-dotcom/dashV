@@ -271,6 +271,30 @@ def renomeou(orig, final):
         print("renomeou:", e)
 
 
+def junta(sai, fica):
+    """v3.46: tirando uma música repetida: o que ela tinha (hot cues, estrelas, sets) passa pra que fica."""
+    a, b = _ident(sai), _ident(fica)
+    mexeu = False
+    with TR:
+        x, y = DB.get(a), DB.get(b)
+        if y is None or a == b:
+            if any(a in (s.get("ids") or []) for s in SETS):
+                raise RuntimeError("a que fica ainda não está na biblioteca dos sets")
+            return
+        for k in ("bpm", "tom", "cues", "est", "cla", "voc", "gen", "mom", "cli", "int"):
+            if x and x.get(k) and not y.get(k):
+                y[k] = x[k]
+        for s in SETS:
+            if a in (s.get("ids") or []):
+                s["ids"] = list(dict.fromkeys(b if i == a else i for i in s["ids"]))
+                mexeu = True
+        for e in HIST.get("ev") or []:
+            if len(e) > 1 and e[1] == a:
+                e[1] = b
+    if mexeu:
+        gravar_sets()
+
+
 def ler_biblioteca():
     """Lê ~/Music/BPM Hunter (todas as pastas) e junta com a classificação guardada."""
     pasta = _PASTA[0]

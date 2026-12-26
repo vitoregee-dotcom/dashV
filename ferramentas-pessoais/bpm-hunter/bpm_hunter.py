@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "3.45"
+VERSAO = "3.46"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -288,8 +288,14 @@ class Spotify:
         self.modo_pagina = False
         log("\n🎧 Abrindo o Spotify…")
         page.goto("https://open.spotify.com/", wait_until="domcontentloaded")
-        CONECTAR.clear()
+        if not QUER_JANELA[0]:
+            CONECTAR.clear()
+        QUER_JANELA[0] = False
         for i in range(1800):
+            if FUNDO[0] and i == 60:           # sem janela o Spotify não abriu logado: volta pro jeito com janela
+                FUNDO_NAO[0] = True
+                log("   ⚠ Sem janela o Spotify não respondeu. Vou usar a janela minimizada.")
+                raise TrocaModo("janela")
             if FECHAR.is_set():
                 return False
             if not TICK[0]:
@@ -831,6 +837,14 @@ class MuzJet:
         p = self.page
         log("\n💿 Abrindo o MuzJet…")
         p.goto(MUZJET, wait_until="domcontentloaded")
+        if FUNDO[0]:
+            for _ in range(8):                 # já logado? ele vai sozinho pra página de busca
+                time.sleep(1)
+                if self.logado():
+                    return True
+            MJ_FRENTE.set()
+            log("🪟 O MuzJet pediu login: abrindo a janela pra você entrar.")
+            raise TrocaModo("janela")
         try:
             p.bring_to_front()
         except Exception:
@@ -1165,7 +1179,7 @@ def pastas_do_mac(pasta_bpm):
     return [p for p in out if p.exists()]
 
 
-PULAR = {"Library", "node_modules", ".Trash", "Applications", "System", ".git", "venv", ".venv", "site-packages", "BPM Hunter – Sets"}  # v3.17: cópia dos sets na Mesa não entra no Procurar no Mac
+PULAR = {"Library", "node_modules", ".Trash", "Applications", "System", ".git", "venv", ".venv", "site-packages", "BPM Hunter – Sets", "BPM Hunter – Repetidas"}  # v3.17: cópia dos sets na Mesa não entra no Procurar no Mac
 
 
 def varrer_mac(pasta_bpm, prog=None):
@@ -1637,11 +1651,193 @@ def nome_limpo_de(a):
     return nome_faixa(art, tit) or Path(a["p"]).stem
 
 
+REP_PASTA = "BPM Hunter – Repetidas"
+REP_ARQ = CASA / "repetidas.json"
+REP = {"grupos": []}
+REP_TR = threading.Lock()
+
+
+def _som(p):
+    """duração (s), qualidade (kbps; sem perda = 9999) do arquivo."""
+    try:
+        from mutagen import File as MF
+        i = MF(str(p)).info
+        ext = Path(p).suffix.lower()
+        kb = 9999 if ext in (".wav", ".aiff", ".aif", ".flac") else int((getattr(i, "bitrate", 0) or 0) / 1000)
+        return round(float(getattr(i, "length", 0) or 0), 1), kb
+    except Exception:
+        return 0, 0
+
+
+def acha_repetidas(pasta_bpm):
+    """v3.46: "somente um arquivo de cada música". Repetida = mesmo título COM a mesma versão, mesmo artista e mesma duração
+    (até 2 s). Edit, Remix e Extended são músicas diferentes. Fica a de melhor qualidade."""
+    if not bib_carregar():
+        varrer_mac(pasta_bpm)
+    garantir_mutagen()
+    bpm = str(Path(pasta_bpm).resolve())
+    arqs = [a["p"] for a in BIB["arqs"]]
+    try:
+        arqs += [str(f) for f in Path(pasta_bpm).rglob("*") if f.suffix.lower() in EXTS and f.suffix.lower() != ".zip" and not f.name.startswith("._")]
+    except Exception:
+        pass
+    porp = {a["p"]: a for a in BIB["arqs"]}
+    por_tit = {}
+    for p in dict.fromkeys(arqs):
+        if NAO_MEXER.search(p) or not os.path.exists(p):
+            continue
+        a = porp.get(p)
+        if a is None:
+            ta, tt = _tags(p)
+            st = limpa_desc(Path(p).stem)
+            a = {"p": p, "a": ta or (st.split(" - ", 1)[0] if " - " in st else ""), "t": tt or st.split(" - ", 1)[-1]}
+        nm = nomes_antes(p)
+        art, tit = artistas_de(a, nm), limpa_desc(a.get("t") or "") or limpa_desc(Path(p).stem)
+        v = versao_do_arquivo(a, tit, nm)
+        k = re.sub(r"\b(original mix|original version|original)\b", " ", norm("%s %s" % (tit, v)))
+        k = " ".join(re.sub(r"\b(feat|ft|featuring)\b", " ", k).split())
+        if k and art:
+            por_tit.setdefault(k, []).append({"p": p, "a": set(norm(re.sub(r"\b(feat|ft)\b\.?", " ", art, flags=re.I)).split()), "bpm": os.path.realpath(p).startswith(bpm)})
+    db = {}
+    if SETS_MOD is not None:
+        with SETS_MOD.TR:
+            nos_sets = {i for x in SETS_MOD.SETS for i in x.get("ids") or []}
+            db = {f.get("p"): dict(f, _set=i in nos_sets) for i, f in SETS_MOD.DB.items()}
+    grupos = []
+    for L in por_tit.values():
+        if len(L) < 2:
+            continue
+        ino = set()
+        for x in L:
+            st = os.stat(x["p"])
+            x["i"], x["s"] = (st.st_dev, st.st_ino), st.st_size
+            x["d"], x["kb"] = _som(x["p"])
+        L = [x for x in L if x["d"] > 0 and not (x["i"] in ino or ino.add(x["i"]))]     # o mesmo arquivo em 2 playlists (link) não é cópia
+        while len(L) > 1:
+            b = L.pop(0)
+            G = [b] + [x for x in L if abs(x["d"] - b["d"]) <= 2 and (x["a"] <= b["a"] or b["a"] <= x["a"])]
+            L = [x for x in L if x not in G]
+            if len(G) < 2:
+                continue
+            def valor(x):
+                f = db.get(x["p"]) or {}
+                return (x["kb"] if x["kb"] == 9999 else round(x["kb"] / 16), x["bpm"], bool(f.get("_set")), bool(f.get("est") or f.get("cla")),
+                        not re.search(r"\(\d\)$", Path(x["p"]).stem), -len(x["p"]))
+            G.sort(key=valor, reverse=True)
+            sai = [x for x in G[1:] if not x["bpm"]]          # as das pastas das playlists não saem (senão baixaria de novo)
+            if sai:
+                inf = lambda x: {"p": x["p"], "n": Path(x["p"]).name, "pasta": str(Path(x["p"]).parent).replace(str(Path.home()), "~"),
+                                 "s": x["s"], "d": x["d"], "kb": x["kb"]}
+                grupos.append({"fica": inf(G[0]), "sai": [inf(x) for x in sai]})
+    grupos.sort(key=lambda g: g["fica"]["n"].lower())
+    REP["grupos"] = grupos
+    return grupos
+
+
+def tira_repetidas(quais):
+    """Move as repetidas escolhidas pra Música › BPM Hunter – Repetidas (não apaga). Hot cues, estrelas e sets passam pra que fica."""
+    import shutil
+    quais, mov, erros = set(quais), [], 0
+    dest = Path.home() / "Music" / REP_PASTA
+    dest.mkdir(parents=True, exist_ok=True)
+    for g in REP["grupos"]:
+        for x in g["sai"]:
+            if x["p"] not in quais:
+                continue
+            if not os.path.exists(g["fica"]["p"]) or not os.path.exists(x["p"]):     # nunca tira se a que fica sumiu
+                continue
+            f = nome_vago(dest / x["n"], x["p"])
+            try:
+                if SETS_MOD is not None:
+                    SETS_MOD.junta(x["p"], g["fica"]["p"])
+                fa, sa = _tags(g["fica"]["p"]), _tags(x["p"])
+                shutil.move(x["p"], str(f))
+                mov.append([x["p"], str(f)])
+                if len(sa[0].split(",")) > len(fa[0].split(",")) and set(norm(fa[0]).split()) <= set(norm(sa[0]).split()):
+                    gravar_tags(g["fica"]["p"], sa[0], fa[1] or sa[1])       # a que saiu tinha mais artistas: não perde
+                    b = next((y for y in BIB["arqs"] if y["p"] == g["fica"]["p"]), None)
+                    if b:
+                        b["a"] = sa[0]
+                        b.pop("ok", None)
+                        bib_marca(b)
+            except Exception:
+                erros += 1
+    try:
+        reg = json.loads(REP_ARQ.read_text(encoding="utf-8"))
+    except Exception:
+        reg = []
+    if mov:
+        reg.append({"ts": time.time(), "mov": mov})
+        REP_ARQ.write_text(json.dumps(reg, ensure_ascii=False), encoding="utf-8")
+    _rep_fim({m[0] for m in mov})
+    log("🧹 Tirei %d repetidas: estão em Música › %s. Confira e apague a pasta quando quiser.%s" % (len(mov), REP_PASTA, " (%d não consegui mover)" % erros if erros else ""))
+    return len(mov), erros
+
+
+def _rep_fim(foram):
+    BIB["arqs"] = [a for a in BIB["arqs"] if a["p"] not in foram]
+    _bib_indice()
+    bib_salvar()
+    REP["grupos"] = []
+    muda(varrRel=relatorio_mac(EST["pasta"]))
+    if SETS_MOD is not None:
+        threading.Thread(target=SETS_MOD.ler_biblioteca, daemon=True).start()
+
+
+def volta_repetidas():
+    import shutil
+    try:
+        reg = json.loads(REP_ARQ.read_text(encoding="utf-8"))
+        u = reg.pop()
+    except Exception:
+        return 0
+    n = 0
+    for de, para in u["mov"]:
+        try:
+            if os.path.exists(para) and not os.path.exists(de):
+                Path(de).parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(para, de)
+                n += 1
+        except Exception:
+            pass
+    REP_ARQ.write_text(json.dumps(reg, ensure_ascii=False), encoding="utf-8")
+    BIB["ts"] = 0
+    log("↩ Devolvi %d repetidas pro lugar de antes." % n)
+    threading.Thread(target=varredura_mac, args=(EST["pasta"],), daemon=True).start()
+    return n
+
+
+def nome_vago(final, atual):
+    """v3.46: o nome livre pra esse arquivo. Se o limpo já é de OUTRO arquivo (música repetida na mesma pasta), usa (2), (3)…
+    e, se ele já está com um desses, fica como está (antes ficava trocando de (2) pra (3) e nunca acabava)."""
+    final, atual = Path(final), Path(atual)
+    base, k = final, 2
+    while final.exists():
+        try:
+            if os.path.samefile(final, atual):
+                return atual
+        except Exception:
+            pass
+        final = base.parent / ("%s (%d)%s" % (base.name[:-len(base.suffix)] if base.suffix else base.name, k, base.suffix))
+        k += 1
+    return final
+
+
+def repetida_de(a):
+    """O outro arquivo da mesma pasta que já tem o nome limpo dessa música (ou "")."""
+    p = Path(a["p"])
+    alvo = p.parent / (nome_limpo_de(a) + p.suffix.lower())
+    try:
+        return str(alvo) if alvo.exists() and not os.path.samefile(alvo, p) else ""
+    except Exception:
+        return ""
+
+
 def relatorio_mac(pasta_bpm):
     """v3.18: o que tem no Mac — quantas músicas, quantas com nome pra arrumar, sem data, sem gênero."""
     bpm = str(Path(pasta_bpm).resolve())
     r = {"ts": time.time(), "total": 0, "renomear": 0, "semData": 0, "semGenero": 0, "semArtista": 0,
-         "protegidas": 0, "noBpm": 0, "pastas": 0, "ex": []}
+         "protegidas": 0, "noBpm": 0, "pastas": 0, "ex": [], "rep": [], "nRep": 0}
     pastas = set()
     for a in BIB["arqs"]:
         if str(Path(a["p"]).resolve()).startswith(bpm):
@@ -1653,7 +1849,16 @@ def relatorio_mac(pasta_bpm):
         r["total"] += 1
         pastas.add(os.path.dirname(a["p"]))
         stem = Path(a["p"]).stem
-        if nome_limpo_de(a) != nome_arquivo(stem):
+        outro = repetida_de(a) if nome_limpo_de(a) != nome_arquivo(stem) else ""
+        if outro:                                   # v3.46: não é nome sujo, é música repetida
+            r["nRep"] += 1
+            if len(r["rep"]) < 60:
+                try:
+                    igual = os.path.getsize(outro) == os.path.getsize(a["p"])
+                except Exception:
+                    igual = False
+                r["rep"].append([Path(a["p"]).name, Path(outro).name, os.path.basename(os.path.dirname(a["p"])), 1 if igual else 0])
+        elif nome_limpo_de(a) != nome_arquivo(stem):
             r["renomear"] += 1
             if len(r["ex"]) < 6:
                 r["ex"].append([Path(a["p"]).name, nome_limpo_de(a) + Path(a["p"]).suffix.lower()])
@@ -1744,6 +1949,21 @@ def ordem_playlists(pls):
 # ---------------------------------------------------------------- trabalho (fica no 1º plano)
 
 CHROME_PORTA = 9333
+# v3.46: depois que você já entrou nas contas, o navegador do BPM Hunter roda SEM JANELA NENHUMA (não aparece na tela
+# nem no Dock). Só abre com janela quando precisa de você: 1ª vez, ou quando clica pra entrar numa conta.
+FUNDO = [False]        # está rodando sem janela agora?
+FUNDO_NAO = [False]    # sem janela não deu certo nesta sessão: fica no jeito antigo (minimizado)
+QUER_JANELA = [False]  # você pediu pra entrar numa conta
+
+
+class TrocaModo(BaseException):
+    """Recomeça o navegador com ou sem janela (BaseException pra não ser engolida pelos "except Exception")."""
+
+
+def ja_entrou():
+    return bool(EST["varr"].get("spUsu") or EST["varr"].get("entrou") or pls_ler())
+
+
 CONECTAR = threading.Event()
 MJ_FRENTE = threading.Event()
 TICK = [None]  # v2.2: quem confere o MuzJet enquanto o Spotify espera
@@ -1761,6 +1981,8 @@ NAV_ULT = [0.0]
 def nav_janela(estado):
     """v3.16: minimiza / mostra a janela do navegador do BPM Hunter (pela depuração, sem pedir permissão).
     v3.40: vale pra TODAS as janelas dele (antes só a 1ª sumia e as outras ficavam na tela)."""
+    if FUNDO[0]:
+        return False
     ctx = NAV_CTX[0]
     if not ctx or not ctx.pages:
         return False
@@ -1897,6 +2119,8 @@ def economia_bloqueia(o_que=""):
 
 def nav_tick(mj=None):
     """v3.16: a janela fica escondida; só aparece quando precisa entrar no Spotify/MuzJet."""
+    if FUNDO[0]:
+        return
     agora = time.time()
     if agora - NAV_ULT[0] < 3:
         return
@@ -1950,6 +2174,10 @@ def janela_aparece(ctx):
 
 def trazer_chrome(marcar=True):
     """Traz a janela do Chrome do BPM Hunter pra frente (Mac)."""
+    if FUNDO[0]:
+        QUER_JANELA[0] = True      # quem troca é o trabalho (mj_tick)
+        NAV_LOGIN[0] = time.time()
+        return
     if marcar:
         NAV_LOGIN[0] = time.time()
         NAV_EST[0] = None
@@ -2020,6 +2248,8 @@ def mata_navegador(seg=5):
 
 def icone_dock(mostra):
     """v3.44: tira (ou põe de volta, na hora do login) o ícone do navegador escondido do Dock. Se o Mac não deixar, fica como está."""
+    if FUNDO[0]:
+        return False
     if sys.platform != "darwin" or not CHROME_APP[0]:
         return
     try:
@@ -2036,6 +2266,8 @@ FRENTE = [""]      # v3.42: o programa que você estava usando (nunca o navegado
 
 def devolve_frente():
     """v3.42: se o navegador escondido passou na frente sem você pedir, esconde ele e devolve a tela de antes."""
+    if FUNDO[0]:
+        return False
     if not CHROME_APP[0] or time.time() - NAV_LOGIN[0] < 60:
         return
     f = app_da_frente()
@@ -2115,7 +2347,19 @@ def abrir_chrome_real(pw):
                 "--disable-backgrounding-occluded-windows",
                 "--hide-crash-restore-bubble", "--disable-session-crashed-bubble",
                 "--no-startup-window"]        # v3.42: nasce SEM janela (a 1ª é criada já minimizada)
-        if sys.platform == "darwin" and CHROME_APP[0] and not os.environ.get("BPM_TESTE"):
+        if FUNDO[0]:
+            try:
+                v = re.search(r"(\d+)\.\d+", subprocess.run([app, "--version"], capture_output=True, text=True, timeout=15).stdout).group(1)
+            except Exception:
+                v = "130"
+            so = "Macintosh; Intel Mac OS X 10_15_7" if sys.platform == "darwin" else "X11; Linux x86_64"
+            args = args[:-1] + ["--headless=new", "--window-size=1440,1000", "--mute-audio", "--lang=pt-BR",
+                                "--user-agent=Mozilla/5.0 (%s) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/%s.0.0.0 Safari/537.36" % (so, v),
+                                "about:blank"]
+            pr = subprocess.Popen([app] + args + (["--no-sandbox"] if os.environ.get("BPM_TESTE") else []),
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            CHROME_PID[0] = pr.pid
+        elif sys.platform == "darwin" and CHROME_APP[0] and not os.environ.get("BPM_TESTE"):
             # v3.12: abre ATRÁS (open -g), sem roubar a tela — a janela do Spotify/MuzJet fica quieta no fundo
             subprocess.Popen(["open", "-g", "-j", "-n", "-a", CHROME_APP[0], "--args"] + args,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -2131,8 +2375,11 @@ def abrir_chrome_real(pw):
         return False
     def conectar(nome):
         b = pw.chromium.connect_over_cdp(url)
-        primeira_janela(b)
-        log("🌐 Usando %s (janela própria do BPM Hunter)." % nome)
+        if FUNDO[0]:
+            log("🌐 Navegador do BPM Hunter aberto por dentro, sem janela.")
+        else:
+            primeira_janela(b)
+            log("🌐 Usando %s (janela própria do BPM Hunter)." % nome)
         return b.contexts[0] if b.contexts else b.new_context()
 
     # 1) o seu Google Chrome
@@ -2274,6 +2521,9 @@ class Trabalho:
 
     def mj_tick(self):
         """v2.2: confere o MuzJet sem parar o resto (lendo playlists, esperando comando)."""
+        if FUNDO[0] and (QUER_JANELA[0] or MJ_FRENTE.is_set() or CONECTAR.is_set() or (RADAR_MOD is not None and RADAR_MOD.LOGIN_PED)):
+            log("🪟 Abrindo a janela pra você entrar na conta…")
+            raise TrocaModo("janela")
         if RADAR_MOD is not None:
             try:
                 RADAR_MOD.login_tick(self)     # v3.35
@@ -2288,6 +2538,20 @@ class Trabalho:
         if EST["muzjet"] != "ok" and self.mj.logado():
             muda(muzjet="ok", aviso="")
             log("   ✔ MuzJet conectado.")
+
+    def pode_esconder(self):
+        """v3.46: já entrou em tudo e não está mexendo na janela? Passa a rodar sem janela."""
+        if not self.mj or FUNDO[0] or FUNDO_NAO[0] or self.a.csv or type(self) is not Trabalho or EST["spotify"] != "ok" or not CMDS.empty():
+            return False
+        if time.time() - NAV_LOGIN[0] < 180 or (MJ_ESP[0] and not self.mj.logado()):
+            return False
+        if RADAR_MOD is not None and (RADAR_MOD.LOGIN_AB or RADAR_MOD.LOGIN_PED):
+            return False
+        if not self.mj.logado() and not EST["varr"].get("mjNao"):
+            return False
+        EST["varr"]["entrou"] = 1
+        cfg_gravar()
+        return True
 
     def entrar_muzjet(self):
         if EST["muzjet"] == "ok" or (self.mj and self.mj.logado()):
@@ -2622,6 +2886,7 @@ class Trabalho:
             ext = Path(a["p"]).suffix.lower()
             ext = ".aiff" if ext == ".aif" else ext
             final = destino / (nome + ext)
+            final = nome_vago(final, a["p"])
             if str(final) == a["p"] or (final.exists() and os.path.samefile(final, a["p"])):
                 t0 = tags5(a["p"])
                 gravar_tags_bp(final, art_n, tit_n, info)   # nome já certo: só as etiquetas
@@ -2635,10 +2900,6 @@ class Trabalho:
                 n_ok += 1
                 vivo("arr", i, ok=n_ok, bp=n_bp, pronta={"n": nome, "t": tags_vivo(info, a), "ok": bool(info)})
                 continue
-            k = 2
-            while final.exists():
-                final = destino / ("%s (%d)%s" % (nome, k, ext))
-                k += 1
             try:
                 shutil.move(a["p"], str(final))
             except Exception as e:
@@ -2708,9 +2969,7 @@ class Trabalho:
             t0 = tags5(p)
             if falta and nome != Path(p).stem:
                 final = Path(p).parent / (nome + ext)
-                while final.exists():
-                    final = Path(p).parent / ("%s (%d)%s" % (nome, k, ext))
-                    k += 1
+                final = nome_vago(final, p)
                 try:
                     shutil.move(p, str(final))
                 except Exception:
@@ -2887,8 +3146,12 @@ class Trabalho:
             # v1.2: abre o SEU Google Chrome como um programa normal (sem nada de
             # "controlado por software de teste") e só se conecta nele. É isso que
             # faz o Spotify parar de pedir captcha sem fim.
+            FUNDO[0] = ja_entrou() and not FUNDO_NAO[0] and not getattr(self, "com_janela", False) and not os.environ.get("BPM_CHROME")
             espera_painel()
             self.ctx = abrir_chrome_real(pw)
+            if self.ctx is None and FUNDO[0]:
+                FUNDO_NAO[0], FUNDO[0] = True, False
+                self.ctx = abrir_chrome_real(pw)
             NAV_CTX[0] = self.ctx  # v3.16
             NAV_EST[0] = None
             NAV_INI[0] = time.time()
@@ -2937,7 +3200,8 @@ class Trabalho:
                     CMDS.put({"acao": "consertar"})   # v3.39: devolve os artistas/versões que sumiram
                 if not EST["varr"].get("gen343") and BIB_ARQ.exists():
                     CMDS.put({"acao": "devolver_gen"})
-                CMDS.put({"acao": "atualizar"})       # v3.38: tudo pela fila (dá pra mudar a ordem no painel)
+                if not getattr(self, "trocou", False) or CONECTAR.is_set() or EST["spotify"] != "ok":
+                    CMDS.put({"acao": "atualizar"})       # v3.38: tudo pela fila (dá pra mudar a ordem no painel)
                 if not EST["varr"].get("olhou") and not EST["varr"].get("nao"):
                     # v3.18: 1ª vez = PERGUNTA antes de olhar o Mac (cada um organiza de um jeito)
                     log("🆕 1ª vez: posso olhar as músicas do seu Mac? Responda no quadro lá em cima.")
@@ -2964,6 +3228,8 @@ class Trabalho:
                 c = CMDS.get(timeout=0.5)
             except queue.Empty:
                 self.mj_tick()
+                if self.pode_esconder():
+                    raise TrocaModo("fundo")
                 if economia_bloqueia():
                     continue
                 if EST["auto"] and EST["proxima"] and time.time() >= EST["proxima"]:
@@ -3034,6 +3300,12 @@ class Trabalho:
                         (ig.add if c.get("on") else ig.discard)(c.get("id"))
                         EST["ignorar"] = sorted(ig)
                     cfg_gravar()
+            except TrocaModo:
+                PAUSA.set()                       # o que estava fazendo volta pra fila e continua
+                muda(ocupado="", prog=None)
+                for x in ("arr", "baixa", "pl"):
+                    vivo_fim(x)
+                raise
             except Exception as e:
                 log("⚠ %s" % e)
                 muda(ocupado="", prog=None)
@@ -3606,6 +3878,24 @@ class Web(BaseHTTPRequestHandler):
             c = {"acao": "radar"}
             if EST.get("ocupado"):
                 log("📡 O Radar roda assim que eu terminar o que estou fazendo (%s)." % EST["ocupado"])
+        if ac in ("rep_ver", "rep_tirar", "rep_volta"):      # v3.46: 🧹 repetidas
+            if CMDS.agora in ("arrumar", "autorizar", "organizar", "consertar", "desarrumar", "devolver_gen", "baixar", "baixa_auto"):
+                return self._resp(200, json.dumps({"ok": False, "msg": "Estou mexendo nas músicas agora. Clique em Parar ou espere terminar e tente de novo."}))
+            if not REP_TR.acquire(blocking=False):
+                return self._resp(200, json.dumps({"ok": False, "msg": "Já estou procurando as repetidas. Espere um pouco."}))
+            try:
+                if ac == "rep_ver":
+                    r_ = {"ok": True, "grupos": acha_repetidas(EST["pasta"]), "volta": REP_ARQ.exists() and len(REP_ARQ.read_text(encoding="utf-8")) > 5}
+                elif ac == "rep_tirar":
+                    n, e = tira_repetidas(c.get("ps") or [])
+                    r_ = {"ok": True, "n": n, "erros": e}
+                else:
+                    r_ = {"ok": True, "n": volta_repetidas()}
+            except Exception as e:
+                r_ = {"ok": False, "msg": str(e)[:160]}
+            finally:
+                REP_TR.release()
+            return self._resp(200, json.dumps(r_, ensure_ascii=False))
         if ac == "mudancas":                     # v3.43: 📋 O que mudou
             L = []
             for p, x in list(mud_ler().items()):
@@ -3796,6 +4086,12 @@ def main():
                     break
             except KeyboardInterrupt:
                 break
+            except TrocaModo as e:                # v3.46: mesmo trabalho, navegador com/sem janela
+                if FECHAR.is_set():
+                    break
+                t = Trabalho(a, pasta)
+                t.trocou, t.com_janela = True, str(e) == "janela"
+                continue
             except Exception as e:
                 erros += 1
                 log("⚠ Deu um erro: %s" % e)

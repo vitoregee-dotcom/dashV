@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "3.34"
+VERSAO = "3.35"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -165,6 +165,15 @@ const sh=XMLHttpRequest.prototype.setRequestHeader;XMLHttpRequest.prototype.setR
 
 
 # ---------------------------------------------------------------- Spotify
+def tique():
+    """v3.35: no meio de um trabalho demorado, atende o que você clicou (entrar nas contas)."""
+    if TICK[0]:
+        try:
+            TICK[0]()
+        except Exception:
+            pass
+
+
 class Spotify:
     def __init__(self, ctx):
         self.ctx, self.token = ctx, None
@@ -329,6 +338,7 @@ class Spotify:
         vis = {}
         for _ in range(40):
             time.sleep(1.2)
+            tique()
             try:
                 for p in pg.evaluate(self.PL_JS):
                     vis.setdefault(p["id"], {"id": p["id"], "nome": p["nome"], "total": "?"})
@@ -442,6 +452,7 @@ class Spotify:
         t0 = time.time()
         while time.time() - t0 < 30:
             time.sleep(1.5)
+            tique()
             try:
                 n = pg.evaluate("() => document.querySelectorAll('[data-testid=\"tracklist-row\"]').length + document.querySelectorAll('main a[href*=\"/track/\"]').length")
                 n += len(pg.evaluate(self.PFT_JS))
@@ -467,6 +478,7 @@ class Spotify:
             return nv
         for _ in range(400):
             time.sleep(0.5)
+            tique()
             try:
                 if not tot:
                     tot = int(pg.evaluate(self.TOT_JS) or 0)
@@ -1386,7 +1398,7 @@ def nav_tick(mj=None):
     try:
         for pg in list(ctx.pages):
             u = pg.url or ""
-            if "accounts.spotify.com" in u or "/login" in u or "/signin" in u or "accounts.google.com" in u:
+            if "accounts.spotify.com" in u or "/login" in u or "/signin" in u or "account.beatport.com" in u or "accounts.google.com" in u:
                 precisa = True
         if mj is not None and mj.page is not None and not mj.page.is_closed() and not mj.logado():
             if "muzjet" in (mj.page.url or ""):
@@ -1554,6 +1566,11 @@ class Trabalho:
 
     def mj_tick(self):
         """v2.2: confere o MuzJet sem parar o resto (lendo playlists, esperando comando)."""
+        if RADAR_MOD is not None:
+            try:
+                RADAR_MOD.login_tick(self)     # v3.35
+            except Exception:
+                pass
         if not self.mj:
             return
         nav_tick(self.mj)  # v3.16
@@ -1617,6 +1634,7 @@ class Trabalho:
                     break
                 if economia_bloqueia("continuar baixando"):
                     break
+                tique()
                 muda(ocupado="Baixando %d de %d" % (k, len(fila)),
                      prog={"feito": k - 1, "total": len(fila), "atual": "%s — %s" % (m["artista"], m["titulo"])})
                 base = base_da(self.pasta, pl["nome"], m)
@@ -2095,12 +2113,6 @@ class Trabalho:
                 elif ac == "radar" and RADAR_MOD is not None:
                     PARAR.clear()
                     RADAR_MOD.rodar(self, PARAR, "manual")
-                elif ac == "radar_login" and RADAR_MOD is not None:
-                    trazer_chrome()
-                    if c.get("site") in ("sc", "yt"):
-                        RADAR_MOD.entrar_site(self, c["site"])
-                    else:
-                        RADAR_MOD.entrar_beatport(self)
                 elif ac == "radar_baixar" and RADAR_MOD is not None:
                     self.radar_baixar(c.get("id"))
                 elif ac == "agora":
@@ -2677,6 +2689,8 @@ class Web(BaseHTTPRequestHandler):
             trazer_chrome()
             if EST["spotify"] != "entrando":
                 log("⏳ Ainda estou abrindo o navegador — assim que ele abrir, vai direto pra tela de login do Spotify.")
+        elif ac == "radar_login" and RADAR_MOD is not None:
+            RADAR_MOD.pedir_login(c.get("site") or "bp")      # v3.35: abre na hora, sem fila
         elif ac == "muzjet":
             # v2.2: só mostra a aba do MuzJet (quem confere o login é o mj_tick)
             MJ_FRENTE.set()
@@ -2786,6 +2800,8 @@ def main():
         try:
             RADAR_MOD.init(log, SETS_MOD, _painel_url, lambda: EST["playlists"])
             RADAR_MOD.BLOQ[0] = economia_bloqueia
+            RADAR_MOD.MOSTRAR[0] = trazer_chrome
+            RADAR_MOD.TIQUE[0] = tique
         except Exception as e:
             print("Radar não iniciou:", e)
     url = "http://127.0.0.1:%d/" % a.porta

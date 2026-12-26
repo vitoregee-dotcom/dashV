@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "3.27"
+VERSAO = "3.28"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -2232,7 +2232,7 @@ def atualizar_app():
     import urllib.request
     log("⬆ Atualizando o BPM Hunter…")
     base = atu_base()
-    for f in ("bpm_hunter.py", "sets.py", "radar.py", "interface.html", "icone.png", "abrir.command"):
+    for f in ("bpm_hunter.py", "sets.py", "radar.py", "interface.html", "icone.png", "icone-p.png", "abrir.command"):
         try:
             dado = urllib.request.urlopen(base + "/" + f + "?t=%d" % time.time(), timeout=30).read()
             if f == "bpm_hunter.py":

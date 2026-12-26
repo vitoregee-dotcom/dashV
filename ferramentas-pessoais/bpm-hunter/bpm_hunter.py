@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "3.37"
+VERSAO = "3.38"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -83,7 +83,72 @@ def cfg_gravar():
     except Exception as e:
         print("não gravei a config:", e)
 TRAVA = threading.Lock()
-CMDS = queue.Queue()
+PAUSA = threading.Event()   # v3.38: "Fazer agora": para o que está fazendo, faz o outro e depois volta
+
+
+class Fila:
+    """v3.38: a fila de trabalhos, que dá pra ver e mudar a ordem no painel."""
+    NOMES = {"atualizar": "Ler as playlists do Spotify", "organizar": "Procurar no Mac as músicas das playlists",
+             "arrumar": "Arrumar as músicas do Mac", "autorizar": "Arrumar as músicas do Mac", "desarrumar": "Desfazer a arrumação",
+             "conferir": "Conferir a pasta", "baixar": "Baixar músicas", "baixa_auto": "Baixar o que falta (automático)",
+             "radar": "Olhar o Radar", "radar_baixar": "Baixar do Radar", "agora": "Conferir o Spotify e baixar o novo", "varredura": "Olhar as músicas do Mac"}
+
+    def __init__(self):
+        self.L, self.c, self.n, self.agora = [], threading.Condition(), 0, None
+
+    def put(self, c, pos=None):
+        c = dict(c)
+        with self.c:
+            if c.get("acao") in ("atualizar", "arrumar", "autorizar", "baixa_auto", "radar", "agora", "organizar") and \
+                    any(self.NOMES.get(x["acao"]) == self.NOMES.get(c["acao"]) for x in self.L):
+                return                       # já está na fila
+            self.n += 1
+            c["_id"] = self.n
+            if pos is None:
+                pos = len(self.L)
+                # ler as playlists é o mais demorado e o menos urgente: o que você clica passa na frente dela
+                if c.get("acao") not in ("atualizar", "baixa_auto", "agora"):
+                    while pos > 0 and self.L[pos - 1].get("acao") in ("atualizar", "baixa_auto", "agora"):
+                        pos -= 1
+            self.L.insert(pos, c)
+            self.c.notify()
+
+    def get(self, timeout=None):
+        with self.c:
+            if not self.L:
+                self.c.wait(timeout)
+            if not self.L:
+                raise queue.Empty
+            return self.L.pop(0)
+
+    def get_nowait(self):
+        return self.get(0)
+
+    def empty(self):
+        return not self.L
+
+    def lista(self):
+        with self.c:
+            return [{"id": x["_id"], "ac": x["acao"], "n": self.NOMES[x["acao"]]} for x in self.L if x.get("acao") in self.NOMES]
+
+    def mexe(self, i, o):
+        """o: agora (1º da fila) | sobe | desce | tira"""
+        with self.c:
+            k = next((k for k, x in enumerate(self.L) if x["_id"] == i), None)
+            if k is None:
+                return False
+            x = self.L.pop(k)
+            if o != "tira":
+                self.L.insert({"agora": 0, "sobe": max(0, k - 1), "desce": k + 1}.get(o, k), x)
+            elif x["acao"] in ("arrumar", "autorizar"):
+                EST["varr"].pop("pend", None)
+                muda(arr=None)
+                cfg_gravar()
+            return True
+
+
+CMDS = Fila()
+CONTINUA = ("atualizar", "arrumar", "autorizar", "baixar", "baixa_auto", "organizar", "agora")     # dá pra pausar e continuar depois
 PARAR = threading.Event()
 FECHAR = threading.Event()
 
@@ -441,7 +506,55 @@ class Spotify:
         for(const k in o) acha(o[k],d+1); };
       for(const j of (window.__bpmLib||[])) acha(j,0); return t; }"""
 
+    # v3.38: pede a playlist direto pro Spotify, do mesmo jeito que o web player (sem abrir e rolar a página)
+    DIR_JS = r"""async ([pid,t,ct,cache]) => { t=window.__bpmTok||t; ct=window.__bpmCT||ct; if(!t) return {erro:'sem chave'};
+      const h={'Authorization':'Bearer '+t,'Accept':'application/json'}; if(ct) h['client-token']=ct;
+      const B='https://spclient.wg.spotify.com/', pede=async u=>{const c=new AbortController(), x=setTimeout(()=>c.abort(),12000); try{return await fetch(u,{headers:h,signal:c.signal})}finally{clearTimeout(x)}};
+      try{ let ids=[], tot=1;
+        for(let de=0; de<tot && de<5000;){ const r=await pede(B+'playlist/v2/playlist/'+pid+'?from='+de+'&length=500'); if(!r.ok) return {erro:'playlist '+r.status};
+          const j=await r.json(), it=((j.contents||{}).items)||[]; tot=j.length||it.length; if(!it.length) break; de+=it.length;
+          for(const x of it){const m=String(x.uri||'').match(/^spotify:track:([A-Za-z0-9]{22})$/); if(m) ids.push(m[1]);} }
+        const A='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', out={}, fila=[...new Set(ids)].filter(i=>!cache.includes(i)); let ruim='';
+        const um=async()=>{ while(fila.length&&!ruim){ const id=fila.shift(); let n=0n; for(const c of id) n=n*62n+BigInt(A.indexOf(c));
+          const r=await pede(B+'metadata/4/track/'+n.toString(16).padStart(32,'0')+'?market=from_token');
+          if(!r.ok){ if(r.status===404) continue; ruim='música '+r.status; return; }
+          const j=await r.json(), d=((j.album||{}).date)||{}; if(!j.name) continue;
+          out[id]={titulo:j.name,artista:(j.artist||[]).map(a=>a.name).filter(Boolean).join(', '),dur:Math.round((j.duration||0)/1000),
+            lanc:d.year?[d.year,d.month,d.day].filter(Boolean).map((x,i)=>String(x).padStart(i?2:4,'0')).join('-'):''}; } };
+        await Promise.all([um(),um(),um(),um(),um(),um()]);
+        return {ids,out,erro:ruim}; }catch(e){ return {erro:String(e).slice(0,90)} } }"""
+
+    def _mus_direto(self, pid):
+        """Lista da playlist, ou None se o Spotify não deixou (aí vai pela página)."""
+        if getattr(self, "_dir_ruim", 0) >= 2:
+            return None
+        if not hasattr(self, "_trk"):
+            self._trk = {}
+        r = {}
+        try:
+            if "open.spotify.com" not in (self.page.url or ""):
+                self.page.goto("https://open.spotify.com/", wait_until="domcontentloaded")
+            for _ in range(8):           # guarda a chave (ela some quando a página troca)
+                tk, ct = self.page.evaluate("[window.__bpmTok||'',window.__bpmCT||'']")
+                self._tk, self._ct = tk or getattr(self, "_tk", "") or self.token or "", ct or getattr(self, "_ct", "")
+                if self._tk:
+                    break
+                time.sleep(1)
+            r = self.page.evaluate(self.DIR_JS, [pid, self._tk, self._ct, list(self._trk)]) or {}
+        except Exception as e:
+            r = {"erro": str(e)[:90]}
+        self._trk.update(r.get("out") or {})
+        if r.get("erro") or "ids" not in r:
+            self._dir_ruim = getattr(self, "_dir_ruim", 0) + 1
+            log("   🔎 leitura direta não deu (%s)%s" % (r.get("erro") or "?", " — vou pela página do Spotify" if self._dir_ruim >= 2 else ""))
+            return None
+        self._dir_ruim = 0
+        return [dict(self._trk[i]) for i in r["ids"] if i in self._trk]
+
     def _mus_pagina(self, pid):
+        d = self._mus_direto(pid)
+        if d is not None:
+            return d
         pg = self.page
         try:
             pg.goto("https://open.spotify.com/playlist/" + pid, wait_until="domcontentloaded")
@@ -462,6 +575,7 @@ class Spotify:
             if n:
                 break
         else:
+            self._diag_playlist(pid)      # v3.38: já guarda o motivo na 1ª que vier vazia
             if esp < 30:
                 return []
         vis, parado = {}, 0
@@ -520,6 +634,13 @@ class Spotify:
 
     def nome_pl(self, pid):
         """v2.8: nome de uma playlist colada pelo link."""
+        if getattr(self, "modo_pagina", False) and getattr(self, "_dir_ruim", 0) < 2:
+            try:                               # v3.38: na leitura direta a página não abre na playlist
+                return self.page.evaluate("""async ([p,t,ct]) => { const h={'Authorization':'Bearer '+(window.__bpmTok||t),'Accept':'application/json'}; ct=window.__bpmCT||ct; if(ct) h['client-token']=ct;
+                    const r=await fetch('https://spclient.wg.spotify.com/playlist/v2/playlist/'+p+'?from=0&length=1',{headers:h}); return r.ok?(((await r.json()).attributes||{}).name||''):''; }""",
+                                          [pid, getattr(self, "_tk", ""), getattr(self, "_ct", "")])
+            except Exception:
+                return ""
         if not getattr(self, "modo_pagina", False):
             try:
                 j = self._get("https://api.spotify.com/v1/playlists/%s?fields=name" % pid) or {}
@@ -1546,7 +1667,7 @@ class Trabalho:
         self.a, self.pasta = a, pasta
         self.ctx = self.sp = self.mj = None
 
-    def carregar(self, quieto=False):
+    def carregar(self, quieto=False, cont=False):
         a = self.a
         if a.csv:
             lista = musicas_dos_csv(a.csv)
@@ -1567,13 +1688,30 @@ class Trabalho:
             lista, vazias = [], []
             velhas = {x.get("id"): x for x in pls_ler()}
             progressivo = not EST["playlists"]     # 1ª vez: vai mostrando conforme lê
-            PARAR.clear()
+            pls.sort(key=lambda x: x["id"] in EST["ignorar"])      # v3.38: primeiro as que você deixou ligadas
+            if not cont:
+                self._lidas = {}
+                self.sp._dir_ruim = 0
+            lidas = getattr(self, "_lidas", None)
+            if lidas is None:
+                lidas = self._lidas = {}
+            seg = 0
             for k, p in enumerate(pls, 1):
+                if p["id"] in lidas and not p.get("_extra"):      # v3.38: voltou depois de fazer outra coisa: não relê
+                    p["musicas"] = lidas[p["id"]]
+                    lista.append(p)
+                    continue
                 self.mj_tick()
                 muda(ocupado="Lendo playlists… %d de %d" % (k, len(pls)), prog={"feito": k, "total": len(pls), "atual": p["nome"]})
                 vivo("pl", k - 1, len(pls), p["nome"])
                 if PARAR.is_set():
-                    log("⏹ Parei de ler as playlists. As que faltavam ficam como na última leitura.")
+                    log("⏸ Parei um pouco de ler as playlists pra fazer o que você pediu. Depois eu volto." if PAUSA.is_set()
+                        else "⏹ Parei de ler as playlists. As que faltavam ficam como na última leitura.")
+                    break
+                if seg >= 4:      # v3.38: 4 seguidas sem música = o Spotify não está mostrando; não adianta insistir nas outras
+                    log("⚠ O Spotify não está mostrando as músicas das playlists. Parei de ler pra não prender o resto (dá pra tentar de novo em Músicas do Mac › Reler playlists).")
+                    muda(aviso="O Spotify não está mostrando as músicas das playlists agora. O resto funciona normal: Sets, hot cues e arrumar.")
+                    vazias = []
                     break
                 if economia_bloqueia("ler as playlists"):
                     break
@@ -1582,6 +1720,9 @@ class Trabalho:
                 # as vazias ganham uma 2ª chance só no final.
                 self.sp._esp = 12
                 p["musicas"] = self.sp.musicas(p["id"])
+                seg = 0 if p["musicas"] else seg + 1
+                if p["musicas"]:
+                    lidas[p["id"]] = p["musicas"]
                 vm = (velhas.get(p["id"]) or {}).get("musicas")
                 if not p["musicas"]:
                     if vm:
@@ -1602,9 +1743,10 @@ class Trabalho:
                 if progressivo and (k <= 3 or k % 4 == 0):
                     muda(playlists=montar_playlists(lista))
                     marcar_situacao(self.pasta)
+            inteira = len(lista) == len(pls)
             for p in pls[len(lista):]:           # parou no meio: o resto vem da leitura de antes
-                if (velhas.get(p["id"]) or {}).get("musicas"):
-                    lista.append(dict(p, musicas=velhas[p["id"]]["musicas"]))
+                ms = lidas.get(p["id"]) or (velhas.get(p["id"]) or {}).get("musicas")
+                lista.append(dict(p, musicas=ms or []))      # sem músicas ainda, mas aparece na lista (com a chavinha)
             self.sp._esp = 30
             for p in vazias:
                 if PARAR.is_set() or economia_bloqueia("ler as playlists"):
@@ -1613,7 +1755,7 @@ class Trabalho:
                 if p["musicas"]:
                     log("   🎵 %s: %d músicas" % (p["nome"], len(p["musicas"])))
             vivo_fim("pl")
-            if len(lista) == len(pls) and any(p["musicas"] for p in lista):
+            if inteira and any(p["musicas"] for p in lista):
                 try:
                     PLS_ARQ.write_text(json.dumps({"ts": time.time(), "lista": [
                         {x: p.get(x) for x in ("id", "nome", "pasta", "musicas")} for p in lista]}, ensure_ascii=False), encoding="utf-8")
@@ -1687,7 +1829,6 @@ class Trabalho:
             return
         if not self.entrar_muzjet():
             return
-        PARAR.clear()
         rel = self.pasta / ("relatorio-%s.csv" % time.strftime("%Y-%m-%d_%H%M"))
         tot = {"ok": 0, "copiada": 0, "nao_achou": 0, "erro": 0}
         with open(rel, "w", newline="", encoding="utf-8") as fr:
@@ -1892,7 +2033,6 @@ class Trabalho:
         Música › BPM Hunter › Do Mac (aí o 🎛 Sets mede e usa). Guarda de onde veio (↩ desfazer)."""
         import shutil
         modo = modo or EST["varr"].get("modo") or "lugar"   # lugar = renomeia na pasta de hoje · juntar = Música › BPM Hunter › Do Mac
-        PARAR.clear()
         if not bib_carregar() or time.time() - BIB["ts"] > 3600:
             muda(ocupado="Procurando suas músicas no Mac…", prog=None)
             muda(arr={"fase": "Procurando suas músicas no Mac…", "feito": 0, "total": 0, "ini": time.time()})
@@ -2065,16 +2205,17 @@ class Trabalho:
     def agendar(self):
         muda(proxima=time.time() + EST["intervalo"] * 60 if EST["auto"] else 0)
 
-    def rodada_auto(self):
+    def rodada_auto(self, cont=False):
         """Confere o Spotify e baixa sozinho o que entrou de novo."""
         log("🤖 Conferindo o Spotify…")
         try:
             antes = {(pl["id"], chave(m)) for pl in EST["playlists"] for m in pl["musicas"]}
-            self.carregar(quieto=True)
+            self.carregar(quieto=True, cont=cont)
             novas = [m for pl in EST["playlists"] for m in pl["musicas"] if (pl["id"], chave(m)) not in antes]
             if antes and novas:
                 log("🆕 %d música(s) nova(s) nas playlists." % len(novas))
-            self.baixar([], auto=True)
+            if not PARAR.is_set():
+                self.baixar([], auto=True)
         finally:
             muda(ultima=time.time())
             self.agendar()
@@ -2122,8 +2263,7 @@ class Trabalho:
                 else:
                     muda(muzjet="sair")
                     log("💿 MuzJet: entre na sua conta 1x (clique em MuzJet lá em cima). O navegador lembra depois.")
-                if not economia_bloqueia("ler as playlists"):
-                    self.carregar()
+                CMDS.put({"acao": "atualizar"})       # v3.38: tudo pela fila (dá pra mudar a ordem no painel)
                 if not EST["varr"].get("olhou") and not EST["varr"].get("nao"):
                     # v3.18: 1ª vez = PERGUNTA antes de olhar o Mac (cada um organiza de um jeito)
                     log("🆕 1ª vez: posso olhar as músicas do seu Mac? Responda no quadro lá em cima.")
@@ -2133,10 +2273,10 @@ class Trabalho:
                     muda(varrRel=relatorio_mac(self.pasta))
                 if EST["varr"].get("pend"):       # v3.34: fechou no meio da arrumação = continua de onde parou
                     log("▶ Continuando a arrumação das músicas do Mac de onde parou.")
-                    self.autorizar(EST["varr"]["pend"], continua=True)
+                    CMDS.put({"acao": "autorizar", "modo": EST["varr"]["pend"], "cont": True})
                 if EST["auto"]:
                     log("🤖 Automático ligado: baixando o que falta e conferindo o Spotify a cada %d min." % EST["intervalo"])
-                    self.rodada_auto()
+                    CMDS.put({"acao": "baixa_auto"})
                 self.laco()
             finally:
                 try:
@@ -2153,19 +2293,27 @@ class Trabalho:
                 if economia_bloqueia():
                     continue
                 if EST["auto"] and EST["proxima"] and time.time() >= EST["proxima"]:
-                    self.rodada_auto()
+                    CMDS.put({"acao": "agora"})
                 elif RADAR_MOD is not None and not EST.get("ocupado") and EST["spotify"] not in ("", "entrando") and RADAR_MOD.vez():
                     PARAR.clear()
                     RADAR_MOD.rodar(self, PARAR)      # v3.25: 📡 Radar (a cada 4 h, quando estiver parado)
                 continue
             ac = c.get("acao")
+            CMDS.agora = ac
+            PAUSA.clear()
+            PARAR.clear()
             try:
                 if ac == "sair":
                     return
-                if ac in ("atualizar", "baixar", "radar", "agora", "radar_baixar") and economia_bloqueia({"atualizar": "ler as playlists", "radar": "olhar o Radar"}.get(ac, "baixar músicas")):
+                if ac in ("atualizar", "baixar", "baixa_auto", "radar", "agora", "radar_baixar") and economia_bloqueia({"atualizar": "ler as playlists", "radar": "olhar o Radar"}.get(ac, "baixar músicas")):
                     continue
                 if ac == "atualizar":
-                    self.carregar()
+                    self.carregar(cont=bool(c.get("cont")))
+                elif ac == "baixa_auto":
+                    if EST["auto"]:
+                        self.baixar([], auto=True)
+                        muda(ultima=time.time())
+                        self.agendar()
                 elif ac == "organizar":
                     PARAR.clear()
                     self.organizar()
@@ -2178,7 +2326,7 @@ class Trabalho:
                 elif ac == "varredura":
                     self.varredura()
                 elif ac == "autorizar":
-                    self.autorizar(c.get("modo") or "lugar")
+                    self.autorizar(c.get("modo") or "lugar", continua=bool(c.get("cont")))
                 elif ac == "desarrumar":
                     self.desarrumar()
                 elif ac == "conferir":
@@ -2194,7 +2342,7 @@ class Trabalho:
                 elif ac == "radar_baixar" and RADAR_MOD is not None:
                     self.radar_baixar(c.get("id"))
                 elif ac == "agora":
-                    self.rodada_auto()
+                    self.rodada_auto(cont=bool(c.get("cont")))
                 elif ac == "auto":
                     muda(auto=bool(c.get("on")))
                     if c.get("intervalo"):
@@ -2213,6 +2361,17 @@ class Trabalho:
                 muda(ocupado="", prog=None)
                 for x in ("arr", "baixa", "pl"):
                     vivo_fim(x)
+            finally:
+                CMDS.agora = None
+                if PAUSA.is_set() and ac in CONTINUA:     # v3.38: volta depois do que você pôs na frente
+                    v = dict(c, cont=True)
+                    if ac == "arrumar":
+                        v["modo"] = c.get("modo") or EST["varr"].get("modo") or "lugar"
+                        v["acao"] = "autorizar"
+                    if v["acao"] == "autorizar":
+                        EST["varr"]["pend"] = v.get("modo") or "lugar"
+                        cfg_gravar()
+                    CMDS.put(v, 1)
 
 
 class Demo(Trabalho):
@@ -2242,7 +2401,7 @@ class Demo(Trabalho):
         self.agendar()
         self.laco()
 
-    def rodada_auto(self):
+    def rodada_auto(self, cont=False):
         log("🤖 (demo) conferindo o Spotify…")
         muda(ultima=time.time())
         self.agendar()
@@ -2519,6 +2678,13 @@ def abrir_painel(url, esperar=0, forcar=False, icone=False):
 
 
 # ---------------------------------------------------------------- interface (servidor local)
+def passa_na_frente():
+    """v3.38: o que você clica não espera as playlists: a leitura para, faz o que pediu e depois continua."""
+    if CMDS.agora in ("atualizar", "agora"):
+        PAUSA.set()
+        PARAR.set()
+
+
 class Web(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -2595,6 +2761,7 @@ class Web(BaseHTTPRequestHandler):
             with TRAVA:
                 d = dict(EST)
             d["nova"] = REMOTO["nova"]
+            d["fila"] = CMDS.lista()
             d["vivo"] = SETS_MOD.vivos() if SETS_MOD is not None else {}
             if self._local() and FECHA_J:
                 d["fechaj"] = list(FECHA_J)
@@ -2762,7 +2929,13 @@ class Web(BaseHTTPRequestHandler):
             if EST.get("ocupado"):
                 log("📡 O Radar roda assim que eu terminar o que estou fazendo (%s)." % EST["ocupado"])
         if ac == "parar":
+            PAUSA.clear()
             PARAR.set()
+        elif ac == "fila":          # v3.38: mudar a ordem / fazer agora / tirar
+            CMDS.mexe(int(c.get("id") or 0), c.get("o") or "")
+            if c.get("o") == "agora" and CMDS.agora in CONTINUA:
+                PAUSA.set()
+                PARAR.set()
         elif ac == "conectar":
             if EST["spotify"] in ("ok", "csv"):
                 return self._resp(200, "{}")
@@ -2834,6 +3007,7 @@ class Web(BaseHTTPRequestHandler):
             EST["varr"]["pend"] = EST["varr"]["modo"]     # v3.34: se fechar antes de começar, não se perde
             cfg_gravar()
             CMDS.put(c)
+            passa_na_frente()
         elif ac == "atualizar_app":
             if not atualizar_app():
                 return self._resp(200, '{"ok":false}')
@@ -2845,6 +3019,8 @@ class Web(BaseHTTPRequestHandler):
             subprocess.Popen(["open", alvo] if sys.platform == "darwin" else ["xdg-open", alvo])
         else:
             CMDS.put(c)
+            if ac != "atualizar":
+                passa_na_frente()
         self._resp(200, '{"ok":true}')
 
 

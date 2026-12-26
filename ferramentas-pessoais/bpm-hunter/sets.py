@@ -227,6 +227,50 @@ def _ident(p):
     return hashlib.sha1(os.path.realpath(p).encode("utf-8")).hexdigest()[:14]
 
 
+RENOM = {}         # v3.34: caminho antigo → novo (a lista biblioteca.json demora a ser regravada)
+_NOVOS = set()     # v3.34: mudaram de nome enquanto a biblioteca era lida (não apagar)
+
+
+def renomeou(orig, final):
+    """v3.34: o arquivo mudou de nome/lugar ou ganhou etiquetas. O código da música é o caminho dela, então
+    antes ela virava "outra" e perdia BPM, hot cues, estrelas e saía dos sets salvos. Agora leva tudo junto."""
+    orig, final = str(orig), str(final)
+    try:
+        pasta = os.path.realpath(os.path.dirname(orig))
+        velho_id = hashlib.sha1(os.path.join(pasta, os.path.basename(orig)).encode("utf-8")).hexdigest()[:14]
+        novo_id = _ident(final)
+        a, t, g, d, dt = _tags(final)
+        tam = os.stat(final).st_size
+        mexeu = False
+        with TR:
+            if orig != final:
+                RENOM.pop(final, None)
+                RENOM[orig] = final
+            f = DB.get(velho_id)
+            if f is None:
+                return
+            f.setdefault("ini", {x: (1 if v else 0) for x, v in _falta(f).items()})
+            f.update(p=final, s=tam, genTag=g or f.get("genTag") or "", lancTag=dt or f.get("lancTag") or "")
+            if a:
+                f["a"] = a
+            if t:
+                f["t"] = t
+            if novo_id != velho_id:
+                DB[novo_id] = DB.pop(velho_id)
+                _NOVOS.add(novo_id)
+                for s in SETS:
+                    if velho_id in (s.get("ids") or []):
+                        s["ids"] = [novo_id if x == velho_id else x for x in s["ids"]]
+                        mexeu = True
+                for e in HIST.get("ev") or []:
+                    if len(e) > 1 and e[1] == velho_id:
+                        e[1] = novo_id
+        if mexeu:
+            gravar_sets()
+    except Exception as e:
+        print("renomeou:", e)
+
+
 def ler_biblioteca():
     """Lê ~/Music/BPM Hunter (todas as pastas) e junta com a classificação guardada."""
     pasta = _PASTA[0]
@@ -235,6 +279,7 @@ def ler_biblioteca():
     ST["lendo"] = True
     try:
         vistos, por_inode, novos = set(), {}, 0
+        _NOVOS.clear()
         lista = []
         for dp, dns, fns in os.walk(pasta):
             dns[:] = [d for d in dns if not d.startswith(".") and d != "Sets"]
@@ -248,6 +293,10 @@ def ler_biblioteca():
             nao = re.compile(r"(PioneerDJ|rekordbox|Serato|Ableton|Logic|GarageBand|Native Instruments|Splice|Samples?\b|Sample Packs?)", re.I)
             for a in json.loads((CASA / "biblioteca.json").read_text(encoding="utf-8")).get("arqs") or []:
                 q = a.get("p") or ""
+                for _ in range(5):
+                    if q not in RENOM or os.path.exists(q):
+                        break
+                    q = RENOM[q]
                 if q and not q.startswith(bpm) and not nao.search(q):
                     lista.append((os.path.dirname(q), os.path.basename(q), os.path.basename(os.path.dirname(q))))
         except Exception:
@@ -291,16 +340,19 @@ def ler_biblioteca():
                         "add": int(chegou), "dur": d, "genTag": g or "", "lancTag": dt or ""}
                 with TR:
                     velho = DB.get(fid) or {}
-                    for k in ("bpm", "tom", "en", "voc", "vocAuto", "vocPct", "gen", "cla", "anErr", "voErr"):
-                        if k in velho:
-                            novo[k] = velho[k]
-                    if velho.get("s") and velho.get("s") != stt.st_size:
-                        for k in ("bpm", "tom", "en", "vocAuto", "vocPct", "anErr", "voErr"):
-                            novo.pop(k, None)
+                    # v3.34: mudou só a etiqueta (mesma duração) = guarda tudo que já sabia (BPM, hot cues, estrelas…).
+                    # Duração diferente = outro áudio: guarda só o que foi marcado à mão.
+                    if velho:
+                        junto = dict(velho)
+                        if velho.get("s") and abs((velho.get("dur") or 0) - (d or 0)) > 2:
+                            for k in ("bpm", "tom", "en", "enB", "tim", "timErr", "vocAuto", "vocPct", "anErr", "voErr", "cues", "cueErr"):
+                                junto.pop(k, None)
+                        junto.update(novo, add=min(velho.get("add") or novo["add"], novo["add"]))
+                        novo = junto
                     DB[fid] = novo
                 novos += 1
         with TR:
-            for k in [k for k in DB if k not in vistos]:
+            for k in [k for k in DB if k not in vistos and k not in _NOVOS]:
                 del DB[k]
         ST["ts"] = time.time()
         if novos:
@@ -618,6 +670,14 @@ def numeros():
         feitos["cues"] += len(f.get("cues") or [])
     if mudou:
         gravar()
+    # v3.34: o que foi renomeado de verdade (registro da arrumação) — antes mostrava 0 mesmo depois de arrumar
+    try:
+        reg = json.loads((CASA / "arrumacao.json").read_text(encoding="utf-8"))
+        ren = sum(1 for r in reg.get("rodadas") or [] for o, n in r.get("mov") or [] if os.path.basename(o) != os.path.basename(n))
+        feitos["ren"] = max(feitos["ren"], ren)
+    except Exception:
+        pass
+    antes["n"] = max(antes["n"], agora["n"] + feitos["ren"])
     baix = int(NUM.get("baixadas") or 0)
     horas = (feitos["ren"] * 1 + feitos["eti"] * 1 + feitos["cues"] * 0.5 + baix * 2 + feitos["bpm"] * 0.5) / 60.0
     return {"desde": NUM.get("desde"), "antes": antes, "hoje": agora, "feitos": feitos, "baixadas": baix,

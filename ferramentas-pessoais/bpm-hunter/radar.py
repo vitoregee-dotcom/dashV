@@ -505,7 +505,7 @@ class Pagina:
 
     def _ok(self):
         if self.pg is None or self.pg.is_closed():
-            self.pg = self.ctx.new_page()
+            self.pg = NOVA[0](self.ctx)
             self.pg.on("response", self._guarda)
         return self.pg
 
@@ -818,6 +818,7 @@ def vez():
 
 # v3.35: entrar no Beatport/SoundCloud/YouTube abre NA HORA. Antes o clique ficava na fila (atrás da leitura
 # das playlists) e parecia que nada acontecia; e, com a tela aberta, travava o resto até você entrar.
+NOVA = [lambda ctx: ctx.new_page()]      # v3.40: o bpm_hunter põe aqui o "guia nova na mesma janela"
 LOGIN_PED = []      # pedidos novos
 LOGIN_AB = {}       # abertas: k -> [página, hora]
 
@@ -848,7 +849,7 @@ def login_tick(trab):
         nome = SITES[k]["nome"] if k in SITES else "Beatport"
         ab = LOGIN_AB.get(k)
         try:
-            pg = ab[0] if ab and not ab[0].is_closed() else trab.ctx.new_page()
+            pg = ab[0] if ab and not ab[0].is_closed() else NOVA[0](trab.ctx)
             LOGIN_AB[k] = [pg, time.time()]
             if not ab or (pg.url or "") in ("", "about:blank"):
                 pg.goto(SITES[k]["login"] if k in SITES else BP + "/account/login", wait_until="commit", timeout=30000)

@@ -8,7 +8,7 @@
   function msg0(m) { return new Promise(function (res) { try { chrome.runtime.sendMessage(m, function (r) { void chrome.runtime.lastError; res(r || null); }); } catch (e) { res({ erro: 'recarregar' }); } }); }
   // 28.0 - A pedido do Vitor ("O PartsFlow não está aberto neste navegador" com o PF fechado): abre o PF numa guia atrás, espera ele ficar pronto e manda de novo sozinho
   async function msg(m) { var r = await msg0(m); if (!r || r.erro !== 'semPF' || m.t !== 'acao') return r;
-    try { var av = document.createElement('div'); av.textContent = '⏳ Abrindo o PartsFlow numa guia atrás… mando sozinho quando ele carregar'; av.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483647;background:#1c2940;color:#fff;border-radius:12px;padding:10px 16px;font:600 13px system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25)'; document.body.appendChild(av); } catch (e) { }
+    try { var av = document.createElement('div'); av.textContent = '⏳ Abrindo o Alt+Parts numa guia atrás… mando sozinho quando ele carregar'; av.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483647;background:#1c2940;color:#fff;border-radius:12px;padding:10px 16px;font:600 13px system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25)'; document.body.appendChild(av); } catch (e) { }
     await msg0({ t: 'abrirPF' });
     for (var i = 0; i < 30; i++) { await new Promise(function (ok) { setTimeout(ok, 3000); }); var st = await msg0({ t: 'pfStatus' }); if (st && st.ok) { await new Promise(function (ok) { setTimeout(ok, 4000); }); r = await msg0(m); if (!r || r.erro !== 'semPF') break; } }
     try { av.remove(); } catch (e) { } return r; }
@@ -70,31 +70,31 @@
   }
   function bt(t, cor, fn) { var b = document.createElement('button'); b.textContent = t; b.style.cssText = 'margin:6px 6px 0 0;border:0;border-radius:8px;padding:8px 12px;font:700 13px Arial;cursor:pointer;background:' + (cor || '#E87722') + ';color:' + (cor === '#fff' ? '#1F4E79' : '#fff'); b.onclick = fn; return b; }
   function pinta(txt, botoes) { var B = caixa(); B.innerHTML = ''; var d = document.createElement('div'); d.innerHTML = txt; B.appendChild(d); (botoes || []).forEach(function (b) { B.appendChild(b); }); }
-  function inicio() { var i = infoUrl(); if (!i) { if (BOX) BOX.remove(); BOX = null; return; } pinta('<span style="opacity:.8;font-size:12px">PartsFlow · ' + i.cod + '</span>', [bt('📷 Mandar pro PF', null, mandar)]); }
+  function inicio() { var i = infoUrl(); if (!i) { if (BOX) BOX.remove(); BOX = null; return; } pinta('<span style="opacity:.8;font-size:12px">Alt+Parts · ' + i.cod + '</span>', [bt('📷 Mandar pro Alt+', null, mandar)]); }
   var indo = false;
   async function mandar(modo) {
     if (indo) return; var i = infoUrl(); if (!i) return; indo = true;
     try {
       var base = { cod: i.cod, loja: i.loja, desc: titulo(), pagina: location.href };
       if (typeof modo !== 'string') {
-        pinta('⏳ Conferindo a ficha ' + i.cod + ' no PF…');
+        pinta('⏳ Conferindo a ficha ' + i.cod + ' no Alt+…');
         var r = await msg({ t: 'acao', acao: 'fotoSite', arg: base });
         if (!r || r.erro) { erro(r); return; }
-        if (!r.n) { indo = false; pinta('O código <b>' + i.cod + '</b> ainda não tem ficha no PF.', [bt('➕ Criar a ficha com a foto', null, function () { mandar('criar'); }), bt('Cancelar', '#fff', inicio)]); return; }
+        if (!r.n) { indo = false; pinta('O código <b>' + i.cod + '</b> ainda não tem ficha no Alt+.', [bt('➕ Criar a ficha com a foto', null, function () { mandar('criar'); }), bt('Cancelar', '#fff', inicio)]); return; }
         if (r.comFoto) { indo = false; pinta('A ficha <b>' + i.cod + '</b> já tem foto.', [bt('➕ Acrescentar esta', null, function () { mandar('add'); }), bt('🔄 Trocar a 1ª', '#1F4E79', function () { mandar('trocar'); }), bt('Cancelar', '#fff', inicio)]); return; }
         modo = 'add';
       }
       pinta('⏳ Pegando a foto…');
       var f = await pegarFoto();
       if (!f || (!f.img && !f.url)) { pinta('⚠ Não achei a foto nesta página. Abra o ampliar da foto e clique de novo.', [bt('📷 Tentar de novo', null, mandar)]); return; }
-      pinta('⏳ Mandando pro PF…');
+      pinta('⏳ Mandando pro Alt+…');
       var r2 = await msg({ t: 'acao', acao: 'fotoSite', arg: Object.assign(base, f, { modo: modo }) });
       if (!r2 || r2.erro || !r2.ok) { erro(r2); return; }
       pinta('✔ ' + (r2.criou ? 'Ficha ' + i.cod + ' criada com a foto' : 'Foto na ficha ' + i.cod + (r2.n > 1 ? ' (' + r2.n + ' fichas)' : '')), [bt('📷 Mandar de novo', '#fff', mandar)]);
     } finally { indo = false; }
   }
   function erro(r) {
-    var e = r && r.erro, t = e === 'semPF' ? 'O PartsFlow não está aberto neste navegador — abra numa aba (e faça o login)' : e === 'pfF5' ? 'Dê F5 na aba do PartsFlow' : e === 'recarregar' ? 'A extensão foi atualizada — dê F5 nesta página' : ((r && r.msg) || 'Não deu — confira se o PartsFlow está aberto');
+    var e = r && r.erro, t = e === 'semPF' ? 'O Alt+Parts não está aberto neste navegador — abra numa aba (e faça o login)' : e === 'pfF5' ? 'Dê F5 na aba do Alt+Parts' : e === 'recarregar' ? 'A extensão foi atualizada — dê F5 nesta página' : ((r && r.msg) || 'Não deu — confira se o Alt+Parts está aberto');
     pinta('⚠ ' + t, [bt('Tentar de novo', null, mandar)]);
   }
   // 21.0 - A pedido do Vitor ("botão da CNH no Alt+B igual ao da Perkins"): o Alt+B abre a loja com #pfcod=<código>. Aqui escreve o código na
@@ -131,12 +131,12 @@
   async function procurar() {
     var cod = codPedido(); if (!cod || procurando || infoUrl()) return; procurando = true;
     try {
-      pinta('🔎 PartsFlow · procurando <b>' + cod + '</b> no site da CNH…', [bt('✕ Parar', '#fff', parar)]);
+      pinta('🔎 Alt+Parts · procurando <b>' + cod + '</b> no site da CNH…', [bt('✕ Parar', '#fff', parar)]);
       var lk = null; for (var t = 0; t < 6 && !lk; t++) { lk = linkDaPeca(cod); if (!lk) await esp(500); }
       if (lk) { location.href = lk; return; }
       var ja = ''; try { ja = sessionStorage.getItem('pfcnh_busquei') || ''; } catch (e) { }
       if (ja !== cod) { try { sessionStorage.setItem('pfcnh_busquei', cod); } catch (e) { } if (await pesquisar(cod)) { for (var u = 0; u < 20 && !lk; u++) { await esp(600); lk = linkDaPeca(cod); } if (lk) { location.href = lk; return; } } }
-      pinta('⚠ Não achei a peça <b>' + cod + '</b> sozinho. Escolha na lista do site (ou pesquise em outra loja: CASE / New Holland) — quando abrir a peça aparece o 📷 Mandar pro PF.', [bt('Fechar', '#fff', parar)]);
+      pinta('⚠ Não achei a peça <b>' + cod + '</b> sozinho. Escolha na lista do site (ou pesquise em outra loja: CASE / New Holland) — quando abrir a peça aparece o 📷 Mandar pro Alt+.', [bt('Fechar', '#fff', parar)]);
     } finally { procurando = false; }
   }
   function parar() { try { sessionStorage.removeItem('pfcnh_cod'); sessionStorage.removeItem('pfcnh_busquei'); } catch (e) { } if (BOX) BOX.remove(); BOX = null; }

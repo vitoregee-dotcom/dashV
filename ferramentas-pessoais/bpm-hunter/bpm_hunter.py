@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "3.43"
+VERSAO = "3.44"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -1924,6 +1924,7 @@ def nav_tick(mj=None):
         if NAV_EST[0] != quer or janela_aparece(ctx):
             NAV_EST[0] = quer if nav_janela(quer) else NAV_EST[0]
             devolve_frente()
+            icone_dock(False)
         elif time.time() - NAV_INI[0] < 60:
             devolve_frente()
     elif NAV_EST[0] != quer and nav_janela(quer):
@@ -1957,6 +1958,7 @@ def trazer_chrome(marcar=True):
     # v3.2: "open -a" no .app do navegador — não precisa da permissão de "controlar" (o aviso do Mac)
     if not CHROME_APP[0]:
         return
+    icone_dock(True)
     try:
         subprocess.Popen(["open", "-a", CHROME_APP[0]], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except Exception:
@@ -1976,6 +1978,48 @@ def app_da_frente():
         return mt.group(1) if mt else ""
     except Exception:
         return ""
+
+
+def mata_navegador(seg=5):
+    """v3.44: fecha DE VERDADE o navegador do BPM Hunter (só o dele: acha pela pasta/porta próprias, nunca o seu Chrome).
+    Antes só pedia pra fechar e não conferia: às vezes ficava um aberto no Dock a cada recomeço."""
+    pads = ["remote-debugging-port=%d" % CHROME_PORTA, "user-data-dir=" + str(CASA / "chromium-real"), "user-data-dir=" + str(CASA / "chrome-real")]
+    def vivos():
+        out = set()
+        for x in pads:
+            try:
+                q = subprocess.run(["pgrep", "-f", "--", x], capture_output=True, text=True, timeout=5).stdout
+                out |= {int(v) for v in q.split() if v.isdigit() and int(v) != os.getpid()}
+            except Exception:
+                pass
+        return out
+    def manda(sinal):
+        for v in vivos():
+            try:
+                os.kill(v, sinal)
+            except Exception:
+                pass
+    manda(15)
+    t0 = time.time()
+    while time.time() - t0 < seg:
+        if not vivos():
+            return
+        time.sleep(0.3)
+    manda(9)
+    time.sleep(0.3)
+
+
+def icone_dock(mostra):
+    """v3.44: tira (ou põe de volta, na hora do login) o ícone do navegador escondido do Dock. Se o Mac não deixar, fica como está."""
+    if sys.platform != "darwin" or not CHROME_APP[0]:
+        return
+    try:
+        L = subprocess.run(["lsappinfo", "find", "bundlepath=" + CHROME_APP[0]], capture_output=True, text=True, timeout=3).stdout
+        for asn in re.findall(r"ASN:0x[0-9a-fA-F]+-0x[0-9a-fA-F]+", L):
+            subprocess.run(["lsappinfo", "setinfo", asn + ":", "ApplicationType=" + ("Foreground" if mostra else "UIElement")],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
+    except Exception:
+        pass
 
 
 FRENTE = [""]      # v3.42: o programa que você estava usando (nunca o navegador escondido)
@@ -2042,8 +2086,7 @@ def abrir_chrome_real(pw):
             return False
     def fechar_porta():
         # também o Chrome que ficou aberto de uma vez anterior (pid perdido)
-        subprocess.call(["pkill", "-f", "remote-debugging-port=%d" % CHROME_PORTA],
-                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        mata_navegador()
         if CHROME_PID[0]:
             try:
                 os.kill(CHROME_PID[0], 15)
@@ -2845,6 +2888,7 @@ class Trabalho:
                     time.sleep(0.7)
                     uma_janela_so(self.ctx)
                     devolve_frente()
+                icone_dock(False)
             if self.ctx is None:
                 opc = dict(headless=False, accept_downloads=True, no_viewport=True,
                            locale="pt-BR", ignore_default_args=["--enable-automation"],
@@ -3172,7 +3216,7 @@ def atualizar_app():
     def _rec():
         time.sleep(3)
         try:
-            subprocess.run(["pkill", "-f", "remote-debugging-port=%d" % CHROME_PORTA], timeout=5)
+            mata_navegador(3)
         except Exception:
             pass
         subprocess.Popen(["bash", str(AQUI / "abrir.command"), "--sem-abrir"], cwd=str(AQUI),
@@ -3622,7 +3666,7 @@ class Web(BaseHTTPRequestHandler):
             def _sair():
                 time.sleep(4)
                 try:
-                    subprocess.run(["pkill", "-f", "remote-debugging-port=9333"], timeout=5)
+                    mata_navegador(3)
                 except Exception:
                     pass
                 os._exit(0)

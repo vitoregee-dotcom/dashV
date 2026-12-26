@@ -3,7 +3,7 @@
 
 Tudo roda no próprio Mac. Guarda em ~/.bpm-hunter/faixas.json (classificação) e sets.json (sets salvos).
 """
-import hashlib, json, math, os, random, re, shutil, subprocess, sys, threading, time, unicodedata
+import glob, hashlib, json, math, os, random, re, shutil, subprocess, sys, threading, time, unicodedata
 from pathlib import Path
 
 AUDIO = (".mp3", ".wav", ".aiff", ".aif", ".flac", ".m4a")
@@ -36,6 +36,7 @@ def init(log, pasta):
     _PASTA[0] = Path(pasta)
     carregar()
     num_carregar()
+    hist_carregar()
     threading.Thread(target=_laco, daemon=True).start()
 
 
@@ -395,6 +396,12 @@ def _laco():
                 ler_biblioteca()
                 ult = time.time()
                 rekordbox_xml()
+            if time.time() - (HIST.get("ts") or 0) > 1800 and DB:
+                try:
+                    ler_historicos()          # v3.27: o que você tocou (Rekordbox/Traktor/Serato)
+                except Exception as e:
+                    HIST["ts"] = time.time()
+                    log("⚠ Histórico: %s" % e)
             with TR:
                 falta = [(k, f["p"], f.get("dur") or 0) for k, f in DB.items() if "bpm" not in f and not f.get("anErr")]
             if falta and _librosa():
@@ -851,6 +858,202 @@ def faltam_lancadas(dias):
     return out
 
 
+# ---------------------------------------------------------------- v3.27: 🔥 Tracks que fizeram a pista
+HIST_ARQ = CASA / "historico.json"     # o que você TOCOU (Rekordbox, Traktor, Serato)
+HIST = {"ev": [], "fontes": {}, "ts": 0}
+ESQ_DIAS = 120                          # sem tocar há mais disso = esquecida
+ESQ_MIN = 3                             # e tocou pelo menos isso
+
+
+def hist_carregar():
+    try:
+        d = json.loads(HIST_ARQ.read_text(encoding="utf-8"))
+        HIST.update(d)
+    except Exception:
+        pass
+
+
+def _idx_musicas():
+    """caminho real → id e "artista|título" → id (pra achar a música do histórico na biblioteca)."""
+    por_cam, por_nome = {}, {}
+    with TR:
+        for k, f in DB.items():
+            try:
+                por_cam[os.path.realpath(f["p"])] = k
+            except Exception:
+                pass
+            t = _norm(re.sub(r"\(.*?\)", "", f.get("t") or ""))
+            a = _norm((f.get("a") or "").split(",")[0])
+            if t:
+                por_nome.setdefault(a + "|" + t, k)
+                por_nome.setdefault("|" + t, k)
+    return por_cam, por_nome
+
+
+def _achar(cam, art, tit, pc, pn):
+    if cam:
+        k = pc.get(os.path.realpath(cam))
+        if k:
+            return k
+        nm = os.path.splitext(os.path.basename(cam))[0]
+        if not tit and " - " in nm:
+            art, tit = [x.strip() for x in nm.split(" - ", 1)]
+        elif not tit:
+            tit = nm
+    t = _norm(re.sub(r"\(.*?\)", "", tit or ""))
+    a = _norm((art or "").split(",")[0])
+    return pn.get(a + "|" + t) or (pn.get("|" + t) if t and len(t) > 6 else None)
+
+
+def _hist_traktor(add):
+    n = 0
+    for arq in glob.glob(str(Path.home() / "Documents" / "Native Instruments" / "Traktor*" / "History" / "*.nml")):
+        try:
+            m = re.search(r"(\d{4})_(\d{2})_(\d{2})", os.path.basename(arq))
+            ts = time.mktime((int(m.group(1)), int(m.group(2)), int(m.group(3)), 22, 0, 0, 0, 0, -1)) if m else os.path.getmtime(arq)
+            import xml.etree.ElementTree as ET
+            for e in ET.parse(arq).getroot().iter("ENTRY"):
+                loc = e.find("LOCATION")
+                cam = ""
+                if loc is not None:
+                    cam = "/Volumes/%s%s%s" % (loc.get("VOLUME") or "", (loc.get("DIR") or "").replace("/:", "/"), loc.get("FILE") or "")
+                    if not os.path.exists(cam):
+                        cam = (loc.get("DIR") or "").replace("/:", "/") + (loc.get("FILE") or "")
+                add(ts, cam, e.get("ARTIST"), e.get("TITLE"), "Traktor")
+                n += 1
+        except Exception:
+            pass
+    return n
+
+
+def _hist_serato(add):
+    n = 0
+    for arq in glob.glob(str(Path.home() / "Music" / "_Serato_" / "History" / "Sessions" / "*.session")):
+        try:
+            b = open(arq, "rb").read()
+            ts = os.path.getmtime(arq)
+            i = 0
+            while True:
+                i = b.find(b"pfil", i)
+                if i < 0:
+                    break
+                ln = int.from_bytes(b[i + 4:i + 8], "big")
+                if 0 < ln < 4000:
+                    cam = b[i + 8:i + 8 + ln].decode("utf-16-be", "ignore")
+                    if not cam.startswith("/"):
+                        cam = "/" + cam
+                    add(ts, cam, "", "", "Serato")
+                    n += 1
+                i += 8
+        except Exception:
+            pass
+    return n
+
+
+def _hist_rekordbox(add):
+    """O histórico do Rekordbox fica num banco trancado: lê pelo pyrekordbox (instala na 1ª vez)."""
+    base = Path.home() / "Library" / "Pioneer" / "rekordbox"
+    if not (base / "master.db").exists():
+        return 0, ""
+    try:
+        import pyrekordbox  # noqa
+    except ImportError:
+        if not _pip("pyrekordbox", "sqlcipher3-wheels", rotulo="o leitor do Rekordbox"):
+            return 0, "não consegui instalar o leitor do Rekordbox"
+    try:
+        from pyrekordbox import Rekordbox6Database
+        db = Rekordbox6Database()
+        n = 0
+        for h in db.get_history():
+            try:
+                dt = getattr(h, "DateCreated", None) or getattr(h, "created_at", None)
+                ts = time.mktime(time.strptime(str(dt)[:10], "%Y-%m-%d")) if dt else 0
+            except Exception:
+                ts = 0
+            try:
+                songs = db.get_history_songs(HistoryID=h.ID)
+            except Exception:
+                songs = []
+            for sh in songs:
+                c = getattr(sh, "Content", None)
+                if c is None:
+                    continue
+                art = getattr(getattr(c, "Artist", None), "Name", "") if getattr(c, "Artist", None) else ""
+                add(ts or time.time(), getattr(c, "FolderPath", "") or "", art, getattr(c, "Title", "") or "", "Rekordbox")
+                n += 1
+        db.close()
+        return n, ""
+    except Exception as e:
+        return 0, str(e)[:120]
+
+
+def ler_historicos():
+    """Junta o que você tocou no Rekordbox, Traktor e Serato (cada um com o que tiver)."""
+    pc, pn = _idx_musicas()
+    ev, vis = [], set()
+    def add(ts, cam, art, tit, fonte):
+        k = _achar(cam, art, tit, pc, pn)
+        if not k:
+            return
+        ch = (k, int(ts // 3600))
+        if ch in vis:
+            return
+        vis.add(ch)
+        ev.append([int(ts), k, fonte])
+    fontes = {}
+    fontes["Traktor"] = {"n": _hist_traktor(add)}
+    fontes["Serato"] = {"n": _hist_serato(add)}
+    n, err = _hist_rekordbox(add)
+    fontes["Rekordbox"] = {"n": n, "erro": err}
+    HIST.update(ev=ev, fontes=fontes, ts=time.time())
+    try:
+        HIST_ARQ.write_text(json.dumps(HIST, ensure_ascii=False), encoding="utf-8")
+    except Exception:
+        pass
+    achou = [f for f, v in fontes.items() if v.get("n")]
+    if achou:
+        log("🔥 Histórico do que você tocou: %d vezes (%s)." % (len(ev), ", ".join("%s %d" % (f, fontes[f]["n"]) for f in achou)))
+    return len(ev)
+
+
+def pista():
+    """Quantas vezes cada track entrou nos seus sets (BPM Hunter + o que tocou no Rekordbox/Traktor/Serato)."""
+    agora = time.time()
+    uso = {}
+    def soma(k, ts, de):
+        u = uso.setdefault(k, {"n": 0, "ult": 0, "de": set(), "sets": []})
+        u["n"] += 1
+        u["ult"] = max(u["ult"], ts)
+        u["de"].add(de)
+    for st in SETS:
+        for k in st.get("ids") or []:
+            soma(k, st.get("ts") or 0, "BPM Hunter")
+            uso[k]["sets"].append(st.get("nome") or "Set")
+    for ts, k, de in HIST.get("ev") or []:
+        soma(k, ts, de)
+    with TR:
+        out = []
+        for k, u in uso.items():
+            f = DB.get(k)
+            if not f:
+                continue
+            out.append({"id": k, "a": f.get("a") or "", "t": f.get("t") or "", "bpm": f.get("bpm"), "tom": f.get("tom"),
+                        "gen": gen_de(f), "n": u["n"], "ult": u["ult"], "de": sorted(u["de"]), "sets": u["sets"][-6:],
+                        "esq": u["n"] >= ESQ_MIN and agora - u["ult"] > ESQ_DIAS * 86400})
+    out.sort(key=lambda x: (-x["n"], -x["ult"]))
+    ano = [x for x in out if agora - x["ult"] < 365 * 86400]
+    return {"ok": True, "n": len(out), "sets": len(SETS) + len({int(e[0] // 3600) for e in HIST.get("ev") or []}),
+            "esquecidas": [x for x in out if x["esq"]][:150], "top": ano[:60], "todas": out[:400],
+            "fontes": HIST.get("fontes") or {}, "lido": HIST.get("ts") or 0, "esqDias": ESQ_DIAS}
+
+
+def esquecidas_ids():
+    try:
+        return [x["id"] for x in pista()["esquecidas"]]
+    except Exception:
+        return []
+
+
 def montar(prm):
     """prm: dur (min), novas/ale/cla (%), dias, porPasta, gens [], vocs [], semRepetir, curva, bmin, bmax, tom, fixas [ids]."""
     esc = energia_escala()
@@ -936,6 +1139,11 @@ def montar(prm):
         if f["id"] in fixas:
             usados.add(f["id"])
             esc_.append(dict(f, orig="fixa"))
+    if prm.get("volta"):                 # v3.27: 🔥 trazer de volta 1 esquecida a cada 10
+        eids = esquecidas_ids()
+        pos = {k: i for i, k in enumerate(eids)}
+        esq = sorted((f for f in todas if f["id"] in pos), key=lambda f: pos[f["id"]])
+        pega(esq, max(1, alvoN // 10), "volta")
     sobra = pega(novas, quero["nova"], "nova")
     sobra += pega(ale, quero["ale"], "ale")
     sobra += pega(cla, quero["cla"], "cla")
@@ -1172,3 +1380,47 @@ def caminho(fid):
     with TR:
         f = DB.get(fid)
         return f.get("p") if f else None
+
+
+# ---------------------------------------------------------------- v3.27: 💾 pendrive "pasta" (sem Rekordbox)
+def pendrive_volumes():
+    """Pendrives/HDs externos ligados no Mac (fora o disco do sistema)."""
+    out = []
+    for d in sorted(glob.glob("/Volumes/*")):
+        try:
+            if os.path.realpath(d) == "/" or not os.path.isdir(d) or not os.access(d, os.W_OK):
+                continue
+            st = shutil.disk_usage(d)
+            out.append({"p": d, "nome": os.path.basename(d), "livre": st.free, "tot": st.total})
+        except Exception:
+            pass
+    return out
+
+
+def pendrive(nome, ids, vol):
+    """Copia o set pro pendrive: /BPM Hunter/<set>/01 - Artista - Música.mp3 (o CDJ navega por pasta)."""
+    if not vol or not os.path.isdir(vol) or os.path.realpath(vol) == "/":
+        return {"ok": False, "msg": "Escolha um pendrive."}
+    pasta = os.path.join(vol, "BPM Hunter", _nome_arq(nome or "Set"))
+    os.makedirs(pasta, exist_ok=True)
+    with TR:
+        fs = [DB.get(k) for k in ids]
+    fs = [f for f in fs if f and os.path.exists(f.get("p") or "")]
+    precisa = sum(os.path.getsize(f["p"]) for f in fs)
+    if shutil.disk_usage(vol).free < precisa + 20 * 1024 * 1024:
+        return {"ok": False, "msg": "Não cabe no pendrive (precisa de %.0f MB)." % (precisa / 1048576)}
+    lst = []
+    for i, f in enumerate(fs, 1):
+        ext = os.path.splitext(f["p"])[1]
+        nm = "%02d - %s" % (i, _nome_arq(("%s - %s" % (f.get("a"), f.get("t"))) if f.get("a") else (f.get("t") or os.path.basename(f["p"]))))
+        dst = os.path.join(pasta, nm + ext)
+        if not os.path.exists(dst) or os.path.getsize(dst) != os.path.getsize(f["p"]):
+            shutil.copy2(f["p"], dst)
+        lst.append(nm + ext)
+    try:
+        with open(os.path.join(pasta, "set.m3u8"), "w", encoding="utf-8") as fh:
+            fh.write("#EXTM3U\n" + "\n".join(lst) + "\n")
+    except Exception:
+        pass
+    log("💾 Set “%s” no pendrive %s: %d músicas (pasta BPM Hunter › %s)." % (nome, os.path.basename(vol), len(lst), os.path.basename(pasta)))
+    return {"ok": True, "n": len(lst), "pasta": pasta}

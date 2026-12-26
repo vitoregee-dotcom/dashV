@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "3.26"
+VERSAO = "3.28"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -1369,7 +1369,7 @@ def nav_tick(mj=None):
     try:
         for pg in list(ctx.pages):
             u = pg.url or ""
-            if "accounts.spotify.com" in u or "/login" in u:
+            if "accounts.spotify.com" in u or "/login" in u or "/signin" in u or "accounts.google.com" in u:
                 precisa = True
         if mj is not None and mj.page is not None and not mj.page.is_closed() and not mj.logado():
             if "muzjet" in (mj.page.url or ""):
@@ -2053,7 +2053,10 @@ class Trabalho:
                     RADAR_MOD.rodar(self, PARAR, "manual")
                 elif ac == "radar_login" and RADAR_MOD is not None:
                     trazer_chrome()
-                    RADAR_MOD.entrar_beatport(self)
+                    if c.get("site") in ("sc", "yt"):
+                        RADAR_MOD.entrar_site(self, c["site"])
+                    else:
+                        RADAR_MOD.entrar_beatport(self)
                 elif ac == "radar_baixar" and RADAR_MOD is not None:
                     self.radar_baixar(c.get("id"))
                 elif ac == "agora":
@@ -2229,7 +2232,7 @@ def atualizar_app():
     import urllib.request
     log("⬆ Atualizando o BPM Hunter…")
     base = atu_base()
-    for f in ("bpm_hunter.py", "sets.py", "radar.py", "interface.html", "icone.png", "abrir.command"):
+    for f in ("bpm_hunter.py", "sets.py", "radar.py", "interface.html", "icone.png", "icone-p.png", "abrir.command"):
         try:
             dado = urllib.request.urlopen(base + "/" + f + "?t=%d" % time.time(), timeout=30).read()
             if f == "bpm_hunter.py":
@@ -2540,6 +2543,15 @@ class Web(BaseHTTPRequestHandler):
             else:
                 M.VOCAL_PEDIDO.set()
                 log("🎤 Vou medir o vocal das músicas assim que der (na 1ª vez instala o separador de voz, ~1 GB).")
+            return {"ok": True}
+        if ac == "set_pendrives":
+            return {"ok": True, "lista": M.pendrive_volumes()}
+        if ac == "set_pendrive":
+            return M.pendrive(c.get("nome"), c.get("ids") or [], c.get("vol"))
+        if ac == "set_pista":
+            return M.pista()
+        if ac == "set_hist":
+            threading.Thread(target=M.ler_historicos, daemon=True).start()
             return {"ok": True}
         if ac == "set_reler":
             threading.Thread(target=M.ler_biblioteca, daemon=True).start()

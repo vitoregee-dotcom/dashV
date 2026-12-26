@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "3.31"
+VERSAO = "3.32"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -2507,7 +2507,9 @@ class Web(BaseHTTPRequestHandler):
             f = M.trocar(c.get("prm") or {}, c.get("ids") or [], int(c.get("pos") or 0))
             return {"ok": bool(f), "faixa": f}
         if ac == "set_salvar":
-            return {"ok": True, "id": M.salvar_set(c.get("nome"), c.get("ids") or [], c.get("prm"), c.get("sid"))}
+            return {"ok": True, "id": M.salvar_set(c.get("nome"), c.get("ids") or [], c.get("prm"), c.get("sid"), c.get("auto"))}
+        if ac == "set_auto":                           # v3.32: salva sozinho (quem esquece de salvar)
+            return {"ok": True, "id": M.salvar_auto(c.get("nome"), c.get("ids") or [], c.get("prm"), c.get("auto"))}
         if ac == "set_abrir":
             r = M.abrir_set(c.get("sid"))
             return {"ok": bool(r), "set": r}

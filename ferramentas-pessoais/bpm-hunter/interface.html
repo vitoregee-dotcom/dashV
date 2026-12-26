@@ -2912,7 +2912,7 @@ async function addPl(){const u=prompt('Cole o link da playlist do Spotify\n(no S
 try{const r=await fetch('/api/cmd',{method:'POST',headers:H(),body:JSON.stringify({acao:'addpl',url:u})});const j=await r.json();if(j&&j.ok===false&&j.msg)alert(j.msg);setTimeout(puxa,300)}catch(e){cmd({acao:'addpl',url:u})}}
 
 // ---------------------------------------------------------------- v3.0: 🎛 Sets
-let SE=null,SF=[],SET={id:null,faixas:[],prm:null},sAba='set',cFil='todas',curva='arco',gensSel=new Set(),vocsSel=new Set(),toca=null;
+let SE=null,SF=[],SET={id:null,auto:null,faixas:[],prm:null},sAba='set',cFil='todas',curva='arco',gensSel=new Set(),vocsSel=new Set(),toca=null;
 const VOC=['🚫 Sem vocal','🗣 Pouco','🎤 Médio','🎙 Muito'],VOCC=['🚫','🗣','🎤','🎙'];
 const ORIG={nova:'Nova',ale:'Aleatória',cla:'Clássica ⭐',volta:'🔥 Voltou',fixa:'',troca:'Trocada',x:''};
 const au=new Audio();au.preload='none';
@@ -2947,7 +2947,7 @@ function bvPinta(){if(!$('bv').classList.contains('on'))return;
      +'<div>🎚<b>Conectado ao Rekordbox</b><span>O que você monta aqui aparece lá (com BPM, tom e cues), e o que você toca lá volta pra cá. Traktor e Serato também.</span></div>'
      +'<div>⬇<b>Completar o que falta</b><span>O que você salva no Spotify vira a pasta da playlist no Mac. Mostra quanto vai ocupar antes de baixar.</span></div>'
      +'<div>📡<b>Achar música nova</b><span>Escuta as prévias do Beatport e compara com o som da sua biblioteca. Cada 👍/👎 ensina o seu gosto.</span></div>'
-     +'<div style="grid-column:1/-1"><b style="margin-top:0">🖥 Esqueceu o pendrive? Tem cópia na Mesa</b><span>Os 2 últimos sets salvos ficam na Mesa do Mac: as músicas na ordem, prontas pro Rekordbox e pro Traktor. Copie a pasta pra outro pendrive ou toque direto do Mac.</span></div></div>';
+     +'<div style="grid-column:1/-1"><b style="margin-top:0">🖥 Esqueceu o pendrive? Tem cópia na Mesa</b><span>Os 2 últimos sets são salvos sozinhos na Mesa do Mac, <b style="display:inline;margin:0;color:var(--tx)">mesmo que você esqueça de salvar</b>. É só copiar a pasta pra outro pendrive e tocar. Vai pronta pro Rekordbox e pro Traktor.</span></div></div>';
     f.innerHTML='<span class="bvP">Leva uns 5 minutos pra deixar pronto.</span><span style="display:flex;gap:8px">'+bvBt('Pular','','bvFecha()')+bvBt('Começar ›','pri','bvPg=1;bvPinta()')+'</span>'}
   else if(bvPg===1){
     if(!PI&&!window._bvPi){window._bvPi=1;pistaPuxa()}
@@ -3115,19 +3115,25 @@ function sEstPinta(){if(!SE)return;
   $('sSts').innerHTML=st;
   $('btVoc').textContent=SE.vocal?'⏹ Parar o vocal':'🎤 Medir o vocal';$('btVoc').onclick=()=>setCmd(SE.vocal?{acao:'set_vocal',parar:1}:{acao:'set_vocal'});
   $('btVoc').title='Separa a voz do resto e mede quanto da música tem voz (na 1ª vez instala ~1 GB). Você corrige no 🏷 Classificar.';
-  $('sSalvos').innerHTML=(SE.sets||[]).length?SE.sets.map(x=>`<div class="svl" onclick="setAbrir('${x.id}')"><span>${esc(x.nome)}<br><s>${x.n} músicas · ${new Date(x.ts*1000).toLocaleDateString('pt-BR')}</s></span><button class="ib" title="Apagar" onclick="event.stopPropagation();if(confirm('Apagar o set ${esc(x.nome)}?'))setCmd({acao:'set_apagar',sid:'${x.id}'})">✕</button></div>`).join(''):'Nenhum ainda.';
+  $('sSalvos').innerHTML=(SE.sets||[]).length?SE.sets.map(x=>`<div class="svl" onclick="setAbrir('${x.id}')"><span>${esc(x.nome)}<br><s>${x.auto?'✓ salvo sozinho · ':''}${x.n} músicas · ${new Date(x.ts*1000).toLocaleDateString('pt-BR')}</s></span><button class="ib" title="Apagar" onclick="event.stopPropagation();if(confirm('Apagar o set ${esc(x.nome)}?'))setCmd({acao:'set_apagar',sid:'${x.id}'})">✕</button></div>`).join(''):'Nenhum ainda.';
   if(sAba==='cl')clPinta();}
 $('pGens').onclick=e=>{const c=e.target.closest('[data-g]');if(!c)return;const g=c.dataset.g;gensSel.has(g)?gensSel.delete(g):gensSel.add(g);c.classList.toggle('on')};
 async function setMontar(){$('sSub').textContent='Montando…';const j=await setCmd({acao:'set_montar',prm:prm()});
   if(!j.ok){$('sSub').textContent=j.msg||'Não deu pra montar.';return}
   SET.faixas=j.faixas;SET.prm=prm();MAIS=null;sAba='set';sPinta()}
-async function setSalvar(){if(!SET.faixas.length)return alert('Monte um set primeiro.');
-  const j=await setCmd({acao:'set_salvar',nome:$('sNome').value,ids:SET.faixas.map(f=>f.id),prm:SET.prm,sid:SET.id});if(j.ok){SET.id=j.id;$('sSub').textContent='✔ Set salvo · indo pro Rekordbox e copiando pra Mesa do Mac (pasta "BPM Hunter – Sets": músicas + Rekordbox e Traktor, ficam os 2 últimos).'}}
+async function setSalvar(){if(!SET.faixas.length)return alert('Monte um set primeiro.');while(autIndo)await new Promise(r=>setTimeout(r,100));
+  const j=await setCmd({acao:'set_salvar',nome:$('sNome').value,ids:SET.faixas.map(f=>f.id),prm:SET.prm,sid:SET.id,auto:SET.auto});if(j.ok){SET.id=j.id;SET.auto=null;autUlt=autSig();$('sSub').textContent='✔ Set salvo · indo pro Rekordbox e copiando pra Mesa do Mac (pasta "BPM Hunter – Sets": músicas + Rekordbox e Traktor, ficam os 2 últimos).'}}
 function rbAjuda(){alert('Seus sets já vão sozinhos pro Rekordbox — é só salvar (💾).\n\nConfigurar 1 vez no Rekordbox:\n1) Preferências › Avançado › Banco de dados\n2) Em "rekordbox xml", clique em Procurar e escolha:\n   Música › BPM Hunter › rekordbox.xml\n3) Em Preferências › Visualização, ligue "rekordbox xml" (no Rekordbox 6 fica em Layout).\n\nDepois: na coluna da esquerda aparece "rekordbox xml › BPM Hunter › Sets". Arraste o set pras suas playlists. Se não aparecer o último, clique com o botão direito em "rekordbox xml" › Atualizar.\n\nVai junto: BPM, tom, gênero, estrelas e um comentário com a classificação.')}
+/* v3.32: salva sozinho — parou de mexer uns segundos = rascunho (e cópia na Mesa); não grava por cima do que você salvou */
+let autUlt='',autVis='',autIndo=false;const autSig=()=>SET.faixas.length?$('sNome').value+'|'+SET.faixas.map(f=>f.id).join():'';
+setInterval(async()=>{const s=autSig();if(autIndo||SET.faixas.length<3||s===autUlt)return;if(s!==autVis){autVis=s;return}
+  autIndo=true;const alvo=SET;const j=await setCmd({acao:'set_auto',nome:$('sNome').value,ids:SET.faixas.map(f=>f.id),prm:SET.prm,auto:SET.auto});autIndo=false;
+  if(!j.ok)return;if(alvo===SET&&autUlt!==s){alvo.auto=j.id;autUlt=s}
+  const e=$('sSub');if(e&&!/salvo sozinho/.test(e.textContent))e.textContent+=' · ✓ salvo sozinho'},3000);
 async function setExportar(){if(!SET.faixas.length)return alert('Monte um set primeiro.');
   const j=await setCmd({acao:'set_exportar',nome:$('sNome').value,ids:SET.faixas.map(f=>f.id),abrir:1});
   if(j.ok)alert('Pronto! A playlist do set ficou em:\n'+j.arq+'\n\nNo Rekordbox: Arquivo › Importar › Playlist (ou arraste o arquivo pra lá).')}
-async function setAbrir(sid){const j=await setCmd({acao:'set_abrir',sid});if(!j.ok)return;MAIS=null;SET={id:j.set.id,faixas:j.set.faixas,prm:j.set.prm};$('sNome').value=j.set.nome;
+async function setAbrir(sid){const j=await setCmd({acao:'set_abrir',sid});if(!j.ok)return;MAIS=null;SET={id:j.set.auto?null:j.set.id,auto:j.set.auto?j.set.id:null,faixas:j.set.faixas,prm:j.set.prm};$('sNome').value=j.set.nome;autUlt=autSig();
   document.querySelector('#sAba [data-a=set]').click()}
 async function setTrocar(i){const j=await setCmd({acao:'set_trocar',prm:SET.prm||prm(),ids:SET.faixas.map(f=>f.id),pos:i});if(j.ok){SET.faixas[i]=j.faixa;sPinta()}else alert('Não achei outra parecida.')}
 function setTirar(i){SET.faixas.splice(i,1);sPinta()}

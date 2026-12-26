@@ -4494,4 +4494,4 @@
 - Tabelas próprias no Supabase `pf_acervo` (catálogo: marca, modelo, url do PDF, n_codigos, `maquinas[]` = maqChave ligada à mão) e `pf_acervo_pecas` (cat, pag, item, codigo, cod_n, descr), RLS só pro
   uid do vitoregee. NÃO pôr em `user_sync` (a empresa lê) nem em `data/` (público): o acervo é comprado. Liberar pros outros = política nova + `pfAcvPode`, só depois do ok dele.
 - `pfAcvPaginaHtml` (abas Tudo/Peças), `pfAcvBuscaHtml` (embaixo da busca), `pfAcvCasa` ('ok' mesmo nome/ligado, 'talvez' = nome com vários modelos → botão ✓ É este). Prévia aprovada em 26/12.
-- Lidos: Hyundai H940C, XCMG XT870BR, JCB 3C/3C Plus, LiuGong 766A, Massey MF96 e MF86-HS. Os outros só abrem o PDF. Carga nova: função temporária no banco com senha, apagada depois.
+- Lidos: 34 catálogos em 26/12 (`n_codigos>0` em `pf_acervo`). Os outros só têm ⬇ Baixar PDF (url com `m=dl`, verde = falta ler) e Abrir PDF. Carga nova: função temporária no banco com senha, apagada depois.

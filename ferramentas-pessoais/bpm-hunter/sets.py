@@ -110,6 +110,51 @@ def _x(v):
     return quoteattr("" if v is None else str(v))
 
 
+def _rb_track(n, f, p):
+    """Linhas <TRACK> do Rekordbox (p = onde está o arquivo)."""
+    from urllib.parse import quote
+    L = []
+    ext = os.path.splitext(p)[1].lower().lstrip(".")
+    kind = {"mp3": "MP3 File", "wav": "WAV File", "aiff": "AIFF File", "aif": "AIFF File",
+            "flac": "FLAC File", "m4a": "M4A File"}.get(ext, "MP3 File")
+    try:
+        tam = os.path.getsize(p)
+    except Exception:
+        tam = 0
+    est = int(f.get("est") or 0)
+    com = []
+    for chave, rot in (("int", ""), ("mom", ""), ("clima", ""), ("desc", "Descobri em: ")):
+        v = f.get(chave)
+        if v:
+            com.append(rot + (", ".join(v) if isinstance(v, list) else str(v)))
+    if f.get("cla"):
+        com.append("clássica")
+    at = {"TrackID": n, "Name": f.get("t") or os.path.basename(p), "Artist": f.get("a") or "",
+          "Genre": gen_de(f), "Kind": kind, "Size": tam, "TotalTime": int(f.get("dur") or 0),
+          "Location": "file://localhost" + quote(p), "Comments": " · ".join(com)}
+    if f.get("bpm"):
+        at["AverageBpm"] = "%.2f" % float(f["bpm"])
+    if f.get("tom"):
+        at["Tonality"] = CAM_TOM.get(str(f["tom"]).upper(), f["tom"])
+    if f.get("ano"):
+        at["Year"] = f["ano"]
+    if f.get("label"):
+        at["Label"] = f["label"]
+    if est:
+        at["Rating"] = {1: 51, 2: 102, 3: 153, 4: 204, 5: 255}.get(est, 0)
+    cues = f.get("cues") or []
+    if not cues:
+        L.append("    <TRACK " + " ".join("%s=%s" % (a, _x(v)) for a, v in at.items()) + "/>")
+    else:                                  # v3.19: hot cues A–E
+        L.append("    <TRACK " + " ".join("%s=%s" % (a, _x(v)) for a, v in at.items()) + ">")
+        for c in cues:
+            r, g, b = CUE_COR[c["n"] % 5]
+            L.append('      <POSITION_MARK Name=%s Type="0" Start="%.3f" Num="%d" Red="%d" Green="%d" Blue="%d"/>' % (
+                _x(CUE_NOMES[c["n"] % 5]), c["t"], c["n"], r, g, b))
+        L.append("    </TRACK>")
+    return L
+
+
 def rekordbox_xml():
     """Grava o rekordbox.xml com toda a biblioteca + os sets salvos + as playlists."""
     arq = xml_caminho()
@@ -125,45 +170,7 @@ def rekordbox_xml():
              '  <PRODUCT Name="BPM Hunter" Version="1" Company="BPM Hunter"/>', '  <COLLECTION Entries="%d">' % len(fx)]
         for n, (k, f) in enumerate(fx, 1):
             tid[k] = n
-            p = f["p"]
-            ext = os.path.splitext(p)[1].lower().lstrip(".")
-            kind = {"mp3": "MP3 File", "wav": "WAV File", "aiff": "AIFF File", "aif": "AIFF File",
-                    "flac": "FLAC File", "m4a": "M4A File"}.get(ext, "MP3 File")
-            try:
-                tam = os.path.getsize(p)
-            except Exception:
-                tam = 0
-            est = int(f.get("est") or 0)
-            com = []
-            for chave, rot in (("int", ""), ("mom", ""), ("clima", ""), ("desc", "Descobri em: ")):
-                v = f.get(chave)
-                if v:
-                    com.append(rot + (", ".join(v) if isinstance(v, list) else str(v)))
-            if f.get("cla"):
-                com.append("clássica")
-            at = {"TrackID": n, "Name": f.get("t") or os.path.basename(p), "Artist": f.get("a") or "",
-                  "Genre": gen_de(f), "Kind": kind, "Size": tam, "TotalTime": int(f.get("dur") or 0),
-                  "Location": "file://localhost" + quote(p), "Comments": " · ".join(com)}
-            if f.get("bpm"):
-                at["AverageBpm"] = "%.2f" % float(f["bpm"])
-            if f.get("tom"):
-                at["Tonality"] = CAM_TOM.get(str(f["tom"]).upper(), f["tom"])
-            if f.get("ano"):
-                at["Year"] = f["ano"]
-            if f.get("label"):
-                at["Label"] = f["label"]
-            if est:
-                at["Rating"] = {1: 51, 2: 102, 3: 153, 4: 204, 5: 255}.get(est, 0)
-            cues = f.get("cues") or []
-            if not cues:
-                L.append("    <TRACK " + " ".join("%s=%s" % (a, _x(v)) for a, v in at.items()) + "/>")
-            else:                                  # v3.19: hot cues A–E
-                L.append("    <TRACK " + " ".join("%s=%s" % (a, _x(v)) for a, v in at.items()) + ">")
-                for c in cues:
-                    r, g, b = CUE_COR[c["n"] % 5]
-                    L.append('      <POSITION_MARK Name=%s Type="0" Start="%.3f" Num="%d" Red="%d" Green="%d" Blue="%d"/>' % (
-                        _x(CUE_NOMES[c["n"] % 5]), c["t"], c["n"], r, g, b))
-                L.append("    </TRACK>")
+            L += _rb_track(n, f, f["p"])
         L.append("  </COLLECTION>")
         pls = {}
         for k, f in fx:
@@ -188,6 +195,7 @@ def rekordbox_xml():
         tmp.write_text("\n".join(L), encoding="utf-8")
         os.replace(tmp, arq)
         _XML_ULT[0] = time.time()
+        mesa_atualizar()                           # v3.29: a cópia da Mesa ganha os hot cues novos
         return str(arq)
     except Exception as e:
         log("⚠ Não gravei o arquivo do Rekordbox:", e)
@@ -1276,6 +1284,154 @@ def _nome_arq(s):
     return re.sub(r'[\\/:*?"<>|]+', " ", s or "").strip()[:110]
 
 
+def _tags_dj(p, f):
+    """v3.29: BPM e tom DENTRO do arquivo copiado (vale em qualquer programa e computador). Só o que falta;
+    a música original não é mexida."""
+    bpm, tom = f.get("bpm"), CAM_TOM.get(str(f.get("tom") or "").upper(), "")
+    if not bpm and not tom:
+        return
+    try:
+        from mutagen import File as MF
+        from mutagen.id3 import TBPM, TKEY, ID3
+        m = MF(p)
+        if m is None:
+            return
+        ext, mudou = os.path.splitext(p)[1].lower(), False
+        if ext in (".mp3", ".aif", ".aiff", ".wav"):
+            if m.tags is None:
+                m.add_tags()
+            if not isinstance(m.tags, ID3):
+                return
+            if bpm and not m.tags.getall("TBPM"):
+                m.tags.add(TBPM(encoding=3, text=str(int(round(float(bpm)))))); mudou = True
+            if tom and not m.tags.getall("TKEY"):
+                m.tags.add(TKEY(encoding=3, text=tom)); mudou = True
+        elif ext == ".flac":
+            if bpm and not m.get("bpm"):
+                m["bpm"] = str(int(round(float(bpm)))); mudou = True
+            if tom and not m.get("initialkey"):
+                m["initialkey"] = tom; mudou = True
+        elif ext == ".m4a":
+            if bpm and not (m.tags or {}).get("tmpo"):
+                m["tmpo"] = [int(round(float(bpm)))]; mudou = True
+        if mudou:
+            m.save()
+    except Exception:
+        pass
+
+
+def _disco_mac():
+    """Nome do disco do Mac (o Traktor guarda o caminho como "Macintosh HD/:Users/:…")."""
+    for d in glob.glob("/Volumes/*"):
+        try:
+            if os.path.realpath(d) == "/":
+                return os.path.basename(d)
+        except Exception:
+            pass
+    return "Macintosh HD"
+
+
+# tom no Traktor: 0–11 = dó maior … si maior, 12–23 = dó menor … si menor
+_TK_NOTA = {"C": 0, "Db": 1, "C#": 1, "D": 2, "Eb": 3, "E": 4, "F": 5, "F#": 6, "Gb": 6, "G": 7, "Ab": 8, "A": 9, "Bb": 10, "B": 11}
+
+
+def _mesa_xml(pasta, nome, itens):
+    L = ['<?xml version="1.0" encoding="UTF-8"?>', '<DJ_PLAYLISTS Version="1.0.0">',
+         '  <PRODUCT Name="BPM Hunter" Version="1" Company="BPM Hunter"/>', '  <COLLECTION Entries="%d">' % len(itens)]
+    for n, (f, p) in enumerate(itens, 1):
+        L += _rb_track(n, f, str(p))
+    L += ["  </COLLECTION>", "  <PLAYLISTS>", '    <NODE Type="0" Name="ROOT" Count="1">',
+          '      <NODE Name=%s Type="1" KeyType="0" Entries="%d">' % (_x(nome), len(itens))]
+    L += ['        <TRACK Key="%d"/>' % n for n in range(1, len(itens) + 1)]
+    L += ["      </NODE>", "    </NODE>", "  </PLAYLISTS>", "</DJ_PLAYLISTS>", ""]
+    return "\n".join(L)
+
+
+def _mesa_nml(pasta, nome, itens, vol):
+    """Playlist do Traktor (.nml) com BPM, tom, estrelas e hot cues."""
+    col, pl = [], []
+    for f, p in itens:
+        d = "/:" + "".join(x + "/:" for x in p.parent.parts[1:])
+        L = ["<ENTRY TITLE=%s ARTIST=%s>" % (_x(f.get("t") or p.stem), _x(f.get("a") or "")),
+             "<LOCATION DIR=%s FILE=%s VOLUME=%s VOLUMEID=%s></LOCATION>" % (_x(d), _x(p.name), _x(vol), _x(vol))]
+        tom = CAM_TOM.get(str(f.get("tom") or "").upper(), "")
+        inf = {"GENRE": gen_de(f), "PLAYTIME": int(f.get("dur") or 0)}
+        if f.get("label"):
+            inf["LABEL"] = f["label"]
+        if tom:
+            inf["KEY"] = tom
+        if f.get("est"):
+            inf["RANKING"] = {1: 51, 2: 102, 3: 153, 4: 204, 5: 255}.get(int(f["est"]), 0)
+        L.append("<INFO " + " ".join("%s=%s" % (a, _x(v)) for a, v in inf.items()) + "></INFO>")
+        if f.get("bpm"):
+            L.append('<TEMPO BPM="%.6f" BPM_QUALITY="100.000000"></TEMPO>' % float(f["bpm"]))
+        nota = _TK_NOTA.get(tom.rstrip("m"))
+        if nota is not None:
+            L.append('<MUSICAL_KEY VALUE="%d"></MUSICAL_KEY>' % (nota + (12 if tom.endswith("m") else 0)))
+        for c in f.get("cues") or []:
+            L.append('<CUE_V2 NAME=%s DISPL_ORDER="0" TYPE="0" START="%.6f" LEN="0.000000" REPEATS="-1" HOTCUE="%d"></CUE_V2>' % (
+                _x(CUE_NOMES[c["n"] % 5]), c["t"] * 1000, c["n"]))
+        L.append("</ENTRY>")
+        col += L
+        pl.append('<ENTRY><PRIMARYKEY TYPE="TRACK" KEY=%s></PRIMARYKEY></ENTRY>' % _x(vol + d + p.name))
+    return "\n".join(['<?xml version="1.0" encoding="UTF-8" standalone="no" ?>', '<NML VERSION="19">',
+                      '<HEAD COMPANY="www.native-instruments.com" PROGRAM="Traktor"></HEAD>', '<COLLECTION ENTRIES="%d">' % len(itens)]
+                     + col + ["</COLLECTION>", '<PLAYLISTS><NODE TYPE="FOLDER" NAME="$ROOT"><SUBNODES COUNT="1">',
+                              '<NODE TYPE="PLAYLIST" NAME=%s>' % _x(nome),
+                              '<PLAYLIST ENTRIES="%d" TYPE="LIST" UUID="%s">' % (len(itens), hashlib.md5((str(pasta) + nome).encode("utf-8")).hexdigest())]
+                     + pl + ["</PLAYLIST></NODE></SUBNODES></NODE></PLAYLISTS>", "</NML>", ""])
+
+
+MESA_LEIA = """BPM HUNTER - ESTA PASTA É A CÓPIA DO SET
+
+ESQUECEU O PENDRIVE?
+Copie esta pasta inteira pra qualquer pendrive. No CDJ, navegue pela pasta: as músicas estão numeradas na ordem do set.
+(Forma de onda pronta e hot cues no CDJ só com o pendrive exportado pelo Rekordbox.)
+
+TOCAR NO TRAKTOR (neste Mac)
+Botão direito em Playlists > Import Playlist > Traktor.nml
+
+TOCAR NO REKORDBOX (neste Mac)
+Preferências > Avançado > Banco de dados > rekordbox xml > escolha o Rekordbox.xml desta pasta.
+(Se o BPM Hunter já está ligado no seu Rekordbox, o set já está lá.)
+
+EM OUTRO COMPUTADOR
+Arraste as músicas desta pasta pro programa. O BPM e o tom vão dentro de cada música; os hot cues, não.
+"""
+
+
+def _mesa_dj(pasta, nome, arqs):
+    """v3.29: Rekordbox.xml + Traktor.nml + COMO USAR.txt na pasta da Mesa. arqs = {id: arquivo} na ordem."""
+    with TR:
+        itens = [(dict(DB[k]), pasta / a) for k, a in arqs.items() if k in DB and (pasta / a).exists()]
+    for arq, txt in (("Rekordbox.xml", _mesa_xml(pasta, nome, itens)), ("Traktor.nml", _mesa_nml(pasta, nome, itens, _disco_mac())),
+                     ("COMO USAR.txt", MESA_LEIA)):
+        q = pasta / arq
+        try:
+            if q.exists() and q.read_text(encoding="utf-8") == txt:
+                continue                               # igual: não regrava (o iCloud não sobe de novo)
+        except Exception:
+            pass
+        q.write_text(txt, encoding="utf-8")
+
+
+def mesa_atualizar():
+    """Refaz os arquivos do Rekordbox/Traktor das cópias que já estão na Mesa (ex.: hot cues marcados depois)."""
+    if not _MESA_TR.acquire(blocking=False):
+        return
+    try:
+        if not MESA_ARQ.exists():
+            return
+        for v in json.loads(MESA_ARQ.read_text(encoding="utf-8")).values():
+            q = Path.home() / "Desktop" / MESA_NOME / (v.get("pasta") or "-")
+            if v.get("pasta") and q.is_dir():
+                _mesa_dj(q, v.get("nome") or "Set", v.get("arqs") or {})
+    except Exception as e:
+        log("⚠ Não atualizei a cópia da Mesa: %s" % e)
+    finally:
+        _MESA_TR.release()
+
+
 def copiar_mesa(sid, nome, ids):
     """Pasta na Mesa do Mac com os arquivos numerados na ordem do set (copia pro pendrive e toca).
     Ficam só os 2 últimos sets; com o iCloud "Mesa e Documentos" ligado vai pra nuvem."""
@@ -1323,11 +1479,18 @@ def copiar_mesa(sid, nome, ids):
                 if x[0] is None and not x[1].exists():
                     shutil.copy2(x[2], x[1])
                     n_cop += 1
+            for k, arq in novos.items():               # v3.29: BPM e tom dentro da cópia
+                if (pasta / arq).exists():
+                    _tags_dj(str(pasta / arq), DB.get(k) or {})
             manter = set(novos.values()) | {"set.m3u8"}
             for q in pasta.iterdir():                  # tira o que saiu do set
                 if q.is_file() and q.name not in manter and (q.suffix.lower() in AUDIO or q.name.startswith(".mv")):
                     q.unlink()
             (pasta / "set.m3u8").write_text("\n".join(linhas) + "\n", encoding="utf-8")
+            try:
+                _mesa_dj(pasta, nome or "Set", novos)
+            except Exception as e:
+                log("⚠ A cópia da Mesa ficou sem o arquivo do Rekordbox/Traktor: %s" % e)
             reg[sid] = {"pasta": pasta.name, "arqs": novos, "ts": time.time(), "nome": nome}
             ordem = sorted(reg.items(), key=lambda kv: -kv[1].get("ts", 0))
             for k, v in ordem[MESA_QTD:]:              # só os 2 últimos

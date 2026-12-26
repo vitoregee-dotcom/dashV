@@ -33,7 +33,7 @@ if [ ! -x .venv/bin/python ] || [ ! -f .venv/.ok ]; then
     || { echo "⚠ Não consegui instalar. Mande um print desta janela pro Claude."; read -p "ENTER pra fechar"; exit 1; }
 fi
 # Pega a versão mais nova sozinho (se não tiver internet, usa a que já está aqui)
-for f in bpm_hunter.py sets.py interface.html icone.png; do
+for f in bpm_hunter.py sets.py radar.py interface.html icone.png; do
   curl -fsSL "$U/$f?t=$(date +%s)" -o "$f.novo" 2>/dev/null && mv "$f.novo" "$f" || rm -f "$f.novo"
 done
 

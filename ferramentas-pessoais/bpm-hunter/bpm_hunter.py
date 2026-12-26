@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "3.24"
+VERSAO = "3.25"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -28,6 +28,12 @@ try:
 except Exception as _e:
     SETS_MOD = None
     print("sets.py não carregou:", _e)
+
+try:
+    import radar as RADAR_MOD   # v3.25: 📡 Radar
+except Exception as _e:
+    RADAR_MOD = None
+    print("radar.py não carregou:", _e)
 
 try:
     from playwright.sync_api import sync_playwright, TimeoutError as PWTimeout
@@ -420,6 +426,11 @@ class Spotify:
         out.push({k:'tk|'+m[1], titulo, artista:arts.join(', '), dur});
       } return out; }"""
 
+    TOT_JS = r"""() => { let t=0; const acha=(o,d)=>{ if(t||!o||typeof o!=='object'||d>9) return;
+        if(o.playlistV2&&o.playlistV2.content&&typeof o.playlistV2.content.totalCount==='number'){t=o.playlistV2.content.totalCount;return}
+        for(const k in o) acha(o[k],d+1); };
+      for(const j of (window.__bpmLib||[])) acha(j,0); return t; }"""
+
     def _mus_pagina(self, pid):
         pg = self.page
         try:
@@ -440,6 +451,10 @@ class Spotify:
                 break
         vis, parado = {}, 0
         chaves = set()
+        try:      # v3.25: quantas músicas a playlist tem (pra parar assim que pegar todas)
+            tot = int(getattr(self, "_tot", 0) or 0)
+        except Exception:
+            tot = 0
         def junta(lista):
             nv = 0
             for t in lista:
@@ -451,14 +466,18 @@ class Spotify:
                 nv += 1
             return nv
         for _ in range(400):
-            time.sleep(0.9)
+            time.sleep(0.5)
             try:
+                if not tot:
+                    tot = int(pg.evaluate(self.TOT_JS) or 0)
                 novas = junta(pg.evaluate(self.PFT_JS)) + junta(pg.evaluate(self.TR_JS)) + junta(pg.evaluate(self.TR2_JS))
+                if tot and len(vis) >= tot:
+                    break
                 mexeu = pg.evaluate(self.ROLA_JS)
             except Exception:
                 novas, mexeu = 0, False
             parado = 0 if (novas or mexeu) else parado + 1
-            if parado >= 3:
+            if parado >= 4:
                 break
         if not vis:
             self._diag_playlist(pid)
@@ -1283,6 +1302,60 @@ def nav_janela(estado):
         return False
 
 
+# ---------------------------------------------------------------- v3.25: 📶 modo economia (internet do celular)
+_REDE = {"ts": 0, "cel": False}
+
+
+def rede_celular():
+    """O Mac está na internet do iPhone/Android? (o roteador do iPhone é sempre 172.20.10.1)"""
+    if time.time() - _REDE["ts"] < 20:
+        return _REDE["cel"]
+    cel = False
+    try:
+        if sys.platform == "darwin":
+            r = subprocess.run(["route", "-n", "get", "default"], capture_output=True, text=True, timeout=4).stdout
+            m = re.search(r"gateway:\s*(\S+)", r)
+            gw = m.group(1) if m else ""
+            cel = gw.startswith("172.20.10.") or gw == "192.168.43.1"     # iPhone / Android
+            if not cel:
+                try:
+                    w = subprocess.run(["networksetup", "-getairportnetwork", "en0"], capture_output=True, text=True, timeout=4).stdout
+                    cel = bool(re.search(r"iphone|android|galaxy|redmi|moto", w, re.I))
+                except Exception:
+                    pass
+    except Exception:
+        pass
+    _REDE.update(ts=time.time(), cel=cel)
+    _REDE["ja"] = _REDE.get("ja") or cel
+    if EST.get("celular") != cel:
+        muda(celular=cel)
+        if cel and not EST.get("econForcar"):
+            log("📶 O Mac está na internet do celular — economizando dados: pausei downloads, leitura das playlists e o Radar. (Hot cues, BPM e organizar continuam.)")
+        elif not cel and _REDE.get("ja"):
+            muda(econForcar=False)
+            log("📶 Voltou pro Wi-Fi normal — sigo de onde parei.")
+    return cel
+
+
+def shutil_disco(pasta):
+    import shutil
+    pp = Path(pasta)
+    while not pp.exists() and pp != pp.parent:
+        pp = pp.parent
+    return shutil.disk_usage(str(pp)).free
+
+
+def economia_bloqueia(o_que=""):
+    if EST.get("econForcar"):
+        return False
+    if rede_celular():
+        if o_que and time.time() - _REDE.get("avisou", 0) > 120:
+            _REDE["avisou"] = time.time()
+            log("📶 Não vou %s agora: o Mac está na internet do celular. (Clique em “Usar mesmo assim” se quiser.)" % o_que)
+        return True
+    return False
+
+
 def nav_tick(mj=None):
     """v3.16: a janela fica escondida; só aparece quando precisa entrar no Spotify/MuzJet."""
     agora = time.time()
@@ -1435,6 +1508,9 @@ class Trabalho:
             for k, p in enumerate(pls, 1):
                 self.mj_tick()
                 muda(ocupado="Lendo playlists… %d de %d" % (k, len(pls)), prog={"feito": k, "total": len(pls), "atual": p["nome"]})
+                if economia_bloqueia("ler as playlists"):
+                    break
+                self.sp._tot = p.get("total") if str(p.get("total") or "").isdigit() else 0
                 p["musicas"] = self.sp.musicas(p["id"])
                 if not p["musicas"]:
                     time.sleep(2)
@@ -1522,6 +1598,8 @@ class Trabalho:
                 if PARAR.is_set() or (auto and not EST["auto"]):
                     log("⏹ Parado.")
                     break
+                if economia_bloqueia("continuar baixando"):
+                    break
                 muda(ocupado="Baixando %d de %d" % (k, len(fila)),
                      prog={"feito": k - 1, "total": len(fila), "atual": "%s — %s" % (m["artista"], m["titulo"])})
                 base = base_da(self.pasta, pl["nome"], m)
@@ -1573,6 +1651,34 @@ class Trabalho:
         muda(ocupado="", prog=None)
         cfg_gravar()
         log("🏁 %d baixadas · %d copiadas · %d não achei · %d erro" % (tot["ok"], tot["copiada"], tot["nao_achou"], tot["erro"]))
+
+    def radar_baixar(self, iid):
+        """v3.25: baixa uma música do 📡 Radar (pasta Música › BPM Hunter › Radar)."""
+        x = RADAR_MOD.R["itens"].get(iid or "")
+        if not x:
+            return
+        tit = x.get("titulo") or ""
+        mix = x.get("mix") or ""
+        if mix and not re.search(r"original", mix, re.I) and mix.lower() not in tit.lower():
+            tit = "%s (%s)" % (tit, mix)
+        m = {"id": "radar:" + iid, "titulo": tit, "artista": ", ".join(x.get("artistas") or []), "dur": 0}
+        base = base_da(self.pasta, "Radar", m)
+        base.parent.mkdir(parents=True, exist_ok=True)
+        if arquivo_de(base):
+            x["st"] = "baixado"
+            return
+        if not self.entrar_muzjet():
+            return
+        muda(ocupado="Baixando do Radar", prog={"feito": 0, "total": 1, "atual": "%s — %s" % (m["artista"], tit)})
+        try:
+            sit, det = self.mj.baixar(m, base)
+        except Exception as e:
+            sit, det = "erro", str(e)[:140]
+        muda(ocupado="", prog=None)
+        x["st"] = "baixado" if sit == "ok" else (x.get("st") or "")
+        x["baixErr"] = "" if sit == "ok" else det
+        RADAR_MOD.gravar()
+        log("%s Radar: %s — %s  %s" % ("✔" if sit == "ok" else "✖", m["artista"], tit, det))
 
     def organizar(self, baixar_depois=True):
         """v2.3: procura no Mac, copia pras playlists com nome limpo e baixa o que falta."""
@@ -1879,7 +1985,8 @@ class Trabalho:
                 else:
                     muda(muzjet="sair")
                     log("💿 MuzJet: entre na sua conta 1x (clique em MuzJet lá em cima). O navegador lembra depois.")
-                self.carregar()
+                if not economia_bloqueia("ler as playlists"):
+                    self.carregar()
                 if not EST["varr"].get("olhou") and not EST["varr"].get("nao"):
                     # v3.18: 1ª vez = PERGUNTA antes de olhar o Mac (cada um organiza de um jeito)
                     log("🆕 1ª vez: posso olhar as músicas do seu Mac? Responda no quadro lá em cima.")
@@ -1903,13 +2010,20 @@ class Trabalho:
                 c = CMDS.get(timeout=0.5)
             except queue.Empty:
                 self.mj_tick()
+                if economia_bloqueia():
+                    continue
                 if EST["auto"] and EST["proxima"] and time.time() >= EST["proxima"]:
                     self.rodada_auto()
+                elif RADAR_MOD is not None and not EST.get("ocupado") and EST["spotify"] not in ("", "entrando") and RADAR_MOD.vez():
+                    PARAR.clear()
+                    RADAR_MOD.rodar(self, PARAR)      # v3.25: 📡 Radar (a cada 4 h, quando estiver parado)
                 continue
             ac = c.get("acao")
             try:
                 if ac == "sair":
                     return
+                if ac in ("atualizar", "baixar", "radar", "agora", "radar_baixar") and economia_bloqueia({"atualizar": "ler as playlists", "radar": "olhar o Radar"}.get(ac, "baixar músicas")):
+                    continue
                 if ac == "atualizar":
                     self.carregar()
                 elif ac == "organizar":
@@ -1934,6 +2048,14 @@ class Trabalho:
                     self.baixar(c.get("ids") or [], c.get("musica") or c.get("musicas"))
                 elif ac == "muzjet":
                     self.entrar_muzjet()
+                elif ac == "radar" and RADAR_MOD is not None:
+                    PARAR.clear()
+                    RADAR_MOD.rodar(self, PARAR, "manual")
+                elif ac == "radar_login" and RADAR_MOD is not None:
+                    trazer_chrome()
+                    RADAR_MOD.entrar_beatport(self)
+                elif ac == "radar_baixar" and RADAR_MOD is not None:
+                    self.radar_baixar(c.get("id"))
                 elif ac == "agora":
                     self.rodada_auto()
                 elif ac == "auto":
@@ -2107,7 +2229,7 @@ def atualizar_app():
     import urllib.request
     log("⬆ Atualizando o BPM Hunter…")
     base = atu_base()
-    for f in ("bpm_hunter.py", "sets.py", "interface.html", "icone.png", "abrir.command"):
+    for f in ("bpm_hunter.py", "sets.py", "radar.py", "interface.html", "icone.png", "abrir.command"):
         try:
             dado = urllib.request.urlopen(base + "/" + f + "?t=%d" % time.time(), timeout=30).read()
             if f == "bpm_hunter.py":
@@ -2304,6 +2426,12 @@ class Web(BaseHTTPRequestHandler):
             if self.path.startswith("/api/sets/faixas"):
                 return self._resp(200, json.dumps(SETS_MOD.faixas_painel(), ensure_ascii=False))
             return self._resp(200, json.dumps(SETS_MOD.estado(), ensure_ascii=False))
+        if self.path.startswith("/api/radar"):
+            if not self._pode():
+                return self._resp(401, '{"pin":true}')
+            if RADAR_MOD is None:
+                return self._resp(500, '{"msg":"radar.py faltando"}')
+            return self._resp(200, json.dumps(RADAR_MOD.estado(), ensure_ascii=False))
         if self.path.startswith("/api/estado"):
             if self._local():
                 ULT_LOCAL[0] = time.time()
@@ -2312,6 +2440,11 @@ class Web(BaseHTTPRequestHandler):
             with TRAVA:
                 d = dict(EST)
             d["nova"] = REMOTO["nova"]
+            try:      # v3.25: espaço livre no disco (pra previsão do tamanho)
+                d["livre"] = shutil_disco(EST["pasta"])
+                d["celular"] = rede_celular()
+            except Exception:
+                pass
             d["remoto"] = not self._local()
             if self._local():
                 d["acesso"] = {"pin": remoto_pin(), "ips": REMOTO["ips"], "nome": REMOTO.get("nome", ""), "porta": PORTA}
@@ -2430,6 +2563,35 @@ class Web(BaseHTTPRequestHandler):
             except Exception as e:
                 r = {"ok": False, "msg": str(e)}
             return self._resp(200, json.dumps(r, ensure_ascii=False))
+        if ac and ac.startswith("radar_") and ac not in ("radar_agora", "radar_login", "radar_baixar"):
+            r = {"ok": False}
+            try:
+                M = RADAR_MOD
+                if ac == "radar_nota":
+                    r = {"ok": M.nota_usuario(c.get("id"), c.get("st") or "")}
+                elif ac == "radar_cfg":
+                    for k in ("on", "horas", "notMin"):
+                        if k in c:
+                            M.R["cfg"][k] = c[k]
+                    M.gravar()
+                    r = {"ok": True}
+                elif ac == "radar_notif":
+                    if "on" in c:
+                        M.R["notif"]["on"] = bool(c["on"])
+                        M.gravar()
+                    if c.get("teste"):
+                        r = {"ok": M.notificar("📡 BPM Hunter", "Pronto! É aqui que vou te avisar quando sair coisa com a sua cara.")}
+                    else:
+                        r = {"ok": True}
+                elif ac == "radar_seguir":
+                    r = {"ok": M.seguir(c.get("nome"), c.get("tipo") or "art")}
+            except Exception as e:
+                r = {"ok": False, "msg": str(e)}
+            return self._resp(200, json.dumps(r, ensure_ascii=False))
+        if ac == "radar_agora":
+            c = {"acao": "radar"}
+            if EST.get("ocupado"):
+                log("📡 O Radar roda assim que eu terminar o que estou fazendo (%s)." % EST["ocupado"])
         if ac == "parar":
             PARAR.set()
         elif ac == "conectar":
@@ -2485,6 +2647,9 @@ class Web(BaseHTTPRequestHandler):
             cfg_gravar()
             log("➕ Playlist adicionada pelo link. Lendo do Spotify…")
             CMDS.put({"acao": "atualizar"})
+        elif ac == "economia":        # v3.25: "Usar mesmo assim" / voltar a economizar
+            muda(econForcar=bool(c.get("forcar")))
+            log("📶 %s" % ("Ok — uso a internet do celular mesmo assim." if EST["econForcar"] else "Voltei a economizar os dados do celular."))
         elif ac == "varredura":       # v3.19: na hora, sem esperar a fila
             threading.Thread(target=varredura_mac, args=(EST["pasta"],), daemon=True).start()
         elif ac == "varr_nao":
@@ -2535,6 +2700,15 @@ def main():
     threading.Thread(target=remoto_vigia, daemon=True).start()
     if SETS_MOD is not None:
         SETS_MOD.init(log, pasta)
+    if RADAR_MOD is not None:
+        def _painel_url():
+            ts = [x["ip"] for x in REMOTO.get("ips") or [] if x.get("tipo") == "tailscale"]
+            return "http://%s:%d/?radar=1" % (ts[0], PORTA) if ts else ""
+        try:
+            RADAR_MOD.init(log, SETS_MOD, _painel_url, lambda: EST["playlists"])
+            RADAR_MOD.BLOQ[0] = economia_bloqueia
+        except Exception as e:
+            print("Radar não iniciou:", e)
     url = "http://127.0.0.1:%d/" % a.porta
     print("🎛  BPM Hunter v%s — interface em %s" % (VERSAO, url))
     print("    Músicas em: %s" % pasta)

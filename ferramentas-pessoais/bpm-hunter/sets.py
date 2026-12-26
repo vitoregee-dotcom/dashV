@@ -37,6 +37,7 @@ def init(log, pasta):
     carregar()
     num_carregar()
     hist_carregar()
+    auto_pendente()
     threading.Thread(target=_laco, daemon=True).start()
 
 
@@ -620,7 +621,7 @@ def numeros():
     baix = int(NUM.get("baixadas") or 0)
     horas = (feitos["ren"] * 1 + feitos["eti"] * 1 + feitos["cues"] * 0.5 + baix * 2 + feitos["bpm"] * 0.5) / 60.0
     return {"desde": NUM.get("desde"), "antes": antes, "hoje": agora, "feitos": feitos, "baixadas": baix,
-            "sets": len(SETS), "horas": round(horas, 1)}
+            "sets": sum(1 for s in SETS if not s.get("auto")), "horas": round(horas, 1)}
 
 
 # ---------------------------------------------------------------- vocal (separa a voz e mede quanto tem)
@@ -749,7 +750,7 @@ def estado():
         semcue = sum(1 for f in DB.values() if "cues" not in f and not f.get("cueErr"))
     return dict(ST, n=n, medidas=med, comVocal=voc, comCue=ncue, semCue=semcue, generos=gens, classicas=cla, xml=str(xml_caminho() or ""),
                 xmlTs=_XML_ULT[0],
-                sets=[{"id": s["id"], "nome": s["nome"], "n": len(s["ids"]), "ts": s.get("ts")} for s in SETS])
+                sets=[{"id": s["id"], "nome": s["nome"], "n": len(s["ids"]), "ts": s.get("ts"), "auto": s.get("auto")} for s in SETS])
 
 
 def mexer(c):
@@ -1034,6 +1035,8 @@ def pista():
         u["ult"] = max(u["ult"], ts)
         u["de"].add(de)
     for st in SETS:
+        if st.get("auto"):                             # v3.32: rascunho não conta como tocado
+            continue
         for k in st.get("ids") or []:
             soma(k, st.get("ts") or 0, "BPM Hunter")
             uso[k]["sets"].append(st.get("nome") or "Set")
@@ -1050,7 +1053,7 @@ def pista():
                         "esq": u["n"] >= ESQ_MIN and agora - u["ult"] > ESQ_DIAS * 86400})
     out.sort(key=lambda x: (-x["n"], -x["ult"]))
     ano = [x for x in out if agora - x["ult"] < 365 * 86400]
-    return {"ok": True, "n": len(out), "sets": len(SETS) + len({int(e[0] // 3600) for e in HIST.get("ev") or []}),
+    return {"ok": True, "n": len(out), "sets": sum(1 for s in SETS if not s.get("auto")) + len({int(e[0] // 3600) for e in HIST.get("ev") or []}),
             "esquecidas": [x for x in out if x["esq"]][:150], "top": ano[:60], "todas": out[:400],
             "fontes": HIST.get("fontes") or {}, "lido": HIST.get("ts") or 0, "esqDias": ESQ_DIAS}
 
@@ -1262,16 +1265,77 @@ def trocar(prm, ids, pos):
     return _saida(f)
 
 
-def salvar_set(nome, ids, prm, sid=None):
+def salvar_set(nome, ids, prm, sid=None, auto=None):
     nome = (nome or "Set").strip()[:80]
+    r = _rascunho(auto)
+    if r is not None and not (sid and any(x["id"] == sid for x in SETS)):
+        sid = r["id"]                                  # o rascunho vira o set (aproveita a cópia da Mesa)
+        r = None
+    elif r is not None:
+        SETS.remove(r)
     s = next((x for x in SETS if x["id"] == sid), None) if sid else None
     if s is None:
         s = {"id": hashlib.sha1(("%s%f" % (nome, time.time())).encode()).hexdigest()[:10]}
         SETS.insert(0, s)
     s.update(nome=nome, ids=list(ids), prm=prm or {}, ts=time.time())
+    s.pop("auto", None)
     gravar_sets()
-    threading.Thread(target=copiar_mesa, args=(s["id"], nome, list(ids)), daemon=True).start()
+    threading.Thread(target=copiar_mesa, args=(s["id"], nome, list(ids), r and r["id"]), daemon=True).start()
     return s["id"]
+
+
+# ---------------------------------------------------------------- v3.32: salva sozinho
+# A pedido do Vitor: "os 2 últimos sets são salvos automaticamente na Mesa, mesmo que você esqueça de salvar".
+# O que está na tela vira um rascunho (auto=True) — NUNCA grava por cima de um set que você salvou.
+AUTO_QTD = 2
+AUTO_ESPERA = 60       # segundos sem mexer antes de copiar as músicas pra Mesa
+_AUTO_T = {}
+
+
+def _rascunho(aid):
+    return next((x for x in SETS if x["id"] == aid and x.get("auto")), None) if aid else None
+
+
+def salvar_auto(nome, ids, prm, aid=None):
+    nome = (nome or "Set").strip()[:80]
+    s = _rascunho(aid)
+    if s is None:
+        s = {"id": hashlib.sha1(("auto%s%f" % (nome, time.time())).encode()).hexdigest()[:10], "auto": True}
+        SETS.insert(0, s)
+    s.update(nome=nome, ids=list(ids), prm=prm or {}, ts=time.time())
+    for x in sorted([x for x in SETS if x.get("auto")], key=lambda x: -(x.get("ts") or 0))[AUTO_QTD:]:
+        SETS.remove(x)
+    gravar_sets()
+    _auto_agenda(s["id"], AUTO_ESPERA)
+    return s["id"]
+
+
+def _auto_agenda(aid, seg):
+    t = _AUTO_T.pop(aid, None)
+    if t:
+        t.cancel()
+    t = threading.Timer(seg, _auto_mesa, args=(aid,))
+    t.daemon = True
+    _AUTO_T[aid] = t
+    t.start()
+
+
+def _auto_mesa(aid):
+    _AUTO_T.pop(aid, None)
+    s = _rascunho(aid)                                 # já salvou à mão ou apagou = não copia
+    if s:
+        copiar_mesa(aid, s["nome"] + " (automático)", list(s["ids"]), ts=s.get("ts"))
+
+
+def auto_pendente():
+    """Fechou o BPM Hunter antes de copiar: termina na próxima vez que abrir."""
+    try:
+        reg = json.loads(MESA_ARQ.read_text(encoding="utf-8"))
+    except Exception:
+        reg = {}
+    for s in sorted(SETS, key=lambda x: -(x.get("ts") or 0))[:MESA_QTD]:
+        if s.get("auto") and (reg.get(s["id"]) or {}).get("ts", 0) < (s.get("ts") or 0):
+            _auto_agenda(s["id"], 30)
 
 
 # ---------------------------------------------------------------- v3.17: cópia dos 2 últimos sets na Mesa
@@ -1432,7 +1496,7 @@ def mesa_atualizar():
         _MESA_TR.release()
 
 
-def copiar_mesa(sid, nome, ids):
+def copiar_mesa(sid, nome, ids, tirar=None, ts=None):
     """Pasta na Mesa do Mac com os arquivos numerados na ordem do set (copia pro pendrive e toca).
     Ficam só os 2 últimos sets; com o iCloud "Mesa e Documentos" ligado vai pra nuvem."""
     with _MESA_TR:
@@ -1443,8 +1507,16 @@ def copiar_mesa(sid, nome, ids):
                 reg = json.loads(MESA_ARQ.read_text(encoding="utf-8"))
             except Exception:
                 reg = {}
+            fora = reg.pop(tirar, None) if tirar else None
+            if fora and fora.get("pasta") and (raiz / fora["pasta"]).parent == raiz:
+                shutil.rmtree(raiz / fora["pasta"], ignore_errors=True)   # rascunho do set que você acabou de salvar
             velho = reg.get(sid) or {}
             pasta = raiz / _nome_arq(time.strftime("%Y-%m-%d") + " " + (nome or "Set"))
+            usadas = {v.get("pasta") for k, v in reg.items() if k != sid}
+            base, n = pasta.name, 2
+            while pasta.name in usadas:                # v3.32: dois sets com o mesmo nome no mesmo dia
+                pasta = raiz / ("%s (%d)" % (base, n))
+                n += 1
             vp = raiz / velho["pasta"] if velho.get("pasta") else None
             if vp and vp.exists() and vp != pasta:
                 os.replace(vp, pasta)                  # mudou o nome do set: aproveita o que já foi copiado
@@ -1491,7 +1563,7 @@ def copiar_mesa(sid, nome, ids):
                 _mesa_dj(pasta, nome or "Set", novos)
             except Exception as e:
                 log("⚠ A cópia da Mesa ficou sem o arquivo do Rekordbox/Traktor: %s" % e)
-            reg[sid] = {"pasta": pasta.name, "arqs": novos, "ts": time.time(), "nome": nome}
+            reg[sid] = {"pasta": pasta.name, "arqs": novos, "ts": ts or time.time(), "nome": nome}
             ordem = sorted(reg.items(), key=lambda kv: -kv[1].get("ts", 0))
             for k, v in ordem[MESA_QTD:]:              # só os 2 últimos
                 q = raiz / v.get("pasta", "")
@@ -1515,7 +1587,7 @@ def abrir_set(sid):
             f = DB.get(k)
             if f:
                 out.append(_saida(dict(f, id=k, en=esc(f.get("enB")), orig="")))
-    return {"id": s["id"], "nome": s["nome"], "prm": s.get("prm") or {}, "faixas": out}
+    return {"id": s["id"], "nome": s["nome"], "auto": s.get("auto"), "prm": s.get("prm") or {}, "faixas": out}
 
 
 def apagar_set(sid):

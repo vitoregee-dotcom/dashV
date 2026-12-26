@@ -93,6 +93,9 @@ def init(logf, sets_mod, painel_url=None, playlists=None):
     _PAINEL[0] = painel_url
     _PL[0] = playlists
     carregar()
+    for k in ("bp", "sc", "yt"):          # v3.35: fechou no meio do login = volta o botão Entrar
+        if _login_st(k) == "entrando":
+            _login_st(k, "sair")
     PREV.mkdir(parents=True, exist_ok=True)
     threading.Thread(target=_laco_ouvir, daemon=True).start()
 
@@ -515,6 +518,8 @@ class Pagina:
             pass
 
     def abrir(self, url, espera=3.5):
+        if TIQUE[0]:
+            TIQUE[0]()
         pg = self._ok()
         self.resp = []
         pg.goto(url, wait_until="domcontentloaded", timeout=40000)
@@ -629,7 +634,7 @@ def rodar(trab, parar=None, motivo="automático"):
         R["rodando"] = "Olhando o My Beatport (o que saiu de quem você segue)…"
         P.abrir(BP + "/my-beatport")
         if not P.logado():
-            R["beatport"] = "sair"
+            R["beatport"] = "entrando" if "bp" in LOGIN_AB else "sair"
             log("📡 Radar: entre no Beatport 1x (clique em “Entrar no Beatport” no Radar). O navegador lembra depois.")
         else:
             R["beatport"] = "ok"
@@ -809,30 +814,87 @@ def vez():
     return R["cfg"].get("on", True) and not R["rodando"] and time.time() >= (R.get("prox") or 0)
 
 
-def entrar_beatport(trab):
-    """Abre a tela de login do Beatport na janela do BPM Hunter (você digita lá)."""
-    pg = trab.ctx.new_page()
-    pg.goto(BP + "/account/login", wait_until="domcontentloaded", timeout=40000)
-    try:
-        pg.bring_to_front()
-    except Exception:
-        pass
-    R["beatport"] = "entrando"
-    t0 = time.time()
-    while time.time() - t0 < 900:
-        time.sleep(3)
+# v3.35: entrar no Beatport/SoundCloud/YouTube abre NA HORA. Antes o clique ficava na fila (atrás da leitura
+# das playlists) e parecia que nada acontecia; e, com a tela aberta, travava o resto até você entrar.
+LOGIN_PED = []      # pedidos novos
+LOGIN_AB = {}       # abertas: k -> [página, hora]
+
+
+def _login_st(k, v=None):
+    if k == "bp":
+        if v is not None:
+            R["beatport"] = v
+        return R.get("beatport")
+    d = R.get(k) if isinstance(R.get(k), dict) else {}
+    if v is not None:
+        d["st"] = v
+        R[k] = d
+    return d.get("st")
+
+
+def pedir_login(k):
+    k = k if k in SITES else "bp"
+    _login_st(k, "entrando")
+    if k not in LOGIN_PED:
+        LOGIN_PED.append(k)
+
+
+def login_tick(trab):
+    """Chamado o tempo todo pelo trabalho principal: abre as telas pedidas e confere se já entrou. Não espera."""
+    while LOGIN_PED and getattr(trab, "ctx", None):
+        k = LOGIN_PED.pop(0)
+        nome = SITES[k]["nome"] if k in SITES else "Beatport"
+        ab = LOGIN_AB.get(k)
         try:
-            u = pg.url or ""
+            pg = ab[0] if ab and not ab[0].is_closed() else trab.ctx.new_page()
+            LOGIN_AB[k] = [pg, time.time()]
+            if not ab or (pg.url or "") in ("", "about:blank"):
+                pg.goto(SITES[k]["login"] if k in SITES else BP + "/account/login", wait_until="commit", timeout=30000)
+            pg.bring_to_front()
+            log("🔑 Abri a tela do %s: entre com a sua conta na janela do BPM Hunter." % nome)
+            if MOSTRAR[0]:
+                MOSTRAR[0]()
+        except Exception as e:
+            log("⚠ Não consegui abrir a tela do %s (%s). Tente de novo." % (nome, str(e)[:90]))
+            _login_st(k, "sair")
+            ab = LOGIN_AB.pop(k, None)
+            try:
+                ab and ab[0].close()
+            except Exception:
+                pass
+    for k in list(LOGIN_AB):
+        pg, t0 = LOGIN_AB[k]
+        nome = SITES[k]["nome"] if k in SITES else "Beatport"
+        fim = ""
+        try:
+            if pg.is_closed():
+                fim = "sair"                       # fechou a janela sem entrar
+            elif time.time() - t0 > 900:
+                fim = "sair"
+            elif time.time() - t0 > 5:
+                u = pg.url or ""
+                fora = re.search(r"login|signin|authorize|challenge|accounts\.google|account\.beatport\.com|about:blank|chrome-error", u)
+                if u.startswith("http") and not fora:
+                    fim = "ok"
         except Exception:
-            break
-        if "login" not in u and "account.beatport.com" not in u:
-            R["beatport"] = "ok"
-            log("✔ Beatport conectado. O Radar já pode olhar o que você segue.")
-            break
-    try:
-        pg.close()
-    except Exception:
-        pass
+            fim = "sair"
+        if not fim:
+            continue
+        LOGIN_AB.pop(k, None)
+        _login_st(k, fim)
+        if fim == "ok":
+            if k in SITES:
+                R[k].pop("off", None)
+            log("✔ %s conectado. O Radar usa na próxima olhada." % nome)
+        try:
+            if not pg.is_closed():
+                pg.close()
+        except Exception:
+            pass
+
+
+TIQUE = [None]      # atende os cliques no meio do trabalho (bpm_hunter)
+MOSTRAR = [None]    # quem traz a janela do navegador pra frente (bpm_hunter)
 
 
 # ---------------------------------------------------------------- 🎵 Shazam
@@ -1046,32 +1108,3 @@ def _sites(P):
                     arts[norm(x)] = x
         d.update(st="ok", n=len(musicas), arts=arts, ts=time.time(), ult=[[t, a] for t, a in musicas[:60]])
         log("📡 %s: %d curtidas/seguidos lidos pro seu gosto." % (S["nome"], len(musicas)))
-
-
-def entrar_site(trab, k):
-    S = SITES.get(k)
-    if not S:
-        return
-    pg = trab.ctx.new_page()
-    pg.goto(S["login"], wait_until="domcontentloaded", timeout=40000)
-    try:
-        pg.bring_to_front()
-    except Exception:
-        pass
-    R.setdefault(k, {})["st"] = "entrando"
-    t0 = time.time()
-    while time.time() - t0 < 900:
-        time.sleep(3)
-        try:
-            u = pg.url or ""
-        except Exception:
-            break
-        if not re.search(r"signin|accounts\.google|login|challenge", u):
-            R[k]["st"] = "ok"
-            R[k].pop("off", None)
-            log("✔ %s conectado — na próxima olhada do Radar ele lê o que você curte." % S["nome"])
-            break
-    try:
-        pg.close()
-    except Exception:
-        pass

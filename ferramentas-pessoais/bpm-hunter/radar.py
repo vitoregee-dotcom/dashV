@@ -28,7 +28,7 @@ TR = threading.Lock()
 BP = "https://www.beatport.com"
 
 R = {"itens": {}, "grafo": {"art": {}, "lab": {}}, "seg": {"art": {}, "lab": {}},
-     "fb": {"art": {}, "lab": {}, "gen": {}}, "shz": {}, "ult": 0, "prox": 0,
+     "fb": {"art": {}, "lab": {}, "gen": {}}, "shz": {}, "sc": {}, "yt": {}, "ult": 0, "prox": 0,
      "cfg": {"on": True, "horas": 4, "notMin": 70},
      "notif": {"topico": "", "on": False, "enviadas": []},
      "beatport": "", "rodando": "", "passo": "", "erro": ""}
@@ -78,7 +78,7 @@ def gravar():
     try:
         CASA.mkdir(parents=True, exist_ok=True)
         with TR:
-            txt = json.dumps({k: R[k] for k in ("itens", "grafo", "seg", "fb", "shz", "ult", "prox", "cfg", "notif", "beatport")},
+            txt = json.dumps({k: R[k] for k in ("itens", "grafo", "seg", "fb", "shz", "sc", "yt", "ult", "prox", "cfg", "notif", "beatport")},
                              ensure_ascii=False)
         tmp = ARQ.with_suffix(".tmp")
         tmp.write_text(txt, encoding="utf-8")
@@ -330,6 +330,12 @@ def avaliar(x, p=None):
     if sh:
         pts += 12
         mot.append("🎵 você shazamou %s" % R["shz"]["arts"][sh[0]])
+    for chave, nomeS in (("sc", "SoundCloud"), ("yt", "YouTube")):     # v3.27
+        ok = [a for a in arts if a in (R.get(chave) or {}).get("arts", {})]
+        if ok:
+            pts += 10
+            mot.append("❤️ você curte %s no %s" % (R[chave]["arts"][ok[0]], nomeS))
+            break
     lab = norm(x.get("gravadora"))
     if lab:
         if lab in R["seg"]["lab"]:
@@ -615,6 +621,10 @@ def rodar(trab, parar=None, motivo="automático"):
     novos = {"novidade": 0, "grav": 0, "art": 0}
     try:
         _shazam()
+        try:
+            _sites(P)                 # v3.27: SoundCloud e YouTube (curtidas = gosto)
+        except Exception:
+            pass
         # 1) My Beatport = novidades de quem você segue
         R["rodando"] = "Olhando o My Beatport (o que saiu de quem você segue)…"
         P.abrir(BP + "/my-beatport")
@@ -965,6 +975,8 @@ def estado():
             "notif": {"on": R["notif"].get("on"), "topico": R["notif"].get("topico")},
             "seg": {"art": len(R["seg"]["art"]), "lab": len(R["seg"]["lab"])},
             "shz": {"fonte": R["shz"].get("fonte", ""), "n": R["shz"].get("n", 0)},
+            "sc": {"st": (R.get("sc") or {}).get("st", ""), "n": (R.get("sc") or {}).get("n", 0)},
+            "yt": {"st": (R.get("yt") or {}).get("st", ""), "n": (R.get("yt") or {}).get("n", 0)},
             "grafo": {"art": len(R["grafo"]["art"]), "lab": len(R["grafo"]["lab"])},
             "gosto": gosto_resumo(), "calib": calibragem()}
 
@@ -982,3 +994,84 @@ def seguir(nome, tipo):
     R["prox"] = 0
     gravar()
     return True
+
+
+# ---------------------------------------------------------------- v3.27: SoundCloud e YouTube (só gosto, não baixa nada)
+SITES = {
+    "sc": {"nome": "SoundCloud", "login": "https://soundcloud.com/signin",
+           "pags": ["https://soundcloud.com/you/likes", "https://soundcloud.com/you/following"]},
+    "yt": {"nome": "YouTube", "login": "https://accounts.google.com/ServiceLogin?service=youtube&continue=https://music.youtube.com/",
+           "pags": ["https://music.youtube.com/playlist?list=LM", "https://www.youtube.com/playlist?list=LL"]},
+}
+SITE_JS = r"""(q) => { const o=[], v=new Set(), add=(t,a)=>{t=(t||'').trim();a=(a||'').trim(); if(!t||t.length>140) return; const k=t+'|'+a; if(v.has(k)) return; v.add(k); o.push([t,a]);};
+  if(q==='sc'){ for(const it of document.querySelectorAll('.soundList__item,.sound,.badgeList__item')){
+      const t=it.querySelector('.soundTitle__title,.playableTile__heading,.sc-link-primary'); const a=it.querySelector('.soundTitle__username,.playableTile__usernameHeading,.sc-link-secondary');
+      add(t&&t.textContent, a&&a.textContent); }
+    for(const a of document.querySelectorAll('.userBadge__usernameLink,.userBadgeListItem__heading')) add('', a.textContent);
+  } else { for(const r of document.querySelectorAll('ytmusic-responsive-list-item-renderer,ytd-playlist-video-renderer')){
+      const t=r.querySelector('.title,#video-title'); const a=r.querySelector('.secondary-flex-columns yt-formatted-string a, #channel-name a, .flex-column a');
+      add(t&&(t.getAttribute('title')||t.textContent), a&&a.textContent); } }
+  return o; }"""
+
+
+def _sites(P):
+    for k, S in SITES.items():
+        d = R.setdefault(k, {})
+        if d.get("off"):
+            continue
+        musicas = []
+        try:
+            for u in S["pags"]:
+                P.abrir(u, 4)
+                if re.search(r"signin|accounts\.google|/login", P.pg.url or ""):
+                    d["st"] = "sair"
+                    break
+                for _ in range(6):
+                    try:
+                        P.pg.evaluate("window.scrollBy(0, 2500)")
+                    except Exception:
+                        pass
+                    time.sleep(1.2)
+                musicas += P.pg.evaluate(SITE_JS, k) or []
+        except Exception as e:
+            d["erro"] = str(e)[:100]
+        if not musicas:
+            if d.get("st") != "sair":
+                d["st"] = d.get("st") or ""
+            continue
+        arts = {}
+        for t, a in musicas:
+            for x in separa_artistas(a):
+                if x and len(x) < 60:
+                    arts[norm(x)] = x
+        d.update(st="ok", n=len(musicas), arts=arts, ts=time.time(), ult=[[t, a] for t, a in musicas[:60]])
+        log("📡 %s: %d curtidas/seguidos lidos pro seu gosto." % (S["nome"], len(musicas)))
+
+
+def entrar_site(trab, k):
+    S = SITES.get(k)
+    if not S:
+        return
+    pg = trab.ctx.new_page()
+    pg.goto(S["login"], wait_until="domcontentloaded", timeout=40000)
+    try:
+        pg.bring_to_front()
+    except Exception:
+        pass
+    R.setdefault(k, {})["st"] = "entrando"
+    t0 = time.time()
+    while time.time() - t0 < 900:
+        time.sleep(3)
+        try:
+            u = pg.url or ""
+        except Exception:
+            break
+        if not re.search(r"signin|accounts\.google|login|challenge", u):
+            R[k]["st"] = "ok"
+            R[k].pop("off", None)
+            log("✔ %s conectado — na próxima olhada do Radar ele lê o que você curte." % S["nome"])
+            break
+    try:
+        pg.close()
+    except Exception:
+        pass

@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "3.41"
+VERSAO = "3.42"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -1627,6 +1627,7 @@ CHROME_PID = [None]
 CHROME_APP = [None]  # v3.2: o .app do navegador do BPM Hunter (pra trazer pra frente sem pedir permissão)
 
 NAV_CTX = [None]
+NAV_INI = [0.0]     # v3.42: quando o navegador escondido abriu
 MJ_ESP = [False]    # v3.41: você clicou em MuzJet e ainda não entrou
 NAV_LOGIN = [0.0]   # v3.16: última vez que precisou mostrar (login / você pediu)
 NAV_EST = [None]    # "min" | "normal"
@@ -1798,6 +1799,9 @@ def nav_tick(mj=None):
         # confere de verdade: guia nova às vezes traz a janela de volta sem avisar
         if NAV_EST[0] != quer or janela_aparece(ctx):
             NAV_EST[0] = quer if nav_janela(quer) else NAV_EST[0]
+            devolve_frente()
+        elif time.time() - NAV_INI[0] < 60:
+            devolve_frente()
     elif NAV_EST[0] != quer and nav_janela(quer):
         NAV_EST[0] = quer
 
@@ -1837,6 +1841,69 @@ def trazer_chrome(marcar=True):
 CHROME_APPS = ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
                os.path.expanduser("~/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")]
 
+def app_da_frente():
+    """v3.42: qual programa está na frente no Mac (caminho do .app). Não precisa de permissão."""
+    if sys.platform != "darwin":
+        return ""
+    try:
+        q = subprocess.run(["lsappinfo", "front"], capture_output=True, text=True, timeout=3).stdout.strip()
+        t = subprocess.run(["lsappinfo", "info", "-only", "bundlepath", q], capture_output=True, text=True, timeout=3).stdout
+        mt = re.search(r'=\s*"([^"]+\.app)', t)
+        return mt.group(1) if mt else ""
+    except Exception:
+        return ""
+
+
+FRENTE = [""]      # v3.42: o programa que você estava usando (nunca o navegador escondido)
+
+
+def devolve_frente():
+    """v3.42: se o navegador escondido passou na frente sem você pedir, esconde ele e devolve a tela de antes."""
+    if not CHROME_APP[0] or time.time() - NAV_LOGIN[0] < 60:
+        return
+    f = app_da_frente()
+    if not f:
+        return
+    if os.path.realpath(f) != os.path.realpath(CHROME_APP[0]):
+        FRENTE[0] = f
+        return
+    nav_janela("minimized")
+    volta = FRENTE[0] or (CHROME_USUARIO if os.path.exists(CHROME_USUARIO) else "")
+    if volta:
+        subprocess.Popen(["open", "-a", volta], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def espera_painel(seg=15):
+    """v3.42: primeiro o painel do BPM Hunter na tela; só depois os sites (escondidos)."""
+    t0 = time.time()
+    while time.time() - t0 < seg and not FECHAR.is_set():
+        if ULT_LOCAL[0] >= t0 - 1:
+            time.sleep(1.5)
+            break
+        time.sleep(0.3)
+    f = app_da_frente()
+    if f:
+        FRENTE[0] = f
+
+
+def primeira_janela(b):
+    """v3.42: cria a única janela já minimizada e atrás de tudo."""
+    if b.contexts and b.contexts[0].pages:
+        return
+    try:
+        c = b.new_browser_cdp_session()
+        c.send("Target.createTarget", {"url": "about:blank", "newWindow": True, "background": True, "windowState": "minimized"})
+        for _ in range(25):
+            c.send("Target.getTargets")           # (deixa o Playwright perceber a guia nova)
+            if b.contexts and b.contexts[0].pages:
+                janela_de(b.contexts[0], b.contexts[0].pages[0], "minimized")
+                break
+            time.sleep(0.2)
+        c.detach()
+    except Exception:
+        pass
+
+
 def abrir_chrome_real(pw):
     """Abre um navegador como programa NORMAL (sem "controlado por software de teste")
     e só se conecta nele por depuração. 1º o seu Google Chrome; se ele for velho demais
@@ -1870,7 +1937,8 @@ def abrir_chrome_real(pw):
                 # v3.16: escondido (minimizado) continua rodando na velocidade normal
                 "--disable-renderer-backgrounding", "--disable-background-timer-throttling",
                 "--disable-backgrounding-occluded-windows",
-                "--hide-crash-restore-bubble", "--disable-session-crashed-bubble", "about:blank"]
+                "--hide-crash-restore-bubble", "--disable-session-crashed-bubble",
+                "--no-startup-window"]        # v3.42: nasce SEM janela (a 1ª é criada já minimizada)
         if sys.platform == "darwin" and CHROME_APP[0] and not os.environ.get("BPM_TESTE"):
             # v3.12: abre ATRÁS (open -g), sem roubar a tela — a janela do Spotify/MuzJet fica quieta no fundo
             subprocess.Popen(["open", "-g", "-j", "-n", "-a", CHROME_APP[0], "--args"] + args,
@@ -1887,6 +1955,7 @@ def abrir_chrome_real(pw):
         return False
     def conectar(nome):
         b = pw.chromium.connect_over_cdp(url)
+        primeira_janela(b)
         log("🌐 Usando %s (janela própria do BPM Hunter)." % nome)
         return b.contexts[0] if b.contexts else b.new_context()
 
@@ -2547,13 +2616,16 @@ class Trabalho:
             # v1.2: abre o SEU Google Chrome como um programa normal (sem nada de
             # "controlado por software de teste") e só se conecta nele. É isso que
             # faz o Spotify parar de pedir captcha sem fim.
+            espera_painel()
             self.ctx = abrir_chrome_real(pw)
             NAV_CTX[0] = self.ctx  # v3.16
             NAV_EST[0] = None
+            NAV_INI[0] = time.time()
             if self.ctx is not None:
                 for _ in range(2):         # as guias de antes podem demorar um pouco a voltar
                     time.sleep(0.7)
                     uma_janela_so(self.ctx)
+                    devolve_frente()
             if self.ctx is None:
                 opc = dict(headless=False, accept_downloads=True, no_viewport=True,
                            locale="pt-BR", ignore_default_args=["--enable-automation"],

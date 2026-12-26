@@ -4489,3 +4489,9 @@
 - Armadilhas já achadas: 81 = Valtra menos 8186/8187 (New Holland); K + 7 dígitos é Case, só K10/K90 = Doosan; 606… é Fiat, só 600/601 = Sany; …R9N também é McCormick/IH;
   4 dígitos/4 dígitos pode ser rolamento Timken (6580/6535); 10R7673 = CAT recondicionado; KRP = Perkins; 4061… = ZF; 852-NN-NNNN = Dressta.
 - Sem regra de propósito (o formato é igual ao de outra marca): Bobcat, Clark, Manitou, Jacto, Liebherr, Fiatallis, Hitachi → decidir pela lista de peças do catálogo.
+
+## 📖 Acervo de catálogos dentro de Máquinas (v115.3469)
+- Tabelas próprias no Supabase `pf_acervo` (catálogo: marca, modelo, url do PDF, n_codigos, `maquinas[]` = maqChave ligada à mão) e `pf_acervo_pecas` (cat, pag, item, codigo, cod_n, descr), RLS só pro
+  uid do vitoregee. NÃO pôr em `user_sync` (a empresa lê) nem em `data/` (público): o acervo é comprado. Liberar pros outros = política nova + `pfAcvPode`, só depois do ok dele.
+- `pfAcvPaginaHtml` (abas Tudo/Peças), `pfAcvBuscaHtml` (embaixo da busca), `pfAcvCasa` ('ok' mesmo nome/ligado, 'talvez' = nome com vários modelos → botão ✓ É este). Prévia aprovada em 26/12.
+- Lidos: Hyundai H940C, XCMG XT870BR, JCB 3C/3C Plus, LiuGong 766A, Massey MF96 e MF86-HS. Os outros só abrem o PDF. Carga nova: função temporária no banco com senha, apagada depois.

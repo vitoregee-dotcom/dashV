@@ -213,7 +213,7 @@ def _tags(p):
         f = MF(p, easy=True)
         if f is not None:
             if f.tags:
-                a = (f.tags.get("artist") or [""])[0]
+                a = ", ".join(dict.fromkeys(x.strip() for x in (f.tags.get("artist") or [""]) if x and x.strip()))   # v3.39: todos
                 t = (f.tags.get("title") or [""])[0]
                 g = (f.tags.get("genre") or [""])[0]
                 dt = str((f.tags.get("originaldate") or f.tags.get("date") or [""])[0] or "")

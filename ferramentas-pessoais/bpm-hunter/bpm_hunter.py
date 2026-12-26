@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "3.32"
+VERSAO = "3.33"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -2327,6 +2327,9 @@ ULT_ABRIU = [0.0]
 ULT_LOCAL = [0.0]  # v3.3: última vez que o painel aberto no seu navegador (neste Mac) perguntou o estado
 
 
+ULT_VISTO = [0.0]  # v3.33: última vez que o painel deste Mac perguntou o estado ESTANDO à vista
+JANELAS = {}       # v3.33: painéis abertos neste Mac (código de cada janela)
+FECHA_J = []       # v3.33: janelas antigas que devem se fechar (o ícone abriu uma nova)
 CHROME_USUARIO = "/Applications/Google Chrome.app"
 
 
@@ -2344,7 +2347,7 @@ def chrome_perfis():
         return []
 
 
-def abrir_painel(url, esperar=0, forcar=False):
+def abrir_painel(url, esperar=0, forcar=False, icone=False):
     """v3.3: abre o painel no SEU navegador (o Chrome que você usa, com a sua conta),
     não no navegador do BPM Hunter. Se o painel já está aberto (perguntou o estado
     há poucos segundos), não abre guia repetida: só traz o seu navegador pra frente."""
@@ -2353,11 +2356,17 @@ def abrir_painel(url, esperar=0, forcar=False):
         return
     try:
         tem_chrome = os.path.exists(CHROME_USUARIO)
-        if not forcar and (time.time() - ULT_LOCAL[0] < 5 or time.time() - ULT_ABRIU[0] < 8):
+        # v3.33: clique no ícone com o painel minimizado ou escondido atrás de outra janela só trazia o
+        # Chrome pra frente ("não está abrindo"). Agora só vale "já está aberto" se ele está À VISTA;
+        # escondido = abre um novo na frente e o antigo se fecha sozinho.
+        aberto = ULT_VISTO[0] if icone else ULT_LOCAL[0]
+        if not forcar and (time.time() - aberto < 4 or time.time() - ULT_ABRIU[0] < 8):
             if tem_chrome:
                 subprocess.run(["open", "-a", CHROME_USUARIO], timeout=8)
             return
         ULT_ABRIU[0] = time.time()
+        if icone:
+            FECHA_J[:] = list(JANELAS)[-20:]
         pf = PERFIL[0]
         if tem_chrome and pf != "padrao":
             # v3.6: JANELA NOVA só do painel (não uma guia a mais na janela que já estava aberta),
@@ -2417,7 +2426,7 @@ class Web(BaseHTTPRequestHandler):
         if self.path.startswith("/api/mostrar"):
             # v2.9: o ícone do Dock pede pra mostrar o painel (sem abrir guia repetida)
             if self._local():
-                threading.Thread(target=abrir_painel, args=("http://127.0.0.1:%d/" % PORTA,), daemon=True).start()
+                threading.Thread(target=abrir_painel, args=("http://127.0.0.1:%d/" % PORTA,), kwargs={"icone": True}, daemon=True).start()
             return self._resp(200, "{}")
         if self.path.startswith("/api/audio") or self.path.startswith("/api/sets"):
             if not self._pode():
@@ -2438,11 +2447,20 @@ class Web(BaseHTTPRequestHandler):
         if self.path.startswith("/api/estado"):
             if self._local():
                 ULT_LOCAL[0] = time.time()
+                mj = re.search(r"[?&]j=(\w{1,20})", self.path)
+                if mj:
+                    JANELAS[mj.group(1)] = time.time()
+                    while len(JANELAS) > 40:
+                        JANELAS.pop(next(iter(JANELAS)), None)
+                    if "v=1" in self.path and mj.group(1) not in FECHA_J:
+                        ULT_VISTO[0] = time.time()
             if not self._pode():
                 return self._resp(401, '{"pin":true}')
             with TRAVA:
                 d = dict(EST)
             d["nova"] = REMOTO["nova"]
+            if self._local() and FECHA_J:
+                d["fechaj"] = list(FECHA_J)
             try:      # v3.25: espaço livre no disco (pra previsão do tamanho)
                 d["livre"] = shutil_disco(EST["pasta"])
                 d["celular"] = rede_celular()

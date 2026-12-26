@@ -8,7 +8,7 @@
   function msg0(m) { return new Promise(function (res) { try { chrome.runtime.sendMessage(m, function (r) { void chrome.runtime.lastError; res(r || null); }); } catch (e) { res({ erro: 'recarregar' }); } }); }
   // 28.0 - A pedido do Vitor ("O PartsFlow não está aberto neste navegador" com o PF fechado): abre o PF numa guia atrás, espera ele ficar pronto e manda de novo sozinho
   async function msg(m) { var r = await msg0(m); if (!r || r.erro !== 'semPF' || m.t !== 'acao') return r;
-    try { var av = document.createElement('div'); av.textContent = '⏳ Abrindo o PartsFlow numa guia atrás… mando sozinho quando ele carregar'; av.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483647;background:#1c2940;color:#fff;border-radius:12px;padding:10px 16px;font:600 13px system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25)'; document.body.appendChild(av); } catch (e) { }
+    try { var av = document.createElement('div'); av.textContent = '⏳ Abrindo o Alt+Parts numa guia atrás… mando sozinho quando ele carregar'; av.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483647;background:#1c2940;color:#fff;border-radius:12px;padding:10px 16px;font:600 13px system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25)'; document.body.appendChild(av); } catch (e) { }
     await msg0({ t: 'abrirPF' });
     for (var i = 0; i < 30; i++) { await new Promise(function (ok) { setTimeout(ok, 3000); }); var st = await msg0({ t: 'pfStatus' }); if (st && st.ok) { await new Promise(function (ok) { setTimeout(ok, 4000); }); r = await msg0(m); if (!r || r.erro !== 'semPF') break; } }
     try { av.remove(); } catch (e) { } return r; }
@@ -120,14 +120,14 @@
   var BGDU = function (f) { return dataDe(f); };
   function pinta(meio, rodape) {
     var B = caixa();
-    B.innerHTML = '<div class="hd">🔎 PartsFlow · fotos Perkins' + (S.cod ? ' · ' + esc(S.cod) : '') + '<span data-a="x" title="Fechar">✕</span></div><div class="md">' + (meio || '') + '</div>' + (rodape ? '<div class="bts">' + rodape + '</div>' : '');
+    B.innerHTML = '<div class="hd">🔎 Alt+Parts · fotos Perkins' + (S.cod ? ' · ' + esc(S.cod) : '') + '<span data-a="x" title="Fechar">✕</span></div><div class="md">' + (meio || '') + '</div>' + (rodape ? '<div class="bts">' + rodape + '</div>' : '');
     bgPinta(meio, rodape);
   }
   function fechar() { if (BOX) BOX.remove(); BOX = null; try { sessionStorage.removeItem('pfpk_cod'); sessionStorage.removeItem('pfpk_busquei'); } catch (e) { } }
   function telaFotos() {
     var i = S.info || {}, n = Object.keys(S.sel).filter(function (k) { return S.sel[k]; }).length;
-    var cab = !i.achou ? '<div class="row"><span class="bad">⚠ Esse código não tem ficha Perkins no PF nem peça Perkins no estoque</span>' + ((i.outras || []).length ? ' — só em ' + esc(i.outras.join(', ')) + ' (outra marca não recebe foto da Perkins).' : '.') + '</div>'
-      : '<div class="row"><b>' + esc(i.cod) + '</b> · ' + esc(i.desc || '') + '<br>' + (i.soEstoque ? '<span class="warn">Ainda sem ficha — o PF cria com a marca Perkins do estoque.</span>' : i.comFoto ? '<span class="warn">A ficha Perkins já tem foto.</span>' : '<span class="ok">A ficha Perkins está sem foto.</span>') + '</div>';
+    var cab = !i.achou ? '<div class="row"><span class="bad">⚠ Esse código não tem ficha Perkins no Alt+ nem peça Perkins no estoque</span>' + ((i.outras || []).length ? ' — só em ' + esc(i.outras.join(', ')) + ' (outra marca não recebe foto da Perkins).' : '.') + '</div>'
+      : '<div class="row"><b>' + esc(i.cod) + '</b> · ' + esc(i.desc || '') + '<br>' + (i.soEstoque ? '<span class="warn">Ainda sem ficha — o Alt+ cria com a marca Perkins do estoque.</span>' : i.comFoto ? '<span class="warn">A ficha Perkins já tem foto.</span>' : '<span class="ok">A ficha Perkins está sem foto.</span>') + '</div>';
     var gr = '<div class="gr">' + S.fotos.map(function (f, k) { var ja = (i.ja || []).indexOf(f.n) >= 0;
       return '<label class="ft' + (S.sel[k] ? ' on' : '') + '" data-a="sel" data-k="' + k + '">' + (ja ? '<i>✔ já na ficha</i>' : '') + '<img src="' + esc(f.th || f.u) + '" alt=""></label>'; }).join('') + '</div>';
     var troca = i.achou && i.comFoto ? '<label style="display:block;margin-top:8px;font-size:12px"><input type="checkbox" data-a="trocar"' + (S.trocar ? ' checked' : '') + '> Trocar a 1ª foto da ficha pela 1ª marcada (sem marcar = acrescenta)</label>' : '';
@@ -149,7 +149,7 @@
     S.indo = true; var feitos = 0, falhas = [];
     try {
       for (var j = 0; j < ks.length; j++) { var f = S.fotos[ks[j]];
-        pinta('<div class="row">⏳ Mandando ' + (j + 1) + ' de ' + ks.length + ' pro PF…</div>');
+        pinta('<div class="row">⏳ Mandando ' + (j + 1) + ' de ' + ks.length + ' pro Alt+…</div>');
         try { var du = await dataDe(f);
           var r = await msg({ t: 'acao', acao: 'fotoPerkins', arg: { cod: S.cod, img: du, url: du ? '' : f.u, nome: f.n, desc: titulo(), pagina: location.href.split('#')[0], subst: S.trocar && j === 0 } });
           if (r && r.ok) feitos++; else { if (r && (r.erro === 'semPF' || r.erro === 'pfF5' || r.erro === 'recarregar')) { erro(r); return; } falhas.push(f.n + ': ' + ((r && r.msg) || 'não deu')); }
@@ -160,7 +160,7 @@
     } finally { S.indo = false; }
   }
   function erro(r) {
-    var e = r && r.erro, t = e === 'semPF' ? 'O PartsFlow não está aberto neste navegador — abra numa aba (e faça o login)' : e === 'pfF5' ? 'Dê F5 na aba do PartsFlow' : e === 'recarregar' ? 'A extensão foi atualizada — dê F5 nesta página' : ((r && r.msg) || 'Não deu — confira se o PartsFlow está aberto');
+    var e = r && r.erro, t = e === 'semPF' ? 'O Alt+Parts não está aberto neste navegador — abra numa aba (e faça o login)' : e === 'pfF5' ? 'Dê F5 na aba do Alt+Parts' : e === 'recarregar' ? 'A extensão foi atualizada — dê F5 nesta página' : ((r && r.msg) || 'Não deu — confira se o Alt+Parts está aberto');
     pinta('<div class="row"><span class="bad">⚠ ' + esc(t) + '</span></div>', '<button class="v" data-a="recarregar">Tentar de novo</button>');
   }
   function clique(e) {
@@ -183,7 +183,7 @@
         var sku = skuDaPagina();
         if (cod && sku && N(sku) !== N(cod)) { S.cod = cod; pinta('<div class="row"><span class="warn">Este produto é o ' + esc(sku) + ', não o ' + esc(cod) + '.</span></div>', '<button data-a="x">Fechar</button><button class="v" data-a="aqui">Usar as fotos do ' + esc(sku) + '</button>'); return; }
         if (cod) { await mostrarFotos(cod); return; }
-        S.cod = sku; pinta('<div class="row">Quer as fotos deste produto (' + esc(sku || titulo()) + ') no PF?</div>', '<button data-a="x">Fechar</button><button class="v" data-a="aqui">📷 Fotos pro PF</button>'); return;
+        S.cod = sku; pinta('<div class="row">Quer as fotos deste produto (' + esc(sku || titulo()) + ') no Alt+?</div>', '<button data-a="x">Fechar</button><button class="v" data-a="aqui">📷 Fotos pro Alt+</button>'); return;
       }
       if (!cod) { if (BOX) BOX.remove(); BOX = null; return; }
       S.cod = cod;

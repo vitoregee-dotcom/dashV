@@ -9,7 +9,7 @@
   function msg0(m) { return new Promise(function (res) { try { chrome.runtime.sendMessage(m, function (r) { void chrome.runtime.lastError; res(r || null); }); } catch (e) { res({ erro: 'recarregar' }); } }); }
   // 28.0 - A pedido do Vitor ("O PartsFlow não está aberto neste navegador" com o PF fechado): abre o PF numa guia atrás, espera ele ficar pronto e manda de novo sozinho
   async function msg(m) { var r = await msg0(m); if (!r || r.erro !== 'semPF' || m.t !== 'acao') return r;
-    try { var av = document.createElement('div'); av.textContent = '⏳ Abrindo o PartsFlow numa guia atrás… mando sozinho quando ele carregar'; av.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483647;background:#1c2940;color:#fff;border-radius:12px;padding:10px 16px;font:600 13px system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25)'; document.body.appendChild(av); } catch (e) { }
+    try { var av = document.createElement('div'); av.textContent = '⏳ Abrindo o Alt+Parts numa guia atrás… mando sozinho quando ele carregar'; av.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483647;background:#1c2940;color:#fff;border-radius:12px;padding:10px 16px;font:600 13px system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25)'; document.body.appendChild(av); } catch (e) { }
     await msg0({ t: 'abrirPF' });
     for (var i = 0; i < 30; i++) { await new Promise(function (ok) { setTimeout(ok, 3000); }); var st = await msg0({ t: 'pfStatus' }); if (st && st.ok) { await new Promise(function (ok) { setTimeout(ok, 4000); }); r = await msg0(m); if (!r || r.erro !== 'semPF') break; } }
     try { av.remove(); } catch (e) { } return r; }
@@ -149,20 +149,20 @@
   var BGDU = async function (f) { return jpeg(f.bl || await blobDe(f)); };
   function pinta(meio, rodape) {
     var B = caixa();
-    B.innerHTML = '<div class="hd">📂 PartsFlow · fotos da peça<span data-a="x" title="Fechar">✕</span></div>' +
+    B.innerHTML = '<div class="hd">📂 Alt+Parts · fotos da peça<span data-a="x" title="Fechar">✕</span></div>' +
       '<div class="q"><input class="pfod-in" placeholder="Código da peça (ex.: 245897)" value="' + esc(S.cod) + '"><button data-a="buscar">🔎 Procurar</button></div>' +
       '<div class="md">' + (meio || '') + '</div>' + (rodape ? '<div class="bts">' + rodape + '</div>' : '');
     bgPinta(meio, rodape);
   }
   function telaFotos() {
     var i = S.info || {}, n = Object.keys(S.sel).filter(function (k) { return S.sel[k]; }).length;
-    var cab = !i.achou ? '<div class="row"><span class="bad">⚠ Essa peça não está no estoque nem no cadastro do PF</span> — as fotos aparecem, mas não tem ficha pra pôr.</div>'
-      : '<div class="row"><b>' + esc(i.cod) + '</b> · ' + esc(i.desc || '') + '<br>' + (i.soEstoque ? '<span class="warn">Ainda sem ficha — o PF cria com a marca do estoque.</span>' : i.comFoto ? '<span class="warn">A ficha já tem foto.</span>' : '<span class="ok">A ficha está sem foto.</span>') + '</div>';
+    var cab = !i.achou ? '<div class="row"><span class="bad">⚠ Essa peça não está no estoque nem no cadastro do Alt+</span> — as fotos aparecem, mas não tem ficha pra pôr.</div>'
+      : '<div class="row"><b>' + esc(i.cod) + '</b> · ' + esc(i.desc || '') + '<br>' + (i.soEstoque ? '<span class="warn">Ainda sem ficha — o Alt+ cria com a marca do estoque.</span>' : i.comFoto ? '<span class="warn">A ficha já tem foto.</span>' : '<span class="ok">A ficha está sem foto.</span>') + '</div>';
     var gr = '<div class="gr">' + S.fotos.map(function (f, k) { var ja = (i.ja || []).indexOf(f.n) >= 0;
       return '<label class="ft' + (S.sel[k] ? ' on' : '') + '" data-a="sel" data-k="' + k + '">' + (ja ? '<i>✔ já na ficha</i>' : '') + '<img src="' + (f.th || '') + '" alt=""><b title="' + esc(f.n) + '">' + esc(f.n) + '</b></label>'; }).join('') + '</div>';
     var troca = i.achou && i.comFoto ? '<label style="display:block;margin-top:8px;font-size:12px"><input type="checkbox" data-a="trocar"' + (S.trocar ? ' checked' : '') + '> Trocar a 1ª foto da ficha pela 1ª marcada (sem marcar = acrescenta)</label>' : '';
     pinta(cab + '<div style="font-size:12px;color:#607080">' + S.fotos.length + ' foto(s) dessa peça na pasta — clique pra marcar.</div>' + gr + troca,
-      '<button data-a="x">Fechar</button><button class="v" data-a="enviar"' + (!i.achou || !n ? ' disabled' : '') + '>📷 Pôr ' + n + ' na ficha do PF</button>');
+      '<button data-a="x">Fechar</button><button class="v" data-a="enviar"' + (!i.achou || !n ? ' disabled' : '') + '>📷 Pôr ' + n + ' na ficha do Alt+</button>');
   }
   async function buscar(cod) {
     cod = String(cod || '').trim(); if (!cod || S.indo) return; S.cod = cod; S.fotos = []; S.sel = {}; S.info = null; S.trocar = false;
@@ -189,7 +189,7 @@
     S.indo = true; var feitos = 0, falhas = [];
     try {
       for (var j = 0; j < ks.length; j++) { var f = S.fotos[ks[j]];
-        pinta('<div class="row">⏳ Mandando ' + (j + 1) + ' de ' + ks.length + ' pro PF… (' + esc(f.n) + ')</div>');
+        pinta('<div class="row">⏳ Mandando ' + (j + 1) + ' de ' + ks.length + ' pro Alt+… (' + esc(f.n) + ')</div>');
         try { var bl = f.bl || await blobDe(f), du = await jpeg(bl);
           var r = await msg({ t: 'acao', acao: 'fotoPasta', arg: { cod: S.cod, img: du, nome: f.n, subst: S.trocar && j === 0 } });
           if (r && r.ok) feitos++; else { if (r && (r.erro === 'semPF' || r.erro === 'pfF5' || r.erro === 'recarregar')) { erro(r); return; } falhas.push(f.n + ': ' + ((r && r.msg) || 'não deu')); }
@@ -200,7 +200,7 @@
     } finally { S.indo = false; }
   }
   function erro(r) {
-    var e = r && r.erro, t = e === 'semPF' ? 'O PartsFlow não está aberto neste navegador — abra numa aba (e faça o login)' : e === 'pfF5' ? 'Dê F5 na aba do PartsFlow' : e === 'recarregar' ? 'A extensão foi atualizada — dê F5 nesta página' : ((r && r.msg) || 'Não deu — confira se o PartsFlow está aberto');
+    var e = r && r.erro, t = e === 'semPF' ? 'O Alt+Parts não está aberto neste navegador — abra numa aba (e faça o login)' : e === 'pfF5' ? 'Dê F5 na aba do Alt+Parts' : e === 'recarregar' ? 'A extensão foi atualizada — dê F5 nesta página' : ((r && r.msg) || 'Não deu — confira se o Alt+Parts está aberto');
     pinta('<div class="row"><span class="bad">⚠ ' + esc(t) + '</span></div>', '<button class="v" data-a="buscar">Tentar de novo</button>');
   }
   function clique(e) {
@@ -218,8 +218,8 @@
   function lancador() {
     if ((BOX && document.body.contains(BOX)) || !pasta()) { var l0 = document.getElementById('pfod-l'); if (l0) l0.remove(); return; }
     if (document.getElementById('pfod-l')) return;
-    var b = document.createElement('button'); b.id = 'pfod-l'; b.textContent = '📂 Fotos pro PF';
-    b.title = 'Procurar as fotos de uma peça nesta pasta e pôr na ficha do PartsFlow';
+    var b = document.createElement('button'); b.id = 'pfod-l'; b.textContent = '📂 Fotos pro Alt+';
+    b.title = 'Procurar as fotos de uma peça nesta pasta e pôr na ficha do Alt+Parts';
     b.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:2147483600;background:#1c2940;color:#fff;border:0;border-radius:12px;padding:10px 14px;font:700 13px Arial,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.25);cursor:pointer';
     b.onclick = function () { b.remove(); S.cod = ''; pinta('<div class="row">Digite o código da peça e clique em 🔎 Procurar.</div>'); var q = BOX.querySelector('.pfod-in'); if (q) q.focus(); };
     document.body.appendChild(b);

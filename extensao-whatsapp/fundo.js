@@ -57,7 +57,7 @@ async function acharPF() {
   try { tabs = await chrome.tabs.query({ url: PF_URLS }); } catch (e) { }
   for (var i = 0; i < tabs.length; i++) { if (await pingPF(tabs[i].id)) { await guardar({ pfTab: tabs[i].id }); pfUrlGuardar(tabs[i].url); return tabs[i].id; } }
   for (var j = 0; j < tabs.length; j++) {
-    if (!/partsflow/i.test(tabs[j].title || '') && !/dashV/i.test(tabs[j].url || '')) continue;
+    if (!/partsflow|alt\+/i.test(tabs[j].title || '') && !/dashV/i.test(tabs[j].url || '')) continue;
     _pfTemAba = true;
     if (await reinjetar(tabs[j].id)) { await guardar({ pfTab: tabs[j].id }); return tabs[j].id; }
   }
@@ -229,10 +229,10 @@ function cmCriar() {
     chrome.contextMenus.removeAll(function () {
       var D = ['https://web.whatsapp.com/*'];
       var mk = function (o) { o.documentUrlPatterns = D; try { chrome.contextMenus.create(o, function () { void chrome.runtime.lastError; }); } catch (e) { } };
-      mk({ id: 'pf', title: '🧩 PartsFlow', contexts: ['selection', 'image', 'page', 'link'] });
+      mk({ id: 'pf', title: '🧩 Alt+Parts', contexts: ['selection', 'image', 'page', 'link'] });
       // 11.7 - ordem: o mais usado primeiro (cotar), depois o resto
       mk({ id: 'msg_cotar', parentId: 'pf', title: '📄 Cotar esta mensagem', contexts: ['page', 'link'] });
-      mk({ id: 'sel_ver', parentId: 'pf', title: '🔎 Ver no PF  (Alt+B)', contexts: ['selection'] });
+      mk({ id: 'sel_ver', parentId: 'pf', title: '🔎 Ver no sistema  (Alt+B)', contexts: ['selection'] });
       mk({ id: 'sel_mc', parentId: 'pf', title: '🔗 Monta com', contexts: ['selection'] }); // 4.92
       mk({ id: 'sel_cot', parentId: 'pf', title: '➕ Pôr na cotação de hoje', contexts: ['selection'] });
       mk({ id: 'sel_pc', parentId: 'pf', title: '💲 Preço do concorrente', contexts: ['selection'] }); // 4.93

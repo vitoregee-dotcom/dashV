@@ -13,7 +13,7 @@
     try {
       var d = document.createElement('div');
       d.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#E67E22;color:#fff;font:700 13px Inter,Segoe UI,sans-serif;padding:8px 14px;border-radius:10px;box-shadow:0 3px 10px rgba(0,0,0,.35);cursor:pointer';
-      d.textContent = '🧩 A extensão do PartsFlow foi atualizada — clique aqui (ou F5) pra recarregar o WhatsApp';
+      d.textContent = '🧩 A extensão do Alt+Parts foi atualizada — clique aqui (ou F5) pra recarregar o WhatsApp';
       d.onclick = function () { location.reload(); };
       document.body.appendChild(d);
     } catch (e) { }
@@ -44,11 +44,11 @@
   // 6.5 - "Não deu — abra o PF" sem dizer o porquê (Vitor no Edge, WhatsApp de um colega): naoDeu() conta o motivo de verdade da última resposta.
   var ultimaResp = null;
   function naoDeu() { var r = ultimaResp;
-    if (!r) return 'O PF não respondeu — abra o PartsFlow numa aba DESTE navegador e faça o login';
-    if (r.erro === 'semPF') return 'O PartsFlow não está aberto neste navegador — abra numa aba (e faça o login)';
-    if (r.erro === 'pfF5') return 'Dê F5 na aba do PartsFlow e tente de novo';
+    if (!r) return 'O Alt+ não respondeu — abra o Alt+Parts numa aba DESTE navegador e faça o login';
+    if (r.erro === 'semPF') return 'O Alt+Parts não está aberto neste navegador — abra numa aba (e faça o login)';
+    if (r.erro === 'pfF5') return 'Dê F5 na aba do Alt+Parts e tente de novo';
     if (r.erro === 'recarregar') return 'A extensão foi atualizada — dê F5 nesta aba do WhatsApp';
-    if (r.msg) return String(r.msg); if (r.erro) return 'O PF não conseguiu: ' + r.erro; return 'O PF não conseguiu fazer isso'; }
+    if (r.msg) return String(r.msg); if (r.erro) return 'O Alt+ não conseguiu: ' + r.erro; return 'O Alt+ não conseguiu fazer isso'; }
   // 9.4 - A pedido do Vitor (🧠 aprender com você): as ações que você faz na conversa ficam guardadas uns minutos pra ligar com a sua resposta
   var aprAcoes = {}, APR_ACOES = { abrirCot: 1, abrirCotMin: 1, cotHoje: 1, mapaCriar: 1, pedidoEmitir: 1, aviseMe: 1, materialEnviado: 1, rrUsou: 1, respForn: 1, lerCods: 1, cadLink: 1, credito: 1, precoConc: 1, montaCom: 1, jbAbrir: 1 };
   function aprGuardar(m) { try { if (m && m.t === 'acao' && APR_ACOES[m.acao] && typeof ultimo !== 'undefined' && ultimo) { var L = aprAcoes[ultimo] = aprAcoes[ultimo] || []; var a = m.arg || {}; L.push({ a: m.acao, ts: Date.now(), det: String(a.nome && m.acao === 'rrUsou' ? a.nome : (a.arq || a.arquivo || a.titulo || '')).slice(0, 80) }); if (L.length > 20) L.shift(); } } catch (e) { } }
@@ -222,7 +222,7 @@
     if (st.st === 'lendo') { d.innerHTML = '<span class="pfwa-audchip lendo">⏳ Descrevendo…</span>'; return; }
     if (st.st === 'erro') { d.innerHTML = '<div class="pfwa-auddesc erro">' + esc(st.txt) + '<div class="pfwa-audbt">' + (st.cfg ? '<span data-aud2="cfg">⚙️ Configurar a chave</span>' : '') + '<span data-aud2="ler">↻ Tentar de novo</span></div></div>'; return; }
     d.innerHTML = '<div class="pfwa-auddesc"><span class="pfwa-audx-x" data-aud2="fechar" title="Esconder">✕</span><b>📝 Descrição:</b> ' + esc(st.txt) +
-      (CFG.audioBotoes ? '<div class="pfwa-audbt"><span data-aud2="por">💬 Pôr na conversa</span><span data-aud2="copy">📋 Copiar</span><span data-aud2="cot">📄 Cotar no PF</span></div>' : '') + '</div>';
+      (CFG.audioBotoes ? '<div class="pfwa-audbt"><span data-aud2="por">💬 Pôr na conversa</span><span data-aud2="copy">📋 Copiar</span><span data-aud2="cot">📄 Cotar no Alt+</span></div>' : '') + '</div>';
   }
   function audClique(e) {
     var el = e.target.closest('[data-aud2]'); if (!el) return; e.preventDefault(); e.stopPropagation();
@@ -258,7 +258,7 @@
     if (!el) { falha('Não consegui carregar este áudio. Toque no ▶ dele uma vez e clique de novo.'); return; }
     var dd; try { dd = await blobUrlDataUrl(el.src); } catch (e) { falha('Não consegui pegar o áudio. Toque no ▶ e tente de novo.'); return; }
     var r = await msg({ t: 'acao', acao: 'transcreverAudio', arg: { dataUrl: dd.dataUrl } });
-    if (!r) { falha('Abra o PartsFlow numa aba deste Chrome.'); return; }
+    if (!r) { falha('Abra o Alt+Parts numa aba deste Chrome.'); return; }
     if (r.erro) { falha(r.msg || 'Não deu pra descrever o áudio.', r.erro === 'sem_chave'); return; }
     b._pfAud = { st: 'ok', txt: r.texto || '(não reconheci fala no áudio)' }; if (d.isConnected) audPinta(b, d);
     try { var _aid = msgIdDe(b); if (_aid) msg({ t: 'acao', acao: 'audioTx', arg: { id: _aid, texto: r.texto || '' } }); } catch (e) { } // 22.3 - o descrito na mão entra no resumo do CRM
@@ -283,7 +283,7 @@
     try { d = await blobUrlDataUrl(el.src); } catch (e) { audioMsg('Não consegui pegar o áudio (' + ((e && e.message) || '') + '). Toque no ▶ e tente de novo.'); return; }
     if (!d || !d.dataUrl) { audioMsg('Não consegui ler o áudio.'); return; }
     var r = await msg({ t: 'acao', acao: 'transcreverAudio', arg: { dataUrl: d.dataUrl } });
-    if (!r) { audioMsg('Abra o PartsFlow numa aba deste Chrome.'); return; }
+    if (!r) { audioMsg('Abra o Alt+Parts numa aba deste Chrome.'); return; }
     if (r.erro) { audioMsg(r.msg || 'Não deu pra transcrever o áudio.', r.erro === 'sem_chave'); return; }
     audioResultado(r.texto || '(o serviço não reconheceu fala no áudio)');
   }
@@ -497,7 +497,7 @@
     var r = await motor('chatsTodos', {}, 60000); if (!r || r.erro || !Array.isArray(r.l)) return false;
     var semLista = r.l.filter(function (c) { return !c.listas && c.nome; }), alvo = [];
     for (var i = 0; i < semLista.length && !lmParar; i += 150) {
-      progSet(st, '🏷️ Conferindo quem é cliente do PF', i, semLista.length, alvo.length + ' clientes sem lista');
+      progSet(st, '🏷️ Conferindo quem é cliente do Alt+', i, semLista.length, alvo.length + ' clientes sem lista');
       var sl = semLista.slice(i, i + 150), s = await msg({ t: 'acao', acao: 'situacoes', arg: { lista: sl.map(function (c) { return { nome: c.nome, tel: '' }; }) } });
       sl.forEach(function (c) { var x = s && s.sit && s.sit[c.nome]; if (x && (x.tipo === 'cliente' || x.tipo === 'contato')) alvo.push(c); });
     }
@@ -522,11 +522,11 @@
     var com = rc.l.filter(function (c) { return c.tel; }), gravou = 0, noPf = 0;
     for (var i = 0; i < com.length && !numParar; i += 200) {
       var g = await msg({ t: 'acao', acao: 'contatosTelLote', arg: { lista: com.slice(i, i + 200).map(function (c) { return { nome: c.nome, tel: c.tel }; }) } });
-      if (g && g.erro) { st.textContent = g.erro === 'semPF' ? 'Abra o PF numa aba deste Chrome' : 'Dê F5 na aba do PartsFlow (versão nova)'; return true; }
+      if (g && g.erro) { st.textContent = g.erro === 'semPF' ? 'Abra o Alt+ numa aba deste Chrome' : 'Dê F5 na aba do Alt+Parts (versão nova)'; return true; }
       gravou += (g && g.gravou) || 0; noPf += (g && g.semCad) || 0;
-      progSet(st, '📞 Passando os números pro PF', Math.min(i + 200, com.length), com.length, gravou + ' gravados');
+      progSet(st, '📞 Passando os números pro Alt+', Math.min(i + 200, com.length), com.length, gravou + ' gravados');
     }
-    st.textContent = (numParar ? '⏸ Parado · ' : '✔ Pronto · ') + gravou + ' número(s) gravados no PF · ' + com.length + ' contatos do celular com número' + (rc.l.length - com.length ? ' · ' + (rc.l.length - com.length) + ' sem número' : '');
+    st.textContent = (numParar ? '⏸ Parado · ' : '✔ Pronto · ') + gravou + ' número(s) gravados no Alt+ · ' + com.length + ' contatos do celular com número' + (rc.l.length - com.length ? ' · ' + (rc.l.length - com.length) + ' sem número' : '');
     return true;
   }
   var lmRodando = false, lmParar = false;
@@ -576,7 +576,7 @@
     if (motorOk || await motorChecar()) { numRodando = true; numParar = false; b.textContent = '⏸ Parar'; var okN = false; try { okN = await numerosMotor(b, st); } catch (e) { } numRodando = false; b.textContent = '📞 Buscar números que faltam'; if (okN) return; } // 4.58 - lê todos de uma vez, sem abrir conversa
     var est = (await chrome.storage.local.get(['numEstado'])).numEstado;
     var r = await msg({ t: 'acao', acao: 'contatosSemTel' });
-    if (!r || r.erro || !Array.isArray(r.nomes)) { flash(b, r && r.erro === 'semPF' ? 'Abra o PF numa aba deste Chrome' : r && r.erro === 'pfF5' ? 'Dê F5 na aba do PartsFlow' : 'Atualize o PF (F5) — versão nova'); return; }
+    if (!r || r.erro || !Array.isArray(r.nomes)) { flash(b, r && r.erro === 'semPF' ? 'Abra o Alt+ numa aba deste Chrome' : r && r.erro === 'pfF5' ? 'Dê F5 na aba do Alt+Parts' : 'Atualize o Alt+ (F5) — versão nova'); return; }
     var nomes = r.nomes;
     if (!nomes.length) { if (st) st.textContent = '✔ Todos os contatos já têm número'; chrome.storage.local.remove('numEstado'); return; }
     // continua de onde parou: tira os que já foram tentados nesta rodada
@@ -598,7 +598,7 @@
     var cx = caixaBusca(); if (cx) escreverBusca(cx, '');
     numRodando = false; b.textContent = '📞 Buscar números que faltam';
     var semN = Object.keys(feitos).filter(function (k) { return feitos[k] !== 'ok'; }).length;
-    if (st) st.textContent = (numParar ? '⏸ Parado — clique de novo pra continuar · ' : '✔ Pronto · ') + achou + ' número(s) gravados no PF' + (semN ? ' · ' + semN + ' sem número' : '');
+    if (st) st.textContent = (numParar ? '⏸ Parado — clique de novo pra continuar · ' : '✔ Pronto · ') + achou + ' número(s) gravados no Alt+' + (semN ? ' · ' + semN + ' sem número' : '');
     if (!numParar) chrome.storage.local.remove('numEstado');
   }
 
@@ -624,7 +624,7 @@
   var FAT_EST = 'bola'; try { chrome.storage.local.get(['fatEst'], function (x) { if (x && x.fatEst) FAT_EST = x.fatEst; }); } catch (e) { } // 17.1 - etiqueta Fat. SP/SC: 'bola' | 'placa'
   function fatEstHtml() { var ex = function (st, uf) { return '<span class="pfwa-fatsp ' + st + ' ' + uf.toLowerCase() + '">' + (st === 'placa' ? '<i></i>' : '') + uf + '</span>'; }; return '<div class="au-modos au-est pfwa-fatest"><span data-acao="fatEst" data-arg="bola" class="' + (FAT_EST !== 'placa' ? 'on' : '') + '">Bolinha ' + ex('bola', 'SP') + ex('bola', 'SC') + '</span><span data-acao="fatEst" data-arg="placa" class="' + (FAT_EST === 'placa' ? 'on' : '') + '">Placa ' + ex('placa', 'SP') + ex('placa', 'SC') + '</span></div>'; }
   var ICO_SVG = { cot: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/>', curta: '<path d="M3 12V4h8l9 9-8 8z"/><circle cx="7.5" cy="8" r="1.3"/>', avise: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>', saldo: '<path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/>', ficha: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>', audio: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', lemb: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M5 3 2 6M19 3l3 3"/>', prontas: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>', assist: '<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M9 17h6"/>', pdf: '<path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/>' };
-  var ICO_ESTILOS = [['azul', 'Azuis do PF'], ['traco', 'Traço (WhatsApp)'], ['cor', 'Coloridos do PF'], ['emoji', 'Emoji (antigo)']];
+  var ICO_ESTILOS = [['azul', 'Azuis do Alt+'], ['traco', 'Traço (WhatsApp)'], ['cor', 'Coloridos do Alt+'], ['emoji', 'Emoji (antigo)']];
   try { chrome.storage.local.get(['icoEst', 'icoTroca'], function (x) { if (x && x.icoEst) ICO_EST = x.icoEst; if (x && x.icoTroca) ICO_TROCA = x.icoTroca; try { posicionar(); } catch (e) { } }); } catch (e) { }
   // 7.1 - A pedido do Vitor ("vamos deixar os mesmos ícones do PF, qnd colocar alguma função aqui na extensão"): o menu do botão direito
   // também usa os ícones do PF (o do card quando o PF tem — Leitor de Peças, Me Avise, Componentes Cardan… — senão o do banco do PF no estilo escolhido).
@@ -645,7 +645,7 @@
   setInterval(function () { if (vivo()) aparEmenda(); }, 700);
   setTimeout(aparPuxar, 6000); setInterval(function () { if (vivo()) aparPuxar(); }, 120000); window.addEventListener('focus', function () { if (vivo()) setTimeout(aparPuxar, 1200); });
   setTimeout(icoPuxar, 5000); setInterval(function () { if (vivo()) icoPuxar(); }, 120000); window.addEventListener('focus', function () { if (vivo()) setTimeout(icoPuxar, 800); });
-  function logoSvg(f, l, px) { px = px || 24; return '<svg width="' + px + '" height="' + px + '" viewBox="0 0 40 40"><rect width="40" height="40" rx="10" fill="' + f + '"/><rect x="9" y="8" width="4" height="22" rx="1.5" fill="' + l + '"/><path d="M13,8 Q26,8 26,14 Q26,20 13,20" fill="none" stroke="' + l + '" stroke-width="4" stroke-linecap="round"/><line x1="19" y1="20" x2="29" y2="32" stroke="#E67E22" stroke-width="2.5" stroke-linecap="round"/><circle cx="30" cy="33" r="2" fill="#E67E22"/></svg>'; }
+  function logoSvg(f, l, px) { px = px || 24; return '<svg width="' + px + '" height="' + px + '" viewBox="0 0 96 96"><path fill="#13263F" d="M22 0H74A22 22 0 0 1 96 22V74A22 22 0 0 1 74 96H22A22 22 0 0 1 0 74V22A22 22 0 0 1 22 0Z"/><g transform="translate(15 15) scale(0.68750)"><path fill="#FFFFFF" fill-rule="evenodd" d="M30 4H54L64.400 35H52V51H35.400L21.400 92H0Z"/><path fill="#F07A1A" fill-rule="evenodd" d="M57 40H77V56H93V76H77V92H57V76H41V56H57Z"/></g></svg>'; } /* 29.2 - logo do Alt+ */
 
   // 2.4 - ❓ Ajuda "Como funciona" (pedido do Vitor: explicar cada função em linguagem simples pros outros usuários).
   // FUNÇÃO NOVA NA EXTENSÃO → acrescentar uma linha aqui.
@@ -660,27 +660,27 @@
     ['orbSempre', '🪐', 'Órbita do cliente sempre', 'Mostra o botão 🪐 em todo cliente, mesmo em dia. Vem desligado.'],
     ['cc', '🧭', 'Conhecer o cliente', 'Selo 🧭 ao lado do nome com o que ainda falta saber do cliente (tipo, linhas, frota, estoque…) e uma dica quando a conversa acalma. 1 clique grava no cadastro.'],
     ['mp', '📦', 'Meus pedidos na coluna da esquerda', 'Um anel por pedido em andamento: enche conforme anda (emitido → despachado), vermelho = precisa de você. Mouse em cima mostra o pedido.'],
-    ['menu', '🧭', 'Menu do PF em volta do WhatsApp', 'Barra de grupos em cima (Linha Amarela, Linha Agrícola…) e a coluna de atalhos à esquerda.'],
-    ['etq', '🏷️', 'Etiquetas nas conversas', 'Embaixo de cada nome da lista: cidade e grupo do cliente, fornecedor do PF, cotação aberta, mapa.'],
-    ['bots', '📄', 'Botões do PF ao lado das mensagens', 'A coluna (A) ou barra (D) com Cotar, Saldo, Ficha, Lembrete, Prontas…'],
+    ['menu', '🧭', 'Menu do Alt+ em volta do WhatsApp', 'Barra de grupos em cima (Linha Amarela, Linha Agrícola…) e a coluna de atalhos à esquerda.'],
+    ['etq', '🏷️', 'Etiquetas nas conversas', 'Embaixo de cada nome da lista: cidade e grupo do cliente, fornecedor do Alt+, cotação aberta, mapa.'],
+    ['bots', '📄', 'Botões do Alt+ ao lado das mensagens', 'A coluna (A) ou barra (D) com Cotar, Saldo, Ficha, Lembrete, Prontas…'],
     ['aviso', '🔔', 'Aviso de pedido de cotação', 'A bolinha laranja com o número de códigos no botão 📄 quando o cliente manda códigos.'],
     ['qkSaud', '👋', 'Saudação nas respostas curtas', 'NEGATIVO / SEM CADASTRO / ZEROU já saem com "Bom dia, José!" na 1ª linha quando você ainda não falou com ele hoje (do seu jeito com ele). A mesma regra da mensagem automática.'],
-    ['selo', '📄', 'Selo no balão da mensagem', 'O selinho "📄 N" no canto da mensagem do cliente que tem códigos. Clique = ver os códigos e criar a cotação no PF.'],
+    ['selo', '📄', 'Selo no balão da mensagem', 'O selinho "📄 N" no canto da mensagem do cliente que tem códigos. Clique = ver os códigos e criar a cotação no Alt+.'],
     ['rrselo', '⚡', 'Resposta rápida no balão', 'Quando o cliente pergunta algo que você tem como resposta rápida (endereço, PIX, horário…), aparece o ⚡ no balão. Clique = ver a resposta e enviar.'],
-    ['rfselo', '📥', 'Resposta do fornecedor no balão', 'Quando o fornecedor responde um mapa, aparece "📥 lançar no mapa" no balão dele e o PF avisa na barra de notificações. Clique = o PF lê o preço e o prazo e mostra pra você conferir.'],
+    ['rfselo', '📥', 'Resposta do fornecedor no balão', 'Quando o fornecedor responde um mapa, aparece "📥 lançar no mapa" no balão dele e o Alt+ avisa na barra de notificações. Clique = o Alt+ lê o preço e o prazo e mostra pra você conferir.'],
     ['barra', '⚡', 'Respostas rápidas com "/"', 'Digitar / no começo da caixa de texto abre as respostas rápidas (o botão ⚡ continua funcionando).'],
-    ['listaMeio', '●', 'Lista de conversas só com a bolinha da linha', 'Na lista do WhatsApp, cliente do PF ganha só uma bolinha da cor da linha antes da mensagem (cidade, linha e tipo ficam no cabeçalho da conversa e ao passar o mouse). Desligada = cidade, grupo e tipo escritos na lista.'],
-    ['faixa', '📋', 'Faixa do PF embaixo do nome', 'Situação, crédito, o que tem pra fazer e as ações do cliente numa faixa fininha logo embaixo do nome da conversa (o botão do fim troca entre com nomes e só ícones). Desligada = os selos soltos ao lado do nome.'],
+    ['listaMeio', '●', 'Lista de conversas só com a bolinha da linha', 'Na lista do WhatsApp, cliente do Alt+ ganha só uma bolinha da cor da linha antes da mensagem (cidade, linha e tipo ficam no cabeçalho da conversa e ao passar o mouse). Desligada = cidade, grupo e tipo escritos na lista.'],
+    ['faixa', '📋', 'Faixa do Alt+ embaixo do nome', 'Situação, crédito, o que tem pra fazer e as ações do cliente numa faixa fininha logo embaixo do nome da conversa (o botão do fim troca entre com nomes e só ícones). Desligada = os selos soltos ao lado do nome.'],
     ['salvar', '👤', 'Botão Salvar contato', 'O botão verde ao lado do nome da conversa.'],
     ['ofertas', '💡', 'Guardar ofertas e respostas', 'Quando você oferece algo, o cartão pra salvar a oferta e a resposta do cliente no CRM.'],
     ['ja', '⚠️', '"Você já ofereceu" enquanto digita', 'Aviso em cima da caixa de texto quando você vai oferecer algo que já ofereceu.'],
     ['sug', '💡', 'Sugestões pra oferecer', 'Na aba Cliente: o que clientes parecidos compram e ele não. Na aba Cotação: o que costuma ir junto com as peças pedidas.'],
     ['audio', '🎤', 'Descrever áudios', 'Embaixo de cada áudio aparece "📝 Descrever este áudio". Clique e a descrição (o que a pessoa falou) aparece ali mesmo. Liga/desliga em ⚙️ Configurações.'],
-    ['audioBotoes', '💬', 'Botões na descrição do áudio', 'Mostra Pôr na conversa, Copiar e Cotar no PF embaixo da descrição. Vem desligado.'],
-    ['frota', '🚜', 'Máquina citada → frota do cliente', 'Quando o cliente (que não é revenda) fala o modelo de uma máquina ou componente, o PF pergunta se põe na frota dele.'],
-    ['mat', '📎', 'Mandar o portfólio na hora', 'Quando você escreve que vai mandar o portfólio/catálogo/tabela, o PF acha o arquivo nos Atalhos de Texto e pergunta se manda agora.'],
-    ['apr', '🧠', 'Aprender com você', 'A extensão registra o que você faz quando o cliente pede algo (preço, portfólio, endereço, prazo…) pra mostrar no PF o seu jeito de responder. Só registra — não responde sozinha.'],
-    ['verif', '📌', 'Anotar "vou verificar" sozinho', 'Quando você escreve "vou verificar / já te retorno", vira pendência e próxima ação no PF. A sua próxima resposta pro cliente fecha a pendência e vai pra ficha como conclusão.']];
+    ['audioBotoes', '💬', 'Botões na descrição do áudio', 'Mostra Pôr na conversa, Copiar e Cotar no Alt+ embaixo da descrição. Vem desligado.'],
+    ['frota', '🚜', 'Máquina citada → frota do cliente', 'Quando o cliente (que não é revenda) fala o modelo de uma máquina ou componente, o Alt+ pergunta se põe na frota dele.'],
+    ['mat', '📎', 'Mandar o portfólio na hora', 'Quando você escreve que vai mandar o portfólio/catálogo/tabela, o Alt+ acha o arquivo nos Atalhos de Texto e pergunta se manda agora.'],
+    ['apr', '🧠', 'Aprender com você', 'A extensão registra o que você faz quando o cliente pede algo (preço, portfólio, endereço, prazo…) pra mostrar no Alt+ o seu jeito de responder. Só registra — não responde sozinha.'],
+    ['verif', '📌', 'Anotar "vou verificar" sozinho', 'Quando você escreve "vou verificar / já te retorno", vira pendência e próxima ação no Alt+. A sua próxima resposta pro cliente fecha a pendência e vai pra ficha como conclusão.']];
   function cfgOn(k) { return k === 'menu' ? menuLig : k === 'aviso' ? avisoLigado : CFG[k] !== false; }
   chrome.storage.local.get(['cfg'], function (s) { if (s.cfg) for (var k in s.cfg) CFG[k] = s.cfg[k]; CFG.waEtqOff = true; }); // 4.42 - A pedido do Vitor ("quero sempre a etiqueta do whats escondida")
   function htmlConfig() {
@@ -693,18 +693,18 @@
         '<span class="pfwa-sw' + (on ? ' on' : '') + '"><i></i></span></div>';
     });
     h += '<div class="pfwa-cfgl" data-acao="autoAbrir"><span class="pfwa-cfgi">👋</span><div><b>Mensagens automáticas</b><br><small>' + (autoAusente() ? autoInfo(autoAusente()).join(' ') + ' · ' : '') + 'Saudação de espera ' + (AUTO.on ? 'ligada · ' + esc(AUTO.min) + ' min · ' + esc(AUTO.ini) + '–' + esc(AUTO.fim) : 'desligada') + ' — clique pra ajustar</small></div><span class="pfwa-link">ajustar ›</span></div>';
-    h += '<div class="pfwa-bt" style="margin-top:12px">📍 Onde ficam os botões do PF</div><div class="pfwa-icoest"><span data-acao="visSet" data-arg="A" class="' + (visual === 'A' ? 'on' : '') + '">A · coluna ao lado das mensagens</span><span data-acao="visSet" data-arg="D" class="' + (visual === 'D' ? 'on' : '') + '">D · barra embaixo</span></div>'; // 23.2 - saiu do cabeçalho
+    h += '<div class="pfwa-bt" style="margin-top:12px">📍 Onde ficam os botões do Alt+</div><div class="pfwa-icoest"><span data-acao="visSet" data-arg="A" class="' + (visual === 'A' ? 'on' : '') + '">A · coluna ao lado das mensagens</span><span data-acao="visSet" data-arg="D" class="' + (visual === 'D' ? 'on' : '') + '">D · barra embaixo</span></div>'; // 23.2 - saiu do cabeçalho
     h += '<div class="pfwa-bt" style="margin-top:12px">🧾 Etiqueta de faturamento (SP / SC)</div>' + fatEstHtml();
     h += '<div class="pfwa-bt" style="margin-top:12px">🎨 Ícones dos botões</div><div class="pfwa-icoest">' + ICO_ESTILOS.map(function (e) { return '<span data-acao="icoEst" data-arg="' + e[0] + '" class="' + (ICO_EST === e[0] ? 'on' : '') + '">' + e[1] + '</span>'; }).join('') + '</div>' +
-      '<div class="pfwa-nada" style="margin:4px 0 6px">Clique num botão pra trocar o ícone dele (abre o seletor do PF — vale pra todo mundo). Também dá com o botão direito no botão da coluna.</div><div class="pfwa-icolista">' +
+      '<div class="pfwa-nada" style="margin:4px 0 6px">Clique num botão pra trocar o ícone dele (abre o seletor do Alt+ — vale pra todo mundo). Também dá com o botão direito no botão da coluna.</div><div class="pfwa-icolista">' +
       BOTOES.map(function (b) { return '<span data-acao="icoTrocar" data-arg="' + b[0] + '" title="Trocar o ícone de ' + esc(b[2]) + '">' + icoHtml(b[0], b[1], ICO_EST === 'emoji' ? 'azul' : ICO_EST) + '<small>' + esc(b[2]) + '</small></span>'; }).join('') + '</div>'; // 4.96
-    h += '<div class="pfwa-cfgl" data-acao="extCfgAbrir"><span class="pfwa-cfgi">📒</span><div><b>O que vai pro CRM</b><br><small>O que a extensão anota sozinha na ficha (pedido a emitir, vou verificar, promessas, ofertas), as frases que contam e as que não contam. Fica no PF — vale pra equipe.</small></div><span class="pfwa-link">ajustar no PF ›</span></div>' +
+    h += '<div class="pfwa-cfgl" data-acao="extCfgAbrir"><span class="pfwa-cfgi">📒</span><div><b>O que vai pro CRM</b><br><small>O que a extensão anota sozinha na ficha (pedido a emitir, vou verificar, promessas, ofertas), as frases que contam e as que não contam. Fica no Alt+ — vale pra equipe.</small></div><span class="pfwa-link">ajustar no Alt+ ›</span></div>' +
       '<div class="pfwa-cfgl" data-acao="crmHoje"><span class="pfwa-cfgi">📊</span><div><b>Ver o que foi pro CRM</b><br><small>Hoje, 7 dias, 30 dias ou tudo — com a conta por tipo e por cliente.</small></div><span class="pfwa-link">abrir ›</span></div>'; // 9.3
     // 4.37 - A pedido do Vitor ("não precisa mais desses botões né?"): saíram do rodapé, ficam aqui pra usar quando precisar
     h += '<div class="pfwa-bt" style="margin-top:12px">📇 Contatos</div>' + motorSeloHtml() +
-      '<div class="pfwa-cfgbtns"><button data-acao="importar" class="pfwa-cfgb verde" title="Lê a lista de conversas do WhatsApp Web e traz pro PF">📥 Importar meus contatos</button>' +
-      '<button data-acao="listaMassa" class="pfwa-cfgb" title="Abre cada conversa de cliente do PF que ainda NÃO está em nenhuma lista do WhatsApp (pula as não lidas) e põe na lista Cliente PF — assim aparece a 3ª linha com grupo e tipo. Clique de novo pra parar.">' + (lmRodando ? '⏸ Parar' : '🏷️ Pôr os clientes na lista Cliente PF') + '</button>' +
-      '<button data-acao="numeros" class="pfwa-cfgb pfwa-num" title="Abre cada conversa dos contatos salvos sem número, lê o número e grava no PF (só lê, não manda nada). Clique de novo pra parar.">' + (numRodando ? '⏸ Parar' : '📞 Buscar números que faltam') + '</button>' +
+      '<div class="pfwa-cfgbtns"><button data-acao="importar" class="pfwa-cfgb verde" title="Lê a lista de conversas do WhatsApp Web e traz pro Alt+">📥 Importar meus contatos</button>' +
+      '<button data-acao="listaMassa" class="pfwa-cfgb" title="Abre cada conversa de cliente do Alt+ que ainda NÃO está em nenhuma lista do WhatsApp (pula as não lidas) e põe na lista Cliente PF — assim aparece a 3ª linha com grupo e tipo. Clique de novo pra parar.">' + (lmRodando ? '⏸ Parar' : '🏷️ Pôr os clientes na lista Cliente PF') + '</button>' +
+      '<button data-acao="numeros" class="pfwa-cfgb pfwa-num" title="Abre cada conversa dos contatos salvos sem número, lê o número e grava no Alt+ (só lê, não manda nada). Clique de novo pra parar.">' + (numRodando ? '⏸ Parar' : '📞 Buscar números que faltam') + '</button>' +
       '<button data-acao="crmVarrer" class="pfwa-cfgb" title="Lê o histórico das conversas (pelo motor) e põe na ficha dos clientes, com a data certa, o que não tinha entrado. Pode rodar de novo depois de mudar as frases — não duplica.">' + (crmVarRodando ? '⏸ Parar' : '🔄 Varrer as conversas antigas pro CRM') + '</button><button data-acao="resTeste" class="pfwa-cfgb verde" title="Resume com a IA só as conversas que você escolher pelo nome — pra ver como fica e quanto custa">🧪 Testar em 2 clientes</button><button data-acao="resTodas" class="pfwa-cfgb" title="Resume com a IA, dia por dia, as conversas de cliente que o WhatsApp tem. Mostra o custo antes; dia que já tem resumo não é lido de novo.">' + (resRodando ? '⏸ Parar' : '🧠 Resumir todas as conversas') + '</button></div><div class="pfwa-tarefa-lugar"></div>'; // 4.59 - andamento/resumo aqui
     return h;
   }
@@ -723,99 +723,99 @@
   var AJUDA = [
     ['Novo (26.6)', [
       ['🎯', 'Modo foco', 'Liga sozinho quando você fica 1 min em outro programa (JBoss antigo, Excel…) ou está conversando com um cliente (3 mensagens suas na mesma conversa em 5 min). Quem chamar e esperar 3 min recebe UMA mensagem do seu jeito ("Bom dia, João! Tô fechando uma cotação aqui, já te respondo 👍"); se ainda estiver esperando depois de 15 min, um "tô finalizando". Ligação não atendida também. Colega e fornecedor não recebem. Desliga quando você volta e responde. O botão 🎯 (título e coluna) mostra quantos esperam e abre a fila e os ajustes. Precisa do ⚙️ motor.'],
-      ['📷', 'Fotos de hoje na coluna', 'A câmera fica na coluna com o automático ligado: número verde = fotos achadas hoje, laranja = peças não achadas pra você conferir, ! = entrar na conta da Microsoft. Clique abre a janela no PF.']
+      ['📷', 'Fotos de hoje na coluna', 'A câmera fica na coluna com o automático ligado: número verde = fotos achadas hoje, laranja = peças não achadas pra você conferir, ! = entrar na conta da Microsoft. Clique abre a janela no Alt+.']
     ]],
     ['Novo (21.8)', [
       ['📂', 'Foto procurada em segundo plano', 'Alt+B → ⋯ → Procurar foto na pasta da Encopel / no site da Perkins: a guia abre ESCONDIDA e você continua no WhatsApp. Um cartão mostra que está procurando (rodinha e segundos) e, achando, as fotos pra marcar e 📷 Pôr na ficha. Se pedir login ou demorar, "Abrir a guia" mostra a página.']
     ]],
     ['Novo (15.7)', [
-      ['📋', 'Faixa do PF embaixo do nome', 'Logo embaixo do nome da conversa: SITUAÇÃO (ex.: 14 dias sem comprar), 💰 CRÉDITO que ele tem pra abater, PRA FAZER (📦 a emitir, 📨 mandar, 📌 verificar, ⏳ pendência) e as ações (🧭 perguntas, 👤 salvar). Clique em cada parte = abre. O botão do fim troca pra só ícones (passe o mouse pra ver o nome).']
+      ['📋', 'Faixa do Alt+ embaixo do nome', 'Logo embaixo do nome da conversa: SITUAÇÃO (ex.: 14 dias sem comprar), 💰 CRÉDITO que ele tem pra abater, PRA FAZER (📦 a emitir, 📨 mandar, 📌 verificar, ⏳ pendência) e as ações (🧭 perguntas, 👤 salvar). Clique em cada parte = abre. O botão do fim troca pra só ícones (passe o mouse pra ver o nome).']
     ]],
     ['Novo (13.7)', [
       ['📋', 'Resumo do cliente', 'Ao lado do nome da conversa aparece uma etiqueta quando o cliente preocupa (🔴 sumido, 🟠 atrasado, 🧠 perfil fora do normal, título vencido). Clique nela = o resumo: último contato, última compra, de quanto em quanto tempo ele compra, situação, perfil e cotações dos últimos 90 dias. O mesmo resumo fica no topo da aba Cliente.'],
-      ['🪐', 'Órbita do cliente', 'Quando o cliente preocupa, a faixa embaixo do nome ganha 🪐 "onde ele está". Clique = janelinha com a Órbita só com ele aceso (em qual faixa de dias sem comprar ele está) e o essencial pra lembrar quem é: de quanto em quanto tempo comprava, quanto, o que mais levava, linha, tipo, cidade e tamanho na carteira. "Abrir a Órbita no PF" abre a Órbita completa já nele.']
+      ['🪐', 'Órbita do cliente', 'Quando o cliente preocupa, a faixa embaixo do nome ganha 🪐 "onde ele está". Clique = janelinha com a Órbita só com ele aceso (em qual faixa de dias sem comprar ele está) e o essencial pra lembrar quem é: de quanto em quanto tempo comprava, quanto, o que mais levava, linha, tipo, cidade e tamanho na carteira. "Abrir a Órbita no Alt+" abre a Órbita completa já nele.']
     ]],
     ['Novo (11.7)', [
-      ['📄', 'Ver os itens sem abrir', 'Botão direito numa conversa da lista → 📄 Ver os itens sem abrir: o PF lê o pedido do cliente (texto, foto ou PDF) sem abrir a conversa — ela continua NÃO lida — e mostra código × quantidade × saldo, com Criar cotação, Criar minimizada e Copiar pro JBoss. Precisa do ⚙️ motor ligado (sem ele, usa só a prévia da lista).'],
-      ['🧩', 'Menu do botão direito organizado', 'As opções do PF ficam no item 🧩 PartsFlow ›, separadas por assunto (cotação, responder, cliente, concorrente…). NEGATIVO / SEM CADASTRO / ZEROU viram botõezinhos numa linha só.']]],
+      ['📄', 'Ver os itens sem abrir', 'Botão direito numa conversa da lista → 📄 Ver os itens sem abrir: o Alt+ lê o pedido do cliente (texto, foto ou PDF) sem abrir a conversa — ela continua NÃO lida — e mostra código × quantidade × saldo, com Criar cotação, Criar minimizada e Copiar pro JBoss. Precisa do ⚙️ motor ligado (sem ele, usa só a prévia da lista).'],
+      ['🧩', 'Menu do botão direito organizado', 'As opções do Alt+ ficam no item 🧩 Alt+Parts ›, separadas por assunto (cotação, responder, cliente, concorrente…). NEGATIVO / SEM CADASTRO / ZEROU viram botõezinhos numa linha só.']]],
     ['Novo (9.4)', [
-      ['🧠', 'O que aprendi com você', 'A extensão olha o que o cliente pediu e o que você fez logo depois (criou cotação, mandou o portfólio, mandou o PIX, respondeu NEGATIVO…). No PF, em Ferramentas → 🧠 O que a extensão aprendeu, aparece a tabela "quando o cliente pede… você costuma…". Por enquanto só registra — não faz nada sozinha. Desliga em ⚙️.']]],
+      ['🧠', 'O que aprendi com você', 'A extensão olha o que o cliente pediu e o que você fez logo depois (criou cotação, mandou o portfólio, mandou o PIX, respondeu NEGATIVO…). No Alt+, em Ferramentas → 🧠 O que a extensão aprendeu, aparece a tabela "quando o cliente pede… você costuma…". Por enquanto só registra — não faz nada sozinha. Desliga em ⚙️.']]],
     ['Comece por aqui', [
       ['⚙️', 'Configurações', 'A engrenagem no cabeçalho do painel liga e desliga cada função da extensão (menu, etiquetas, botões, avisos, salvar contato, ofertas…).'],
-      ['🧩', 'O que é', 'O PartsFlow (PF) aparece aqui do lado do WhatsApp e mostra quem é o contato, o que ele compra e o que está em aberto. Ele só LÊ e ESCREVE NA CAIXA — quem aperta Enter é sempre você.'],
-      ['🤖', 'Assistente (9.2)', 'Num WhatsApp só do assistente: ⚙️ → 🤖 Assistente → ligue e ponha o seu número. Você encaminha o pedido do cliente e escreve "cota pro Maximus"; ele monta a cotação no PF e te manda o resumo e o PDF. "saldo 5-515X", "pdf da 131" e "ajuda" também.'],
-      ['🔌', 'Precisa do PF aberto', 'Deixe uma aba do PartsFlow aberta (já logado) neste mesmo Chrome — pode ser em outra janela. Se aparecer "O PF não respondeu", dê F5 na aba do PartsFlow.'],
-      ['🟢', 'Conectado ao PF', 'Do lado da versão, lá em cima: verde "● Conectado ao PF" = tudo certo · laranja "Dê F5 no PF" = a aba do PF está aberta mas parou de responder · vermelho "PF fechado" = abra o PartsFlow. Clique nele pra conferir na hora. A bolinha também aparece no "PF" da barra de cima.'],
-      ['🔁', 'Atualizou a extensão?', 'Depois de instalar uma versão nova, recarregue a aba do WhatsApp e a do PF (F5).']]],
+      ['🧩', 'O que é', 'O Alt+Parts aparece aqui do lado do WhatsApp e mostra quem é o contato, o que ele compra e o que está em aberto. Ele só LÊ e ESCREVE NA CAIXA — quem aperta Enter é sempre você.'],
+      ['🤖', 'Assistente (9.2)', 'Num WhatsApp só do assistente: ⚙️ → 🤖 Assistente → ligue e ponha o seu número. Você encaminha o pedido do cliente e escreve "cota pro Maximus"; ele monta a cotação no Alt+ e te manda o resumo e o PDF. "saldo 5-515X", "pdf da 131" e "ajuda" também.'],
+      ['🔌', 'Precisa do Alt+ aberto', 'Deixe uma aba do Alt+Parts aberta (já logado) neste mesmo Chrome — pode ser em outra janela. Se aparecer "O Alt+ não respondeu", dê F5 na aba do Alt+Parts.'],
+      ['🟢', 'Conectado ao Alt+', 'Do lado da versão, lá em cima: verde "● Conectado ao Alt+" = tudo certo · laranja "Dê F5 no Alt+" = a aba do Alt+ está aberta mas parou de responder · vermelho "Alt+ fechado" = abra o Alt+Parts. Clique nele pra conferir na hora. A bolinha também aparece no "Alt+" da barra de cima.'],
+      ['🔁', 'Atualizou a extensão?', 'Depois de instalar uma versão nova, recarregue a aba do WhatsApp e a do Alt+ (F5).']]],
     ['Novos (8.3)', [
-      ['📣', 'Disparos em massa', 'Nas ⚙️ Configurações (aba própria) → Disparos em massa: vê os disparos agendados, liga/desliga, manda agora e acompanha o que está mandando. Monta e agenda no PF (📣 Disparo → 🗓 Agendar), com filtro por linha, tipo, estado e cidade.'],
+      ['📣', 'Disparos em massa', 'Nas ⚙️ Configurações (aba própria) → Disparos em massa: vê os disparos agendados, liga/desliga, manda agora e acompanha o que está mandando. Monta e agenda no Alt+ (📣 Disparo → 🗓 Agendar), com filtro por linha, tipo, estado e cidade.'],
       ['📢', 'Status automático', 'Nas ⚙️ Configurações → Status automático: posta sozinho o que chegou no estoque todo dia no horário, e os status programados. Escolha "Preparar e eu publico" (você aperta enviar) ou "Publicar sozinho".']]],
     ['Novos (4.78)', [
       ['🏷️', 'Resposta curta', 'Botão 🏷️ da coluna: NEGATIVO, SEM CADASTRO, ZEROU (dá pra trocar em ✏️). Selecione o código na mensagem antes e sai "5-515X - NEGATIVO". Pelo botão direito numa mensagem com códigos aparece um por código.'],
-      ['🔔', 'Avise-me', 'Botão 🔔 da coluna (ou botão direito na mensagem): os códigos selecionados — ou os que o cliente mandou — vão pro Avise-me do PF com o nome desse cliente.'],
+      ['🔔', 'Avise-me', 'Botão 🔔 da coluna (ou botão direito na mensagem): os códigos selecionados — ou os que o cliente mandou — vão pro Avise-me do Alt+ com o nome desse cliente.'],
       ['🚜', 'Frota', 'Cliente que não é revenda citou o modelo de uma máquina ou componente (CASE W20E, transmissão 28000…)? Aparece "pôr na frota?" — um clique e está no cadastro dele.'],
-      ['📎', 'Portfólio na hora', 'Escreveu "vou te mandar nosso portfólio"? O PF acha o arquivo nos Atalhos de Texto (tipo arquivo) e pergunta se manda agora. Cadastre lá o portfólio, catálogo e tabela.']]],
+      ['📎', 'Portfólio na hora', 'Escreveu "vou te mandar nosso portfólio"? O Alt+ acha o arquivo nos Atalhos de Texto (tipo arquivo) e pergunta se manda agora. Cadastre lá o portfólio, catálogo e tabela.']]],
     ['Botão direito e Alt+B', [
-      ['🖱️', 'Botão direito', 'Clique com o botão direito no WhatsApp → 🧩 PartsFlow. Em código selecionado: Ver no PF, Pôr na cotação de hoje, Cotar só esse. Numa mensagem: Cotar, Lembrete, Salvar como resposta rápida, Anotar na ficha (e Lançar no mapa, se for fornecedor). Numa foto: Ler com IA e cotar. Numa conversa da lista: Abrir ficha, Trocar grupo/tipo, Grau de intimidade, liga/desliga a mensagem automática.'],
-      ['💲', 'Preço do concorrente', 'Cliente falou "tenho por 2.200 na Odapel"? Botão direito na mensagem → 💲 Preço do concorrente: o PF abre já com o concorrente, o preço, o cliente e as peças da última cotação dele — você confere e grava. Se ele mandou a cotação do concorrente (foto ou PDF), botão direito nela → 💲 Cotação do concorrente: a IA lê as peças e os preços. Depois aparece na cotação (⚔️ com a margem que sobraria se cobrir) e no Alt+B.'],
-      ['🔗', 'Monta com', 'Selecione o código (ou clique com o botão direito na mensagem) → PartsFlow → 🔗 Monta com: aparecem as peças que montam com ele, por tipo e com o código Spicer na frente. Marque as que quer, escolha a marca e a quantidade e mande pra cotação de hoje, pra conversa (você confere e envia) ou copie. Também no botão "🔗 Marcar peças do Monta com" do Alt+B.'],
+      ['🖱️', 'Botão direito', 'Clique com o botão direito no WhatsApp → 🧩 Alt+Parts. Em código selecionado: Ver no Alt+, Pôr na cotação de hoje, Cotar só esse. Numa mensagem: Cotar, Lembrete, Salvar como resposta rápida, Anotar na ficha (e Lançar no mapa, se for fornecedor). Numa foto: Ler com IA e cotar. Numa conversa da lista: Abrir ficha, Trocar grupo/tipo, Grau de intimidade, liga/desliga a mensagem automática.'],
+      ['💲', 'Preço do concorrente', 'Cliente falou "tenho por 2.200 na Odapel"? Botão direito na mensagem → 💲 Preço do concorrente: o Alt+ abre já com o concorrente, o preço, o cliente e as peças da última cotação dele — você confere e grava. Se ele mandou a cotação do concorrente (foto ou PDF), botão direito nela → 💲 Cotação do concorrente: a IA lê as peças e os preços. Depois aparece na cotação (⚔️ com a margem que sobraria se cobrir) e no Alt+B.'],
+      ['🔗', 'Monta com', 'Selecione o código (ou clique com o botão direito na mensagem) → Alt+Parts → 🔗 Monta com: aparecem as peças que montam com ele, por tipo e com o código Spicer na frente. Marque as que quer, escolha a marca e a quantidade e mande pra cotação de hoje, pra conversa (você confere e envia) ou copie. Também no botão "🔗 Marcar peças do Monta com" do Alt+B.'],
       ['📏', 'Medida do retentor', 'No Alt+B, se a peça é retentor aparece a medida (eixo × alojamento × altura). "🔎 Outros com essa medida" mostra os retentores de outros fabricantes com a mesma medida — do catálogo de retentores e do estoque, até os que não estão convertidos —, com saldo. Marque e mande pra cotação ou grave como conversão da peça.'],
-      ['🔎', 'Alt+B', 'Selecione o código na mensagem (pode ser a frase inteira — o PF puxa só os códigos) e aperte Alt+B: aparece o cartão com descrição, marcas, saldo, preço desse cliente, 🔗 Monta com e o botão do catálogo dos Componentes Cardan. Sem nada selecionado, abre uma caixinha pra digitar o código.'],
-      ['📦', 'Anotei pra emitir / verificar', 'Quando o cliente pede ("pode faturar") ou você promete ("mando hoje", "vou verificar"), o PF anota sozinho um lembrete. Aparece um seloinho 📦/📌 na mensagem e um número ao lado do nome da conversa; clique pra ver ou desfazer. O lembrete vai pras Pendências e pro ☀️ Meu dia.'],
-      ['➕', 'Pôr na cotação de hoje', 'Entra na cotação desse cliente que está aberta no PF ou que foi aberta HOJE; se não tiver, cria uma nova.'],
+      ['🔎', 'Alt+B', 'Selecione o código na mensagem (pode ser a frase inteira — o Alt+ puxa só os códigos) e aperte Alt+B: aparece o cartão com descrição, marcas, saldo, preço desse cliente, 🔗 Monta com e o botão do catálogo dos Componentes Cardan. Sem nada selecionado, abre uma caixinha pra digitar o código.'],
+      ['📦', 'Anotei pra emitir / verificar', 'Quando o cliente pede ("pode faturar") ou você promete ("mando hoje", "vou verificar"), o Alt+ anota sozinho um lembrete. Aparece um seloinho 📦/📌 na mensagem e um número ao lado do nome da conversa; clique pra ver ou desfazer. O lembrete vai pras Pendências e pro ☀️ Meu dia.'],
+      ['➕', 'Pôr na cotação de hoje', 'Entra na cotação desse cliente que está aberta no Alt+ ou que foi aberta HOJE; se não tiver, cria uma nova.'],
       ['🎩', 'Grau de intimidade', 'Formal, Normal ou Próximo — muda o tom das mensagens automáticas pra essa pessoa (marque no 👤 Salvar contato ou no botão direito na conversa).'],
       ['🪞', 'Seu jeito com cada cliente', 'A extensão lê as SUAS mensagens e aprende como você abre ("Fala", "Opa", "Bom dia"), como fecha ("tmj", "abraço", 👍), o apelido que você usa e o tom. A mensagem automática sai igual — só usa o que você já usou com ele. O apelido você confirma no 👤 Salvar contato (campo "Como você chama ele"). Desliga em Mensagens automáticas → 🪞 Imitar o meu jeito.']]],
     ['Em cima e do lado esquerdo', [
       ['🔎', 'Barra de filtros', 'Clientes, Fornecedores, etiquetas do WhatsApp e cotação aberta. Clique pra deixar só essas conversas na lista; clique de novo pra ver tudo.'],
-      ['🏷️', 'Etiquetas nas conversas', 'Embaixo de cada nome: se é cliente ou fornecedor do PF, cotação aberta, mapa esperando preço.'],
-      ['⚙️', 'Menu do PF', 'A chave "Menu do PF" liga/desliga a barra. "azul / discreta" troca a cor.']]],
+      ['🏷️', 'Etiquetas nas conversas', 'Embaixo de cada nome: se é cliente ou fornecedor do Alt+, cotação aberta, mapa esperando preço.'],
+      ['⚙️', 'Menu do Alt+', 'A chave "Menu do Alt+" liga/desliga a barra. "azul / discreta" troca a cor.']]],
     ['Conhecer o cliente', [
-      ['🔗', 'Link de cadastro', 'Na aba Cliente: escolha Novo à vista, Novo a prazo ou Reanálise e o PF gera o link (vale 15 dias) com o que já temos preenchido. 💬 Pôr na conversa escreve a mensagem — você confere e envia. A resposta chega sozinha no cadastro do cliente.'],
-    ['🧭', 'O que falta saber', 'Ao lado do nome aparece 🧭 N = quantas coisas importantes ainda não sabemos desse cliente (tipo, linhas, quem decide, frota do consumidor, se a revenda tem estoque ou só venda casada, se tem oficina…). Clique: uma pergunta por vez — 1 clique na resposta grava no cadastro do PF. A resposta tracejada é a sugestão do PF.'],
+      ['🔗', 'Link de cadastro', 'Na aba Cliente: escolha Novo à vista, Novo a prazo ou Reanálise e o Alt+ gera o link (vale 15 dias) com o que já temos preenchido. 💬 Pôr na conversa escreve a mensagem — você confere e envia. A resposta chega sozinha no cadastro do cliente.'],
+    ['🧭', 'O que falta saber', 'Ao lado do nome aparece 🧭 N = quantas coisas importantes ainda não sabemos desse cliente (tipo, linhas, quem decide, frota do consumidor, se a revenda tem estoque ou só venda casada, se tem oficina…). Clique: uma pergunta por vez — 1 clique na resposta grava no cadastro do Alt+. A resposta tracejada é a sugestão do Alt+.'],
       ['💡', 'Bom momento pra perguntar', 'Quando a conversa acalma (2 min sem mensagem), o selo pisca e aparece uma dica em cima da caixa de digitar — só você vê. 1 vez por cliente por dia. 💬 Perguntar escreve a pergunta na caixa (você manda).'],
-      ['⚙️', 'Perguntas do gestor', 'O gestor cria perguntas próprias (ex.: "consome tal produto?") em 🧩 Ajustes da extensão no PF — aparecem aqui junto.']]],
+      ['⚙️', 'Perguntas do gestor', 'O gestor cria perguntas próprias (ex.: "consome tal produto?") em 🧩 Ajustes da extensão no Alt+ — aparecem aqui junto.']]],
     ['Botões ao lado da conversa', [
-      ['📄', 'Cotar no PF', 'Lê os códigos e quantidades que o cliente mandou depois da sua última mensagem (se ele mandar mais, vai somando; pedido antigo = clique no selo 📄 do balão), mostra saldo e preço (com a margem dele) e monta a resposta. "Pôr na conversa" escreve na caixa; você confere e manda.'],
+      ['📄', 'Cotar no Alt+', 'Lê os códigos e quantidades que o cliente mandou depois da sua última mensagem (se ele mandar mais, vai somando; pedido antigo = clique no selo 📄 do balão), mostra saldo e preço (com a margem dele) e monta a resposta. "Pôr na conversa" escreve na caixa; você confere e manda.'],
       ['🏷️', 'Marca e quantidade do pedido', 'Quando o cliente escreve a marca ("5-275x 03pcs spicer c/graxeira", "01pc spicer 01pc TX"), cada marca vira um item com a quantidade dele. "c/graxeira" procura a cruzeta com graxeira (ex.: 5-275X → 5-275XS). Marca que não temos aparece em vermelho com as marcas que temos embaixo — clique numa pra trocar.'],
-      ['🔄', 'Atualizar a cotação que já existe', 'Se você já cotou pra esse cliente nos últimos 3 dias, o "Criar cotação no PF" pergunta se atualiza aquela cotação: as quantidades viram as do pedido, os preços que você passou ficam e os itens pedidos já vêm marcados pro Pedido de Venda.'],
-      ['🤝', 'CRM', 'Abre o CRM do cliente no PF.'],
+      ['🔄', 'Atualizar a cotação que já existe', 'Se você já cotou pra esse cliente nos últimos 3 dias, o "Criar cotação no Alt+" pergunta se atualiza aquela cotação: as quantidades viram as do pedido, os preços que você passou ficam e os itens pedidos já vêm marcados pro Pedido de Venda.'],
+      ['🤝', 'CRM', 'Abre o CRM do cliente no Alt+.'],
       ['💡', 'Sugestões pra oferecer', 'Aba Cliente: até 3 coisas que clientes parecidos compram e ele não (🔎 peças, 💬 Oferecer escreve uma frase pronta na caixa, 🚫 = não tem demanda). Aba Cotação: o que costuma ir junto com as peças pedidas, com ➕ Pôr na cotação.'],
-      ['🎤', 'Descrever áudios', 'Embaixo de cada áudio aparece "📝 Descrever este áudio": clique e o texto do que a pessoa falou aparece ali mesmo. O 🎤 da coluna liga/desliga. Botões Pôr na conversa/Copiar/Cotar: ligue em ⚙️. Precisa da chave do serviço de transcrição (configura no PF, uma vez só).'],
-      ['⏰', 'Lembrete', 'Marca uma próxima ação (aparece no ☀️ Meu dia do PF).'],
-      ['⚡', 'Respostas rápidas', 'Clique no ⚡ (ou digite / na caixa de texto, ex.: /banco): aparecem as respostas deste cliente e os seus Atalhos de Texto do PF, já com o nome dele, a empresa, a cidade… trocados. Escolha (↑ ↓ e Enter) e o texto vai pra caixa — você confere e manda.'],
-      ['🔤', 'Variáveis', 'No atalho de texto do PF, escreva {saudacao}, {nome}, {empresa}, {cidade}, {cnpj}, {codigo}, {condicao}, {cotacao}, {vendedor}… e o PF troca pelos dados do cliente da conversa. "🔤 Variáveis" na lista mostra todas e o valor de cada uma.'],
-      ['➕', 'Salvar como resposta', 'Escreveu uma mensagem boa? Na lista ⚡, "Salvar o que escrevi como resposta" guarda nos Atalhos de Texto do PF (o nome do cliente vira {nome}, pra servir pra todos).'],
+      ['🎤', 'Descrever áudios', 'Embaixo de cada áudio aparece "📝 Descrever este áudio": clique e o texto do que a pessoa falou aparece ali mesmo. O 🎤 da coluna liga/desliga. Botões Pôr na conversa/Copiar/Cotar: ligue em ⚙️. Precisa da chave do serviço de transcrição (configura no Alt+, uma vez só).'],
+      ['⏰', 'Lembrete', 'Marca uma próxima ação (aparece no ☀️ Meu dia do Alt+).'],
+      ['⚡', 'Respostas rápidas', 'Clique no ⚡ (ou digite / na caixa de texto, ex.: /banco): aparecem as respostas deste cliente e os seus Atalhos de Texto do Alt+, já com o nome dele, a empresa, a cidade… trocados. Escolha (↑ ↓ e Enter) e o texto vai pra caixa — você confere e manda.'],
+      ['🔤', 'Variáveis', 'No atalho de texto do Alt+, escreva {saudacao}, {nome}, {empresa}, {cidade}, {cnpj}, {codigo}, {condicao}, {cotacao}, {vendedor}… e o Alt+ troca pelos dados do cliente da conversa. "🔤 Variáveis" na lista mostra todas e o valor de cada uma.'],
+      ['➕', 'Salvar como resposta', 'Escreveu uma mensagem boa? Na lista ⚡, "Salvar o que escrevi como resposta" guarda nos Atalhos de Texto do Alt+ (o nome do cliente vira {nome}, pra servir pra todos).'],
       ['🤖', 'Assistente', 'Abre as regras do Assistente de Vendas desse cliente (margem, marca que não cota, avisos).'],
-      ['🗂️', 'Quadro de vendas', 'Na coluna da esquerda: abre no PF o quadro com as cotações em colunas (cotando, proposta enviada, negociando, fechou). O cartão abre a conversa.'],
-      ['–', 'Esconder', 'O "–" (ou "‹") recolhe os botões num só "PF".'],
+      ['🗂️', 'Quadro de vendas', 'Na coluna da esquerda: abre no Alt+ o quadro com as cotações em colunas (cotando, proposta enviada, negociando, fechou). O cartão abre a conversa.'],
+      ['–', 'Esconder', 'O "–" (ou "‹") recolhe os botões num só "Alt+".'],
       ['A D', 'Visual', 'No cabeçalho: A = coluna ao lado das mensagens · D = barra embaixo.']]],
     ['Abas do painel', [
       ['📄', 'Cotação', 'A cotação lida da conversa, com saldo, preço e a resposta pronta.'],
       ['🤝', 'Cliente', 'Avisos do cliente (vencido, anotações, regras do Assistente, inativo…), números de 12 meses, próxima ação, respostas prontas e registrar na ficha.'],
       ['🕘', 'Histórico', 'Cotações abertas, últimos pedidos e o que você já ofereceu.'],
       ['📦', 'Peças', 'Saldo de um código e o que o cliente mais compra.']]],
-    ['O PF avisa sozinho', [
-      ['🔔', 'Pedido de cotação', 'Quando o cliente manda códigos, aparece uma bolinha laranja com o número de códigos no botão 📄 do PF (ao lado das mensagens). Clique nela pra cotar. Pra desligar ou ligar de novo: botão direito no 📄 (ou ⚙️ Configurações → Aviso de pedido de cotação).'],
-      ['📄', 'Selo na mensagem', 'A mensagem do cliente que tem códigos ganha um selinho laranja "📄 3" no canto. Clique nele: aparecem os códigos com quantidade e saldo e o botão "Criar cotação no PF". Só cria se você clicar. Depois de criada, o selo fica verde ✓.'],
+    ['O Alt+ avisa sozinho', [
+      ['🔔', 'Pedido de cotação', 'Quando o cliente manda códigos, aparece uma bolinha laranja com o número de códigos no botão 📄 do Alt+ (ao lado das mensagens). Clique nela pra cotar. Pra desligar ou ligar de novo: botão direito no 📄 (ou ⚙️ Configurações → Aviso de pedido de cotação).'],
+      ['📄', 'Selo na mensagem', 'A mensagem do cliente que tem códigos ganha um selinho laranja "📄 3" no canto. Clique nele: aparecem os códigos com quantidade e saldo e o botão "Criar cotação no Alt+". Só cria se você clicar. Depois de criada, o selo fica verde ✓.'],
       ['💡', 'Ofertas', 'Quando você oferece algo e o cliente responde, a IA lê a resposta, classifica (quer, vai pensar, caro, compra de outro…), resume em 1 linha e guarda na ficha sozinha (sem a chave da IA, aparece o cartão pra você marcar). Se for oferecer de novo, ele avisa "você já ofereceu".'],
       ['👋', 'Saudação de espera', 'Se o cliente fica X minutos sem resposta (você escolhe), a extensão manda UMA mensagem como se fosse você, de acordo com o que ele mandou ("já vou ver esses códigos", "vi a foto", "vou ouvir aqui"…). Só no horário escolhido, uma vez por conversa a cada N horas e com limite por hora. Vem desligada: ⚙️ → Mensagens automáticas. A conversa fica com a etiqueta "👋 … responda" até você responder.'],
       ['📱', 'Mudar pelo WhatsApp', 'Em ⚙️ → Mensagens automáticas ligue "Mudar pelo WhatsApp" e ponha o número do seu celular pessoal. Dele (ou da conversa com você mesmo) mande "pf reunião até 15h", "pf ausente 2h", "pf férias até 20/11 Carlos 11 98765-4321", "pf voltei", "pf saudação 5 min" ou "pf status". O computador com este WhatsApp aberto faz e responde ✅ quando você não estiver mexendo nele. "pf" de outro número é ignorado.'],
       ['🗓️', 'Meu status (reunião, ausente, férias)', 'Em ⚙️ → Mensagens automáticas escolha Em reunião / Ausente / Férias e até quando (nas férias, quem atende no seu lugar). Cada cliente que chamar recebe UMA mensagem avisando, a qualquer hora. No "até" volta sozinho pra Disponível. Enquanto estiver fora, aparece no cabeçalho do painel.'],
-      ['📨', 'Prometeu mandar', 'Escreveu "já te mando / te envio a tabela / te mando na quarta" ou o cliente pediu "me manda a tabela/foto": o PF anota um lembrete (hoje até 17h ou no dia combinado) e FECHA SOZINHO quando você manda o arquivo, a cotação ou o link na conversa. Passou da hora = aviso 📨 no PF.'],
-      ['📄', 'Material enviado', 'Mandou portfólio, catálogo, tabela ou folheto (arquivo)? O PF guarda que mandou e, quando o cliente responde, a IA resume o retorno e guarda na ficha. Relatório em Vendas → 💡 Ofertas e retorno.'],
-      ['📌', 'Vou verificar', 'Se você escrever "deixa eu ver / vou verificar / já te retorno", o PF cria uma pendência sozinho (com desfazer).'],
-      ['📇', 'Código que não está no PF', 'Se o nome no WhatsApp tem um código entre parênteses que não existe no PF, aparece "Cadastrar no PF" já com o código.']]],
+      ['📨', 'Prometeu mandar', 'Escreveu "já te mando / te envio a tabela / te mando na quarta" ou o cliente pediu "me manda a tabela/foto": o Alt+ anota um lembrete (hoje até 17h ou no dia combinado) e FECHA SOZINHO quando você manda o arquivo, a cotação ou o link na conversa. Passou da hora = aviso 📨 no Alt+.'],
+      ['📄', 'Material enviado', 'Mandou portfólio, catálogo, tabela ou folheto (arquivo)? O Alt+ guarda que mandou e, quando o cliente responde, a IA resume o retorno e guarda na ficha. Relatório em Vendas → 💡 Ofertas e retorno.'],
+      ['📌', 'Vou verificar', 'Se você escrever "deixa eu ver / vou verificar / já te retorno", o Alt+ cria uma pendência sozinho (com desfazer).'],
+      ['📇', 'Código que não está no Alt+', 'Se o nome no WhatsApp tem um código entre parênteses que não existe no Alt+, aparece "Cadastrar no Alt+" já com o código.']]],
     ['Embaixo do painel', [
-      ['📥', 'Importar meus contatos', 'Lê a lista de conversas e traz pro PF (você escolhe quem entra).'],
-      ['📣', 'Disparo pelo PF', 'No PF, Vendas → 📣 Disparo pelo WhatsApp: escolhe a lista (o que chegou, uma marca, um grupo, os sumidos ou uma etiqueta), escreve a mensagem com {nome} e a extensão manda uma por uma, no ritmo que você escolher por hora. Quem já recebeu a mesma oferta fica de fora.'],
-      ['👔', 'Colega da empresa', 'No 👤 Salvar contato, escolha “👔 Colega” pra quem é daqui da empresa: fica guardado no PF, o botão fica roxo, aparece “👔 colega” na lista e ele nunca recebe mensagem automática nem entra nos avisos de cliente.'],
+      ['📥', 'Importar meus contatos', 'Lê a lista de conversas e traz pro Alt+ (você escolhe quem entra).'],
+      ['📣', 'Disparo pelo Alt+', 'No Alt+, Vendas → 📣 Disparo pelo WhatsApp: escolhe a lista (o que chegou, uma marca, um grupo, os sumidos ou uma etiqueta), escreve a mensagem com {nome} e a extensão manda uma por uma, no ritmo que você escolher por hora. Quem já recebeu a mesma oferta fica de fora.'],
+      ['👔', 'Colega da empresa', 'No 👤 Salvar contato, escolha “👔 Colega” pra quem é daqui da empresa: fica guardado no Alt+, o botão fica roxo, aparece “👔 colega” na lista e ele nunca recebe mensagem automática nem entra nos avisos de cliente.'],
       ['⏳', 'Tenho pendência com esse contato', 'Botão direito na conversa (na lista da esquerda) → “⏳ Tenho pendência com esse contato”: escreve o que ficou pendente (opcional), vai pras Pendências (e pro ☀️ Meu dia, se for cliente) e põe um ⏳ ao lado do nome — mesmo que a conversa fique como lida. Na barra de cima aparece “⏳ pendência N” pra filtrar. Resolveu: botão direito → “✔ Resolvi a pendência”.'],
-      ['🗂️', 'Mandar pro mapa', 'Pedido do cliente com peça sem saldo ou sem cadastro: no selo 📄 do balão ou na aba Cotação aparece “🗂️ Mandar pro mapa”. Confere as peças e os fornecedores (vêm marcados os que trabalham com o tipo/marca), vê a mensagem de cada um e: 💬 Criar e mandar (cria o mapa no PF, avisa os compradores e manda pros vendedores dos fornecedores), 📋 Criar e copiar, ou Só criar o mapa. Se você já falou com o fornecedor hoje, a mensagem vai sem o “Bom dia”. A resposta dele vira o selo 📥 lançar no mapa.'],
+      ['🗂️', 'Mandar pro mapa', 'Pedido do cliente com peça sem saldo ou sem cadastro: no selo 📄 do balão ou na aba Cotação aparece “🗂️ Mandar pro mapa”. Confere as peças e os fornecedores (vêm marcados os que trabalham com o tipo/marca), vê a mensagem de cada um e: 💬 Criar e mandar (cria o mapa no Alt+, avisa os compradores e manda pros vendedores dos fornecedores), 📋 Criar e copiar, ou Só criar o mapa. Se você já falou com o fornecedor hoje, a mensagem vai sem o “Bom dia”. A resposta dele vira o selo 📥 lançar no mapa.'],
       ['📦', 'Tem pedido pra enviar', 'Botão direito na conversa (na lista da esquerda) → “📦 Tem pedido pra enviar”: cria o lembrete nas Pendências (e no ☀️ Meu dia, se for cliente) e põe um 📦 ao lado do nome. Quando mandar, botão direito → “✔ Pedido enviado” tira a marca.'],
-      ['🏷️', 'Plaqueta pra Máquinas', 'Botão direito na FOTO de uma plaqueta → “🏷️ Mandar a plaqueta pra Máquinas”: o PF lê marca, modelo, série, ano e componentes, você confere e grava — a máquina é criada ou completada em 🚜 Máquinas, com a foto da plaqueta.'],
-      ['👤', 'Salvar contato', 'Botão verde ao lado do nome da conversa: escreve o nome, a empresa (procura nos clientes do PF) e o código do JBoss — vira "Fulano - Empresa (código)". Salva no PF (o contato entra no cadastro do cliente, mesmo sem número) e já salva/renomeia o contato no WhatsApp com esse nome, com o "Sincronizar no telefone" ligado (vai pra agenda do celular também). Quer só no WhatsApp? “📱 Só no WhatsApp” renomeia/salva o contato lá (e no celular) sem gravar nada no PF. Tem também o GRUPO do cliente (Linha Amarela, Agrícola… — vai pro cadastro), o CARGO e o CNPJ (CNPJ que ainda não é cliente = entra no PF como pré-cadastro 🌱 com os dados da Receita); se a empresa ainda não está no PF, aparece “➕ Criar cliente no PF”, que já cria o cadastro com esse contato. E quando o contato não está no PF e o cliente mandou o CNPJ na conversa, a aba Cliente mostra “➕ Cadastrar no PF” já com esse CNPJ.'],
-      ['↕️', 'Mudar o PF de altura', 'Segure e arraste a coluna de botões do PF (ou o "PF" minimizado) pra cima ou pra baixo. Fica guardado.'],
-      ['🧠', 'Entender com IA', 'Na aba Cotação: quando o cliente pede pelo NOME da peça ("kit de vedação da 28000, transmissão e conversor"), a IA separa peça, quantidade e máquina e o PF procura nas Aplicações e no estoque. Confira antes de mandar.'],
+      ['🏷️', 'Plaqueta pra Máquinas', 'Botão direito na FOTO de uma plaqueta → “🏷️ Mandar a plaqueta pra Máquinas”: o Alt+ lê marca, modelo, série, ano e componentes, você confere e grava — a máquina é criada ou completada em 🚜 Máquinas, com a foto da plaqueta.'],
+      ['👤', 'Salvar contato', 'Botão verde ao lado do nome da conversa: escreve o nome, a empresa (procura nos clientes do Alt+) e o código do JBoss — vira "Fulano - Empresa (código)". Salva no Alt+ (o contato entra no cadastro do cliente, mesmo sem número) e já salva/renomeia o contato no WhatsApp com esse nome, com o "Sincronizar no telefone" ligado (vai pra agenda do celular também). Quer só no WhatsApp? “📱 Só no WhatsApp” renomeia/salva o contato lá (e no celular) sem gravar nada no Alt+. Tem também o GRUPO do cliente (Linha Amarela, Agrícola… — vai pro cadastro), o CARGO e o CNPJ (CNPJ que ainda não é cliente = entra no Alt+ como pré-cadastro 🌱 com os dados da Receita); se a empresa ainda não está no Alt+, aparece “➕ Criar cliente no Alt+”, que já cria o cadastro com esse contato. E quando o contato não está no Alt+ e o cliente mandou o CNPJ na conversa, a aba Cliente mostra “➕ Cadastrar no Alt+” já com esse CNPJ.'],
+      ['↕️', 'Mudar o Alt+ de altura', 'Segure e arraste a coluna de botões do Alt+ (ou o "Alt+" minimizado) pra cima ou pra baixo. Fica guardado.'],
+      ['🧠', 'Entender com IA', 'Na aba Cotação: quando o cliente pede pelo NOME da peça ("kit de vedação da 28000, transmissão e conversor"), a IA separa peça, quantidade e máquina e o Alt+ procura nas Aplicações e no estoque. Confira antes de mandar.'],
       ['📝', 'Resumir a conversa', 'Na aba Cliente: a IA escreve o que o cliente pediu e a próxima ação. Você corrige e grava na ficha do CRM (e no ☀️ Meu dia).'],
       ['📥', 'Resposta do fornecedor', 'Na conversa de um fornecedor com mapa esperando preço: "Lançar a resposta dele no mapa" junta o que ele mandou (texto e fotos) e abre o mapa já lido. Confira e aperte Lançar.'],
       ['📞', 'Buscar números que faltam', 'Abre cada conversa dos contatos salvos sem número e pega o telefone. Clique de novo pra parar.']]]
@@ -831,8 +831,8 @@
   function montar() {
     if (P) return;
     P = document.createElement('div'); P.id = 'pfwa';
-    P.innerHTML = '<div class="pfwa-aba" title="PartsFlow">PF</div><div class="pfwa-caixa"><div class="pfwa-cab">' + logoSvg('#fff', '#0F1F35') +
-      '<div class="pfwa-cabt"><b>PartsFlow</b><span class="pfwa-con" data-acao="conexao" title="Ligação com o PartsFlow">…</span><small class="pfwa-cabsub"></small></div>' + /* 23.2 - opção B: 3 botões iguais com ícone de traço fino; A|D foi pras Configurações */
+    P.innerHTML = '<div class="pfwa-aba" title="Alt+Parts">Alt+</div><div class="pfwa-caixa"><div class="pfwa-cab">' + logoSvg('#fff', '#0F1F35') +
+      '<div class="pfwa-cabt"><b>Alt+Parts</b><span class="pfwa-con" data-acao="conexao" title="Ligação com o Alt+Parts">…</span><small class="pfwa-cabsub"></small></div>' + /* 23.2 - opção B: 3 botões iguais com ícone de traço fino; A|D foi pras Configurações */
       '<i class="pfwa-ajd pfwa-ib" data-acao="config" title="Configurações — ligar e desligar cada função"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 0 1-4 0v-.1a1.6 1.6 0 0 0-2.6-1.1l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3.6 14H3a2 2 0 0 1 0-4h.1a1.6 1.6 0 0 0 1.1-2.6l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 10 3.6V3a2 2 0 0 1 4 0v.1a1.6 1.6 0 0 0 2.6 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.6 1.6 0 0 0 20.4 10H21a2 2 0 0 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg></i><i class="pfwa-ajd pfwa-ib" data-acao="ajuda" title="Como funciona cada coisa"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14"/><path d="M12 17.5h.01"/></svg></i><span class="pfwa-x pfwa-ib" title="Recolher"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span></div>' +
       '<div class="pfwa-lote"></div><div class="pfwa-clih"></div><div class="pfwa-tabs"></div><div class="pfwa-corpo"></div><div class="pfwa-ft"></div>'+ // 14.0 - cliente fixo em cima + 2 botões presos embaixo
       '<div class="pfwa-rod pfwa-rod-vazio"><span class="pfwa-rodst"></span></div></div>';
@@ -952,7 +952,7 @@
     if (ac === 'conexao') { if (conEst === 'off') { msg({ t: 'abrirPF' }); setTimeout(conChecar, 6000); return; } conPintar(''); conChecar(); updChecar(true); return; } // 27.7 - clicar na versão também procura atualização
     // 24.8 - A pedido do Vitor ("coloca para abrir o PF em nova guia… para qnd fechar eu abrir de novo, por aqui"): o "PF" da linha do título abre o PartsFlow
     // (já aberto = vai pra guia dele; fechado = guia nova). A pílula "PF fechado" do painel também abre.
-    if (ac === 'abrirPF') { msg({ t: 'abrirPF' }).then(function (r) { try { var d = document.createElement('div'); d.className = 'pfwa-svtoast'; d.textContent = (r && r.r === 'ja') ? '✔ O PartsFlow já está aberto numa guia' : '✔ Abrindo o PartsFlow numa guia atrás — pode continuar aqui'; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 3000); } catch (e) { } }); setTimeout(conChecar, 6000); updChecar(false); return; } /* 25.4 - abre atrás, sem trocar de guia */
+    if (ac === 'abrirPF') { msg({ t: 'abrirPF' }).then(function (r) { try { var d = document.createElement('div'); d.className = 'pfwa-svtoast'; d.textContent = (r && r.r === 'ja') ? '✔ O Alt+Parts já está aberto numa guia' : '✔ Abrindo o Alt+Parts numa guia atrás — pode continuar aqui'; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 3000); } catch (e) { } }); setTimeout(conChecar, 6000); updChecar(false); return; } /* 25.4 - abre atrás, sem trocar de guia */
     if (ac === 'visSet') { visual = arg === 'D' ? 'D' : 'A'; chrome.storage.local.set({ visual: visual }); pinta(); return; } // 23.2
     if (ac === 'ajuda') { ajuda = !ajuda; config = false; abrirPainel(); pinta(); return; }
     if (ac === 'sino') { avisoLigado = !avisoLigado; chrome.storage.local.set({ avisoLigado: avisoLigado }); pinta(); marcaCot(); if (!avisoLigado && AV) AV.style.display = 'none'; else vigiar(); return; }
@@ -962,7 +962,7 @@
     if (ac === 'railGrp') { railGrpAbrir(arg, b); return; } if (ac === 'railMais') { railMaisAbrir(b); return; } // 17.0
     if (ac === 'crmHoje') { crmHojeAbrir(); return; } // 9.3 - 📒 relatório do CRM
     if (ac === 'focoPop') { focoPopAbrir(b); return; } // 26.6
-    if (ac === 'fhEntrar' && !FH.login) { msg({ t: 'acao', acao: 'irTela', arg: 'fotos', focar: true }); cmToast('📷 Abrindo as Fotos de hoje no PF'); return; } // 26.6 · 27.2 - A pedido do Vitor ("eu clico e não abre nada"): traz a aba do PF pra frente
+    if (ac === 'fhEntrar' && !FH.login) { msg({ t: 'acao', acao: 'irTela', arg: 'fotos', focar: true }); cmToast('📷 Abrindo as Fotos de hoje no Alt+'); return; } // 26.6 · 27.2 - A pedido do Vitor ("eu clico e não abre nada"): traz a aba do PF pra frente
     if (ac === 'fhEntrar') { try { chrome.runtime.sendMessage({ t: 'abrirUrl', url: FH.url }); } catch (e) { } msg({ t: 'acao', acao: 'fhEntrei', arg: {} }); FH.login = false; fhPintar(); cmToast('Abrindo a pasta da Encopel — entre na conta da Microsoft e pode fechar a aba'); return; } // 26.3
     if (ac === 'crmDesf') { crmDesf(b, arg); return; }
     if (ac === 'crmVarrer') { crmVarrer(b); return; }
@@ -977,9 +977,9 @@
       b.disabled = false; b.textContent = o0;
       if (!res || res.erro) { if (st) st.textContent = ''; flash(b, (res && res.erro) || 'Não consegui ler'); return; }
       if (motorOk || await motorChecar()) { try { progSet(st, '📞 Juntando os números dos contatos…', 0, 0); var rcI = await motor('contatos', {}, 120000), mapI = {}; (rcI && rcI.l || []).forEach(function (c) { if (c.tel) mapI[c.nome] = c.tel; }); res.lista.forEach(function (x) { if (!x.tel && mapI[x.nome]) x.tel = mapI[x.nome]; }); } catch (e) { } } // 4.58
-      if (st) st.textContent = res.lista.length + ' contatos — abrindo o PF…';
+      if (st) st.textContent = res.lista.length + ' contatos — abrindo o Alt+…';
       var r = await msg({ t: 'acao', acao: 'importarContatos', focar: true, arg: { lista: res.lista } });
-      if (st) st.textContent = (r && r.ok) ? '✔ Confira a lista no PF' : 'Abra uma aba do PF primeiro';
+      if (st) st.textContent = (r && r.ok) ? '✔ Confira a lista no Alt+' : 'Abra uma aba do Alt+ primeiro';
       return;
     }
     if (ac === 'b-curta') { qkAbrir(qkSelAntes ? [qkSelAntes] : null); return; } // 4.78
@@ -1093,7 +1093,7 @@
     if (cotando) return; cotando = true; cotErro = ''; cot = null; pintaCorpo();
     var r = await msg({ t: 'acao', acao: 'cotarIA', arg: { k: resp && resp.k, contato: resp && resp.contato, msgs: msgsPedido() } });
     cotando = false;
-    if (!r || r.erro) cotErro = r && r.erro === 'ia' ? 'A IA não respondeu: ' + (r.msg || '') : r && r.erro === 'semResposta' ? 'A IA demorou demais. Tente de novo.' : 'O PF não respondeu. Dê F5 na aba do PartsFlow.';
+    if (!r || r.erro) cotErro = r && r.erro === 'ia' ? 'A IA não respondeu: ' + (r.msg || '') : r && r.erro === 'semResposta' ? 'A IA demorou demais. Tente de novo.' : 'O Alt+ não respondeu. Dê F5 na aba do Alt+Parts.';
     else cot = r;
     pintaCorpo();
   }
@@ -1102,7 +1102,7 @@
   async function clGerar(modo) {
     if (clIndo) return; clIndo = true; clR = null; clConv = ultimo; pintaCorpo();
     var r = await msg({ t: 'acao', acao: 'cadLink', arg: { k: resp && resp.k, modo: modo, pessoa: (typeof pessoaComprador === 'function' && pessoaComprador()) || '' } });
-    clIndo = false; clR = r && r.ok ? r : { erro: (r && r.erro) || 'O PF não respondeu.' }; pintaCorpo();
+    clIndo = false; clR = r && r.ok ? r : { erro: (r && r.erro) || 'O Alt+ não respondeu.' }; pintaCorpo();
   }
   function clHtml(r) {
     if (!r || !r.k) return '';
@@ -1112,12 +1112,12 @@
     if (clR && clR.erro) h += '<div class="pfwa-nada" style="color:#C00000">' + esc(clR.erro) + '</div>';
     if (clR && clR.msg) return h + '<div class="pfwa-nada" style="white-space:pre-wrap;margin-bottom:6px">' + esc(clR.msg) + '</div><div class="pfwa-bots"><button class="pfwa-verde" data-acao="clPor">💬 Pôr na conversa</button><button data-acao="clCopiar">📋 Copiar</button><button data-acao="clX">✕</button></div></div>';
     return h + '<div class="pfwa-bots"><button data-acao="clGerar" data-arg="novo_vista">💵 Novo à vista</button><button data-acao="clGerar" data-arg="novo_prazo">📅 Novo a prazo</button><button data-acao="clGerar" data-arg="reanalise">⛔ Reanálise</button></div>'
-      + '<div class="pfwa-nada" style="margin-top:4px">O cliente abre no celular, confere o que já temos, completa e anexa os documentos. Chega sozinho no PF.</div></div>';
+      + '<div class="pfwa-nada" style="margin-top:4px">O cliente abre no celular, confere o que já temos, completa e anexa os documentos. Chega sozinho no Alt+.</div></div>';
   }
   async function resumir() {
     if (resumindo) return; resumindo = true; resumoR = null; pintaCorpo();
     var r = await msg({ t: 'acao', acao: 'resumir', arg: { k: resp && resp.k, contato: resp && resp.contato, msgs: lerMensagens() } });
-    resumindo = false; resumoR = r && r.ok ? r : { erro: (r && (r.erro === 'semResposta' ? 'A IA demorou demais. Tente de novo.' : r.erro)) || 'O PF não respondeu.' };
+    resumindo = false; resumoR = r && r.ok ? r : { erro: (r && (r.erro === 'semResposta' ? 'A IA demorou demais. Tente de novo.' : r.erro)) || 'O Alt+ não respondeu.' };
     pintaCorpo();
   }
   function resumoHtml(r) {
@@ -1138,7 +1138,7 @@
     if (b.tagName === 'BUTTON') b.disabled = true; if (ico) cmToast('📥 Lendo a conversa…'); else b.textContent = 'Lendo a conversa…';
     var ims = []; for (var ii = 0; ii < col.imgs.length; ii++) { var du = await urlParaDataUrl(col.imgs[ii]); if (du) ims.push(du); }
     await msg({ t: 'acao', acao: 'respForn', focar: true, arg: { mapa: pr[0], fid: pr[1], texto: col.texto, imgs: ims } });
-    if (b.tagName === 'BUTTON') b.disabled = false; fl(b, '✔ Abri no PF — confira e lance');
+    if (b.tagName === 'BUTTON') b.disabled = false; fl(b, '✔ Abri no Alt+ — confira e lance');
   }
   // 4.54 - A pedido do Vitor ("e quando ele responder, pra subir a cotação pro mapa precisa ser manual?"): fornecedor com mapa esperando respondeu =
   // selo "📥 lançar no mapa" no balão dele (clique = o PF lê e mostra pra conferir) + aviso na barra do PF (abrindo a conversa ou vendo pela lista).
@@ -1156,7 +1156,7 @@
       var s = el.querySelector(':scope > .pfwa-rfselo');
       if (!s) { s = document.createElement('span'); s.className = 'pfwa-rfselo'; if (getComputedStyle(el).position === 'static') el.style.position = 'relative'; el.appendChild(s);
         ['pointerdown', 'mousedown', 'mouseup', 'pointerup', 'mouseover', 'mouseenter'].forEach(function (tp) { s.addEventListener(tp, function (ev) { ev.stopPropagation(); }, false); }); }
-      if (!s._ocup) seloIco(s, 'mapa', '#1F5FA8', 'Lançar a resposta no mapa ' + num + ' — o PF lê preço e prazo pra você conferir', 0, false); // 25.8
+      if (!s._ocup) seloIco(s, 'mapa', '#1F5FA8', 'Lançar a resposta no mapa ' + num + ' — o Alt+ lê preço e prazo pra você conferir', 0, false); // 25.8
       var sp = el.querySelector(':scope > .pfwa-selo'); s.style.left = sp ? ('calc(100% + ' + (10 + sp.offsetWidth) + 'px)') : '';
       s.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); s._ocup = 1; respFornIr(bt.arg, s).then(function () { setTimeout(function () { s._ocup = 0; }, 2400); }); };
       var pr = String(bt.arg).split('|'); rfAvisar(pr[0], pr[1], contatoAt.nome, contatoAt.nome + '|' + rrTxt(el).slice(0, 60));
@@ -1197,8 +1197,8 @@
     var it = function (a, ic, t, sub) { return '<div class="pfwa-smi" data-sm="' + a + '"><span class="pfwa-smic">' + ic + '</span><div><b>' + t + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div></div>'; };
     var h = '<div class="pfwa-smt">' + nomes[tipo] + ' — entendeu errado?</div>';
     if (tipo === 'rf') h += it('rfCot', '📄', 'Não é resposta — é pedido de cotação', 'some daqui e abre pra cotar') + it('rfMsg', '🙈', 'Não é resposta pro mapa', 'esconde só nesta mensagem') + it('rfCont', '🙅', 'Esse contato não responde mapa', 'nunca mais mostra nele (vale pra equipe)');
-    if (tipo === 'cot' && selo.classList.contains('ok')) h += it('cotDel', '🗑', 'Excluir a cotação criada', 'apaga no PF a cotação que essa mensagem criou'); // 13.3
-    h += it('regras', '⚙️', 'Abrir as regras no PF', 'ver e ajustar o que a extensão entende');
+    if (tipo === 'cot' && selo.classList.contains('ok')) h += it('cotDel', '🗑', 'Excluir a cotação criada', 'apaga no Alt+ a cotação que essa mensagem criou'); // 13.3
+    h += it('regras', '⚙️', 'Abrir as regras no Alt+', 'ver e ajustar o que a extensão entende');
     SMN.innerHTML = h; SMN.style.display = 'block';
     var w = SMN.offsetWidth || 280, hh = SMN.offsetHeight || 160;
     SMN.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, ev.clientX)) + 'px';
@@ -1210,11 +1210,11 @@
       var arg = { texto: selo && selo._t || '', k: resp && resp.k, desde: (selo && spFeitos[selo._h]) || 0 };
       var r = await msg({ t: 'acao', acao: 'cotExcluirWa', arg: arg });
       if (!r || r.erro) { cmToast(naoDeu()); return; } if (!r.ok) { cmToast(r.msg || 'Não deu'); return; }
-      if (!confirm('Excluir no PF a cotação nº ' + (r.num || '?') + (r.cliente ? ' (' + r.cliente + ')' : '') + ' com ' + r.n + ' ite' + (r.n === 1 ? 'm' : 'ns') + '?')) return;
+      if (!confirm('Excluir no Alt+ a cotação nº ' + (r.num || '?') + (r.cliente ? ' (' + r.cliente + ')' : '') + ' com ' + r.n + ' ite' + (r.n === 1 ? 'm' : 'ns') + '?')) return;
       arg.ok = 1; var r2 = await msg({ t: 'acao', acao: 'cotExcluirWa', arg: arg });
       if (!r2 || !r2.ok) { cmToast((r2 && r2.msg) || naoDeu()); return; }
       if (selo) { delete spFeitos[selo._h]; try { sessionStorage.setItem('pfwa_sp_feitos', JSON.stringify(spFeitos)); } catch (er) { } selo._f = null; }
-      selosVigiar(); cmToast('🗑 Cotação nº ' + (r2.num || '') + ' excluída no PF');
+      selosVigiar(); cmToast('🗑 Cotação nº ' + (r2.num || '') + ' excluída no Alt+');
     })(); return; }
     if (a === 'regras') { msg({ t: 'acao', acao: 'extCfgAbrir', focar: true, arg: tipo === 'rf' ? 'rf' : tipo === 'an' ? 'pedido' : '' }); return; }
     if (a === 'rfMsg' || a === 'rfCot') { if (el) { rfIgn[rfHashEl(el)] = Date.now(); try { sessionStorage.setItem('pfwa_rfign', JSON.stringify(rfIgn)); } catch (e) { } } if (selo) selo.remove();
@@ -1302,7 +1302,7 @@
     cotArgs = { k: resp && resp.k, contato: resp && resp.contato, msgs: msgsPedido() };
     var r = await msg({ t: 'acao', acao: 'cotar', arg: cotArgs });
     cotando = false;
-    if (!r || r.erro) { cotErro = r && r.erro === 'semPF' ? 'Abra o PartsFlow numa aba deste Chrome (já logado).' : r && r.erro === 'pfF5' ? 'Dê F5 na aba do PartsFlow (a extensão foi atualizada depois que ele abriu).' : 'O PF não respondeu. Dê F5 na aba do PartsFlow.'; }
+    if (!r || r.erro) { cotErro = r && r.erro === 'semPF' ? 'Abra o Alt+Parts numa aba deste Chrome (já logado).' : r && r.erro === 'pfF5' ? 'Dê F5 na aba do Alt+Parts (a extensão foi atualizada depois que ele abriu).' : 'O Alt+ não respondeu. Dê F5 na aba do Alt+Parts.'; }
     else cot = r;
     pintaCorpo(); carregTent.cot = 0; carregDeNovo('cot');
   }
@@ -1313,17 +1313,17 @@
     var novo = window.prompt('Código certo (o cliente escreveu ' + o.cod + '):', o.cod); if (novo === null) return;
     novo = String(novo).trim().toUpperCase(); if (!novo || novo === String(o.cod).toUpperCase()) return;
     var qq = window.prompt('Quantidade:', o.qtd); if (qq === null) return; var q = Math.max(1, parseInt(qq, 10) || o.qtd || 1);
-    cmToast('Buscando ' + novo + ' no PF…');
+    cmToast('Buscando ' + novo + ' no Alt+…');
     var r = await msg({ t: 'acao', acao: 'cotar', arg: { k: resp && resp.k, contato: resp && resp.contato, msgs: [], itensDiretos: [{ cod: novo, qtd: q }] } });
     var x = r && !r.erro && r.itens && r.itens[0];
     if (!x) { cmToast(naoDeu()); return; }
     var de = String(o.codCli || o.cod); x.codCli = de; x.corrigido = 1; cot.itens[i] = x;
     refazResposta(); pintaCorpo();
     // salvar como regra: da próxima vez o PF já lê o certo (vale aqui, no selo 📄 e no Leitor de Peças)
-    if (x.achou && window.confirm('✔ Trocado por ' + x.cod + '.\n\nSalvar como regra?\nDa próxima vez que o cliente mandar ' + de + ', o PF já lê ' + x.cod + '.')) {
+    if (x.achou && window.confirm('✔ Trocado por ' + x.cod + '.\n\nSalvar como regra?\nDa próxima vez que o cliente mandar ' + de + ', o Alt+ já lê ' + x.cod + '.')) {
       var rr = await msg({ t: 'acao', acao: 'jbCorrigir', arg: { de: de, para: x.cod, qtd: q } });
       cmToast(rr && rr.ok ? '🧠 Regra salva: ' + de + ' → ' + x.cod : naoDeu());
-    } else cmToast(x.achou ? '✔ Trocado por ' + x.cod + ' (só desta vez)' : '⚠ ' + novo + ' também não está no PF');
+    } else cmToast(x.achou ? '✔ Trocado por ' + x.cod + ' (só desta vez)' : '⚠ ' + novo + ' também não está no Alt+');
   }
   function refazResposta() {
     if (!cot) return; var nome = (resp && resp.contato || '').split(' ')[0], tot = 0;
@@ -1361,7 +1361,7 @@
     if (!det.length) return '<div class="pfwa-somask" style="flex:0 0 100%;width:100%;box-sizing:border-box;margin:4px 0 2px;font-size:12px"><a href="#" data-pfsomabrir="' + ctx + '" style="color:#1F4E79;font-weight:700;text-decoration:none">🏷️ Cotar só uma marca…</a>' +
       '<span data-pfsomcx="' + ctx + '" style="display:none"> <input data-pfsomtx="' + ctx + '" placeholder="ex.: Spicer, Fleet" style="width:130px;padding:3px 6px;border:1px solid #c9d3df;border-radius:6px;font-size:12px"> <button data-pfsomok="' + ctx + '" style="padding:3px 9px;border-radius:6px;border:0;background:#1F4E79;color:#fff;font-weight:700;font-size:12px;cursor:pointer">OK</button></span></div>';
     var on = !!(r.soMarca && r.soMarca.length);
-    return '<label class="pfwa-todas pfwa-som" title="O cliente pediu só essa marca. Marcado: cota só ela e a regra fica só nesta cotação no PF (não vai pro Assistente nem pro cadastro)"><input type="checkbox" data-pfsom="' + ctx + '"' + (on ? ' checked' : '') + '> 🏷️ Cliente pediu <b>só ' + esc(det.join(' / ')) + '</b> — cotar só essa marca</label>';
+    return '<label class="pfwa-todas pfwa-som" title="O cliente pediu só essa marca. Marcado: cota só ela e a regra fica só nesta cotação no Alt+ (não vai pro Assistente nem pro cadastro)"><input type="checkbox" data-pfsom="' + ctx + '"' + (on ? ' checked' : '') + '> 🏷️ Cliente pediu <b>só ' + esc(det.join(' / ')) + '</b> — cotar só essa marca</label>';
   }
   document.addEventListener('change', async function (e) {
     var t = e.target; if (!t || !t.hasAttribute || !t.hasAttribute('data-pfsom')) return;
@@ -1386,7 +1386,7 @@
     var ok = t.closest('[data-pfsomok]'); if (ok) { e.preventDefault(); e.stopPropagation(); var c2 = ok.getAttribute('data-pfsomok'), inp = ok.parentNode.querySelector('input'); soMarcaDigitada(c2, inp && inp.value); }
   }, true);
   document.addEventListener('keydown', function (e) { var t = e.target; if (e.key === 'Enter' && t && t.hasAttribute && t.hasAttribute('data-pfsomtx')) { e.preventDefault(); e.stopPropagation(); soMarcaDigitada(t.getAttribute('data-pfsomtx'), t.value); } }, true);
-  function todasHtml() { return '<label class="pfwa-todas" title="A cotação no PF já vem com todas as marcas que tiver de cada código (uma linha por marca)"><input type="checkbox" data-pftodas' + (TODAS ? ' checked' : '') + '> Cotar <b>todas as marcas</b> de cada código</label>'; }
+  function todasHtml() { return '<label class="pfwa-todas" title="A cotação no Alt+ já vem com todas as marcas que tiver de cada código (uma linha por marca)"><input type="checkbox" data-pftodas' + (TODAS ? ' checked' : '') + '> Cotar <b>todas as marcas</b> de cada código</label>'; }
   document.addEventListener('change', function (e) { var t = e.target; if (t && t.hasAttribute && t.hasAttribute('data-pftodas')) { TODAS = !!t.checked; try { chrome.storage.local.set({ todasFichas: TODAS }); } catch (er) { } document.querySelectorAll('input[data-pftodas]').forEach(function (x) { x.checked = TODAS; }); try { if (SP && SP.style.display !== 'none' && spR) spPinta(); if (cot) pintaCorpo(); } catch (er2) { } } }, true);
   function itensPF(lista) {
     return (lista || []).filter(function (o) { return o.cod; }).map(function (o) {
@@ -1398,7 +1398,7 @@
   function abrirCot(pdf, min) {
     if (!cot) return;
     msg({ t: 'acao', acao: 'abrirCot', focar: !min, arg: { minimizar: !!min, k: resp && resp.k, pessoa: pessoaComprador(), pdf: !!pdf, todas: TODAS, soMarca: cot.soMarca || [], itens: itensPF(cot.itens) } });
-    if (min) cmToast('✔ Cotação criada no PF (minimizada)');
+    if (min) cmToast('✔ Cotação criada no Alt+ (minimizada)');
   }
   async function buscarSaldo(cod) { cod = String(cod || '').trim(); if (!cod) return; saldoR = { cod: cod, carregando: 1 }; pintaCorpo(); var r = await msg({ t: 'acao', acao: 'saldo', arg: cod }); saldoR = r && !r.erro ? r : { cod: cod, erro: 1 }; pintaCorpo(); }
 
@@ -1423,12 +1423,12 @@
   }
   function vazioHtml() {
     var r = resp;
-    if (!contatoAt) return '<div class="pfwa-vazio">Abra uma conversa pra ver o que o PF sabe desse contato.</div>';
-    if (!r) return '<div class="pfwa-vazio">Procurando no PF…</div>';
-    if (r.erro === 'semPF') return '<div class="pfwa-vazio">Abra o <b>PartsFlow</b> numa aba deste Chrome (já logado) pra ver quem é esse contato.</div>';
-    if (r.erro === 'pfF5') return '<div class="pfwa-vazio">A aba do <b>PartsFlow</b> está aberta, mas não respondeu.<br><b>Dê F5 nela</b> (a extensão foi atualizada depois que ela abriu) e volte aqui.</div>';
+    if (!contatoAt) return '<div class="pfwa-vazio">Abra uma conversa pra ver o que o Alt+ sabe desse contato.</div>';
+    if (!r) return '<div class="pfwa-vazio">Procurando no Alt+…</div>';
+    if (r.erro === 'semPF') return '<div class="pfwa-vazio">Abra o <b>Alt+Parts</b> numa aba deste Chrome (já logado) pra ver quem é esse contato.</div>';
+    if (r.erro === 'pfF5') return '<div class="pfwa-vazio">A aba do <b>Alt+Parts</b> está aberta, mas não respondeu.<br><b>Dê F5 nela</b> (a extensão foi atualizada depois que ela abriu) e volte aqui.</div>';
     if (r.erro === 'recarregar') return '<div class="pfwa-vazio">A extensão foi atualizada — aperte <b>F5</b> nesta aba.</div>';
-    if (r.erro) return '<div class="pfwa-vazio">O PF não respondeu. Dê <b>F5</b> na aba do PartsFlow.</div>';
+    if (r.erro) return '<div class="pfwa-vazio">O Alt+ não respondeu. Dê <b>F5</b> na aba do Alt+Parts.</div>';
     if (r.grupo) return '<div class="pfwa-vazio">Conversa em grupo.</div>';
     if (r.tipo === 'colega') return '<div class="pfwa-vazio">👔 <b>' + esc(r.titulo || '') + '</b> é colega da empresa (' + esc(r.emp || 'Triex') + (r.cargo ? ' · ' + esc(r.cargo) : '') + ').<br>Não recebe mensagem automática e não entra nos avisos de cliente.<br><small>Pra mudar: clique no 👤 ao lado do nome.</small></div>'; // 4.91
     return '';
@@ -1444,7 +1444,7 @@
     var av = (r.avisos || []).length; if (r.tipo === 'cliente' && av && aba !== 'cli') ch.push('<span class="r pfwa-cl" data-acao="aba" data-arg="cli">⚠ ' + av + ' aviso' + (av > 1 ? 's' : '') + '</span>');
     if (aba === 'cot' && cot && cot.margem != null) ch.push('<span>margem ' + cot.margem + '%</span>');
     // 23.3 - A pedido do Vitor ("um atalho aqui, que leve direto para o cadastro da entidade… ver ou mudar alguma coisa"): ✏️ Cadastro abre o cadastro no PF
-    if (r.tipo === 'cliente' && r.k) ch.push('<span class="pfwa-cl pfwa-cad" data-acao="cadAbrirK" data-arg="' + esc(r.k) + '" title="Abrir o cadastro deste cliente no PF">✏️ Cadastro ›</span>');
+    if (r.tipo === 'cliente' && r.k) ch.push('<span class="pfwa-cl pfwa-cad" data-acao="cadAbrirK" data-arg="' + esc(r.k) + '" title="Abrir o cadastro deste cliente no Alt+">✏️ Cadastro ›</span>');
     if (ch.length) h += '<div class="pfwa-chips">' + ch.join('') + '</div>';
     return h;
   }
@@ -1464,7 +1464,7 @@
     var n = RG.lista ? RG.lista.length : (r.nRegras || 0);
     var h = '<div class="pfwa-bloco pfwa-rg" id="pfwa-rgb"><div class="pfwa-bt">🤖 Regras do Assistente pra este cliente' + (n ? ' (' + n + ')' : '') + '<span class="pfwa-btl" data-acao="rgTog">' + (RG.ab ? 'fechar ▴' : (n ? 'ver / incluir ›' : '+ incluir regra')) + '</span></div>';
     if (!RG.ab) return h + '</div>';
-    if (RG.car && !RG.lista) return h + '<div class="pfwa-nada">Lendo no PF…</div></div>';
+    if (RG.car && !RG.lista) return h + '<div class="pfwa-nada">Lendo no Alt+…</div></div>';
     if (RG.msg) h += '<div class="pfwa-nada" style="color:#b42318">' + esc(RG.msg) + '</div>';
     (RG.lista || []).forEach(function (x) {
       h += '<div class="pfwa-rgl' + (x.on ? '' : ' off') + '"><span class="pfwa-rgdot' + (x.on ? ' on' : '') + '"' + (RG.pode ? ' data-acao="rgOn" data-arg="' + esc(x.id) + '" title="' + (x.on ? 'Desligar' : 'Ligar') + '"' : '') + '></span>' +
@@ -1545,7 +1545,7 @@
   // 4.48 - 🔍 código quase igual: o cliente pode ter digitado errado (3-3-5571X → 3-3-6571X). Clicar = a resposta pergunta "não seria o X?"
   function parecHtml(o, i) {
     if (o.achou || !(o.parecidos || []).length) return '';
-    return '<div class="pfwa-mps">🔍 seria: ' + o.parecidos.map(function (x, j) { return '<span class="pfwa-mpc' + (x.saldo > 0 ? '' : ' z') + (o.perg === x.cod ? ' on' : '') + '" data-acao="parec" data-arg="' + i + '|' + j + '" title="' + esc(x.como) + (x.marca ? ' · ' + esc(x.marca) : '') + (x.saldo > 0 ? ' · saldo ' + x.saldo : ' · sem saldo') + ' — clique pra escolher: a resposta pergunta "não seria o X?" e a cotação no PF já entra com ele">' + (o.perg === x.cod ? '✔ ' : '') + esc(x.cod) + '</span>'; }).join(' ') + (o.perg ? '<div style="font-size:11px;color:#1F7A3A;margin-top:3px">✔ na cotação vai o ' + esc(o.perg) + ' (o ' + esc(o.cod) + ' fica como código do cliente)</div>' : '') + '</div>';
+    return '<div class="pfwa-mps">🔍 seria: ' + o.parecidos.map(function (x, j) { return '<span class="pfwa-mpc' + (x.saldo > 0 ? '' : ' z') + (o.perg === x.cod ? ' on' : '') + '" data-acao="parec" data-arg="' + i + '|' + j + '" title="' + esc(x.como) + (x.marca ? ' · ' + esc(x.marca) : '') + (x.saldo > 0 ? ' · saldo ' + x.saldo : ' · sem saldo') + ' — clique pra escolher: a resposta pergunta "não seria o X?" e a cotação no Alt+ já entra com ele">' + (o.perg === x.cod ? '✔ ' : '') + esc(x.cod) + '</span>'; }).join(' ') + (o.perg ? '<div style="font-size:11px;color:#1F7A3A;margin-top:3px">✔ na cotação vai o ' + esc(o.perg) + ' (o ' + esc(o.cod) + ' fica como código do cliente)</div>' : '') + '</div>';
   }
   function parecUsar(arg) { if (!cot) return; var p = String(arg || '').split('|'), o = cot.itens[+p[0]], x = o && o.parecidos && o.parecidos[+p[1]]; if (!x) return; o.perg = o.perg === x.cod ? '' : x.cod; refazResposta(); pintaCorpo(); }
   function sugMarcaUsar(arg) {
@@ -1602,7 +1602,7 @@
     if (cotErro) return h + '<div class="pfwa-vazio">' + esc(cotErro) + '</div>';
     // 4.88 - A pedido do Vitor ("cliente me mandou um pedido [PDF]. o PF já deveria fazer algo?"): o botão de ler o PDF/foto já aparece, sem precisar clicar em Cotar antes
     if (!cot) { var _d0 = docCliAchar(); if (_d0) { var _ehPed = _d0.tipo === 'pdf' && PE_DOC_PED_RE.test(_d0.nome || ''); h += '<div class="pfwa-vazio" style="padding-bottom:4px"><b>📎 O cliente mandou ' + (_d0.tipo === 'pdf' ? (_ehPed ? 'um PEDIDO em PDF' : 'um PDF') + ' <i>' + esc(_d0.nome || '') + '</i>' : 'uma foto') + '</b><br><button class="pfwa-btn pfwa-lar" data-acao="lerDocCli" style="margin-top:8px">🤖 Ler ' + (_d0.tipo === 'pdf' ? (_ehPed ? 'o pedido' : 'o PDF') : 'a foto') + ' com IA e montar a cotação</button></div>'; } }
-    if (!cot) return h + '<div class="pfwa-bloco pfwa-cot0"><div class="pfwa-vazio"><div style="font-size:26px">📄</div>' + (avisoN > 0 ? '<b>' + avisoN + ' código' + (avisoN > 1 ? 's' : '') + ' nesta conversa</b><br>' : '') + 'O PF lê código e quantidade, mostra saldo e preço deste cliente e monta a resposta.</div>' + todasHtml() + '</div><div class="pfwa-nota0">🧠 Texto solto ("kit de vedação da 28000")? Use <b>IA</b>.</div>'; // 14.0 - botões no rodapé
+    if (!cot) return h + '<div class="pfwa-bloco pfwa-cot0"><div class="pfwa-vazio"><div style="font-size:26px">📄</div>' + (avisoN > 0 ? '<b>' + avisoN + ' código' + (avisoN > 1 ? 's' : '') + ' nesta conversa</b><br>' : '') + 'O Alt+ lê código e quantidade, mostra saldo e preço deste cliente e monta a resposta.</div>' + todasHtml() + '</div><div class="pfwa-nota0">🧠 Texto solto ("kit de vedação da 28000")? Use <b>IA</b>.</div>'; // 14.0 - botões no rodapé
     if (!cot.itens.length) { var _da = docCliAchar(); if (_da) h += '<div class="pfwa-vazio" style="padding-bottom:4px"><b>O cliente mandou ' + (_da.tipo === 'pdf' ? 'o PDF <i>' + esc(_da.nome || '') + '</i>' : 'uma foto') + '</b> — os códigos devem estar nele.<br><button class="pfwa-btn pfwa-lar" data-acao="lerDocCli" style="margin-top:8px">🤖 Ler ' + (_da.tipo === 'pdf' ? 'o PDF' : 'a foto') + ' com IA e cotar</button></div>'; }
     if (!cot.itens.length) h += cotRgHtml(); // 13.5
     if (!cot.itens.length) return h + '<div class="pfwa-vazio">Não achei códigos nas últimas mensagens do cliente.<br><small>Se ele pediu pelo nome da peça ("kit de vedação da 28000"), use 🧠 Entender com IA.</small><br><br><button class="pfwa-btn pfwa-lar" data-acao="cotarIA">🧠 Entender com IA</button> <button class="pfwa-btn" data-acao="cotar">🔁 Ler de novo</button></div>';
@@ -1612,7 +1612,7 @@
     h += '<div class="pfwa-bloco pfwa-cotc"><div class="pfwa-bt">📄 ' + nf + ' peça' + (nf > 1 ? 's' : '') + (cot.geral ? ' · ' + cot.geral + ' de cada' : '') + (cot.uf ? ' · ' + esc(cot.uf) : '') + (cot.ia ? ' · 🧠 IA' : '') + _lk + '</div>';
     cot.itens.forEach(function (o, i) {
       var sl = !o.achou ? (cot.carregando ? '<span class="pfwa-sd mid">⏳ carregando</span>' : '<span class="pfwa-sd no">não achei</span>') : !(o.saldo > 0) ? '<span class="pfwa-sd no">sem saldo</span>' : o.saldo < o.qtd ? '<span class="pfwa-sd mid">só ' + o.saldo + '</span>' : '<span class="pfwa-sd ok">✔ ' + o.saldo + '</span>';
-      h += '<div class="pfwa-itr"><div class="pfwa-l1"><b data-acao="codEdit" data-arg="' + i + '" class="pfwa-codedit" title="Leu errado? Clique pra corrigir o código — o PF busca de novo">' + esc(o.cod) + ' <span class="pfwa-cedi">✏️</span>' + (o.aprendido ? ' <span title="Corrigido pela regra salva (o cliente escreveu ' + esc(o.codCli || '') + ')" style="font-size:11px">🧠</span>' : '') + '</b><span class="pfwa-q">' + o.qtd + ' un</span><span class="pfwa-p">' + (o.preco > 0 ? reais(o.preco) : '—') + '</span><span data-acao="tirar" data-arg="' + i + '" title="Tirar da cotação" class="pfwa-tirar">✕</span></div>' +
+      h += '<div class="pfwa-itr"><div class="pfwa-l1"><b data-acao="codEdit" data-arg="' + i + '" class="pfwa-codedit" title="Leu errado? Clique pra corrigir o código — o Alt+ busca de novo">' + esc(o.cod) + ' <span class="pfwa-cedi">✏️</span>' + (o.aprendido ? ' <span title="Corrigido pela regra salva (o cliente escreveu ' + esc(o.codCli || '') + ')" style="font-size:11px">🧠</span>' : '') + '</b><span class="pfwa-q">' + o.qtd + ' un</span><span class="pfwa-p">' + (o.preco > 0 ? reais(o.preco) : '—') + '</span><span data-acao="tirar" data-arg="' + i + '" title="Tirar da cotação" class="pfwa-tirar">✕</span></div>' +
         '<div class="pfwa-l2"><span class="pfwa-d">' + esc(o.desc || '') + (o.marca ? ' · ' + esc(o.marca) : '') + '</span>' + sl + '</div>' + marcaPedHtml(o, i) + parecHtml(o, i) + '</div>';
     });
     h += '<div class="pfwa-tot"><span>Total' + (cot.itens.some(function (o) { return !(o.achou && o.saldo > 0); }) ? ' <small>(com saldo)</small>' : '') + '</span><span>' + reais(cot.total) + '</span></div>' + todasHtml() + soMarcaHtml(cot, 'cot') + '</div>';
@@ -1629,7 +1629,7 @@
     var h = '<div class="pfwa-bloco pfwa-sug"><div class="pfwa-bt">💡 Pra oferecer · clientes parecidos compram, ele não</div>';
     l.forEach(function (x, i) {
       h += '<div class="pfwa-sugl"><div class="pfwa-sugt"><b>' + esc(x.titulo) + '</b><small>' + esc(x.d) + '</small></div><div class="pfwa-sugb">' +
-        '<span data-acao="sugPecas" data-arg="' + i + '" title="Quais peças os parecidos levam (abre no PF)">🔎 peças</span>' +
+        '<span data-acao="sugPecas" data-arg="' + i + '" title="Quais peças os parecidos levam (abre no Alt+)">🔎 peças</span>' +
         '<span data-acao="sugOferecer" data-arg="' + i + '" class="v" title="Escreve uma frase pronta na caixa — você edita e manda">💬 Oferecer</span>' +
         '<span data-acao="sugSemDem" data-arg="' + i + '" title="Ele disse que não tem demanda: sai da lista por 6 meses">🚫</span></div></div>';
     });
@@ -1649,8 +1649,8 @@
     var r = resp, h = cabCliente(r);
     if (!r || !r.achou) { // 4.4 - não está no PF: se o cliente mandou um CNPJ, oferece cadastrar já (pré-cadastro 🌱 com os dados da Receita)
       var cn = cnpjNaConversa();
-      return '<div class="pfwa-vazio">Esse contato <b>não está no PF</b>.<br><small>Procurei pelo telefone' + (r && r.nome ? ' e pelo nome' : '') + ' nos clientes e fornecedores.</small>'
-        + (cn ? '<div class="pfwa-codf" style="margin-top:12px;text-align:left">🌱 O cliente mandou o <b>CNPJ ' + esc(fmtCnpj(cn)) + '</b>. Dá pra já cadastrar no PF como pré-cadastro (com os dados da Receita).<button data-acao="svCnpj" data-arg="' + esc(cn) + '">➕ Cadastrar no PF</button></div>'
+      return '<div class="pfwa-vazio">Esse contato <b>não está no Alt+</b>.<br><small>Procurei pelo telefone' + (r && r.nome ? ' e pelo nome' : '') + ' nos clientes e fornecedores.</small>'
+        + (cn ? '<div class="pfwa-codf" style="margin-top:12px;text-align:left">🌱 O cliente mandou o <b>CNPJ ' + esc(fmtCnpj(cn)) + '</b>. Dá pra já cadastrar no Alt+ como pré-cadastro (com os dados da Receita).<button data-acao="svCnpj" data-arg="' + esc(cn) + '">➕ Cadastrar no Alt+</button></div>'
           : '<div class="pfwa-nada" style="margin-top:10px">Pra cadastrar, use o 👤 ao lado do nome da conversa — dá pra pôr o CNPJ e entra como pré-cadastro 🌱.</div>')
         + '</div>';
     }
@@ -1679,7 +1679,7 @@
     var r = resp, h = '<div class="pfwa-bt">📦 Saldo de um código</div><div style="display:flex;gap:6px"><input class="pfwa-saldo-in" placeholder="Código (ou selecione na conversa)" value="' + esc(saldoR ? saldoR.cod : '') + '"><button class="pfwa-btn" data-acao="saldoBusca">Ver</button></div>';
     if (saldoR) {
       if (saldoR.carregando) h += '<div class="pfwa-nada">Buscando…</div>';
-      else if (saldoR.erro) h += '<div class="pfwa-nada">O PF não respondeu.</div>';
+      else if (saldoR.erro) h += '<div class="pfwa-nada">O Alt+ não respondeu.</div>';
       else if (!saldoR.itens.length) h += '<div class="pfwa-nada">Não achei ' + esc(saldoR.cod) + ' no estoque.</div>';
       else h += saldoR.itens.map(function (f) { return '<div class="pfwa-it"><b>' + esc(f.cod) + ' · ' + esc(f.marca) + '</b> — <span class="' + (f.saldo > 0 ? 'ok' : 'no') + '">' + (f.saldo > 0 ? '✔ ' + f.saldo : '✖ 0') + '</span><br><small>' + esc(f.desc) + '</small></div>'; }).join('');
     }
@@ -1692,13 +1692,13 @@
     var f = P && P.querySelector('.pfwa-ft'); if (!f) return; var h = '', r = resp;
     if (!v) {
       if (aba === 'cot' && !cotando) {
-        if (!cot || !cot.itens.length) h = '<button data-acao="cotarIA" class="pfwa-fb sm" title="Pra quando o cliente pede pelo nome da peça">🧠 IA</button><button data-acao="cotar" class="pfwa-fb v">📄 ' + (cot ? 'Ler de novo' : 'Cotar no PF') + '</button>';
+        if (!cot || !cot.itens.length) h = '<button data-acao="cotarIA" class="pfwa-fb sm" title="Pra quando o cliente pede pelo nome da peça">🧠 IA</button><button data-acao="cotar" class="pfwa-fb v">📄 ' + (cot ? 'Ler de novo' : 'Cotar no Alt+') + '</button>';
         else {
           var _ns = mqSemSaldo(cot.itens).length;
-          h = (ftMenuAb ? '<div class="pfwa-ftm"><span data-acao="abrirCot">📄 Abrir a cotação no PF</span><span data-acao="abrirCotMin">⬇ Criar minimizada</span><span data-acao="pdf">📤 PDF</span>' + (_ns ? '<span data-acao="mapaAbrir">🗂️ Mandar pro mapa (' + _ns + ' sem saldo)</span>' : '') + '</div>' : '') +
-            '<button data-acao="ftMenu" class="pfwa-fb sm">Abrir no PF ' + (ftMenuAb ? '▴' : '▾') + '</button><button data-acao="escrever" class="pfwa-fb v">💬 Pôr na conversa</button>';
+          h = (ftMenuAb ? '<div class="pfwa-ftm"><span data-acao="abrirCot">📄 Abrir a cotação no Alt+</span><span data-acao="abrirCotMin">⬇ Criar minimizada</span><span data-acao="pdf">📤 PDF</span>' + (_ns ? '<span data-acao="mapaAbrir">🗂️ Mandar pro mapa (' + _ns + ' sem saldo)</span>' : '') + '</div>' : '') +
+            '<button data-acao="ftMenu" class="pfwa-fb sm">Abrir no Alt+ ' + (ftMenuAb ? '▴' : '▾') + '</button><button data-acao="escrever" class="pfwa-fb v">💬 Pôr na conversa</button>';
         }
-      } else if (r && r.achou && r.k && (aba === 'cli' || aba === 'hist' || aba === 'pecas')) h = '<button data-acao="b-ficha" class="pfwa-fb">' + crmImg(18) + 'CRM no PF</button><button data-acao="anotar" class="pfwa-fb v">📝 Anotar</button>';
+      } else if (r && r.achou && r.k && (aba === 'cli' || aba === 'hist' || aba === 'pecas')) h = '<button data-acao="b-ficha" class="pfwa-fb">' + crmImg(18) + 'CRM no Alt+</button><button data-acao="anotar" class="pfwa-fb v">📝 Anotar</button>';
     }
     f.innerHTML = h; f.style.display = h ? '' : 'none';
   }
@@ -1707,7 +1707,7 @@
     var sub = P.querySelector('.pfwa-cabsub'); if (sub) sub.textContent = resp && resp.achou ? (resp.tipo === 'cliente' ? 'Cliente' : resp.tipo === 'colega' ? 'Colega da empresa' : 'Fornecedor') + (resp.pelo ? ' (pelo ' + resp.pelo + ')' : '') : '';
     var v = vazioHtml(); var foco = document.activeElement && P.contains(document.activeElement) ? document.activeElement.className : '';
     // 2.1 - código do WhatsApp (entre parênteses) que não existe no PF: avisa pra cadastrar com o mesmo código
-    var banner = (resp && resp.codFalta) ? '<div class="pfwa-codf">📇 Código <b>' + esc(resp.codFalta) + '</b> (do WhatsApp) não está no PF. Cadastre o cliente com esse mesmo código.<button data-acao="cadcli" data-arg="' + esc(resp.codFalta) + '">➕ Cadastrar no PF</button></div>' : '';
+    var banner = (resp && resp.codFalta) ? '<div class="pfwa-codf">📇 Código <b>' + esc(resp.codFalta) + '</b> (do WhatsApp) não está no Alt+. Cadastre o cliente com esse mesmo código.<button data-acao="cadcli" data-arg="' + esc(resp.codFalta) + '">➕ Cadastrar no Alt+</button></div>' : '';
     if (ajuda || config) { c.classList.remove('pfwa-pad'); var _c0 = P.querySelector('.pfwa-clih'); if (_c0) _c0.style.display = 'none'; ftPinta('x'); } // 14.0
     if (ajuda) { c.innerHTML = htmlAjuda(); return; }
     if (config === 'auto') { c.innerHTML = htmlAuto(); return; }
@@ -1726,11 +1726,11 @@
     if (!B) return; var el = B.querySelector('.pri'); if (!el) return;
     var on = avisoN > 0 && avisoLigado && avisoFechado !== ultimo && !(aberto && aba === 'cot' && cot);
     el.classList.toggle('pfwa-temcot', on);
-    if (on) { el.setAttribute('data-n', avisoN > 9 ? '9+' : String(avisoN)); el.title = 'O PF achou ' + avisoN + ' código' + (avisoN > 1 ? 's' : '') + ' nas mensagens — clique pra cotar · botão direito: desligar este aviso'; }
+    if (on) { el.setAttribute('data-n', avisoN > 9 ? '9+' : String(avisoN)); el.title = 'O Alt+ achou ' + avisoN + ' código' + (avisoN > 1 ? 's' : '') + ' nas mensagens — clique pra cotar · botão direito: desligar este aviso'; }
     else el.removeAttribute('data-n');
     // 4.3 - A pedido do Vitor ("com o botão direito eu desligo. mas como eu ligo de volta?"): o botão direito no 📄 liga e desliga (antes só desligava)
     el.oncontextmenu = function (ev) { ev.preventDefault(); ev.stopPropagation(); avisoLigado = !avisoLigado; chrome.storage.local.set({ avisoLigado: avisoLigado }); marcaCot(); pinta(); try { var tt = document.createElement('div'); tt.textContent = avisoLigado ? '🔔 Aviso de cotação ligado' : '🔕 Aviso de cotação desligado — botão direito liga de novo'; var rc = el.getBoundingClientRect(); tt.style.cssText = 'position:fixed;z-index:10001;left:' + (rc.right + 8) + 'px;top:' + rc.top + 'px;background:#1c2940;color:#fff;font:600 12px Inter,Segoe UI,sans-serif;padding:6px 10px;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,.3)'; document.body.appendChild(tt); setTimeout(function () { tt.remove(); }, 2200); } catch (e) { } };
-    if (!on) el.title = avisoLigado ? 'Cotar no PF' : 'Cotar no PF · aviso de cotação DESLIGADO — botão direito liga de novo';
+    if (!on) el.title = avisoLigado ? 'Cotar no Alt+' : 'Cotar no Alt+ · aviso de cotação DESLIGADO — botão direito liga de novo';
   }
   function pintaAviso(n) {
     avisoN = n || 0; if (AV) AV.style.display = 'none'; marcaCot();
@@ -1796,8 +1796,8 @@
   var conEst = '';
   function conPintar(st) {
     conEst = st; document.documentElement.setAttribute('data-pfwa-con', st);
-    var txt = st === 'ok' ? (VER ? 'v' + VER : 'Conectado') : st === 'f5' ? '● Dê F5 no PF' : st === 'f5w' ? '● Dê F5 nesta aba' : st === 'off' ? '● PF fechado' : '…';
-    var tit = st === 'ok' ? 'Conectado ao PartsFlow · extensão v' + VER + '. Clique pra conferir de novo.' : st === 'f5' ? 'A aba do PartsFlow está aberta mas não responde — dê F5 nela.' : st === 'f5w' ? 'A extensão foi atualizada — dê F5 nesta aba do WhatsApp.' : 'Abra o PartsFlow (logado) numa aba deste Chrome.';
+    var txt = st === 'ok' ? (VER ? 'v' + VER : 'Conectado') : st === 'f5' ? '● Dê F5 no Alt+' : st === 'f5w' ? '● Dê F5 nesta aba' : st === 'off' ? '● Alt+ fechado' : '…';
+    var tit = st === 'ok' ? 'Conectado ao Alt+Parts · extensão v' + VER + '. Clique pra conferir de novo.' : st === 'f5' ? 'A aba do Alt+Parts está aberta mas não responde — dê F5 nela.' : st === 'f5w' ? 'A extensão foi atualizada — dê F5 nesta aba do WhatsApp.' : 'Abra o Alt+Parts (logado) numa aba deste Chrome.';
     document.querySelectorAll('.pfwa-con').forEach(function (e) { e.textContent = txt; e.title = tit; e.setAttribute('data-st', st); });
   }
   async function conChecar() { var r = await msg({ t: 'pfStatus' }); conPintar(r && r.erro === 'recarregar' ? 'f5w' : r && r.ok ? 'ok' : r && r.temAba ? 'f5' : 'off'); }
@@ -1821,7 +1821,7 @@
   async function updChecar(manual) {
     var st = {}; try { st = await chrome.storage.local.get(['updErro', 'updErroVer', 'updOk', 'updAdiar']); } catch (e) { }
     if (st.updOk) { updCartao(updHtml('Extensão atualizada', 'Você já está na <b>v' + esc(st.updOk) + '</b>. Não precisa fazer mais nada.', null, 'ok'), 'ok'); setTimeout(function () { chrome.storage.local.set({ updOk: '' }); if (UPDC && UPDC.className === 'ok') UPDC.style.display = 'none'; }, 8000); return; }
-    if (st.updErro === 'pasta') { updCartao(updHtml('Falta um passo (uma vez só)', 'Baixei a <b>v' + esc(st.updErroVer || '') + '</b>, mas a extensão está carregada de outra pasta. Em <b>chrome://extensions</b>: <b>Remover</b> a PartsFlow no WhatsApp → <b>Carregar sem compactação</b> → pasta <b>Downloads › partsflow-whatsapp</b>. Depois disso o Atualizar faz tudo sozinho.', [['ok', 'Ok'], ['ext', 'Abrir chrome://extensions', 1]], 'ok'), 'er'); return; }
+    if (st.updErro === 'pasta') { updCartao(updHtml('Falta um passo (uma vez só)', 'Baixei a <b>v' + esc(st.updErroVer || '') + '</b>, mas a extensão está carregada de outra pasta. Em <b>chrome://extensions</b>: <b>Remover</b> a Alt+Zap → <b>Carregar sem compactação</b> → pasta <b>Downloads › partsflow-whatsapp</b>. Depois disso o Atualizar faz tudo sozinho.', [['ok', 'Ok'], ['ext', 'Abrir chrome://extensions', 1]], 'ok'), 'er'); return; }
     var r = await msg({ t: 'updChecar' }); var antesT = !!(updInfoUlt && updInfoUlt.tem); updInfoUlt = r; if (antesT !== !!(r && r.tem)) { try { if (MENU) { MENU._h = ''; pintarMenu(); } } catch (e) { } }
     if (!r || !r.ok) { if (manual) cmToast('Não consegui conferir a versão' + (r && r.erro ? ' (' + r.erro + ')' : '')); return; }
     if (!r.tem) { if (manual) cmToast('Você já está na versão mais nova (v' + r.atual + ')'); if (UPDC && !/er|ok/.test(UPDC.className)) UPDC.style.display = 'none'; return; }
@@ -1831,7 +1831,7 @@
   async function updBaixarAgora() {
     updCartao(updHtml('Atualizando…', 'Baixando os arquivos da versão nova. Não feche o Chrome — quando terminar, a extensão recarrega e esta aba atualiza sozinha.'));
     var r = await msg({ t: 'updBaixar' });
-    if (!r || !r.ok) { updCartao(updHtml('Não consegui atualizar', esc((r && r.erro) || 'sem resposta da extensão') + '. Dá pra baixar pela janela PartsFlow no WhatsApp, no PF.', [['dep', 'Depois'], ['ir', 'Tentar de novo', 1]], 'dep'), 'er'); return; }
+    if (!r || !r.ok) { updCartao(updHtml('Não consegui atualizar', esc((r && r.erro) || 'sem resposta da extensão') + '. Dá pra baixar pela janela Alt+Zap, no Alt+.', [['dep', 'Depois'], ['ir', 'Tentar de novo', 1]], 'dep'), 'er'); return; }
     updCartao(updHtml('Atualizando…', 'Baixei ' + r.n + ' arquivos da <b>v' + esc(r.versao) + '</b>. Recarregando a extensão…'), 'ok');
   }
   setTimeout(function () { updChecar(false); }, 20000); setInterval(function () { updChecar(false); }, 10 * 60000);
@@ -1987,7 +1987,7 @@
     if (!CFG.salvar || !c || c.grupo || !el || document.documentElement.classList.contains('pfwa-coberto')) { SVB.style.display = 'none'; if (SV) SV.style.display = 'none'; svAberto = false; return; }
     var r = el.getBoundingClientRect(); if (!r.width) { SVB.style.display = 'none'; return; }
     SVB.style.display = 'flex'; pfwaCabLayout();
-    SVB.title = (resp && resp.achou && resp.tipo === 'cliente') ? 'Salvar / acertar este contato (' + (resp.titulo || '') + ')' : 'Salvar este contato no PF';
+    SVB.title = (resp && resp.achou && resp.tipo === 'cliente') ? 'Salvar / acertar este contato (' + (resp.titulo || '') + ')' : 'Salvar este contato no Alt+';
     SVB.classList.toggle('ok', !!(resp && resp.achou && resp.tipo !== 'colega')); SVB.classList.toggle('col', !!(resp && resp.tipo === 'colega')); // 4.91 - colega = roxo
     if (resp && resp.tipo === 'colega') SVB.title = '👔 Colega da empresa — clique pra mudar';
     if (SV && svAberto && !SV._movido) { var tp = Math.round(r.bottom + 14); SV.style.left = Math.max(8, Math.min(window.innerWidth - 360, r.left)) + 'px'; SV.style.top = tp + 'px'; SV.style.maxHeight = Math.max(200, window.innerHeight - tp - 12) + 'px'; }
@@ -2068,7 +2068,7 @@
   // 13.0 - A pedido do Vitor ("não deveria meio que achar aqui? a que existe no PF"): ➕ marca abre um campo com as marcas do PF, em vez da caixinha do navegador
   var SV_MARCAS_PF = [], svMarcaCampo = '';
   function svMarcasPfCarregar() { if (SV_MARCAS_PF.length) return; msg({ t: 'acao', acao: 'marcasLista' }).then(function (r) { if (r && r.l && r.l.length) { SV_MARCAS_PF = r.l; var dl = document.getElementById('pfwa-sv-marcas'); if (dl) dl.innerHTML = SV_MARCAS_PF.map(function (m) { return '<option value="' + esc(m) + '">'; }).join(''); } }); }
-  function svMarcaCampoHtml(tipo) { if (svMarcaCampo !== tipo) return ''; return '<div class="sv-gr" style="gap:6px;margin-top:4px"><input class="sv-mnova" data-tipo="' + tipo + '" list="pfwa-sv-marcas" placeholder="Digite: aparecem as marcas do PF" autocomplete="off" style="flex:1;min-width:160px"><datalist id="pfwa-sv-marcas">' + SV_MARCAS_PF.map(function (m) { return '<option value="' + esc(m) + '">'; }).join('') + '</datalist><span class="sv-g on" data-acao="svMarcaOk" style="--c:#25a35a">✔ pôr</span></div>'; }
+  function svMarcaCampoHtml(tipo) { if (svMarcaCampo !== tipo) return ''; return '<div class="sv-gr" style="gap:6px;margin-top:4px"><input class="sv-mnova" data-tipo="' + tipo + '" list="pfwa-sv-marcas" placeholder="Digite: aparecem as marcas do Alt+" autocomplete="off" style="flex:1;min-width:160px"><datalist id="pfwa-sv-marcas">' + SV_MARCAS_PF.map(function (m) { return '<option value="' + esc(m) + '">'; }).join('') + '</datalist><span class="sv-g on" data-acao="svMarcaOk" style="--c:#25a35a">✔ pôr</span></div>'; }
   function svMarcaPfNome(v) { v = String(v || '').trim(); var n = v.toUpperCase().replace(/[^A-Z0-9]/g, ''); var f = SV_MARCAS_PF.find(function (m) { return m.toUpperCase().replace(/[^A-Z0-9]/g, '') === n; }); return f || v; }
   function svMarcaOk() { var i = SV && SV.querySelector('.sv-mnova'); if (!i) return; var tipo = i.getAttribute('data-tipo'), lista = tipo === 'dist' ? svDistrib : tipo === 'esp' ? svEspec : svConcMarcas;
     String(i.value || '').split(/\s*[,;\/]\s*/).forEach(function (m) { m = svMarcaPfNome(m); if (m && !lista.some(function (x) { return x.toUpperCase() === m.toUpperCase(); })) lista.push(m); });
@@ -2119,8 +2119,8 @@
     svModo = m; if (!SV) return; setTimeout(svLeadPinta, 0);
     SV.classList.toggle('sv-isforn', m === 'forn'); SV.classList.toggle('sv-iscli', m === 'cliente'); SV.classList.toggle('sv-iscol', m === 'colega'); // 4.91 - 👔 colega
     var tr = SV.querySelector('.sv-modo'); if (tr) tr.innerHTML = svModoRowHtml();
-    var lb = SV.querySelector('.sv-emplab'); if (lb) lb.textContent = m === 'forn' ? 'FORNECEDOR' : m === 'colega' ? 'EMPRESA (a nossa)' : 'EMPRESA (cliente do PF)';
-    var em = SV.querySelector('.sv-emp'); if (em) { em.placeholder = m === 'forn' ? 'Razão social do fornecedor' : m === 'colega' ? 'Triex' : 'Digite pra procurar no PF'; if (m === 'colega') em.value = (resp && resp.tipo === 'colega' && resp.emp) || 'Triex'; }
+    var lb = SV.querySelector('.sv-emplab'); if (lb) lb.textContent = m === 'forn' ? 'FORNECEDOR' : m === 'colega' ? 'EMPRESA (a nossa)' : 'EMPRESA (cliente do Alt+)';
+    var em = SV.querySelector('.sv-emp'); if (em) { em.placeholder = m === 'forn' ? 'Razão social do fornecedor' : m === 'colega' ? 'Triex' : 'Digite pra procurar no Alt+'; if (m === 'colega') em.value = (resp && resp.tipo === 'colega' && resp.emp) || 'Triex'; }
     var cg0 = SV.querySelector('.sv-cargo'); if (cg0) cg0.placeholder = m === 'colega' ? 'Escolha da lista ou digite um cargo novo' : 'Ex.: Compras, Dono, Mecânico';
     svPrev();
     var cg = SV.querySelector('.sv-cargo'); if (cg && m === 'forn' && !cg.value.trim()) cg.value = 'Vendedor';
@@ -2150,7 +2150,7 @@
   var SV_ORIGENS = [['whats', '💬 WhatsApp'], ['site', '🌐 Site'], ['indic', '🤝 Indicação'], ['visita', '📍 Visita'], ['feira', '🎪 Feira'], ['redes', '📱 Redes sociais']], svOrig = 'whats', svInteresse = '';
   function svLeadPinta() { var b = SV && SV.querySelector('.sv-lead'); if (!b) return; var it = SV.querySelector('.sv-int2'); if (it) svInteresse = it.value;
     var emp = ((SV.querySelector('.sv-emp') || {}).value || '').trim(); if (svK || !emp || svModo === 'forn' || svModo === 'colega') { b.innerHTML = ''; return; }
-    b.innerHTML = '<div class="sv-leadav">🌱 <b>' + esc(emp) + '</b> ainda não está no PF — vai entrar como <b>prospect</b> (Órbita de prospects).</div>' +
+    b.innerHTML = '<div class="sv-leadav">🌱 <b>' + esc(emp) + '</b> ainda não está no Alt+ — vai entrar como <b>prospect</b> (Órbita de prospects).</div>' +
       '<div class="sv-gl">DE ONDE VEIO</div><div class="sv-gr">' + SV_ORIGENS.map(function (o) { return '<span class="sv-g' + (svOrig === o[0] ? ' on' : '') + '" data-acao="svOrig" data-arg="' + o[0] + '" style="--c:#1e8a4c">' + o[1] + '</span>'; }).join('') + '</div>' +
       '<label>INTERESSE <input class="sv-int2" value="' + esc(svInteresse) + '" placeholder="ex.: motores Perkins, cardan"></label>'; }
   function svPrev() { var p = SV && SV.querySelector('.sv-prev'); if (p) p.textContent = svMontar() || '—'; }
@@ -2180,9 +2180,9 @@
       '<div class="sv-tel">📱 ' + esc(c.tel ? fmtTel(c.tel) : 'número não aparece na conversa') + '</div>' +
       '<div class="sv-modo">' + svModoRowHtml() + '</div>' +
       // 12.2 - A pedido do Vitor ("o negócio do link não deveria já ficar aqui? bem na minha cara… na hora que eu for salvar o contato, já mando pra ele e ele mesmo preenche"):
-      '<button class="sv-link sv-so-cli" data-acao="svSalvarLink" title="Salva no PF e põe na caixa da conversa a mensagem com o link — o cliente preenche o resto (tipo, linhas, marcas, frota…)">📨 Salvar e mandar o link pro cliente preencher</button>' + // 4.60 - 🤝 Cliente | 🏭 Fornecedor
+      '<button class="sv-link sv-so-cli" data-acao="svSalvarLink" title="Salva no Alt+ e põe na caixa da conversa a mensagem com o link — o cliente preenche o resto (tipo, linhas, marcas, frota…)">📨 Salvar e mandar o link pro cliente preencher</button>' + // 4.60 - 🤝 Cliente | 🏭 Fornecedor
       '<label>NOME DA PESSOA<input class="sv-nome" value="' + esc(nome) + '" placeholder="Ex.: Tiago"></label>' +
-      '<label><span class="sv-emplab">' + (svModo === 'forn' ? 'FORNECEDOR' : 'EMPRESA (cliente do PF)') + '</span><input class="sv-emp" value="' + esc(emp) + '" placeholder="' + (svModo === 'forn' ? 'Razão social do fornecedor' : 'Digite pra procurar no PF') + '" autocomplete="off"></label><div class="sv-sug"></div>' +
+      '<label><span class="sv-emplab">' + (svModo === 'forn' ? 'FORNECEDOR' : 'EMPRESA (cliente do Alt+)') + '</span><input class="sv-emp" value="' + esc(emp) + '" placeholder="' + (svModo === 'forn' ? 'Razão social do fornecedor' : 'Digite pra procurar no Alt+') + '" autocomplete="off"></label><div class="sv-sug"></div>' +
       '<label>CARGO<input class="sv-cargo" value="' + esc(SVd.cargo || (r && r.cargo) || (resp && resp.tipo === 'colega' && resp.cargo) || (svModo === 'forn' ? 'Vendedor' : '')) + '" placeholder="Ex.: Compras, Dono, Mecânico" list="' + (svModo === 'colega' ? 'pfwa-sv-cargos-col' : 'pfwa-sv-cargos') + '"></label>' +
       '<datalist id="pfwa-sv-cargos"><option>Compras<option>Comprador<option>Dono<option>Sócio<option>Gerente<option>Financeiro<option>Mecânico<option>Encarregado<option>Vendedor<option>Balconista</datalist>' +
       '<datalist id="pfwa-sv-cargos-col">' + svCargosCol().map(function (x) { return '<option>' + esc(x); }).join('') + '</datalist>' +
@@ -2209,7 +2209,7 @@
       '<div class="sv-pq sv-so-cli"><button class="sv-pqbt" data-acao="svPesq" title="A IA procura no site, Instagram e Google: tipo, linhas, marcas que vende e distribui…">🔎 Pesquisar a empresa na internet</button><div class="sv-pqres"></div></div>' +
       '<div class="sv-pv">Vai ficar: <b class="sv-prev"></b></div>' +
       '<div class="sv-k">' + (svK && r && r.titulo ? '🔗 ligado a <b>' + esc(r.titulo) + '</b>' : '') + '</div>' +
-      '<div class="sv-bts"><button class="sv-ok" data-acao="svSalvar">💾 Salvar no PF</button><button class="sv-wa" data-acao="svWa" title="Só renomeia/salva o contato no WhatsApp (e no celular) — nada vai pro PF">📱 Só no WhatsApp</button></div>' +
+      '<div class="sv-bts"><button class="sv-ok" data-acao="svSalvar">💾 Salvar no Alt+</button><button class="sv-wa" data-acao="svWa" title="Só renomeia/salva o contato no WhatsApp (e no celular) — nada vai pro Alt+">📱 Só no WhatsApp</button></div>' +
       '<div class="sv-st"></div></div>';
     SV._c = { nome: c.nome, tel: c.tel, grupo: c.grupo }; SV._cid = ''; try { Promise.resolve(motorOk ? motor('ativoId', {}, 4000) : null).then(function (x) { if (x && x.id && SV._c && contatoAt && contatoAt.nome === SV._c.nome) { SV._cid = x.id; if (x.pushname) svNomePerfil(x.pushname); } }).catch(function () { }); } catch (e) { } // 23.1 - guarda a conversa em que o cartão foi aberto
     svVendCarregar((resp && resp.vend) || ''); SV.style.display = 'flex'; svAberto = true; SV._movido = false; svPos(); svPrev(); svMarcaRender(); svPqCarregar(false); // 4.26 - mostra a marca se já vier Concessionária
@@ -2270,7 +2270,7 @@
     if (r.ok === false && r.msg && !(r.lista && r.lista.length)) { el.innerHTML = '<div style="color:#b03a2e;margin-top:6px">' + esc(r.msg) + '</div>'; return; }
     var x = r.lista && r.lista[0]; if (!x) { el.innerHTML = ''; return; }
     var dt = new Date(x.em || 0).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    var h = '<div class="sv-pqdt">pesquisado ' + esc(dt) + (x.por ? ' · ' + esc(x.por) : '') + ' · fica guardado no PF' + (r.lista.length > 1 ? ' · ' + r.lista.length + ' pesquisas' : '') + '</div>';
+    var h = '<div class="sv-pqdt">pesquisado ' + esc(dt) + (x.por ? ' · ' + esc(x.por) : '') + ' · fica guardado no Alt+' + (r.lista.length > 1 ? ' · ' + r.lista.length + ' pesquisas' : '') + '</div>';
     if (x.erro) h += '<div style="color:#b03a2e">⚠ ' + esc(x.erro) + '</div>';
     if (x.resumo) h += '<div class="sv-pqrs">📝 ' + esc(x.resumo) + (x.temK || svK ? (x.resumoDec ? ' <b style="color:' + (x.resumoDec === 'ok' ? '#127a3a' : '#8a94a3') + '">' + (x.resumoDec === 'ok' ? '✔ na ficha' : '✖') + '</b>' : ' <span class="sv-lk" data-acao="svPqDec" data-arg="' + esc(x.id + '|resumo|ok') + '" style="color:#127a3a;font-weight:700;cursor:pointer">✔ anotar na ficha</span>') : '') + '</div>';
     if (!x.erro && !(x.itens || []).length) h += '<div style="color:#6b7a8f">' + (x.achou ? 'Nada que dê pra gravar.' : 'Não achei nada dessa empresa na internet.') + '</div>';
@@ -2328,19 +2328,19 @@
       if (svIntim) { if (resp) resp.intim = svIntim; if (sitCache && sitCache[c.nome]) sitCache[c.nome].intim = svIntim; } // 4.47
       try { var _ap = SV.querySelector('.sv-apel'); if (_ap) { var _av = _ap.value.trim(); if (resp && contatoAt && contatoAt.nome === c.nome) { resp.jeito = resp.jeito || {}; resp.jeito.apelido = _av; } JEITO_LOC[c.nome] = JEITO_LOC[c.nome] || {}; JEITO_LOC[c.nome].apelido = _av; if (sitCache && sitCache[c.nome]) { sitCache[c.nome].jeito = sitCache[c.nome].jeito || {}; sitCache[c.nome].jeito.apelido = _av; } } } catch (e) { } // 5.4
       if (r.k && r.cli) { svK = r.k; SV.querySelector('.sv-k').innerHTML = '🔗 ligado a <b>' + esc(r.cli) + '</b>'; }
-      st.innerHTML = r.cli ? ('✔ Salvo · ' + (r.prospect ? '🌱 pré-cadastro <b>' + esc(r.cli) + '</b> criado no PF' + (r.base ? ' (dados da Receita)' : '') + ' com o contato' : r.cnpjJa ? 'esse CNPJ já era de <b>' + esc(r.cli) + '</b> — contato salvo lá' : r.novo ? 'cliente <b>' + esc(r.cli) + '</b> criado no PF com o contato' : 'contato' + (v('sv-cargo') ? ' (' + esc(v('sv-cargo')) + ')' : '') + ' no cadastro de <b>' + esc(r.cli) + '</b>') + '. <span class="sv-lk" data-acao="svCadAbrir">abrir o cadastro ›</span>')
-        : v('sv-emp').trim() ? ('✔ Salvo no PF. <span style="color:#9A6B00">A empresa não está no PF.</span><br><button class="sv-ok sv-cria" data-acao="svCriar">➕ Criar cliente "' + esc(v('sv-emp').trim()) + '" no PF</button>')
-        : '✔ Salvo no PF (sem empresa — escreva a empresa pra ligar a um cliente).';
+      st.innerHTML = r.cli ? ('✔ Salvo · ' + (r.prospect ? '🌱 pré-cadastro <b>' + esc(r.cli) + '</b> criado no Alt+' + (r.base ? ' (dados da Receita)' : '') + ' com o contato' : r.cnpjJa ? 'esse CNPJ já era de <b>' + esc(r.cli) + '</b> — contato salvo lá' : r.novo ? 'cliente <b>' + esc(r.cli) + '</b> criado no Alt+ com o contato' : 'contato' + (v('sv-cargo') ? ' (' + esc(v('sv-cargo')) + ')' : '') + ' no cadastro de <b>' + esc(r.cli) + '</b>') + '. <span class="sv-lk" data-acao="svCadAbrir">abrir o cadastro ›</span>')
+        : v('sv-emp').trim() ? ('✔ Salvo no Alt+. <span style="color:#9A6B00">A empresa não está no Alt+.</span><br><button class="sv-ok sv-cria" data-acao="svCriar">➕ Criar cliente "' + esc(v('sv-emp').trim()) + '" no Alt+</button>')
+        : '✔ Salvo no Alt+ (sem empresa — escreva a empresa pra ligar a um cliente).';
       ultimo = '';
       // v115.2697 - BUG (Vitor: "tô mudando o grupo e colocando revenda mas não tá gravando"): a lista só re-perguntava as situações quando a lista
       // de NOMES mudava — como o nome é o mesmo, o grupo/tipo novo não aparecia. Agora força re-perguntar ao PF depois de salvar.
       sitSig = ''; try { carregarSituacoes(); } catch (e) { }
       // 4.7 - A pedido do Vitor ("quando eu salvar aqui, tem que salvar o contato no WhatsApp também, do jeito que coloquei no nome"): já abre o
       // salvar/editar contato do próprio WhatsApp com o nome montado e aperta Salvar.
-      if (comLink) { var _kL = r.k || svK; if (_kL) { svAberto = false; SV.style.display = 'none'; conhLinkPor(_kL); return; } st.innerHTML += '<br><span style="color:#9A6B00">Pra mandar o link, escolha a empresa do PF ou ➕ crie o cliente.</span>'; }
+      if (comLink) { var _kL = r.k || svK; if (_kL) { svAberto = false; SV.style.display = 'none'; conhLinkPor(_kL); return; } st.innerHTML += '<br><span style="color:#9A6B00">Pra mandar o link, escolha a empresa do Alt+ ou ➕ crie o cliente.</span>'; }
       if (!criar) Promise.resolve(waSalvarNome(nomeFull, st)).then(function () { return dormir(900); }).then(function () { if (r.k && contatoAt && contatoAt.nome === c.nome) return waEtiquetar([nomeFull, c.nome], st); }).catch(function () { }).then(function () { if (r.cli) svFecharDepois(st); });
     }
-    else st.textContent = 'Não deu — abra o PartsFlow numa aba.';
+    else st.textContent = 'Não deu — abra o Alt+Parts numa aba.';
   }
   // 4.91 - A pedido do Vitor ("onde coloco se o contato for aqui da empresa?" → "quero o colega da empresa"): 👔 colega = não é cliente nem
   // fornecedor; fica guardado no PF, não recebe mensagem automática e não entra nos avisos/ofertas/pedido a emitir.
@@ -2355,7 +2355,7 @@
       if (resp) { resp.tipo = 'colega'; resp.achou = true; } sitCache[c.nome] = { tipo: 'colega', cargo: v('sv-cargo'), emp: r.emp };
       ultimo = ''; sitSig = ''; try { carregarSituacoes(); } catch (e) { }
       Promise.resolve(waSalvarNome(nomeFull, st)).catch(function () { }).then(function () { svFecharDepois(st); });
-    } else st.textContent = 'Não deu — abra o PartsFlow numa aba.';
+    } else st.textContent = 'Não deu — abra o Alt+Parts numa aba.';
   }
   // 4.60 - grava como FORNECEDOR (cad_fornecedores_v1): razão + telefone + contato (cargo) + 🏭 Trabalha com + linhas + CNPJ + Código JBoss.
   async function svSalvarForn(b, c, nomeFull, v) {
@@ -2367,10 +2367,10 @@
     var st = SV.querySelector('.sv-st');
     if (r && r.ok) {
       svFornId = r.id || svFornId;
-      st.innerHTML = '✔ ' + (r.novo ? 'Fornecedor <b>' + esc(r.forn) + '</b> criado no PF' + (r.codigo ? ' (cód. ' + esc(r.codigo) + ')' : '') : 'Contato salvo no fornecedor <b>' + esc(r.forn) + '</b>') + '. <span class="sv-lk" data-acao="svFornAbrir">abrir o cadastro ›</span>';
+      st.innerHTML = '✔ ' + (r.novo ? 'Fornecedor <b>' + esc(r.forn) + '</b> criado no Alt+' + (r.codigo ? ' (cód. ' + esc(r.codigo) + ')' : '') : 'Contato salvo no fornecedor <b>' + esc(r.forn) + '</b>') + '. <span class="sv-lk" data-acao="svFornAbrir">abrir o cadastro ›</span>';
       ultimo = ''; sitSig = ''; try { carregarSituacoes(); } catch (e) { }
       Promise.resolve(waSalvarNome(nomeFull, st)).catch(function () { }).then(function () { svFecharDepois(st); });
-    } else st.textContent = (r && r.msg) ? r.msg : 'Não deu — abra o PartsFlow numa aba.';
+    } else st.textContent = (r && r.msg) ? r.msg : 'Não deu — abra o Alt+Parts numa aba.';
   }
   // 4.7 - salva/renomeia o contato no próprio WhatsApp: "Adicionar aos contatos" (número não salvo) ou abre os dados do contato → Editar;
   // escreve o nome (Nome = tudo, Sobrenome vazio) e aperta Salvar. O WhatsApp Web muda de cara de vez em quando — sem achar, avisa e deixa o nome copiado.
@@ -2712,8 +2712,8 @@
     if (!main || !contatoAt) { B.style.display = 'none'; if (AV) AV.style.display = 'none'; if (OF) OF.style.display = 'none'; if (JA) JA.style.display = 'none'; if (VF) VF.style.display = 'none'; if (PE) PE.style.display = 'none'; return; }
     var r = main.getBoundingClientRect(), foot = main.querySelector('footer'), fh = foot ? foot.getBoundingClientRect().height : 62, hd = main.querySelector('header'), hh = hd ? hd.getBoundingClientRect().height : 60;
     B.className = (visual === 'D' ? 'pfwa-barra' : 'pfwa-coluna') + (botsMin ? ' pfwa-min' : ''); B.style.display = CFG.bots ? 'flex' : 'none';
-    if (botsMin) { B.innerHTML = '<span data-acao="botsToggle" class="pri pfwa-botspf" title="Mostrar os bot\u00f5es do PF">' + logoSvg('#fff', '#0F1F35', 30) + '</span>'; }
-    else { var tog = '<span data-acao="botsToggle" class="pfwa-botsx" title="Esconder os bot\u00f5es do PF">' + (visual === 'D' ? '\u2039' : '\u25B4') + '</span>'; B.innerHTML = tog + BOTOES.map(function (b, i) { var off = b[0] === 'audio' && CFG.audio === false; var tt = b[0] === 'audio' ? ('Descrever áudios: ' + (off ? 'DESLIGADO — clique pra ligar' : 'ligado — clique pra desligar')) : b[2]; return '<span data-acao="b-' + b[0] + '" class="' + (b[0] === 'cot' ? 'pri' : '') + (off ? ' pfwa-boff' : '') + '" title="' + tt + (b[0] === 'cot' ? '' : ' · botão direito: trocar o ícone') + '">' + (visual === 'D' ? b[1] + ' ' + b[2] : icoHtml(b[0], b[1])) + '</span>'; }).join(''); }
+    if (botsMin) { B.innerHTML = '<span data-acao="botsToggle" class="pri pfwa-botspf" title="Mostrar os bot\u00f5es do Alt+">' + logoSvg('#fff', '#0F1F35', 30) + '</span>'; }
+    else { var tog = '<span data-acao="botsToggle" class="pfwa-botsx" title="Esconder os bot\u00f5es do Alt+">' + (visual === 'D' ? '\u2039' : '\u25B4') + '</span>'; B.innerHTML = tog + BOTOES.map(function (b, i) { var off = b[0] === 'audio' && CFG.audio === false; var tt = b[0] === 'audio' ? ('Descrever áudios: ' + (off ? 'DESLIGADO — clique pra ligar' : 'ligado — clique pra desligar')) : b[2]; return '<span data-acao="b-' + b[0] + '" class="' + (b[0] === 'cot' ? 'pri' : '') + (off ? ' pfwa-boff' : '') + '" title="' + tt + (b[0] === 'cot' ? '' : ' · botão direito: trocar o ícone') + '">' + (visual === 'D' ? b[1] + ' ' + b[2] : icoHtml(b[0], b[1])) + '</span>'; }).join(''); }
     marcaCot();
     // 3.5 - A pedido do Vitor ("esse PF aí, desbloqueia pra eu poder colocar ele pra cima ou pra baixo"): arrastar a coluna/barra (ou o PF minimizado)
     // muda a altura; guardada por navegador (chrome.storage.local botsDy) e presa dentro da conversa.
@@ -2812,7 +2812,7 @@
   async function aviseMe(texto) {
     texto = String(texto || '').trim(); if (!texto) { audToast('Selecione o código (ou clique com o botão direito na mensagem)'); return; }
     var r = await msg({ t: 'acao', acao: 'aviseMe', arg: { texto: texto, k: resp && resp.k, contato: (contatoAt && contatoAt.nome) || '', tel: (contatoAt && contatoAt.tel) || '' } });
-    if (!r || r.erro) { audToast('O PF não respondeu — dê F5 na aba do PartsFlow'); return; }
+    if (!r || r.erro) { audToast('O Alt+ não respondeu — dê F5 na aba do Alt+Parts'); return; }
     if (!r.ok) { audToast(r.msg || 'Não achei código'); return; }
     var nov = (r.itens || []).filter(function (x) { return !x.ja; }), ja = (r.itens || []).filter(function (x) { return x.ja; });
     audToast((nov.length ? '🔔 Avise-me: ' + nov.map(function (x) { return x.cod + (x.marca ? ' ' + x.marca : ''); }).join(', ') + (r.cliente ? ' — ' + r.cliente : '') : '') + (ja.length ? (nov.length ? ' · ' : '🔔 ') + ja.map(function (x) { return x.cod; }).join(', ') + ' já estava' : ''));
@@ -2828,7 +2828,7 @@
     else if (q.tipo === 'mat') ASK.innerHTML = '<div class="pfwa-askt">📎 Você falou em mandar ' + esc(q.palavra || 'o material') + mais + '</div>' +
       (q.ja ? '<div class="pfwa-asks" style="background:#FFF4E5;border-radius:6px;padding:4px 7px;color:#7a4a10;font-weight:700">⚠ Você já mandou ' + esc(q.ja.nome || q.palavra) + ' pra ele em ' + esc(q.ja.data) + ' (' + esc(q.ja.quando) + ')' + (q.ja.n > 1 ? ' · ' + q.ja.n + ' vezes' : '') + '</div>' : '') + // 4.93
       (q.mats.length ? '<div class="pfwa-asks">Mando agora?</div><div class="pfwa-askb">' + q.mats.map(function (m, i) { return '<button data-acao="ask" data-arg="0" data-o="m' + i + '" class="ok">📎 Mandar ' + esc(m.nome) + '</button>'; }).join('') + '<button data-acao="ask" data-arg="0" data-o="x">Agora não</button></div>'
-        : '<div class="pfwa-asks">Não achei esse arquivo no PF. Cadastre em <b>Atalhos de Texto</b> (tipo arquivo, ex.: "Portfólio") e da próxima vez ele vai sozinho.</div><div class="pfwa-askb"><button data-acao="ask" data-arg="0" data-o="atalhos" class="ok">Abrir Atalhos de Texto</button><button data-acao="ask" data-arg="0" data-o="x">Fechar</button></div>');
+        : '<div class="pfwa-asks">Não achei esse arquivo no Alt+. Cadastre em <b>Atalhos de Texto</b> (tipo arquivo, ex.: "Portfólio") e da próxima vez ele vai sozinho.</div><div class="pfwa-askb"><button data-acao="ask" data-arg="0" data-o="atalhos" class="ok">Abrir Atalhos de Texto</button><button data-acao="ask" data-arg="0" data-o="x">Fechar</button></div>');
     ASK.style.display = 'block'; posicionar();
   }
   async function askAcao(i, o) {
@@ -2868,9 +2868,9 @@
     askL.push({ tipo: 'mat', mats: r.mats || [], palavra: r.palavra || 'o material', ja: r.ja || null, k: resp && resp.k }); askPinta();
   }
   async function materialMandar(m) {
-    if (!m) return; audToast('📎 Pegando ' + m.nome + ' no PF…');
+    if (!m) return; audToast('📎 Pegando ' + m.nome + ' no Alt+…');
     var r = await msg({ t: 'acao', acao: 'materialArq', arg: { id: m.id } });
-    if (!r || !r.ok || !r.data) { audToast((r && r.msg) || 'O PF não respondeu — dê F5 na aba do PartsFlow'); return; }
+    if (!r || !r.ok || !r.data) { audToast((r && r.msg) || 'O Alt+ não respondeu — dê F5 na aba do Alt+Parts'); return; }
     var kM = resp && resp.k;
     if (motorOk || await motorChecar()) {
       var e = await motor('enviarArq', { data: r.data, nome: r.nome, mime: r.mime }, 120000);
@@ -3359,7 +3359,7 @@
   var conhIndo = false;
   async function conhLinkPor(kDireto) {
     var _k = kDireto || (resp && resp.k);
-    if (conhIndo) return; if (!_k) { cmToast('Esse contato ainda não é cliente do PF — salve pelo 👤 primeiro'); return; }
+    if (conhIndo) return; if (!_k) { cmToast('Esse contato ainda não é cliente do Alt+ — salve pelo 👤 primeiro'); return; }
     conhIndo = true; cmToast('📨 Gerando o link…'); var ch = ultimo;
     var r = await msg({ t: 'acao', acao: 'cadLink', arg: { k: _k, modo: 'conhecer', pessoa: (typeof pessoaComprador === 'function' && pessoaComprador()) || '', semSaud: (function () { try { return contatoAt && !contatoAt.grupo && autoFaleiHoje(); } catch (e) { return false; } })() } }); // 19.5 - já falou hoje = sem "Bom dia"
     conhIndo = false;
@@ -3434,7 +3434,7 @@
     else { var F = (s.statusFila || []).filter(function (x) { return x && Date.now() - x.ts < 10 * 60000; }); S = F.shift(); await chrome.storage.local.set({ statusFila: F }); } /* 19.0 - uma de cada vez da fila */
     if (!S || Date.now() - S.ts > 10 * 60000) return;
     stRodando = true;
-    try { await postarStatus(S); } catch (e) { console.warn('PF status', e); falhaStatus(S, 'erro inesperado'); }
+    try { await postarStatus(S); } catch (e) { console.warn('Alt+ status', e); falhaStatus(S, 'erro inesperado'); }
     stRodando = false;
   }
   function falhaStatus(S, onde) {
@@ -3449,7 +3449,7 @@
     if (!motorOk) { window._pfwaStMotor = 'motor desligado — ligue em ⚙️ Configurações → Motor'; return false; }
     stMostra('📢 Publicando o Status…');
     var r = await motor('statusImg', { data: S.img, legenda: S.legenda || '' }, 60000);
-    if (!r || !r.ok) { console.warn('PF status motor', r); window._pfwaStMotor = 'motor: ' + ((r && (r.erro || r.msg)) || 'sem resposta'); return false; }
+    if (!r || !r.ok) { console.warn('Alt+ status motor', r); window._pfwaStMotor = 'motor: ' + ((r && (r.erro || r.msg)) || 'sem resposta'); return false; }
     stMostra('<b>📢 Status publicado</b>' + (S.auto ? ' (⏰ Status automático).' : '.'), 'ok'); msg({ t: 'acao', acao: 'stAutoRes', arg: { ok: true } });
     setTimeout(function () { if (ST && ST.className === 'ok') ST.style.display = 'none'; }, 10000); return true;
   }
@@ -3639,8 +3639,8 @@
         gh = gl.map(function (g) { return '<span class="pfwa-gdot" style="background:' + esc(g.c || '#1F4E79') + '"></span><span class="pfwa-gnm">' + esc(String(g.l).replace(/^linha\s+/i, 'L. ')) + '</span>'; }).join('<span class="pfwa-gsep">·</span>');
         var cityHtml = lugar ? '📍 ' + esc(lugar) : '';
         // 4.25 / v115.2669 - A pedido do Vitor ("mude somente essa do grupo… linha amarela, agrícola"): o GRUPO desce pra linha 3 (não espreme a prévia da mensagem); a 📍 cidade continua na linha da mensagem.
-        txt = cityHtml || (s.tipo === 'contato' ? gh : '🤝 cliente do PF');
-        txtFull = [gh, cityHtml].filter(Boolean).join(' <i>·</i> ') || '🤝 cliente do PF';
+        txt = cityHtml || (s.tipo === 'contato' ? gh : '🤝 cliente do Alt+');
+        txtFull = [gh, cityHtml].filter(Boolean).join(' <i>·</i> ') || '🤝 cliente do Alt+';
         if (gl.length) { var n = gl.length, st = gl.map(function (g, k) { return (g.c || '#1F4E79') + ' ' + (k * 100 / n) + '% ' + ((k + 1) * 100 / n) + '%'; }).join(','); bar = 'linear-gradient(to bottom,' + st + ')'; }
         tp = s.tpc || '';
       } else if (s.tipo === 'fornecedor') { txt = '🏭 fornecedor' + (s.mapa ? ' · mapa ' + esc(s.mapa) : ''); txtFull = txt; }
@@ -3692,7 +3692,7 @@
         var cs = (gl.length ? gl : []).map(function (g) { return g.c || '#1F4E79'; });
         if (cs.length > 1) md.style.background = 'conic-gradient(' + cs.map(function (c, k) { return c + ' ' + (k * 100 / cs.length) + '% ' + ((k + 1) * 100 / cs.length) + '%'; }).join(',') + ')';
         else if (cs.length) md.style.background = cs[0]; else md.classList.add('vz');
-        r.title = [gl.map(function (g) { return g.l; }).join(' + '), [s.cid, s.uf].filter(Boolean).join(' - '), tp].filter(Boolean).join(' · ') || 'Cliente do PF';
+        r.title = [gl.map(function (g) { return g.l; }).join(' + '), [s.cid, s.uf].filter(Boolean).join(' - '), tp].filter(Boolean).join(' · ') || 'Cliente do Alt+';
         if (prev.parentNode) prev.parentNode.insertBefore(md, prev);
         return;
       }
@@ -3812,7 +3812,7 @@
   function fhPintar() { try { var d = RAIL && RAIL.querySelector('.pfwa-railfh'); if (!d) return; var vis = FH.login || FH.on; d.style.display = vis ? '' : 'none'; if (!vis) return;
     d.classList.toggle('lg', !!FH.login); d.innerHTML = railSvg('cam') + (FH.login ? '<b>!</b>' : (FH.conf ? '<b class="cf">' + FH.conf + '</b>' : (FH.ok ? '<b class="ok">' + FH.ok + '</b>' : '')));
     d.removeAttribute('title'); if (0) d.title = FH.login ? '⚠ Fotos de hoje: a pasta da Encopel não respondeu' + (FH.txt ? ' (' + FH.txt + ')' : '') + ' — clique pra abrir a pasta e entrar na conta da Microsoft. Depois ele baixa sozinho.'
-      : '📷 Fotos de hoje ' + (FH.pausa ? '(pausado hoje)' : 'funcionando') + ': ' + (FH.ok || 0) + ' com foto de ' + (FH.feitos || 0) + ' procuradas hoje (meta ' + (FH.porDia || 25) + ')' + (FH.conf ? ' · o número laranja = ' + FH.conf + ' peças que não achei foto na pasta da Encopel, pra você conferir se tem outro código' : '') + ' — clique pra abrir no PF'; } catch (e) { } }
+      : '📷 Fotos de hoje ' + (FH.pausa ? '(pausado hoje)' : 'funcionando') + ': ' + (FH.ok || 0) + ' com foto de ' + (FH.feitos || 0) + ' procuradas hoje (meta ' + (FH.porDia || 25) + ')' + (FH.conf ? ' · o número laranja = ' + FH.conf + ' peças que não achei foto na pasta da Encopel, pra você conferir se tem outro código' : '') + ' — clique pra abrir no Alt+'; } catch (e) { } }
   // 27.3 - A pedido do Vitor ("barrinha pra eu saber quantas procurou e quantas achou… prefiro quando eu colocar o mouse em cima"): cartão ao passar o mouse no 📷
   var FHP = null, fhpTmr = 0;
   function fhPopAbrir(d) {
@@ -3822,7 +3822,7 @@
       : '<b>📷 Fotos de hoje' + (FH.pausa ? ' · pausado' : '') + '</b>' +
         '<div class="fh-n"><span><em>' + f + '</em> procuradas</span><span class="ok"><em>' + ok + '</em> achadas</span><span class="cf"><em>' + cf + '</em> pra conferir</span></div>' +
         '<div class="fh-bar"><i class="f" style="width:' + pF + '%"></i><i class="ok" style="width:' + pOk + '%"></i></div>' +
-        '<div class="fh-t">Meta de hoje: ' + meta + ' peças · ' + ok + ' de ' + meta + ' com foto' + (cf ? '<br>Pra conferir = não achei foto na pasta; veja se a peça tem outro código.' : '') + '<br>Clique no 📷 pra abrir no PF.</div>' +
+        '<div class="fh-t">Meta de hoje: ' + meta + ' peças · ' + ok + ' de ' + meta + ' com foto' + (cf ? '<br>Pra conferir = não achei foto na pasta; veja se a peça tem outro código.' : '') + '<br>Clique no 📷 pra abrir no Alt+.</div>' +
         (FH.pasta ? '<div class="fh-t" style="color:#1e8a4c">✔ A pasta tem ' + FH.pasta + ' fotos — só procuro peça que está lá.</div>' : '<div class="fh-t" style="color:#a65f08">⏳ Ainda não li a lista de fotos da pasta — sem ela não procuro nada.' + (FH.pastaErro ? '<br>Última tentativa: ' + esc(FH.pastaErro) : '') + '</div>'); // 28.6
     var r = d.getBoundingClientRect(); FHP.style.display = 'block'; FHP.style.left = (r.right + 10) + 'px'; FHP.style.top = Math.max(8, Math.min(window.innerHeight - FHP.offsetHeight - 8, r.top - 10)) + 'px';
   }
@@ -4043,7 +4043,7 @@
   // 29.0 - bloco da cotação que o PF montou sozinho (até 5 itens com código e quantidade)
   function vqMoeda(v) { return 'R$ ' + (+v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function vqCotHtml(k) { if (!k || !k.itens) return '';
-    return '<div class="vq-cot"><div class="vq-coth">📄 Cotação' + (k.num ? ' nº ' + esc(k.num) : '') + ' montada<span>minimizada no PF</span></div>' +
+    return '<div class="vq-cot"><div class="vq-coth">📄 Cotação' + (k.num ? ' nº ' + esc(k.num) : '') + ' montada<span>minimizada no Alt+</span></div>' +
       k.itens.map(function (o) { return '<div class="vq-it"><div><b>' + esc(o.cod) + '</b>' + (o.marca ? ' · ' + esc(o.marca) : '') + '<div class="vq-d">' + esc(o.desc || '') + ' <span class="vq-t ' + (o.pz ? 'wr' : 'ok') + '">' + (o.pz ? esc(o.pz) : 'saldo ' + o.saldo) + '</span></div></div><div class="vq-q">' + o.qtd + '</div><div class="vq-p">' + (o.preco ? vqMoeda(o.preco) : '—') + '</div></div>'; }).join('') +
       '<div class="vq-tot">' + k.itens.length + (k.itens.length > 1 ? ' itens' : ' item') + ' · ' + k.nOk + ' com saldo<span>' + vqMoeda(k.total) + '</span></div></div>'; }
   function vqPinta() {
@@ -4140,7 +4140,7 @@
       // 29.0 - A pedido do Vitor ("se fosse até 5 itens com quantidade e código, já subisse" + "2 min já tá bom"): monta a cotação MINIMIZADA no PF e mostra no cartão
       c.cot = null; if (c.cand) { var ck = c.nome + '|' + c.t, cr = COT_RAP[ck];
         if (!cr || (cr.tentar && agora - cr.em > 60000)) { focoD(c.nome, '📄 montando a cotação rápida…'); var rr = null; try { rr = await msg({ t: 'acao', acao: 'cotRapida', arg: { k: c.k || sit.k || '', nome: c.nome, msgs: (c.bl || []).map(function (t) { return { t: t, eu: false }; }), pessoa: (svPartes(c.nome)[0] || '') } }); } catch (x) { }
-          cr = COT_RAP[ck] = { em: Date.now(), r: rr && rr.ok ? rr : null, motivo: (rr && rr.motivo) || 'o PF não respondeu', tentar: !!(rr && rr.tentar) || !rr }; }
+          cr = COT_RAP[ck] = { em: Date.now(), r: rr && rr.ok ? rr : null, motivo: (rr && rr.motivo) || 'o Alt+ não respondeu', tentar: !!(rr && rr.tentar) || !rr }; }
         if (cr.r) c.cot = cr.r; else focoD(c.nome, 'cotação rápida não montei — ' + cr.motivo); }
       if (!c.cot && agora - c.t < VAC_MIN * 60000) continue; // 29.0 - antes dos 5 min só vale com a cotação montada
       var txt; _autoCtx = { falei: !!c.falei, escrevi: false }; try { txt = await focoTextoIA(c, c.ms, 1, '', Math.round((agora - c.t) / 60000), c.falei); } finally { _autoCtx = null; }
@@ -4198,16 +4198,16 @@
     return '<div class="fo-exp"><div class="fo-ext">Pra que serve</div><div class="fo-exd">Quando você está ocupado (fazendo uma cotação, atendendo alguém), quem chama no WhatsApp não fica sem resposta: recebe um aviso educado de que você já vai responder, e você vê depois quem esperou. <b>Nada de cotação, preço ou pedido é mandado sozinho</b> — só o aviso.</div>' +
       it('🔴', 'Ligado e desligado', 'O botão 🎯 fica <b>vermelho</b> quando o foco está ligado. Cinza = desligado: ninguém recebe aviso.', '🎯 Foco 3 = ligado, com 3 pessoas esperando.') +
       it('🖥️', 'Liga sozinho quando você sai do Chrome', 'Ficou 1 minuto em outro programa (JBoss antigo, Excel, Outlook…), o foco liga.', 'você abre o JBoss pra cotar; 1 min depois o 🎯 fica vermelho.') +
-      it('💬', 'Liga sozinho quando você está conversando', 'Mandou 3 mensagens na mesma conversa em 5 minutos: o PF entende que você está tratando um assunto. A pessoa com quem você fala <b>não</b> recebe aviso; os outros sim.', 'você está acertando um pedido com o João; o Tiago chama e recebe "Tô atendendo um cliente aqui, já te respondo 👍".') +
+      it('💬', 'Liga sozinho quando você está conversando', 'Mandou 3 mensagens na mesma conversa em 5 minutos: o Alt+ entende que você está tratando um assunto. A pessoa com quem você fala <b>não</b> recebe aviso; os outros sim.', 'você está acertando um pedido com o João; o Tiago chama e recebe "Tô atendendo um cliente aqui, já te respondo 👍".') +
       it('✋', 'Liga e desliga na mão', 'Botão <b>Ligar agora</b> lá em cima, na faixa azul. Ligado na mão, ele só desliga quando você apertar <b>Desligar</b>.', 'vai entrar numa reunião: liga na mão e desliga quando voltar.') +
       it('⏱️', 'Espera antes de avisar', 'O aviso só sai se a pessoa ficar 3 minutos sem resposta. Se você responder antes, nada é mandado.', 'o Tiago mandou às 10:00; às 10:03, sem resposta, ele recebe o aviso.') +
       it('✉️', 'Uma mensagem só (no máximo duas)', 'Cada pessoa recebe <b>1 aviso</b>, do seu jeito (saudação e apelido que você usa com ela). Se continuar esperando 15 minutos, recebe um "tô finalizando". Nunca mais que isso, mesmo que ela mande várias mensagens.', '10:03 "Bom dia, Tiago! Tô fechando uma cotação aqui, já te respondo 👍" · 10:18 "Tô finalizando aqui, já já falo com você 🙏".') +
-      it('📞', 'Ligação não atendida', 'Quem ligar pelo WhatsApp enquanto o foco está ligado recebe um aviso.', '"Vi sua ligação! Tô fechando uma cotação aqui, já te retorno 👍". Ligação no celular comum (fora do WhatsApp) o PF não vê.') +
-      it('📭', 'No vácuo (mesmo com o foco desligado)', 'A cada 1 min o PF procura conversas em que a <b>última mensagem é do cliente</b> há 5 min ou mais (até 8 h) — lida ou não. Aparecem aqui e com o número laranja no 🎯. Quem está no vácuo recebe <b>1 aviso só</b> (mesmo com o foco desligado), no horário das mensagens automáticas. Se ele mandar mais mensagens, <b>não recebe outro</b> até você responder. Se a última dele só fecha o assunto ("ok", "obrigado", 👍) nada é mandado. Desliga nos ⚙️ Ajustes.', 'o Fabio mandou às 12:20 e ninguém respondeu: às 12:25 ele recebe "Boa tarde, Fabio! Tô fechando uma cotação aqui, já te respondo 👍" e aparece em 📭 No vácuo com ✔ avisado; às 12:30 ele manda "?" e não recebe mais nada.') +
+      it('📞', 'Ligação não atendida', 'Quem ligar pelo WhatsApp enquanto o foco está ligado recebe um aviso.', '"Vi sua ligação! Tô fechando uma cotação aqui, já te retorno 👍". Ligação no celular comum (fora do WhatsApp) o Alt+ não vê.') +
+      it('📭', 'No vácuo (mesmo com o foco desligado)', 'A cada 1 min o Alt+ procura conversas em que a <b>última mensagem é do cliente</b> há 5 min ou mais (até 8 h) — lida ou não. Aparecem aqui e com o número laranja no 🎯. Quem está no vácuo recebe <b>1 aviso só</b> (mesmo com o foco desligado), no horário das mensagens automáticas. Se ele mandar mais mensagens, <b>não recebe outro</b> até você responder. Se a última dele só fecha o assunto ("ok", "obrigado", 👍) nada é mandado. Desliga nos ⚙️ Ajustes.', 'o Fabio mandou às 12:20 e ninguém respondeu: às 12:25 ele recebe "Boa tarde, Fabio! Tô fechando uma cotação aqui, já te respondo 👍" e aparece em 📭 No vácuo com ✔ avisado; às 12:30 ele manda "?" e não recebe mais nada.') +
       it('🚫', 'Quem não recebe', 'Colega da empresa, fornecedor e as conversas marcadas como "nunca mandar automática" não recebem aviso.', 'o Kauê da MD Power (fornecedor) chama: entra na fila, mas não recebe mensagem.') +
       it('📋', 'A fila de quem esperou', 'Aqui em cima aparece quem está esperando, por ordem de chegada, com o que pediu e há quanto tempo. <b>Abrir</b> leva pra conversa; quando você responde, a pessoa sai da fila sozinha. O ✕ tira na mão.', 'João · 2 códigos · esperando 18 min → Abrir.') +
       it('🔚', 'Desliga sozinho', 'Quando você volta pro WhatsApp e responde alguém (ou para de conversar por 5 min), o foco desliga e mostra a fila de quem esperou.', 'voltou do JBoss, respondeu o Tiago → foco desliga e aparece "2 te esperando".') +
-      it('🗒️', 'Fica anotado', 'Cada aviso mandado vai pra linha do tempo do cliente no CRM do PF ("🎯 Modo foco…"), e a conversa fica marcada como não lida pra você não esquecer.', '') +
+      it('🗒️', 'Fica anotado', 'Cada aviso mandado vai pra linha do tempo do cliente no CRM do Alt+ ("🎯 Modo foco…"), e a conversa fica marcada como não lida pra você não esquecer.', '') +
       '<div class="fo-exd" style="margin-top:6px">Precisa do <b>⚙️ motor</b> ligado (Configurações da extensão). Os tempos (1 min, 3 mensagens, 3 min, 15 min) você muda em <b>⚙️ Ajustes</b>.</div></div>';
   }
   function focoPopPinta() {
@@ -4225,7 +4225,7 @@
       (FPOP._aj ? '<div class="fo-aj">' +
         '<div class="fo-aji">' + sw('lig', '<b>Ligar sozinho</b>') + '<small>Ligado: o foco liga sem você apertar nada, pelos 2 motivos abaixo. Desligado: só liga quando você aperta 🎯 Ligar agora.</small></div>' +
         '<div class="fo-aji"><b>Quando você sai do Chrome:</b> liga depois de ' + num('fora') + ' min<small>Ex.: você vai pro JBoss antigo fazer uma cotação. Com 1 min lá, o foco liga. (Vale qualquer programa fora do Chrome: Excel, Outlook…)</small></div>' +
-        '<div class="fo-aji"><b>Quando você está conversando:</b> liga com ' + num('conv') + ' mensagens suas na mesma conversa em 5 min<small>Ex.: você mandou 3 mensagens pro João em 5 min — o PF entende que está tratando um assunto com ele, e quem chamar nas outras conversas recebe o aviso.</small></div>' +
+        '<div class="fo-aji"><b>Quando você está conversando:</b> liga com ' + num('conv') + ' mensagens suas na mesma conversa em 5 min<small>Ex.: você mandou 3 mensagens pro João em 5 min — o Alt+ entende que está tratando um assunto com ele, e quem chamar nas outras conversas recebe o aviso.</small></div>' +
         '<div class="fo-aji"><b>Esperar antes de avisar:</b> ' + num('espera') + ' min<small>Ex.: o Tiago mandou mensagem às 10:00. Se você não responder até 10:03, ele recebe "Bom dia, Tiago! Tô fechando uma cotação aqui, já te respondo 👍". Se você responder antes, nada é mandado.</small></div>' +
         '<div class="fo-aji"><b>2ª mensagem ("tô finalizando"):</b> depois de ' + num('seg') + ' min <small>(0 = não manda)</small><small>Ex.: o Tiago recebeu o aviso às 10:03 e continua sem resposta. Às 10:18 recebe "Tô finalizando aqui, já já falo com você 🙏". Nunca passa de 2 mensagens pra mesma pessoa.</small></div>' +
         '<div class="fo-aji">' + sw('perguntar', '<b>Me perguntar antes de mandar</b>') + '<small>Ex.: o Reginaldo perguntou "qual o valor?" e ficou sem resposta. Em vez de mandar sozinho, aparece um cartão no canto: "Posso mandar isto?" com a frase pronta — você ajusta, manda ou diz que não. Serve pra gente calibrar as frases.</small></div>' +
@@ -4260,12 +4260,12 @@
   setInterval(function () { try { pfwaCorpoRola(); } catch (e) { } }, 250);
   new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) { var t = ms[i].target; if (t && t.id && /^pfwa/.test(t.id) && t.parentNode === document.body) { pfwaCorpoRola(); return; } } }).observe(document.documentElement, { childList: true, subtree: true });
 
-  function mesaPintar() { try { var d = RAIL && RAIL.querySelector('.pfwa-raildia'); if (d && MESA) { d.innerHTML = railSvg(MESA.ic === '🛒' ? 'cart' : MESA.ic === '📥' ? 'inbox' : 'sun'); d.title = MESA.ic + ' ' + MESA.nome + ' — abre o PF já nessa tela'; } } catch (e) { } }
+  function mesaPintar() { try { var d = RAIL && RAIL.querySelector('.pfwa-raildia'); if (d && MESA) { d.innerHTML = railSvg(MESA.ic === '🛒' ? 'cart' : MESA.ic === '📥' ? 'inbox' : 'sun'); d.title = MESA.ic + ' ' + MESA.nome + ' — abre o Alt+ já nessa tela'; } } catch (e) { } }
   function mpPintar() { mesaPintar();
     var MP = mpVisiveis();
     try { var rp = RAIL && RAIL.querySelector('.pfwa-railped'); if (rp) { var nP = MP.filter(function (x) { return x.tipo !== 'emit'; }).length, nA = MP.filter(function (x) { return x.al; }).length, bn = rp.querySelector('.pfwa-railn');
       if (bn) { bn.textContent = nP ? String(nP) : ''; bn.style.display = nP ? '' : 'none'; }
-      rp.title = '📦 Meus pedidos' + (nP ? ' — ' + nP + ' em aberto' + (nA ? ' · ' + nA + ' atrasado' + (nA > 1 ? 's' : '') : '') : '') + '\nClique: vai pra aba do PF já em Meus pedidos'; } } catch (e) { }
+      rp.title = '📦 Meus pedidos' + (nP ? ' — ' + nP + ' em aberto' + (nA ? ' · ' + nA + ' atrasado' + (nA > 1 ? 's' : '') : '') : '') + '\nClique: vai pra aba do Alt+ já em Meus pedidos'; } } catch (e) { }
     var wr = RAIL && RAIL.querySelector('.pfwa-cnts'); if (!wr) return;
     if (CFG.mp === false) { wr.innerHTML = ''; return; }
     var G = railGrupos(MP), q = function (k, t, cor) { var n = G[k].length; return '<div class="pfwa-cnt' + (n ? '' : ' zero') + (RG_AB === k ? ' on' : '') + '" data-acao="railGrp" data-arg="' + k + '" style="--k:' + cor + '" title="' + n + ' ' + t + ' — clique pra ver a lista"><b>' + n + '</b><i>' + t + '</i></div>'; };
@@ -4287,14 +4287,14 @@
   // 17.6 - + 🚫 Não era pedido e ⏩ Avançar na linha. 17.5 - A pedido do Vitor ("cadê as funções que tinha aqui? para emitir, etc"): os botões do pedido ficam direto na linha da lista
   function rgBts(x) { var b = function (a, t, g) { return '<b data-acao="' + a + '" data-arg="' + mpEsc(x.id) + '"' + (g ? ' class="g"' : '') + '>' + t + '</b>'; };
     return '<span class="bts">' + (x.tipo === 'emit' ? b('mpEmitido', '✔ Já emiti', 1) + b('mpEmitirSim', '🧪 Seguir pra simulado') + b('mpNaoEra', '🚫 Não era pedido') : x.tipo === 'av' ? b('mpEmitido', '⏩ Avançar', 1) : (x.col === 'faturado' && !x.avisado ? b('mpAvisar', '💬 Avisar', 1) : '')) +
-      b('mpConv', '💬 Conversa') + b('mpVer', '📄 PF') + '<b data-rgmais="1" title="Mais opções (não era pedido, tirar daqui…)">⋯</b></span>'; }
+      b('mpConv', '💬 Conversa') + b('mpVer', '📄 Alt+') + '<b data-rgmais="1" title="Mais opções (não era pedido, tirar daqui…)">⋯</b></span>'; }
   function railGrpPinta(el) {
     var k = RG_AB; if (!k || !GRP) return; var L = railGrupos(mpVisiveis())[k] || [], T = RG_T[k] || ['', '#1F4E79'];
     var linhas = L.length ? L.map(function (x) { var et = x.tipo === 'emit' ? 'a emitir' : (RG_ET[x.col] || x.col || '');
         return '<div class="r" data-rgx="' + mpEsc(x.id) + '" title="Clique pra ver as opções desse pedido"><span class="n">' + mpEsc((x.num ? x.num + ' · ' : '') + (x.nome || '')) + '</span><span class="d" style="color:' + (k === 'at' ? '#C0392B' : '#607080') + '">' + mpEsc(et + (x.aviso ? ' · ' + x.aviso : (x.det ? ' · ' + x.det : ''))) + '</span>' + rgBts(x) + '</div>'; }).join('')
       : '<div class="vz">' + (k === 'at' ? '✔ Nenhum atrasado' : 'Nada aqui agora') + '</div>';
     var _novo = '<div class="h" style="border-left:4px solid ' + T[1] + '">' + T[0] + ' · ' + L.length + '</div><div class="ls">' + linhas + '</div>' +
-      '<div class="ft"><b data-acao="irTela" data-arg="meuspv">Abrir no PF ›</b>' + (k === 'em' && L.length ? '<b data-acao="mpLimpar">🧹 Limpar</b>' : '') + '</div>';
+      '<div class="ft"><b data-acao="irTela" data-arg="meuspv">Abrir no Alt+ ›</b>' + (k === 'em' && L.length ? '<b data-acao="mpLimpar">🧹 Limpar</b>' : '') + '</div>';
     // 18.7 - redesenho de rotina não volta a lista pro topo (e não refaz nada se não mudou)
     if (!el && GRP.style.display === 'block' && GRP._pfHtml === _novo) return;
     var _lsAnt = GRP.querySelector('.ls'), _sc = (!el && _lsAnt) ? _lsAnt.scrollTop : 0;
@@ -4306,7 +4306,7 @@
   }
   // 17.0 - ⋯ da coluna: o que saiu dela
   function railMaisAbrir(el) { RG_AB = 'mais'; railGrpEl();
-    var it = [['meuspv', '📦', 'Meus pedidos no PF'], ['vendas', '📄', 'Cotações'], ['kanban', '🗂️', 'Quadro de vendas'], ['home', '🏠', 'Início do PF'], ['ext', '🧩', 'PartsFlow no WhatsApp']];
+    var it = [['meuspv', '📦', 'Meus pedidos no Alt+'], ['vendas', '📄', 'Cotações'], ['kanban', '🗂️', 'Quadro de vendas'], ['home', '🏠', 'Início do Alt+'], ['ext', '🧩', 'Alt+Zap']];
     GRP.innerHTML = '<div class="h">Mais</div><div class="ls">' + it.map(function (x) { return '<div class="r m" data-acao="irTela" data-arg="' + x[0] + '"><span class="n">' + x[1] + ' ' + x[2] + '</span></div>'; }).join('') +
       '<div class="r m" data-acao="cfgTela"><span class="n">⚙️ Configurações da extensão</span></div></div>';
     GRP.style.display = 'block'; var r = el.getBoundingClientRect(); GRP.style.left = (r.right + 10) + 'px'; GRP.style.top = Math.max(8, Math.min(window.innerHeight - GRP.offsetHeight - 8, r.top - 4)) + 'px'; }
@@ -4331,7 +4331,7 @@
     var c = await msg({ t: 'acao', acao: 'mpLimpar', arg: { modo: 'contar' } }); if (!c || !c.todos) { audToast('Nada pra limpar'); mpCarregar(); return; }
     if (!MPPOP) { MPPOP = document.createElement('div'); MPPOP.id = 'pfwa-mppop'; document.body.appendChild(MPPOP); MPPOP.addEventListener('click', clique); MPPOP.addEventListener('mouseleave', function () { mpPopFechar(300); }); MPPOP.addEventListener('mouseenter', function () { clearTimeout(mpTmr); }); }
     clearTimeout(mpTmr);
-    MPPOP.innerHTML = '<div class="t">🧹 Limpar lembretes de emitir</div><div class="s">Os pedidos são emitidos no JBoss — limpe o que já foi feito. Pedido que aparece no PF (ou importado do JBoss) fecha o lembrete sozinho.</div>' +
+    MPPOP.innerHTML = '<div class="t">🧹 Limpar lembretes de emitir</div><div class="s">Os pedidos são emitidos no JBoss — limpe o que já foi feito. Pedido que aparece no Alt+ (ou importado do JBoss) fecha o lembrete sozinho.</div>' +
       '<div class="bt">' + (c.antigos ? '<b data-acao="mpLimparA" class="g">Os de outros dias (' + c.antigos + ')</b>' : '') + '<b data-acao="mpLimparT">Todos (' + c.todos + ')</b></div>';
     var r = (el || RAIL).getBoundingClientRect(); MPPOP.style.display = 'block';
     MPPOP.style.left = (r.right + 10) + 'px'; MPPOP.style.top = Math.max(8, Math.min(window.innerHeight - MPPOP.offsetHeight - 8, r.top - 10)) + 'px';
@@ -4346,7 +4346,7 @@
     MPPOP.innerHTML = '<div class="t">' + (x.num ? mpEsc(x.num) + ' · ' : '') + mpEsc(x.nome) + '</div><div class="s">' + mpEsc(x.det || '') + '</div>' +
       (x.tipo !== 'emit' ? '<div class="bar">' + bar + '</div><div class="lb">' + et.map(function (e) { return '<i>' + e + '</i>'; }).join('') + '</div>' : '') +
       (x.aviso ? '<div class="av">⚠ ' + mpEsc(x.aviso) + '</div>' : '') +
-      '<div class="bt">' + (x.col === 'faturado' && !x.avisado ? bt('mpAvisar', '💬 Avisar o cliente', 1) : bt('mpConv', '💬 Abrir conversa')) + bt('mpVer', '📄 Ver no PF') + (x.col === 'conferido' ? bt('mpCobrar', '📋 Cobrar faturamento') : '') + (x.tipo === 'emit' ? bt('mpEmitirSim', '🧪 Emitir simulado', 1) + bt('mpEmitido', '✔ Já emiti') : x.tipo === 'av' ? bt('mpEmitido', '⏩ Avançar') : '') /* 10.8 */ + (x.tipo === 'emit' ? bt('mpNaoEra', '🚫 Não era pedido') : '') + bt('mpTirar', '✕ Tirar daqui') + '</div>';
+      '<div class="bt">' + (x.col === 'faturado' && !x.avisado ? bt('mpAvisar', '💬 Avisar o cliente', 1) : bt('mpConv', '💬 Abrir conversa')) + bt('mpVer', '📄 Ver no Alt+') + (x.col === 'conferido' ? bt('mpCobrar', '📋 Cobrar faturamento') : '') + (x.tipo === 'emit' ? bt('mpEmitirSim', '🧪 Emitir simulado', 1) + bt('mpEmitido', '✔ Já emiti') : x.tipo === 'av' ? bt('mpEmitido', '⏩ Avançar') : '') /* 10.8 */ + (x.tipo === 'emit' ? bt('mpNaoEra', '🚫 Não era pedido') : '') + bt('mpTirar', '✕ Tirar daqui') + '</div>';
     var r = el.getBoundingClientRect(); MPPOP.style.display = 'block';
     MPPOP.style.left = (r.right + 10) + 'px'; MPPOP.style.top = Math.max(8, Math.min(window.innerHeight - MPPOP.offsetHeight - 8, r.top - 10)) + 'px';
   }
@@ -4372,7 +4372,7 @@
     var x = MP.find(function (y) { return y.id === id; }); if (!x) return; if (ac !== 'mpNaoEra') mpPopFechar(0);
     if (ac === 'mpNaoEra') { mpNeAbrir(x); return; }
     if (ac === 'mpConv') { await mpAbrirConversa(x); return; }
-    if (ac === 'mpTirar') { MP_OCULTOS[id] = Date.now(); try { chrome.storage.local.set({ mpOcultos: MP_OCULTOS }); } catch (e) { } mpPintar(); msg({ t: 'acao', acao: 'mpTirar', arg: { id: id } }); /* 11.0: grava no PF também */ audToast('✕ Tirei da coluna — o pedido continua no PF'); return; }
+    if (ac === 'mpTirar') { MP_OCULTOS[id] = Date.now(); try { chrome.storage.local.set({ mpOcultos: MP_OCULTOS }); } catch (e) { } mpPintar(); msg({ t: 'acao', acao: 'mpTirar', arg: { id: id } }); /* 11.0: grava no PF também */ audToast('✕ Tirei da coluna — o pedido continua no Alt+'); return; }
     if (ac === 'mpVer') { msg({ t: 'acao', acao: 'mpVer', arg: { id: id }, focar: true }); return; }
     if (ac === 'mpEmitirSim') { var rS = await msg({ t: 'acao', acao: 'mpEmitirSim', arg: { id: id } }); try { cmToast((rS && rS.msg) || naoDeu()); } catch (e) {} mpCarregar(); return; } // 12.8 - v115.3036
     if (ac === 'mpEmitido') { await msg({ t: 'acao', acao: 'mpEmitido', arg: { id: id } }); mpCarregar(); return; }
@@ -4386,7 +4386,7 @@
     MPPOP.innerHTML = '<div class="t">🚫 Não era pedido — por quê?</div>' + (x.gat ? '<div class="s">Anotei por causa de ' + (x.gatDe === 'mim' ? 'uma mensagem <b>sua</b>' : 'uma mensagem <b>do cliente</b>') + ':<br><i>“' + mpEsc(x.gat) + '”</i></div>' : '') +
       '<div class="bt pfwa-nemots">' + NE_MOT.map(function (m) { return '<b data-acao="mpNeMot" data-arg="' + m[0] + '">' + m[1] + '</b>'; }).join('') + '</div>' +
       '<div class="s" style="margin-top:6px">Não contar também frases com o trecho (opcional):</div><input class="pfwa-netr" placeholder="ex.: pode fechar o orçamento" style="width:100%;box-sizing:border-box;margin-top:3px;padding:5px 7px;border:1px solid #f0c4c0;border-radius:6px;font-size:12px">' +
-      '<div class="s" style="margin-top:6px;color:#2E7D32">✔ Essa mesma frase não vira mais lembrete (regra guardada no PF).</div><div class="bt"><b data-acao="mpNeOk" class="g">🚫 Gravar</b></div>'; mpPopCaber(); }
+      '<div class="s" style="margin-top:6px;color:#2E7D32">✔ Essa mesma frase não vira mais lembrete (regra guardada no Alt+).</div><div class="bt"><b data-acao="mpNeOk" class="g">🚫 Gravar</b></div>'; mpPopCaber(); }
   // 12.4 - o cartão crescia (Não era pedido) e passava do fim da tela: sobe até caber; maior que a tela = rola por dentro
   function mpPopCaber() { try { if (!MPPOP) return; var h = MPPOP.offsetHeight, top = parseFloat(MPPOP.style.top) || 8; if (top + h > window.innerHeight - 8) MPPOP.style.top = Math.max(8, window.innerHeight - h - 8) + 'px'; } catch (e) { } }
   function mpNeMot(m) { NE.m = m; try { MPPOP.querySelectorAll('.pfwa-nemots b').forEach(function (b) { var on = b.getAttribute('data-arg') === m; b.style.background = on ? '#1F4E79' : ''; b.style.color = on ? '#fff' : ''; }); } catch (e) { } }
@@ -4512,7 +4512,7 @@
     root.classList.toggle('pfwa-menudisc', menuCor === 'discreta');
     if (!menuLig) {
       MENU.className = 'pfm-off'; MENU.style.right = 'auto'; MENU.style.display = 'flex';
-      var offH = '<span class="pfm-offchip" data-acao="menuTog" title="Ligar o Menu do PF">🧩 PF ▸</span>'; if (MENU.innerHTML !== offH) MENU.innerHTML = offH;
+      var offH = '<span class="pfm-offchip" data-acao="menuTog" title="Ligar o Menu do Alt+">🧩 Alt+ ▸</span>'; if (MENU.innerHTML !== offH) MENU.innerHTML = offH;
       pfwaChipOffPos(); RAIL.style.display = 'none'; RAIL._pfTop = null; RAIL.style.removeProperty('top'); badgesRender(); aplicarFiltro(); return;
     }
     MENU.className = 'pfm-tit pfm-rl' + (menuCor === 'discreta' ? ' pfwa-disc' : '') + (menuDDab ? ' pfm-ddab' : ''); MENU.style.display = 'flex'; MENU.style.right = 'auto';
@@ -4536,7 +4536,7 @@
     linhasLista().forEach(function (x) { var s = sitCache[x.nome] || {}; _vis[x.nome] = 1; if (s.emitir) nEmit++; if (s.pend) nPend++; });
     (grpLista || []).forEach(function (c) { if (_vis[c.nome]) return; _vis[c.nome] = 1; var s = c.s || {}; if (s.emitir) nEmit++; if (s.pend) nPend++; });
     var gSel = menuFiltro.indexOf('g:') === 0 ? menuFiltro.slice(2) : (menuFiltro === 'semg' ? 'semg' : '');
-    var h = '<span class="pfm-logo" data-acao="abrirPF" title="Abrir o PartsFlow (se estiver fechado, abre numa guia nova atrás, sem sair do WhatsApp)">PF</span>'; /* 24.8 */
+    var h = '<span class="pfm-logo" data-acao="abrirPF" title="Abrir o Alt+Parts (se estiver fechado, abre numa guia nova atrás, sem sair do WhatsApp)">Alt+</span>'; /* 24.8 */
     if (updInfoUlt && updInfoUlt.tem) h += '<span class="pfm-gb pfm-upd" data-acao="updAgora" title="Versão nova da extensão: v' + esc(updInfoUlt.nova) + ' (você tem v' + esc(updInfoUlt.atual) + ') — clique pra atualizar"><svg class="pfm-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M6 10l6-6 6 6M5 20h14"/></svg><i></i></span>'; /* 27.9 - A pedido do Vitor ("botão ridículo"): botão igual aos outros da linha, só o ícone, com bolinha verde */
     if (gSel) h += '<span class="pfm-gb on" data-acao="menuDD" title="Trocar o grupo">' + (gSel === 'semg' ? '❔' : '<i class="pfm-dot" style="background:' + esc(gCor[gSel] || '#8a96a8') + '"></i>') + '<span class="pfm-tx">' + (gSel === 'semg' ? 'Sem grupo' : esc(gSel)) + '</span> <b>' + (gSel === 'semg' ? nSemG : (gN[gSel] || 0)) + '</b></span><span class="pfm-gx" data-acao="menuFiltro" data-arg="" title="Ver todas as conversas">✕</span>';
     else h += '<span class="pfm-gb" data-acao="menuDD" title="Ver só as conversas de um grupo"><svg class="pfm-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg><span class="pfm-tx"> Grupo</span> ▾</span>';
@@ -4547,7 +4547,7 @@
       var dd = '<div class="pfm-dd"><div class="pfm-ddi pfm-ddall' + (!gSel ? ' on' : '') + '" data-acao="menuFiltro" data-arg="">👥 Todas as conversas' + (!gSel ? ' <em>✔ vendo todas</em>' : '') + '</div><div class="pfm-ddt">GRUPOS · ' + (gTot ? 'todas as conversas' : 'conversas carregadas na tela') + '</div>';
       gKeys.forEach(function (g) { dd += '<div class="pfm-ddi' + (gSel === g ? ' on' : '') + '" data-acao="menuFiltro" data-arg="g:' + esc(g) + '"' + (gN[g] ? '' : ' style="opacity:.5"') + '><i class="pfm-dot" style="background:' + esc(gCor[g] || '#8a96a8') + '"></i>' + esc(g) + '<b>' + gN[g] + '</b></div>'; });
       if (nSemG) dd += '<div class="pfm-ddi' + (gSel === 'semg' ? ' on' : '') + '" data-acao="menuFiltro" data-arg="semg">❔ Sem grupo<b>' + nSemG + '</b></div>';
-      dd += '<div class="pfm-ddt">MENU DO PF</div><div class="pfm-ddc">Cor: <span class="pfm-cor"><i data-acao="menuCor" data-arg="azul" class="' + (menuCor !== 'discreta' ? 'on' : '') + '">Cor do PF</i><i data-acao="menuCor" data-arg="discreta" class="' + (menuCor === 'discreta' ? 'on' : '') + '">Claro</i></span></div><div class="pfm-ddi" data-acao="menuTog">⏻ Desligar o menu do PF</div></div>';
+      dd += '<div class="pfm-ddt">MENU DO Alt+</div><div class="pfm-ddc">Cor: <span class="pfm-cor"><i data-acao="menuCor" data-arg="azul" class="' + (menuCor !== 'discreta' ? 'on' : '') + '">Cor do Alt+</i><i data-acao="menuCor" data-arg="discreta" class="' + (menuCor === 'discreta' ? 'on' : '') + '">Claro</i></span></div><div class="pfm-ddi" data-acao="menuTog">⏻ Desligar o menu do Alt+</div></div>';
       h += dd;
     }
     if (MENU._h !== h) { MENU.innerHTML = h; MENU._h = h; }
@@ -4556,7 +4556,7 @@
     // em cima 3 quadrinhos com os números dos pedidos (atrasados · a emitir · emitidos; clicou = lista ao lado), embaixo só Meu dia, CRM, Mesa e ⋯ (o resto).
     // Ícones de traço fino e cor/fundo copiados da barra do próprio WhatsApp (railCor), pra parecer parte dele. O 📄 saiu (o selo laranja do balão faz isso).
     RAIL.innerHTML = '<div class="pfwa-cnts"></div><span class="pfwa-railfh" data-acao="fhEntrar" style="display:none">' + railSvg('cam') + '<b>!</b></span><span class="pfwa-railfoco" data-acao="focoPop">' + railSvg('alvo') + '</span><div class="pfwa-railsp"></div>' +
-      '<span class="pfwa-raildia" data-acao="irTela" data-arg="minhamesa" title="☀️ Meu dia — abre o PF já nessa tela">' + railSvg('sun') + '</span>' +
+      '<span class="pfwa-raildia" data-acao="irTela" data-arg="minhamesa" title="☀️ Meu dia — abre o Alt+ já nessa tela">' + railSvg('sun') + '</span>' +
       '<span class="pfwa-railcrm" data-acao="crmHoje" title="📒 O que foi pro CRM — hoje, 7 dias, 30 dias">' + '<img src="' + chrome.runtime.getURL('icones/crm.png') + '" alt="" style="width:26px;height:auto">' + '</span>' +
       '<span data-acao="irTela" data-arg="mesa" title="🛒 Mesa do comprador">' + railSvg('cart') + '</span>' +
       '<span class="pfwa-railmais" data-acao="railMais" title="Mais: Meus pedidos, Cotações, Quadro, Início, Configurações…">' + railSvg('more') + '</span>';
@@ -4585,7 +4585,7 @@
   }
   async function rrAbrir(q, slash) {
     if (!contatoAt) return; rrEl(); rrAberto = true; rrSlash = !!slash; rrQ = q || ''; rrSel = 0; rrModo = ''; rrAuto = true;
-    if (!rrDados || rrChave !== ultimo) { RR.style.display = 'flex'; RR.innerHTML = '<div class="rr-cab"><b>⚡ Respostas rápidas</b></div><div class="rr-nada">Carregando do PF…</div>'; rrPos(); }
+    if (!rrDados || rrChave !== ultimo) { RR.style.display = 'flex'; RR.innerHTML = '<div class="rr-cab"><b>⚡ Respostas rápidas</b></div><div class="rr-nada">Carregando do Alt+…</div>'; rrPos(); }
     await rrCarregar(); if (!rrAberto) return; rrPinta();
     if (!rrSlash) { var i = RR.querySelector('.rr-q'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
   }
@@ -4602,11 +4602,11 @@
   }
   function rrPinta() {
     if (!RR || !rrAberto) return; RR.style.display = 'flex';
-    var D = rrDados || {}, h = '<div class="rr-cab"><b>⚡ Atalhos de Texto</b>' + (D.cli ? '<small>com os dados de ' + esc(D.cli) + '</small>' : '<small>sem cliente do PF nesta conversa</small>') +
+    var D = rrDados || {}, h = '<div class="rr-cab"><b>⚡ Atalhos de Texto</b>' + (D.cli ? '<small>com os dados de ' + esc(D.cli) + '</small>' : '<small>sem cliente do Alt+ nesta conversa</small>') +
       '<span class="rr-lk" data-rr="vars" title="Ver as variáveis e o valor delas nesta conversa">🔤 Variáveis</span><span class="rr-x" data-rr="fechar" title="Fechar (Esc)">✕</span></div>';
-    if (D.erro) { RR.innerHTML = h + '<div class="rr-nada">' + (D.erro === 'pfF5' ? 'Dê F5 na aba do PartsFlow.' : 'Abra o PartsFlow numa aba deste Chrome.') + '</div>'; rrPos(); return; }
+    if (D.erro) { RR.innerHTML = h + '<div class="rr-nada">' + (D.erro === 'pfF5' ? 'Dê F5 na aba do Alt+Parts.' : 'Abra o Alt+Parts numa aba deste Chrome.') + '</div>'; rrPos(); return; }
     if (rrModo === 'vars') {
-      h += '<div class="rr-corpo"><div class="rr-nada" style="text-align:left">Escreva a variável no atalho de texto (no PF) e ela é trocada pelo dado do cliente na hora de usar. Clique numa pra pôr <b>o valor</b> na caixa.</div>' +
+      h += '<div class="rr-corpo"><div class="rr-nada" style="text-align:left">Escreva a variável no atalho de texto (no Alt+) e ela é trocada pelo dado do cliente na hora de usar. Clique numa pra pôr <b>o valor</b> na caixa.</div>' +
         (D.vars || []).map(function (v) { return '<div class="rr-var' + (v.v ? '' : ' rr-vazia') + '" data-rr="var" data-v="' + esc(v.v) + '"><code>{' + esc(v.k) + '}</code><span>' + esc(v.d) + '</span><b>' + (v.v ? esc(v.v) : '— sem dado') + '</b></div>'; }).join('') + '</div>' +
         '<div class="rr-rod"><span class="rr-lk" data-rr="voltar">‹ Voltar pras respostas</span></div>';
       RR.innerHTML = h; rrPos(); return;
@@ -4616,7 +4616,7 @@
       h += '<div class="rr-corpo"><div class="rr-sv"><label>Nome da resposta<input class="rr-svn" placeholder="ex.: Dados bancários, Prazo de entrega…"></label>' +
         '<div class="rr-svt">' + (tx ? esc(tx) : '<i>Escreva a mensagem na caixa do WhatsApp primeiro.</i>') + '</div>' +
         '<label class="rr-svc"><input type="checkbox" class="rr-svtr" checked> trocar o nome do cliente, da empresa e a saudação por {nome}, {empresa} e {saudacao} (serve pra todos)</label>' +
-        '<div class="rr-svst"></div></div></div><div class="rr-rod"><span class="rr-lk" data-rr="voltar">‹ Voltar</span><button data-rr="svOk"' + (tx ? '' : ' disabled') + '>💾 Salvar no PF</button></div>';
+        '<div class="rr-svst"></div></div></div><div class="rr-rod"><span class="rr-lk" data-rr="voltar">‹ Voltar</span><button data-rr="svOk"' + (tx ? '' : ' disabled') + '>💾 Salvar no Alt+</button></div>';
       RR.innerHTML = h; rrPos(); var n = RR.querySelector('.rr-svn'); if (n) n.focus(); return;
     }
     if (!rrSlash) h += '<input class="rr-q" placeholder="Procurar resposta…" value="' + esc(rrQ) + '">';
@@ -4634,11 +4634,11 @@
         g.itens.forEach(function (x) {
           var i = rrLista.length; rrLista.push(x);
           var ic = x.ico ? '<img src="' + esc(x.ico) + '" alt="">' : (x.arq ? '⬇️' : x.form ? '🚚' : /^crm/.test(x.id) ? '🤝' : '📋');
-          var tg = x.arq ? '<span class="rr-tg arq">arquivo</span>' : x.form ? '<span class="rr-tg form">abre no PF</span>' : '';
+          var tg = x.arq ? '<span class="rr-tg arq">arquivo</span>' : x.form ? '<span class="rr-tg form">abre no Alt+</span>' : '';
           h += '<div class="rr-card' + (i === rrSel ? ' on' : '') + '" data-rr="usar" data-i="' + i + '" title="' + esc(x.txt) + '"><span class="rr-ci">' + ic + '</span><b>' + esc(x.t) + '</b>' + tg +
             (x.falta && x.falta.length ? '<span class="rr-falta" title="Esse cliente não tem esse dado no cadastro — sai em branco">⚠</span>' : '') +
             (x.link ? '<span class="rr-cb" data-rr="link" data-i="' + i + '" title="Mandar o link pro cliente preencher">🔗</span>' : '') +
-            (x.prench ? '<span class="rr-cb" data-rr="prench" data-i="' + i + '" title="Preencher com a ficha do cliente (abre no PF; se ele mandou foto ou PDF da ficha aqui, já lê)">📄</span>' : '') + '</div>';
+            (x.prench ? '<span class="rr-cb" data-rr="prench" data-i="' + i + '" title="Preencher com a ficha do cliente (abre no Alt+; se ele mandou foto ou PDF da ficha aqui, já lê)">📄</span>' : '') + '</div>';
         });
         h += '</div>'; return;
       }
@@ -4646,10 +4646,10 @@
         var i = rrLista.length; rrLista.push(x);
         h += '<div class="rr-it' + (i === rrSel ? ' on' : '') + (x.form ? ' rr-form' : '') + '" data-rr="usar" data-i="' + i + '"><b>' + esc(x.t) + '</b>' +
           (x.falta && x.falta.length ? '<span class="rr-falta" title="Esse cliente não tem esse dado no cadastro — sai em branco">⚠ sem ' + esc(x.falta.join(', ')) + '</span>' : '') +
-          (x.form ? '<span class="rr-falta">📝 abre no PF</span>' : '') + '<small>' + esc(x.txt) + '</small></div>';
+          (x.form ? '<span class="rr-falta">📝 abre no Alt+</span>' : '') + '<small>' + esc(x.txt) + '</small></div>';
       });
     });
-    h += '</div><div class="rr-rod"><span class="rr-lk" data-rr="salvar" title="Pega o que está escrito na caixa e guarda como atalho de texto do PF">➕ Salvar o que escrevi como resposta</span><span class="rr-lk" data-rr="pf" title="Ferramentas → Atalhos de Texto">✏️ Editar no PF</span></div>';
+    h += '</div><div class="rr-rod"><span class="rr-lk" data-rr="salvar" title="Pega o que está escrito na caixa e guarda como atalho de texto do Alt+">➕ Salvar o que escrevi como resposta</span><span class="rr-lk" data-rr="pf" title="Ferramentas → Atalhos de Texto">✏️ Editar no Alt+</span></div>';
     RR.innerHTML = h; rrPos();
     var on = RR.querySelector('.rr-it.on'); if (on) on.scrollIntoView({ block: 'nearest' });
   }
@@ -4675,7 +4675,7 @@
       if (rl && rl.ok && rl.msg) { rrFechar(); escreverNaCaixa(rl.msg); audToast('🔗 Link na caixa — confira e mande'); } else { el.textContent = '🔗'; audToast((rl && (rl.erro || rl.msg)) || naoDeu()); } return; }
     if (a === 'prench') { var xp = rrLista[+el.getAttribute('data-i')]; if (!xp) return; rrFechar(); var arg = { id: xp.id }; // 22.1 - 📄 preencher com a ficha
       var dc = docCliAchar(); if (dc) { audToast('📄 Pegando a ficha que ele mandou…'); try { if (dc.tipo === 'pdf') { var md = await midiaDaMsg(dc.b); if (md && md.pdf) { arg.data = md.pdf; arg.nome = md.nome; } else if (md && md.img) arg.data = md.img; } else { var fd = await fotoDados(dc.b, dc.src); if (fd) arg.data = fd; } } catch (e2) { } }
-      var rp = await msg({ t: 'acao', acao: 'rrPreencher', arg: arg, focar: true }); if (!rp || !rp.ok) audToast(naoDeu()); else audToast(arg.data ? '📄 Abri no PF e já estou lendo a ficha' : '📄 Abri no PF — cole a ficha do cliente lá'); return; }
+      var rp = await msg({ t: 'acao', acao: 'rrPreencher', arg: arg, focar: true }); if (!rp || !rp.ok) audToast(naoDeu()); else audToast(arg.data ? '📄 Abri no Alt+ e já estou lendo a ficha' : '📄 Abri no Alt+ — cole a ficha do cliente lá'); return; }
     if (a === 'vars') { rrModo = rrModo === 'vars' ? '' : 'vars'; rrPinta(); return; }
     if (a === 'voltar') { rrModo = ''; rrPinta(); return; }
     if (a === 'var') { var v = el.getAttribute('data-v'); if (v) { rrSlash = false; escreverNaCaixa(v); } return; }
@@ -4687,8 +4687,8 @@
       if (!tx) { st.textContent = 'A caixa do WhatsApp está vazia.'; return; }
       el.disabled = true; st.textContent = 'Salvando…';
       var r = await msg({ t: 'acao', acao: 'rrSalvar', arg: { nome: n.trim(), texto: tx, trocar: !!(RR.querySelector('.rr-svtr') || {}).checked, k: resp && resp.k, contato: contatoAt && contatoAt.nome } });
-      if (r && r.ok) { st.innerHTML = '✔ Salvo nos Atalhos de Texto do PF como <b>' + esc(n.trim()) + '</b>:<br><small>' + esc(r.texto || '') + '</small>'; rrDados = null; setTimeout(function () { if (rrModo === 'salvar') { rrModo = ''; rrCarregar(true).then(rrPinta); } }, 2200); }
-      else { el.disabled = false; st.textContent = 'Não deu — abra o PartsFlow numa aba.'; }
+      if (r && r.ok) { st.innerHTML = '✔ Salvo nos Atalhos de Texto do Alt+ como <b>' + esc(n.trim()) + '</b>:<br><small>' + esc(r.texto || '') + '</small>'; rrDados = null; setTimeout(function () { if (rrModo === 'salvar') { rrModo = ''; rrCarregar(true).then(rrPinta); } }, 2200); }
+      else { el.disabled = false; st.textContent = 'Não deu — abra o Alt+Parts numa aba.'; }
     }
   }
   function rrInput(e) { if (e.target.classList.contains('rr-q')) { rrQ = e.target.value; rrSel = 0; rrAuto = true; var p = e.target.selectionStart; rrPinta(); var i = RR.querySelector('.rr-q'); if (i) { i.focus(); i.setSelectionRange(p, p); } } }
@@ -4782,7 +4782,7 @@
       if (!s) { s = document.createElement('span'); s.className = 'pfwa-selo'; if (getComputedStyle(el).position === 'static') el.style.position = 'relative'; el.appendChild(s); }
       if (s._h === h && s._f === feito) return;
       s._h = h; s._f = feito; s._t = t; s._n = n;
-      seloIco(s, 'doc', '#a65f08', feito ? 'Cotação ' + (spNums[h] ? 'nº ' + spNums[h] + ' ' : '') + 'já criada no PF — clique pra ver de novo' : n + ' código' + (n > 1 ? 's' : '') + (A.junto ? ' nas ' + A.junto + ' mensagens seguidas' : '') + ' — clique pra cotar', n, feito); // 25.8
+      seloIco(s, 'doc', '#a65f08', feito ? 'Cotação ' + (spNums[h] ? 'nº ' + spNums[h] + ' ' : '') + 'já criada no Alt+ — clique pra ver de novo' : n + ' código' + (n > 1 ? 's' : '') + (A.junto ? ' nas ' + A.junto + ' mensagens seguidas' : '') + ' — clique pra cotar', n, feito); // 25.8
       s.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); spAbrir(s); };
     });
     if (!liga && SP && SP.style.display !== 'none' && !(spMsg && spMsg._sa)) spFechar(); // 18.1 - BUG (Vitor: "ver itens sem abrir… abriu a janelinha mas sumiu"): sem conversa aberta o selo fica 'desligado' e fechava a janela do Ver os itens sem abrir
@@ -4802,7 +4802,7 @@
   var spQuer = '';
   async function spAbrir(s) {
     spEl(); SP._movido = false; spMsg = s; spR = null; carregTent.sp = 0;
-    SP.style.display = 'block'; SP.innerHTML = '<div class="sp-cab"><b>📄 ' + s._n + ' código' + (s._n > 1 ? 's' : '') + ' neste pedido</b><span class="sp-x" data-sp="x" title="Fechar (Esc)">✕</span></div><div class="sp-b"><button data-sp="jboss" class="sp-jb" title="Lê pelas regras do Leitor de Peças e copia no modelo do JBoss — é só colar no JBoss">📋 Copiar pro JBoss</button></div><div class="sp-b"><button data-sp="criar">📄 Criar cotação no PF</button><button data-sp="min" class="sp-min" title="Cria a cotação no PF e deixa ela minimizada lá (não troca de tela)">⬇ Criar minimizada</button></div><div class="sp-nada">Lendo ' + s._n + ' código' + (s._n > 1 ? 's' : '') + ' no PF… (pedido grande pode levar uns segundos)</div>';
+    SP.style.display = 'block'; SP.innerHTML = '<div class="sp-cab"><b>📄 ' + s._n + ' código' + (s._n > 1 ? 's' : '') + ' neste pedido</b><span class="sp-x" data-sp="x" title="Fechar (Esc)">✕</span></div><div class="sp-b"><button data-sp="jboss" class="sp-jb" title="Lê pelas regras do Leitor de Peças e copia no modelo do JBoss — é só colar no JBoss">📋 Copiar pro JBoss</button></div><div class="sp-b"><button data-sp="criar">📄 Criar cotação no Alt+</button><button data-sp="min" class="sp-min" title="Cria a cotação no Alt+ e deixa ela minimizada lá (não troca de tela)">⬇ Criar minimizada</button></div><div class="sp-nada">Lendo ' + s._n + ' código' + (s._n > 1 ? 's' : '') + ' no Alt+… (pedido grande pode levar uns segundos)</div>';
     spPos(); spQuer = ''; // 9.9 - A pedido do Vitor ("cadê as outras opções?"): os botões aparecem já enquanto lê; clicou antes de terminar = faz quando terminar
     spArgs = { k: s._sa ? s._k : (resp && resp.k), contato: s._sa ? '' : (resp && resp.contato), msgs: s._t.split('\n').map(function (x) { return { t: x, eu: false }; }) };
     var r = await msg({ t: 'acao', acao: 'cotar', arg: spArgs });
@@ -4815,7 +4815,7 @@
   var carregTent = { sp: 0, cot: 0 }, carregTmr = { sp: 0, cot: 0 };
   function carregHtml(r, ctx) {
     if (!r || !r.carregando) return '';
-    return '<div class="pfwa-carreg" style="margin:8px 0;padding:8px 10px;border-radius:10px;background:#fdf1e2;color:#a65f08;font-size:12px;line-height:1.35;border:1px solid #f3d9b5">⏳ <b>Ainda carregando</b> — ' + esc(r.carregando.replace(/^O PF ainda está carregando /, 'o PF está trazendo ')) + '<br><span style="font-size:11px">Leio de novo sozinho em alguns segundos.</span> <span ' + (ctx === 'sp' ? 'data-sp="relcar"' : 'data-acao="relcar"') + ' style="font-weight:700;text-decoration:underline;cursor:pointer">↻ Ler de novo agora</span></div>';
+    return '<div class="pfwa-carreg" style="margin:8px 0;padding:8px 10px;border-radius:10px;background:#fdf1e2;color:#a65f08;font-size:12px;line-height:1.35;border:1px solid #f3d9b5">⏳ <b>Ainda carregando</b> — ' + esc(r.carregando.replace(/^O (?:PF|Alt\+) ainda está carregando /, 'o Alt+ está trazendo ')) + '<br><span style="font-size:11px">Leio de novo sozinho em alguns segundos.</span> <span ' + (ctx === 'sp' ? 'data-sp="relcar"' : 'data-acao="relcar"') + ' style="font-weight:700;text-decoration:underline;cursor:pointer">↻ Ler de novo agora</span></div>';
   }
   function carregDeNovo(ctx) {
     var r = ctx === 'sp' ? spR : cot; clearTimeout(carregTmr[ctx]);
@@ -4831,12 +4831,12 @@
   function spPinta() {
     var s = spMsg, r = spR; if (!s || !SP) return;
     var h = '<div class="sp-cab"><b>📄 ' + s._n + ' código' + (s._n > 1 ? 's' : '') + ' neste pedido' + (s._sa ? '<br><small style="font-weight:400">' + esc(s._nome || '') + ' · sem abrir a conversa' + (s._de ? ' · ' + esc(s._de) : '') + '</small>' : '') + '</b><span class="sp-x" data-sp="x" title="Fechar (Esc)">✕</span></div>';
-    if (!r || r.erro) { SP.innerHTML = h + '<div class="sp-nada">' + (r && r.erro === 'pfF5' ? 'Dê F5 na aba do PartsFlow.' : 'Abra o PartsFlow numa aba deste Chrome.') + '</div>'; spPos(); return; }
+    if (!r || r.erro) { SP.innerHTML = h + '<div class="sp-nada">' + (r && r.erro === 'pfF5' ? 'Dê F5 na aba do Alt+Parts.' : 'Abra o Alt+Parts numa aba deste Chrome.') + '</div>'; spPos(); return; }
     var its = (r.itens || []).filter(function (o) { return o.cod; });
     if (!its.length) { SP.innerHTML = h + '<div class="sp-nada">Não achei código de peça aqui.</div>'; spPos(); return; }
     h = h.replace(/📄 \d+ código(s)? neste pedido/, '📄 ' + its.length + ' código' + (its.length > 1 ? 's' : '') + ' neste pedido'); // 12.7 - o nº do cabeçalho = o que o PF leu (antes contava o selo e dava "2" com 1 código)
     h += '<div class="sp-l">' + its.map(function (o) {
-      var cor = !o.achou ? '#b0bccb' : o.saldo > 0 ? '#2E7D32' : '#C0392B', st = !o.achou ? (r.carregando ? 'esperando o PF carregar…' : 'não localizei') : o.saldo > 0 ? 'saldo ' + o.saldo : 'sem saldo';
+      var cor = !o.achou ? '#b0bccb' : o.saldo > 0 ? '#2E7D32' : '#C0392B', st = !o.achou ? (r.carregando ? 'esperando o Alt+ carregar…' : 'não localizei') : o.saldo > 0 ? 'saldo ' + o.saldo : 'sem saldo';
       var mk = o.marcaPed ? (o.marcaOk ? ' ' + o.marcaPed : ' <span style="color:#C0392B">sem ' + esc(o.marcaPed) + (o.marca ? ' → ' + esc(o.marca) : '') + '</span>') : (o.marca ? ' ' + o.marca : ''); // 4.28
       return '<div><i style="background:' + cor + '"></i><b>' + esc(o.cod) + ' <span style="font-weight:400;white-space:nowrap">× ' + (o.qtd || 1) + '</span></b><small>' + (o.marcaPed && !o.marcaOk ? mk : esc(mk)) + ' · ' + esc(st) + '</small></div>';
     }).join('') + '</div>' + carregHtml(r, 'sp');
@@ -4846,7 +4846,7 @@
     h += '<div class="sp-b" style="flex-wrap:wrap;gap:6px"><button data-sp="jboss" class="sp-jb" title="Lê pelas regras do Leitor de Peças e copia no modelo do JBoss — é só colar no JBoss">📋 Copiar pro JBoss</button>' + // 9.7
       (mqSemSaldo(its).length ? '<button data-sp="mapa" class="sp-mapa">🗂️ Mapa (' + mqSemSaldo(its).length + ' sem saldo)</button>' : '') + '<span class="sp-lk" data-sp="painel" style="margin-left:auto">ver no painel ›</span></div>' +
       (feito ? '<div class="sp-ok">✓ Você já criou a cotação ' + (spNums[s._h] ? '<b>nº ' + esc(spNums[s._h]) + '</b> ' : '') + 'desta mensagem.</div>' : '');
-    h += '<div class="sp-ft"><button data-sp="criar">' + (feito ? '📄 Criar de novo' : '📄 Criar cotação') + '</button><button data-sp="min" class="sp-min" title="Cria a cotação no PF e deixa ela minimizada lá (não troca de tela)">⬇ Criar minimizada</button></div>';
+    h += '<div class="sp-ft"><button data-sp="criar">' + (feito ? '📄 Criar de novo' : '📄 Criar cotação') + '</button><button data-sp="min" class="sp-min" title="Cria a cotação no Alt+ e deixa ela minimizada lá (não troca de tela)">⬇ Criar minimizada</button></div>';
     SP.innerHTML = h; spPos(); carregDeNovo('sp');
   }
   // 26.8 - A pedido do Vitor ("aqui não ia informar o número da cotação?"): depois de criar, pergunta ao PF o nº (ela ganha número no salvar) e mostra no selo e no aviso
@@ -4855,7 +4855,7 @@
     var esp = [3000, 5000, 8000, 12000, 20000];
     for (var i = 0; i < esp.length; i++) { await dormir(esp[i]);
       var r = await msg({ t: 'acao', acao: 'cotNumWa', arg: { texto: texto, k: k, desde: desde || 0 } });
-      if (r && r.num) { spNums[h] = String(r.num); try { sessionStorage.setItem('pfwa_sp_nums', JSON.stringify(spNums)); } catch (e) { } document.querySelectorAll('.pfwa-selo').forEach(function (x) { if (x._h === h) x._f = null; }); try { selosVigiar(); } catch (e) { } cmToast('✔ Cotação nº ' + r.num + ' criada no PF' + (min ? ' (minimizada)' : '')); return; } }
+      if (r && r.num) { spNums[h] = String(r.num); try { sessionStorage.setItem('pfwa_sp_nums', JSON.stringify(spNums)); } catch (e) { } document.querySelectorAll('.pfwa-selo').forEach(function (x) { if (x._h === h) x._f = null; }); try { selosVigiar(); } catch (e) { } cmToast('✔ Cotação nº ' + r.num + ' criada no Alt+' + (min ? ' (minimizada)' : '')); return; } }
   }
   function spClique(e) {
     var el = e.target.closest('[data-sp]'); if (!el) return; var a = el.getAttribute('data-sp');
@@ -4870,7 +4870,7 @@
       if (!s || !r) return; var _min = a === 'min'; // 4.83 - criar minimizada (não traz o PF pra frente)
       msg({ t: 'acao', acao: 'abrirCot', focar: !_min, arg: { minimizar: _min, k: s._sa ? s._k : (resp && resp.k), pessoa: s._sa ? s._pessoa : pessoaComprador(), todas: TODAS, soMarca: r.soMarca || [], itens: itensPF(r.itens) } });
       spFeitos[s._h] = Date.now(); try { sessionStorage.setItem('pfwa_sp_feitos', JSON.stringify(spFeitos)); } catch (er) { }
-      s._f = null; spFechar(); selosVigiar(); if (_min) cmToast('✔ Cotação criada no PF (minimizada)');
+      s._f = null; spFechar(); selosVigiar(); if (_min) cmToast('✔ Cotação criada no Alt+ (minimizada)');
       spNumBuscar(s._h, s._t || '', s._sa ? s._k : (resp && resp.k), spFeitos[s._h], _min); // 26.8
     }
   }
@@ -4939,7 +4939,7 @@
       (jbRg.length ? jbRg.map(function (g, k) { return '<div style="display:flex;gap:6px;align-items:flex-start;padding:4px 0;border-top:1px solid #e3e8ef;font-size:12px"><span style="flex:1">' + esc(g.t) + (g.img ? ' <i title="tem print de exemplo">🖼</i>' : '') + '</span><span data-jb="rgdel" data-i="' + k + '" title="Apagar" style="cursor:pointer;color:#C0392B;font-weight:800">✕</span></div>'; }).join('') : '<div style="font-size:12px;color:#778">Nenhuma regra ainda.</div>') +
       '<textarea data-jbrgt rows="2" placeholder="Ex.: quando tiver → Ref. Carraro, vale o número da direita" style="width:100%;box-sizing:border-box;margin-top:6px;border:1px solid #d5dde6;border-radius:7px;padding:6px;font:12px Segoe UI,Arial;resize:vertical;color:#1a2332;background:#fff"></textarea>' +
       '<button data-jb="rgadd" style="margin-top:4px;border:0;border-radius:7px;padding:6px 10px;background:#2E7D32;color:#fff;font-weight:700;cursor:pointer">+ Incluir regra</button>' +
-      '<div style="font-size:11px;color:#778;margin-top:5px">Vale pra próxima leitura (aqui e no Leitor do PF). ' + (r.correcoes ? r.correcoes + ' correções de código guardadas também valem.' : '') + '</div></div>';
+      '<div style="font-size:11px;color:#778;margin-top:5px">Vale pra próxima leitura (aqui e no Leitor do Alt+). ' + (r.correcoes ? r.correcoes + ' correções de código guardadas também valem.' : '') + '</div></div>';
     if (modo === 'add') cmToast('✔ Regra incluída no Leitor de Peças');
   }
   async function jbLer(a) {
@@ -4978,9 +4978,9 @@
   async function mqAbrir(r) {
     if (!r || r.erro) return;
     var sem = mqSemSaldo(r.itens); if (!sem.length) { cmToast('Todas as peças têm saldo — nada pra mandar pro mapa'); return; }
-    mqEl(); MQ.style.display = 'flex'; MQ.innerHTML = '<div class="mp-jan"><div class="mp-cab"><b>🗂️ Novo mapa</b><span class="mp-x" data-mp="x">✕</span></div><div class="mp-corpo"><div class="mp-nada">Montando no PF…</div></div></div>';
+    mqEl(); MQ.style.display = 'flex'; MQ.innerHTML = '<div class="mp-jan"><div class="mp-cab"><b>🗂️ Novo mapa</b><span class="mp-x" data-mp="x">✕</span></div><div class="mp-corpo"><div class="mp-nada">Montando no Alt+…</div></div></div>';
     var p = await msg({ t: 'acao', acao: 'mapaPrep', arg: { k: (r.k || (resp && resp.k)), contato: resp && resp.contato, itens: sem } }); /* 15.2 */
-    if (!p || p.erro || !p.ok) { MQ.querySelector('.mp-corpo').innerHTML = '<div class="mp-nada">' + (p && p.erro === 'pfF5' ? 'Dê F5 na aba do PartsFlow.' : 'Abra o PartsFlow numa aba deste Chrome (ou atualize ele).') + '</div>'; return; }
+    if (!p || p.erro || !p.ok) { MQ.querySelector('.mp-corpo').innerHTML = '<div class="mp-nada">' + (p && p.erro === 'pfF5' ? 'Dê F5 na aba do Alt+Parts.' : 'Abra o Alt+Parts numa aba deste Chrome (ou atualize ele).') + '</div>'; return; }
     mqS = { fase: 'conf', p: p, pedido: itensPF(r.itens), its: p.itens.map(function (i) { return Object.assign({ on: true }, i); }), F: p.forns.map(function (f) { return Object.assign({ on: !!f.sel, ver: false, saud: 'auto' }, f); }), mais: false, busca: '', res: null };
     mqPinta();
   }
@@ -5011,7 +5011,7 @@
         return linha;
       }).join('') + '</div>';
       h += S.mais ? '<input class="mp-busca" placeholder="Procurar fornecedor…" value="' + esc(S.busca) + '">' : '<span class="mp-lk" data-mp="mais">＋ outro fornecedor</span>';
-      h += '<div class="mp-lab">LIGADO A</div><div class="mp-l">' + (p.cot ? '📄 cotação nº ' + esc(p.cot.num) + ' de hoje do cliente' : '📄 cotação nova do cliente (criada junto, minimizada no PF)') + '</div>';
+      h += '<div class="mp-lab">LIGADO A</div><div class="mp-l">' + (p.cot ? '📄 cotação nº ' + esc(p.cot.num) + ' de hoje do cliente' : '📄 cotação nova do cliente (criada junto, minimizada no Alt+)') + '</div>';
       h += '</div><div class="mp-pe"><button data-mp="so">Só criar o mapa</button><button data-mp="copTodos" title="Cria o mapa e copia as mensagens de todos (uma embaixo da outra)">📋 Criar e copiar</button><button class="mp-verde" data-mp="mandar"' + (comW.length ? '' : ' disabled') + '>💬 Criar e mandar pra ' + comW.length + '</button></div></div>';
     } else {
       var R = S.res || {};
@@ -5046,10 +5046,10 @@
     var S = mqS; if (!S || S.criando) return;
     var its = S.its.filter(function (i) { return i.on; }); if (!its.length) { cmToast('Marque ao menos uma peça'); return; }
     var on = S.F.filter(function (f) { return f.on; });
-    S.criando = 1; MQ.querySelector('.mp-pe').innerHTML = '<span class="mp-nada">Criando o mapa no PF…</span>';
+    S.criando = 1; MQ.querySelector('.mp-pe').innerHTML = '<span class="mp-nada">Criando o mapa no Alt+…</span>';
     var r = await msg({ t: 'acao', acao: 'mapaCriar', arg: { k: resp && resp.k, contato: resp && resp.contato, pessoa: pessoaComprador(), itens: its.map(function (i) { return { ref: i.ref, refCliente: i.refCliente, desc: i.desc, marca: i.marca, qtd: i.qtd }; }), fids: on.map(function (f) { return f.fid; }), pedido: S.pedido } });
     S.criando = 0;
-    if (!r || !r.ok) { cmToast('✖ Não consegui criar o mapa' + (r && r.erro && r.erro.length > 3 ? ': ' + r.erro : ' — confira se o PF está aberto')); mqPinta(); return; }
+    if (!r || !r.ok) { cmToast('✖ Não consegui criar o mapa' + (r && r.erro && r.erro.length > 3 ? ': ' + r.erro : ' — confira se o Alt+ está aberto')); mqPinta(); return; }
     S.res = r; S.fase = 'fim';
     S.env = []; on.forEach(function (f) { f.dest.forEach(function (d) { S.env.push({ fid: f.fid, forn: f.nome, nome: d.nome, tel: d.tel, saud: d.saud, f: f, st: modo === 'mandar' ? 'fila' : '' }); }); });
     if (modo === 'copiar') {
@@ -5682,7 +5682,7 @@
     var cx = caixaTexto(); add(!(cx && (cx.innerText || '').trim()), 'Caixa de texto vazia', (cx && (cx.innerText || '').trim()) ? 'tem texto digitado na caixa' : '');
     if ((AUTO.grpModo || 'todos') !== 'todos' && (AUTO.grpSel || []).length) { var sg0 = sitCache[c.nome] || {}, gs0 = audGruposDe(sg0), bt0 = autoGrpBate(sg0);
       add(AUTO.grpModo === 'so' ? bt0 : !bt0, AUTO.grpModo === 'so' ? 'Está num dos grupos escolhidos' : 'Não está nos grupos bloqueados', 'grupos desta conversa: ' + (gs0.length ? gs0.join(', ') : 'nenhum') + ' · ' + (AUTO.grpModo === 'so' ? 'só manda pra: ' : 'não manda pra: ') + AUTO.grpSel.join(', ')); }
-    if (!aus && AUTO.quem === 'clientes' && (AUTO.grpModo || 'todos') !== 'so') add(null, 'É cliente do PF', 'só manda pra cliente cadastrado no PF (confere na hora). Pra testar com qualquer um, mude "Pra quem" → "todos".');
+    if (!aus && AUTO.quem === 'clientes' && (AUTO.grpModo || 'todos') !== 'so') add(null, 'É cliente do Alt+', 'só manda pra cliente cadastrado no Alt+ (confere na hora). Pra testar com qualquer um, mude "Pra quem" → "todos".');
     return L;
   }
   var autoTestR = null, autoTestando = false;
@@ -5803,7 +5803,7 @@
     var _av = autoAvisoDe(aus), tx = autoInfo(aus).join(' ') + (_av ? ' até ' + autoHoraBR(autoAvisoFim(_av)) : AUTO.ate ? ' até ' + (aus === 'ferias' ? autoDataBR(AUTO.ate) : autoHoraBR(AUTO.ate)) : '');
     if (el.textContent !== tx) { el.textContent = tx; el.title = 'Mensagem de ausência ligada — clique pra mudar ou voltar pra Disponível'; }
   }
-  setInterval(function () { try { autoPendVigiar(); autoBadges(); autoStatusPill(); } catch (e) { } autoTick().catch(function (e) { console.warn('PF auto', e); }); }, 15000);
+  setInterval(function () { try { autoPendVigiar(); autoBadges(); autoStatusPill(); } catch (e) { } autoTick().catch(function (e) { console.warn('Alt+ auto', e); }); }, 15000);
 
   // ═══ 4.47 🖱️ BOTÃO DIREITO + 🔎 Alt+B (A pedido do Vitor: "gostei de todas as dicas, pode colocar" + "o alt+b coloca no botão direito também"
   // + "isso vai ser bom pra entrar no catálogo dos componentes, que já vejo os monta com" + "pôr na cotação = a já aberta no dia de hoje") ═══
@@ -5853,7 +5853,7 @@
       h += '<div class="ed-lb">ENDEREÇO LIDO (dá pra corrigir)</div><div class="ed-g">' + f('cep', 'CEP') + f('rua', 'Rua / avenida') + f('numero', 'Nº') + '</div><div class="ed-g2">' + f('bairro', 'Bairro') + f('cidade', 'Cidade') + f('uf', 'UF') + '</div>' + f('complemento', 'Complemento / referência (opcional)', 'width:100%;margin-top:6px');
       h += '<div class="ed-lb">ONDE GRAVAR</div><div class="ed-seg"><span data-ea="ent" class="' + (S.modo === 'ent' ? 'on' : '') + '">🚚 Endereço de entrega</span><span data-ea="cad" class="' + (S.modo === 'cad' ? 'on' : '') + '">🏠 Endereço novo do cadastro</span></div>';
       if (S.cad) h += '<div class="ed-row"><div class="ed-lb" style="margin:0 0 3px">HOJE NO CADASTRO</div>Endereço: ' + esc([S.cad.endereco, [S.cad.cidade, S.cad.uf].filter(Boolean).join('-'), S.cad.cep ? 'CEP ' + S.cad.cep : ''].filter(Boolean).join(' · ') || '—') + '<br>Entrega: ' + (S.cad.entrega ? esc(S.cad.entrega) : '<span style="color:#7a8596">(vazio = o mesmo do cadastro)</span>') + '</div>';
-      else h += '<div class="ed-wa">⚠ Esse contato não está ligado a um cliente do PF — salve pelo 👤 Salvar contato antes</div>';
+      else h += '<div class="ed-wa">⚠ Esse contato não está ligado a um cliente do Alt+ — salve pelo 👤 Salvar contato antes</div>';
       h += '<div class="ed-m">📝 Vai pro CRM do cliente com o endereço de antes.</div>'; }
     h += '</div><div class="ed-ft"><span class="ed-bt" data-ea="x">Cancelar</span>' + (!S.lendo && !S.erro ? '<span class="ed-bt v" data-ea="gravar">✔ Gravar no cadastro</span>' : '') + '</div>';
     END.innerHTML = h; END.style.display = 'block';
@@ -5893,11 +5893,11 @@
     t = String(t || '').trim(); if (!t) return; irAba('cot'); if (cotando) return;
     cotando = true; cotErro = ''; cot = null; pintaCorpo();
     var r = await msg({ t: 'acao', acao: 'cotar', arg: { k: resp && resp.k, contato: resp && resp.contato, msgs: [{ t: t, eu: false }] } });
-    cotando = false; if (!r || r.erro) cotErro = 'O PF não respondeu. Dê F5 na aba do PartsFlow.'; else cot = r; pintaCorpo();
+    cotando = false; if (!r || r.erro) cotErro = 'O Alt+ não respondeu. Dê F5 na aba do Alt+Parts.'; else cot = r; pintaCorpo();
   }
   async function cotHoje(t, itens, kOutro) {
     var r = await msg({ t: 'acao', acao: 'cotHoje', focar: true, arg: kOutro ? { k: kOutro, texto: String(t || ''), itens: itens || null } : { k: resp && resp.k, contato: resp && resp.contato, pessoa: pessoaComprador(), texto: String(t || ''), itens: itens || null } }); // 23.0 - cliente escolhido na lista
-    if (!r || r.erro) cmToast('O PF não respondeu — dê F5 na aba do PartsFlow');
+    if (!r || r.erro) cmToast('O Alt+ não respondeu — dê F5 na aba do Alt+Parts');
     else if (r.ok === false) cmToast(r.msg || 'Não achei código no que você selecionou');
   }
   // 6.4 - ⚙️ CONFIGURAÇÕES EM ABA PRÓPRIA (A pedido do Vitor: "não seria melhor abrir em uma nova aba? como uma tela mais intuitiva, mais organizada";
@@ -5917,7 +5917,7 @@
     try { var s = await chrome.storage.local.get(['lote']); DSP_LOTE = s.lote || null; } catch (e) { DSP_LOTE = null; }
   }
   function dspData(t) { if (!t) return '—'; var d = new Date(t); return d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }) + ' ' + d.toTimeString().slice(0, 5); }
-  function dspSemPF() { return '<div class="pfwa-nada">O PF não respondeu. Abra o PartsFlow numa aba deste navegador (e faça o login) — os agendamentos ficam guardados lá.</div>'; }
+  function dspSemPF() { return '<div class="pfwa-nada">O Alt+ não respondeu. Abra o Alt+Parts numa aba deste navegador (e faça o login) — os agendamentos ficam guardados lá.</div>'; }
   function dspLoteHtml() {
     var L = DSP_LOTE; if (!L || !L.itens || !L.itens.length) return '<div class="pfwa-nada">Nenhum disparo mandando agora.</div>';
     var ok = L.itens.filter(function (x) { return x.st === 'ok'; }).length, er = L.itens.filter(function (x) { return x.st === 'erro'; }).length, tot = L.itens.length, ativo = !L.fim && !L.parado;
@@ -5931,20 +5931,20 @@
     var L = DSP.agendas || [];
     var lista = L.length ? L.map(function (a) {
       return '<div class="pfwa-cfgl" style="align-items:flex-start;' + (a.on ? '' : 'opacity:.6') + '"><span class="pfwa-cfgi">🗓</span><div style="flex:1;min-width:0"><b>' + esc(a.nome || '') + '</b><br><small>🕘 ' + esc(a.quando) + ' · ' + esc(a.filtro) + '</small><br><small>' +
-        (a.on && a.prox ? 'Próxima: <b>' + dspData(a.prox) + '</b>' : '') + (a.ult ? ' · Última: ' + dspData(a.ult.em) + ' — ' + esc(a.ult.obs || (a.ult.n + ' na lista' + (a.ult.ok != null ? ', ' + a.ult.ok + ' enviadas' : ''))) : '') + (a.meu ? '' : ' · roda no PF de ' + esc(a.por)) + '</small>' +
+        (a.on && a.prox ? 'Próxima: <b>' + dspData(a.prox) + '</b>' : '') + (a.ult ? ' · Última: ' + dspData(a.ult.em) + ' — ' + esc(a.ult.obs || (a.ult.n + ' na lista' + (a.ult.ok != null ? ', ' + a.ult.ok + ' enviadas' : ''))) : '') + (a.meu ? '' : ' · roda no Alt+ de ' + esc(a.por)) + '</small>' +
         '<div class="pfwa-cfgbtns" style="margin:6px 0 0">' + (a.meu ? '<button data-acao="dspRodar" data-arg="' + a.id + '" class="pfwa-cfgb">▶ Mandar agora</button>' : '') + '<button data-acao="dspDel" data-arg="' + a.id + '" class="pfwa-cfgb" style="background:#7a8699">🗑 Apagar</button></div></div>' +
         '<span class="pfwa-sw' + (a.on ? ' on' : '') + '" data-acao="dspTog" data-arg="' + a.id + '" title="Liga/desliga"><i></i></span></div>';
     }).join('') : '<div class="pfwa-nada">Nenhum disparo agendado ainda.</div>';
-    return C('📣 Disparo em massa', '<div class="pfwa-nada" style="margin-bottom:8px">A lista é montada pelo PF: o que chegou, quem compra uma marca, clientes sumidos, todos — com filtro por <b>linha</b>, <b>tipo</b> (revenda, concessionária, cliente final, serviço, rental), <b>estado</b> e <b>cidade</b>. Quem já recebeu o mesmo assunto fica de fora.</div>' +
-        '<div class="pfwa-cfgbtns"><button data-acao="dspIr" data-arg="disparo" class="pfwa-cfgb verde">📣 Novo disparo / agendar (abre no PF)</button><button data-acao="dspIr" data-arg="dispAg" class="pfwa-cfgb">🗓 Ver no PF</button></div>') +
-      C('🗓 Disparos agendados', lista + '<div class="pfwa-nada" style="margin-top:6px">Pra agendar: monte o disparo no PF e clique em <b>🗓 Agendar</b> (uma vez ou toda semana). Na hora, o PF de quem agendou precisa estar aberto com o WhatsApp Web.</div>') +
+    return C('📣 Disparo em massa', '<div class="pfwa-nada" style="margin-bottom:8px">A lista é montada pelo Alt+: o que chegou, quem compra uma marca, clientes sumidos, todos — com filtro por <b>linha</b>, <b>tipo</b> (revenda, concessionária, cliente final, serviço, rental), <b>estado</b> e <b>cidade</b>. Quem já recebeu o mesmo assunto fica de fora.</div>' +
+        '<div class="pfwa-cfgbtns"><button data-acao="dspIr" data-arg="disparo" class="pfwa-cfgb verde">📣 Novo disparo / agendar (abre no Alt+)</button><button data-acao="dspIr" data-arg="dispAg" class="pfwa-cfgb">🗓 Ver no Alt+</button></div>') +
+      C('🗓 Disparos agendados', lista + '<div class="pfwa-nada" style="margin-top:6px">Pra agendar: monte o disparo no Alt+ e clique em <b>🗓 Agendar</b> (uma vez ou toda semana). Na hora, o Alt+ de quem agendou precisa estar aberto com o WhatsApp Web.</div>') +
       C('📣 Mandando agora', dspLoteHtml());
   }
   function dspStatusHtml(C) {
     if (!DSP || !DSP.ok || !DSP.st) return C('⏰ Status automático', dspSemPF());
     var S = DSP.st, Ch = S.chegou || {}, DN = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
     var dias = [1, 2, 3, 4, 5, 6, 0].map(function (d) { var on = (Ch.dias || []).indexOf(d) >= 0; return '<span data-acao="stDia" data-arg="' + d + '" class="' + (on ? 'on' : '') + '">' + DN[d] + '</span>'; }).join('');
-    return (S.meu ? '' : C('👤 Quem posta', '<div class="pfwa-nada">Hoje quem posta é o PF de <b>' + esc(S.dono) + '</b>.</div><div class="pfwa-cfgbtns"><button data-acao="stSet" data-arg="dono|1" class="pfwa-cfgb">Passar pra mim</button></div>')) +
+    return (S.meu ? '' : C('👤 Quem posta', '<div class="pfwa-nada">Hoje quem posta é o Alt+ de <b>' + esc(S.dono) + '</b>.</div><div class="pfwa-cfgbtns"><button data-acao="stSet" data-arg="dono|1" class="pfwa-cfgb">Passar pra mim</button></div>')) +
       C('📣 Chegou no estoque — todo dia no horário',
         '<div class="pfwa-cfgl" data-acao="stSet" data-arg="chegou.on|' + (Ch.on ? '' : '1') + '"><span class="pfwa-cfgi">📣</span><div><b>Postar o que chegou</b><br><small>Imagem com as peças que chegaram desde o último status. Nada chegou = não posta.</small></div><span class="pfwa-sw' + (Ch.on ? ' on' : '') + '"><i></i></span></div>' +
         '<div class="au-modos au-est" style="margin:6px 0">' + dias + '</div>' +
@@ -5954,9 +5954,9 @@
       C('✋ Publicar sozinho ou pedir ok', '<div class="au-modos au-est"><span data-acao="stSet" data-arg="publicar|" class="' + (!S.publicar ? 'on' : '') + '">Preparar e eu publico</span><span data-acao="stSet" data-arg="publicar|1" class="' + (S.publicar ? 'on' : '') + '">Publicar sozinho</span></div>' +
         '<div class="pfwa-nada" style="margin-top:6px">' + (S.publicar ? 'Posta sem perguntar.' : 'A extensão abre o Status com a imagem e a legenda — você confere e aperta enviar.') + '</div>') +
       C('📅 Status programados', ((S.agenda || []).length ? S.agenda.map(function (a) { return '<div class="pfwa-cfgl"><span class="pfwa-cfgi">' + (a.tipo === 'texto' ? '✍' : '⭐') + '</span><div><b>' + esc(a.txt) + '</b><br><small>' + esc(a.quando) + (a.feito ? ' · ' + esc(a.obs || '✔ feito') : '') + '</small></div><span class="pfwa-link" data-acao="stAgDel" data-arg="' + a.id + '">🗑</span></div>'; }).join('') : '<div class="pfwa-nada">Nenhum.</div>') +
-        '<div class="pfwa-cfgbtns"><button data-acao="dspIr" data-arg="stAuto" class="pfwa-cfgb verde">➕ Programar um status (abre no PF)</button><button data-acao="dspIr" data-arg="status" class="pfwa-cfgb">📢 Montar um status agora</button></div>') +
+        '<div class="pfwa-cfgbtns"><button data-acao="dspIr" data-arg="stAuto" class="pfwa-cfgb verde">➕ Programar um status (abre no Alt+)</button><button data-acao="dspIr" data-arg="status" class="pfwa-cfgb">📢 Montar um status agora</button></div>') +
       ((S.log || []).length ? C('🧾 O que aconteceu', S.log.map(function (l) { return '<div style="font-size:12px;color:#334155">' + dspData(l.em) + ' — ' + esc(l.t) + '</div>'; }).join('')) : '') +
-      '<div class="pfwa-nada" style="margin-top:4px">Na hora marcada o PF precisa estar aberto (no computador de quem ligou) com a extensão e o WhatsApp Web. Fechados = espera até 12 h, depois pula e anota.</div>';
+      '<div class="pfwa-nada" style="margin-top:4px">Na hora marcada o Alt+ precisa estar aberto (no computador de quem ligou) com a extensão e o WhatsApp Web. Fechados = espera até 12 h, depois pula e anota.</div>';
   }
   async function dspAcao(ac, arg) {
     if (ac === 'dspIr') { msg({ t: 'acao', acao: 'irTela', arg: { tela: arg }, focar: true }); return; }
@@ -5973,10 +5973,10 @@
     var C = function (t, h) { return '<div class="au-sec cfg-card"><b class="cfg-ct">' + t + '</b>' + h + '</div>'; };
     if (sec === 'aparencia') {
       return C('🖼️ Jeito dos botões ao lado das mensagens', '<div class="au-modos au-est"><span data-acao="cfgVis" data-arg="A" class="' + (visual !== 'D' ? 'on' : '') + '">A · coluna ao lado</span><span data-acao="cfgVis" data-arg="D" class="' + (visual === 'D' ? 'on' : '') + '">D · barra flutuante embaixo</span></div>') +
-        C('🎨 Cor do Menu do PF', '<div class="au-modos au-est"><span data-acao="menuCor" data-arg="discreta" class="' + (menuCor === 'discreta' ? 'on' : '') + '">Claro</span><span data-acao="menuCor" data-arg="azul" class="' + (menuCor !== 'discreta' ? 'on' : '') + '">Cor do PF</span></div>') +
+        C('🎨 Cor do Menu do Alt+', '<div class="au-modos au-est"><span data-acao="menuCor" data-arg="discreta" class="' + (menuCor === 'discreta' ? 'on' : '') + '">Claro</span><span data-acao="menuCor" data-arg="azul" class="' + (menuCor !== 'discreta' ? 'on' : '') + '">Cor do Alt+</span></div>') +
         C('🧾 Etiqueta de faturamento na lista (SP / SC)', fatEstHtml() + '<div class="pfwa-nada" style="margin:8px 0 0">Vale só pra você (este navegador).</div>') +
         C('🔣 Ícones dos botões', '<div class="pfwa-icoest">' + ICO_ESTILOS.map(function (e) { return '<span data-acao="icoEst" data-arg="' + e[0] + '" class="' + (ICO_EST === e[0] ? 'on' : '') + '">' + e[1] + '</span>'; }).join('') + '</div>' +
-          '<div class="pfwa-nada" style="margin:8px 0">Clique num botão pra trocar o ícone dele (abre o seletor do PF — vale pra todo mundo).</div><div class="pfwa-icolista">' +
+          '<div class="pfwa-nada" style="margin:8px 0">Clique num botão pra trocar o ícone dele (abre o seletor do Alt+ — vale pra todo mundo).</div><div class="pfwa-icolista">' +
           BOTOES.map(function (b) { return '<span data-acao="icoTrocar" data-arg="' + b[0] + '" title="Trocar o ícone de ' + esc(b[2]) + '">' + icoHtml(b[0], b[1], ICO_EST === 'emoji' ? 'azul' : ICO_EST) + '<small>' + esc(b[2]) + '</small></span>'; }).join('') + '</div>');
     }
     if (sec === 'barra') return C('🧰 O que aparece no WhatsApp', cfgLinhasHtml(CFG_SEC_BARRA));
@@ -5985,13 +5985,13 @@
     if (sec === 'avisos') {
       var ks = CFG_LISTA.map(function (x) { return x[0]; }).filter(function (k) { return CFG_SEC_BARRA.indexOf(k) < 0 && CFG_SEC_AUDIO.indexOf(k) < 0; });
       return C('🔔 Avisos e lembretes automáticos', cfgLinhasHtml(ks)) +
-        C('📒 O que vai pro CRM', '<div class="pfwa-cfgl" data-acao="extCfgAbrir"><span class="pfwa-cfgi">📒</span><div><b>O que vai pro CRM</b><br><small>Liga/desliga cada tipo (pedido a emitir, vou verificar, promessas, ofertas), frases que contam e que NÃO contam, caixa de teste. Fica no PF — vale pra equipe toda.</small></div><span class="pfwa-link">ajustar no PF ›</span></div>' +
+        C('📒 O que vai pro CRM', '<div class="pfwa-cfgl" data-acao="extCfgAbrir"><span class="pfwa-cfgi">📒</span><div><b>O que vai pro CRM</b><br><small>Liga/desliga cada tipo (pedido a emitir, vou verificar, promessas, ofertas), frases que contam e que NÃO contam, caixa de teste. Fica no Alt+ — vale pra equipe toda.</small></div><span class="pfwa-link">ajustar no Alt+ ›</span></div>' +
           '<div class="pfwa-cfgl" data-acao="crmHoje"><span class="pfwa-cfgi">📊</span><div><b>Ver o que foi pro CRM</b><br><small>Relatório hoje / 7 / 30 dias / tudo.</small></div><span class="pfwa-link">abrir ›</span></div>' +
           '<div class="pfwa-cfgl" data-acao="resTeste"><span class="pfwa-cfgi">🧪</span><div><b>Resumo pela IA: testar em 2 clientes</b><br><small>Você escreve o nome das conversas; a IA resume dia por dia e põe na ficha. Mostra quanto custou.</small></div><span class="pfwa-link">testar ›</span></div>' +
           '<div class="pfwa-cfgl" data-acao="resTodas"><span class="pfwa-cfgi">🧠</span><div><b>Resumir todas as conversas passadas</b><br><small>Mostra o custo estimado antes. Dia já resumido não é lido de novo. Para no teto do mês.</small></div><span class="pfwa-link">' + (resRodando ? 'parar' : 'começar ›') + '</span></div>' +
           '<div class="pfwa-cfgl" data-acao="crmVarrer"><span class="pfwa-cfgi">🔄</span><div><b>Varrer as conversas antigas</b><br><small>Põe na ficha, com a data certa, o que não tinha entrado. Rode de novo depois de mudar as frases — não duplica.</small></div><span class="pfwa-link">' + (crmVarRodando ? 'parar' : 'começar ›') + '</span></div>' + tarefaCopiaHtml());
     }
-    if (sec === 'audio') return C('🎤 Áudios', cfgLinhasHtml(CFG_SEC_AUDIO) + '<div class="pfwa-cfgl" data-acao="cfgStt"><span class="pfwa-cfgi">🔑</span><div><b>Chave do serviço de transcrição</b><br><small>Fica em 🔑 Minhas Chaves no PF.</small></div><span class="pfwa-link">abrir no PF ›</span></div>');
+    if (sec === 'audio') return C('🎤 Áudios', cfgLinhasHtml(CFG_SEC_AUDIO) + '<div class="pfwa-cfgl" data-acao="cfgStt"><span class="pfwa-cfgi">🔑</span><div><b>Chave do serviço de transcrição</b><br><small>Fica em 🔑 Minhas Chaves no Alt+.</small></div><span class="pfwa-link">abrir no Alt+ ›</span></div>');
     if (sec === 'contatos') return C('📇 Contatos', motorSeloHtml() +
       '<div class="pfwa-cfgbtns"><button data-acao="importar" class="pfwa-cfgb verde">📥 Importar meus contatos</button>' +
       '<button data-acao="listaMassa" class="pfwa-cfgb">' + (lmRodando ? '⏸ Parar' : '🏷️ Pôr os clientes na lista Cliente PF') + '</button>' +
@@ -6028,7 +6028,7 @@
         f.setAttribute('data-au', m.k); f.value = m.v == null ? '' : m.v; if (m.tipo === 'checkbox') f.checked = !!m.checked;
         autoCampo(f);
       }
-    } catch (e) { console.warn('PF config', e); } finally { window.confirm = oc; window.prompt = op; }
+    } catch (e) { console.warn('Alt+ config', e); } finally { window.confirm = oc; window.prompt = op; }
     if (m.sec === 'disparo' || m.sec === 'stauto') await dspCarregar(); // 8.3
     return { ok: 1, html: cfgSecHtml(m.sec), auto: !!AUTO.on, status: (function () { try { var a = autoAusente(); return a ? autoInfo(a).join(' ') : ''; } catch (e) { return ''; } })() };
   }
@@ -6066,13 +6066,13 @@
     if (!FBG || !document.body.contains(FBG)) { FBG = document.createElement('div'); FBG.id = 'pfwa-fbg'; document.body.appendChild(FBG); FBG.addEventListener('click', fbgClique); }
     var S = FBGS, nome = FBG_NOME[S.site], meio = '', rod = '', i = S.info || {};
     if (S.fase === 'busca' || S.fase === 'indo') {
-      meio = '<div class="row ld"><span class="sp"></span><div style="flex:1;min-width:0"><b>' + (S.fase === 'indo' ? 'Pondo na ficha do PF…' : 'Procurando foto de ' + esc(S.cod) + '…') + '</b><div class="sub">' + esc(S.txt || '') + '</div></div><span class="seg sub">' + Math.round((Date.now() - S.ini) / 1000) + ' s</span></div><div class="bar"><i></i></div>' +
+      meio = '<div class="row ld"><span class="sp"></span><div style="flex:1;min-width:0"><b>' + (S.fase === 'indo' ? 'Pondo na ficha do Alt+…' : 'Procurando foto de ' + esc(S.cod) + '…') + '</b><div class="sub">' + esc(S.txt || '') + '</div></div><span class="seg sub">' + Math.round((Date.now() - S.ini) / 1000) + ' s</span></div><div class="bar"><i></i></div>' +
         '<div class="sub" style="margin-top:8px">A ' + nome + ' está aberta escondida — pode continuar no WhatsApp. ' + (S.tab ? '<a class="lk" data-f="abrir">ver a guia</a>' : '') + '</div>';
       rod = '<button data-f="x">Cancelar</button>';
     } else if (S.fase === 'fotos') {
       var n = Object.keys(S.sel).filter(function (k) { return S.sel[k]; }).length;
-      meio = (!i.achou ? '<div class="row"><span class="warn">⚠ Essa peça não tem ficha ' + (S.site === 'perkins' ? 'Perkins ' : '') + 'no PF pra pôr a foto.</span></div>'
-          : '<div class="row"><b>' + esc(i.cod || S.cod) + '</b> · ' + esc(i.desc || '') + '<br>' + (i.soEstoque ? '<span class="warn">Sem ficha ainda — o PF cria com a marca do estoque.</span>' : i.comFoto ? '<span class="warn">A ficha já tem foto.</span>' : '<span class="ok">A ficha está sem foto.</span>') + '</div>') +
+      meio = (!i.achou ? '<div class="row"><span class="warn">⚠ Essa peça não tem ficha ' + (S.site === 'perkins' ? 'Perkins ' : '') + 'no Alt+ pra pôr a foto.</span></div>'
+          : '<div class="row"><b>' + esc(i.cod || S.cod) + '</b> · ' + esc(i.desc || '') + '<br>' + (i.soEstoque ? '<span class="warn">Sem ficha ainda — o Alt+ cria com a marca do estoque.</span>' : i.comFoto ? '<span class="warn">A ficha já tem foto.</span>' : '<span class="ok">A ficha está sem foto.</span>') + '</div>') +
         '<div class="sub">' + S.fotos.length + ' foto(s) na ' + nome + ' — clique pra marcar.</div><div class="gr">' + S.fotos.map(function (f, k) { var ja = (i.ja || []).indexOf(f.n) >= 0;
           return '<div class="ft' + (S.sel[k] ? ' on' : '') + '" data-f="sel" data-k="' + k + '" title="' + esc(f.n) + '"><img src="' + esc(f.du || '') + '" alt=""><b>✓</b>' + (ja ? '<i>já na ficha</i>' : '') + '</div>'; }).join('') + '</div>' +
         (i.achou && i.comFoto ? '<label style="display:block;margin-top:8px;font-size:12px"><input type="checkbox" data-f="trocar"' + (S.trocar ? ' checked' : '') + '> Trocar a 1ª foto da ficha pela 1ª marcada</label>' : '');
@@ -6106,14 +6106,14 @@
   });
   chrome.runtime.onMessage.addListener(function (m, s, send) {
     if (!m || m.t !== 'cmClick') return;
-    cmExec(m.id, m.sel || '', m.src || '').catch(function (e) { console.warn('PF botão direito', e); });
+    cmExec(m.id, m.sel || '', m.src || '').catch(function (e) { console.warn('Alt+ botão direito', e); });
     send({ ok: 1 });
   });
   // 4.93 - 💲 preço do concorrente: o PF abre a janela já preenchida (concorrente, preço, peças da última cotação do cliente) — você confere e grava
   async function pcMandar(a) {
     a = a || {}; a.k = resp && resp.k; a.contato = (resp && resp.contato) || (typeof nomeConversa === 'function' ? nomeConversa() : '');
     var r = await msg({ t: 'acao', acao: 'precoConc', focar: true, arg: a });
-    cmToast(r && r.ok ? '💲 Abri no PF — confira e grave' : 'Não deu — ' + ((r && r.msg) || 'abra o PF (F5)'));
+    cmToast(r && r.ok ? '💲 Abri no Alt+ — confira e grave' : 'Não deu — ' + ((r && r.msg) || 'abra o Alt+ (F5)'));
   }
   // 25.2 - 📄 Data Sheet / 📖 Catálogo pelo WhatsApp: lista os PDFs da conversa aberta (⚙️ motor), você marca quais e manda pro PF
   var UP = null;
@@ -6144,14 +6144,14 @@
     var n = UP.l.filter(function (x) { return x.sel; }).length, ds = UP.tipo === 'ds';
     var dt = function (t) { try { var d = new Date(t); return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); } catch (e) { return ''; } };
     var _sc = ['.up-lst', '.up-corpo'].map(function (s) { var x = el.querySelector(s); return [s, x ? x.scrollTop : 0]; }); // 26.1 - A pedido do Vitor ("qnd eu clico, está indo para o topo"): marcar um PDF não volta a lista pro topo
-    el.innerHTML = '<div class="up-hd"><b>Subir PDFs no PF</b><span data-up="x" class="up-x">✕</span></div>' +
+    el.innerHTML = '<div class="up-hd"><b>Subir PDFs no Alt+</b><span data-up="x" class="up-x">✕</span></div>' +
       '<div class="up-corpo"><div class="up-seg"><span data-up="ds" class="' + (ds ? 'on' : '') + '">📄 Data Sheet</span><span data-up="cat" class="' + (UP.tipo === 'cat' ? 'on' : '') + '">📖 Catálogo</span><span data-up="bol" class="' + (UP.tipo === 'bol' ? 'on' : '') + '">📰 Boletim</span></div>' +
-      '<div class="up-dica">' + (ds ? 'Cada PDF abre no PF já preenchido pela IA (especificações e fotos) — você confere e grava; ao gravar abre o próximo.' : UP.tipo === 'bol' ? 'A IA lê cada boletim técnico (código antigo → novo, kit, modelos) e grava no 📰 Boletins técnicos. O código novo vira conversão na ficha.' : 'Um PDF abre a leitura normal pra conferir e salvar; vários são gravados de uma vez (mesmo jeito do 📚 Subir vários). Só quem sobe catálogo no PF.') + '</div>' +
+      '<div class="up-dica">' + (ds ? 'Cada PDF abre no Alt+ já preenchido pela IA (especificações e fotos) — você confere e grava; ao gravar abre o próximo.' : UP.tipo === 'bol' ? 'A IA lê cada boletim técnico (código antigo → novo, kit, modelos) e grava no 📰 Boletins técnicos. O código novo vira conversão na ficha.' : 'Um PDF abre a leitura normal pra conferir e salvar; vários são gravados de uma vez (mesmo jeito do 📚 Subir vários). Só quem sobe catálogo no Alt+.') + '</div>' +
       (UP.tipo === 'cat' ? '<div class="up-lab">MARCA (quando o PDF não disser)</div><input id="pfwa-up-marca" value="' + esc(UP.marca) + '" placeholder="Ex.: CARRARO">' : '') +
       '<div class="up-lab" style="display:flex">PDFs DESTA CONVERSA <span data-up="todos" class="up-tod">' + (UP.l.every(function (x) { return x.sel; }) ? 'desmarcar todos' : 'marcar todos') + '</span></div>' +
       '<div class="up-lst">' + UP.l.map(function (x, i) { return '<label class="up-it' + (x.sel ? ' on' : '') + '"><input type="checkbox" data-upi="' + i + '"' + (x.sel ? ' checked' : '') + (UP.indo ? ' disabled' : '') + '><span class="up-nm">📎 ' + esc(x.nome) + '</span><span class="up-dt">' + (x.eu ? 'você · ' : '') + dt(x.t) + (x.st ? ' · ' + esc(x.st) : '') + '</span></label>'; }).join('') + '</div>' +
       (UP.st ? '<div class="up-st">' + UP.st + '</div>' : '') + '</div>' +
-      '<div class="up-ft"><button data-up="x">' + (UP.indo ? 'Fechar' : 'Cancelar') + '</button><button data-up="ir" class="v"' + (!n || UP.indo ? ' disabled' : '') + '>' + (UP.indo ? '⏳ Mandando…' : 'Mandar ' + n + ' pro PF') + '</button></div>';
+      '<div class="up-ft"><button data-up="x">' + (UP.indo ? 'Fechar' : 'Cancelar') + '</button><button data-up="ir" class="v"' + (!n || UP.indo ? ' disabled' : '') + '>' + (UP.indo ? '⏳ Mandando…' : 'Mandar ' + n + ' pro Alt+') + '</button></div>';
     _sc.forEach(function (s) { var x = el.querySelector(s[0]); if (x && s[1]) x.scrollTop = s[1]; });
   }
   async function upMandar() {
@@ -6163,9 +6163,9 @@
       if (!md || md.erro || !md.data) { x.st = '✖ não baixou'; continue; }
       x.st = 'mandando…'; upPinta();
       var r = await msg({ t: 'acao', acao: 'subirDoc', focar: i === sel.length - 1, arg: { lote: lote, tipo: UP.tipo, marca: UP.marca || '', data: md.data, nome: x.nome, fim: i === sel.length - 1 } });
-      if (r && r.ok) { ok++; x.st = '✔ no PF'; } else { x.st = '✖ ' + ((r && r.msg) || 'não foi'); if (r && r.msg && /Só o Vitor/.test(r.msg)) { UP.st = esc(r.msg); break; } } }
+      if (r && r.ok) { ok++; x.st = '✔ no Alt+'; } else { x.st = '✖ ' + ((r && r.msg) || 'não foi'); if (r && r.msg && /Só o Vitor/.test(r.msg)) { UP.st = esc(r.msg); break; } } }
     if (ok && !sel[sel.length - 1].st.match(/✔/)) { await msg({ t: 'acao', acao: 'subirDoc', focar: true, arg: { lote: lote, tipo: UP.tipo, marca: UP.marca || '', fim: true } }); }
-    UP.indo = false; if (!/Só o Vitor/.test(UP.st)) UP.st = ok ? '✔ ' + ok + ' de ' + sel.length + ' no PF — ' + (UP.tipo === 'ds' ? 'confira e grave cada Data Sheet lá.' : UP.tipo === 'bol' ? 'veja no 📰 Boletins técnicos.' : 'veja no 📖 Catálogos de peças.') : '✖ Nenhum foi pro PF.';
+    UP.indo = false; if (!/Só o Vitor/.test(UP.st)) UP.st = ok ? '✔ ' + ok + ' de ' + sel.length + ' no Alt+ — ' + (UP.tipo === 'ds' ? 'confira e grave cada Data Sheet lá.' : UP.tipo === 'bol' ? 'veja no 📰 Boletins técnicos.' : 'veja no 📖 Catálogos de peças.') : '✖ Nenhum foi pro Alt+.';
     upPinta();
   }
   async function cmExec(id, sel, src) {
@@ -6193,7 +6193,7 @@
     if (id === 'img_leitor') { // 15.2 - foto aberta → Leitor de Peças
       var _liD = await fotoDados(A.b, src || ''); if (!_liD) { cmToast('Não consegui pegar a foto — tente de novo'); return; }
       cmToast('📝 Mandando a foto pro Leitor de Peças…');
-      var rli = await msg({ t: 'acao', acao: 'leitor', focar: true, arg: { texto: '', img: _liD } }); cmToast(rli && rli.ok ? '📝 Mandei pro Leitor de Peças do PF' : naoDeu()); return; }
+      var rli = await msg({ t: 'acao', acao: 'leitor', focar: true, arg: { texto: '', img: _liD } }); cmToast(rli && rli.ok ? '📝 Mandei pro Leitor de Peças do Alt+' : naoDeu()); return; }
     if (id === 'sel_leitor' || id === 'msg_leitor') { // 7.4 - A pedido do Vitor ("mandei para o leitor. mas não foi" — foto do caderno): mensagem com FOTO manda a foto (o Leitor lê com IA)
       var _lImg = '';
       if (id === 'msg_leitor') { _lImg = fotoMelhor(A.b) || (!A.b && fotoDoVisualizador(600) ? 'viz' : ''); }
@@ -6203,7 +6203,7 @@
       // 8.1 - A pedido do Vitor (lista do caderno lida toda errada): sem o motor a extensão só pega a MINIATURA da conversa (borrada) e a IA inventa os códigos — avisa.
       if (_lDu) { try { var _tm = await new Promise(function (ok) { var im = new Image(); im.onload = function () { ok(Math.max(im.naturalWidth, im.naturalHeight)); }; im.onerror = function () { ok(0); }; im.src = _lDu; });
         if (_tm && _tm < 800) { cmToast('⚠ Só consegui a MINIATURA da foto (' + _tm + ' px) — a leitura pode sair errada. Ligue o ⚙️ motor (Configurações → Contatos) ou abra a foto e mande o print pelo 📋 Colar print do Leitor.'); await dormir(2500); } } catch (e) { } }
-      var rl = await msg({ t: 'acao', acao: 'leitor', focar: true, arg: { texto: id === 'sel_leitor' ? sel : cmTxt(A.b), img: _lDu || '' } }); cmToast(rl && rl.ok ? '📝 Mandei pro Leitor de Peças do PF' : naoDeu()); return; } // 4.85
+      var rl = await msg({ t: 'acao', acao: 'leitor', focar: true, arg: { texto: id === 'sel_leitor' ? sel : cmTxt(A.b), img: _lDu || '' } }); cmToast(rl && rl.ok ? '📝 Mandei pro Leitor de Peças do Alt+' : naoDeu()); return; } // 4.85
     if (/^msg_/.test(id) && !A.b) { cmToast('Clique com o botão direito em cima da mensagem'); return; }
     if (id === 'msg_cotar') { cotarTxt(cmTxt(A.b)); return; }
     if (id === 'msg_pc') { pcMandar({ texto: cmTxt(A.b) }); return; } // 4.93
@@ -6215,28 +6215,28 @@
       if (!cq.length) { qkCods = null; qkUsar('', w0); return; } qkCods = null; cq.forEach(function (c, i) { setTimeout(function () { qkUsar(c, w0); }, i * 900); }); return; } // 4.86
     if (id === 'msg_curta') { var rc = await msg({ t: 'acao', acao: 'lerCods', arg: { texto: cmTxt(A.b) } }); qkAbrir(rc && rc.cods && rc.cods.length ? rc.cods : null); return; }
     if (id === 'msg_lemb') {
-      if (!resp || !resp.k) { cmToast('Lembrete na ficha: essa conversa precisa ser de um cliente do PF'); return; }
+      if (!resp || !resp.k) { cmToast('Lembrete na ficha: essa conversa precisa ser de um cliente do Alt+'); return; }
       irAba('cli'); var tx0 = cmTxt(A.b).replace(/\s*\d{1,2}:\d{2}\s*$/, '').slice(0, 140);
       setTimeout(function () { var t = P && P.querySelector('.pfwa-lemb-t'); if (t) t.value = tx0; var d = P && P.querySelector('.pfwa-lemb-d'); if (d) { d.focus(); try { d.showPicker(); } catch (e) { } } }, 300); return;
     }
     if (id === 'msg_rr') {
       var tx = cmTxt(A.b).replace(/\s*\d{1,2}:\d{2}\s*$/, ''); var nome = prompt('Nome da resposta rápida (ex.: Endereço, PIX):', ''); if (!nome) return;
       var r1 = await msg({ t: 'acao', acao: 'rrSalvar', arg: { nome: nome, texto: tx, trocar: true, k: resp && resp.k, contato: resp && resp.contato } });
-      cmToast(r1 && r1.ok ? '💾 Resposta rápida "' + nome + '" salva nos Atalhos de Texto do PF' : naoDeu()); return;
+      cmToast(r1 && r1.ok ? '💾 Resposta rápida "' + nome + '" salva nos Atalhos de Texto do Alt+' : naoDeu()); return;
     }
     if (id === 'msg_nota') {
-      if (!resp || !resp.k) { cmToast('Essa conversa não é de um cliente do PF'); return; }
+      if (!resp || !resp.k) { cmToast('Essa conversa não é de um cliente do Alt+'); return; }
       var r2 = await msg({ t: 'acao', acao: 'registrar', arg: { k: resp.k, texto: '📝 ' + cmTxt(A.b).replace(/\s*\d{1,2}:\d{2}\s*$/, '') } });
       cmToast(r2 && r2.ok ? '📝 Anotado na ficha do cliente' : naoDeu()); return;
     }
     if (id === 'msg_mapa' || id === 'img_mapa') {
       var bt = ((resp && resp.botoes) || []).find(function (x) { return x && x.acao === 'respForn'; });
-      if (!bt) { cmToast(resp && resp.tipo === 'fornecedor' ? 'Esse fornecedor não tem mapa esperando resposta (o mapa precisa ter ele e estar criado — etapa 2 em diante)' : 'O PF não reconhece esta conversa como fornecedor — clique no 👤 ao lado do nome e salve como 🏭 Fornecedor'); return; }
+      if (!bt) { cmToast(resp && resp.tipo === 'fornecedor' ? 'Esse fornecedor não tem mapa esperando resposta (o mapa precisa ter ele e estar criado — etapa 2 em diante)' : 'O Alt+ não reconhece esta conversa como fornecedor — clique no 👤 ao lado do nome e salve como 🏭 Fornecedor'); return; }
       var pr = String(bt.arg || '').split('|'), ims = [], texto = A.b ? cmTxt(A.b) : '';
       if (src) { var du = await urlParaDataUrl(src); if (du) ims.push(du); }
       else if (A.b) { var imgs = A.b.querySelectorAll('img'); for (var i = 0; i < imgs.length && ims.length < 4; i++) { var sr = imgs[i].getAttribute('src') || ''; if ((/^blob:|^data:image/.test(sr)) && (imgs[i].naturalWidth || imgs[i].width) >= 120) { var d2 = await urlParaDataUrl(sr); if (d2) ims.push(d2); } } }
       await msg({ t: 'acao', acao: 'respForn', focar: true, arg: { mapa: pr[0], fid: pr[1], texto: texto, imgs: ims } });
-      cmToast('✔ Abri no PF — confira e lance'); return;
+      cmToast('✔ Abri no Alt+ — confira e lance'); return;
     }
     // 8.0 - A pedido do Vitor ("opção de ler como pedido de compra… puxa os itens numa cotação nova ou pra atualizar outra, campo do nº do pedido de compra,
     // e se tiver cotação em aberto, avisar os itens com preço diferente"): manda a foto/PDF pro PF, que lê e abre a conferência do pedido.
@@ -6252,7 +6252,7 @@
         var duN = await fotoDados(A.b, src); if (!duN) { cmToast('Não consegui pegar a foto — abra a foto no WhatsApp e tente de novo'); return; } dN = { img: duN }; }
       dN.k = resp && resp.k; dN.contato = resp && resp.contato; dN.pessoa = pessoaComprador();
       var rN = await msg({ t: 'acao', acao: 'nfDev', focar: true, arg: dN });
-      cmToast(rN && rN.ok ? '🧾 Abri no PF — agora suba a nossa NF' : naoDeu()); return;
+      cmToast(rN && rN.ok ? '🧾 Abri no Alt+ — agora suba a nossa NF' : naoDeu()); return;
     }
     if (id === 'img_ped' || id === 'doc_ped') {
       var dP = null;
@@ -6262,7 +6262,7 @@
         var duQ = await fotoDados(A.b, src); if (!duQ) { cmToast('Não consegui pegar a foto — abra a foto no WhatsApp e tente de novo'); return; } dP = { img: duQ }; }
       dP.k = resp && resp.k; dP.contato = resp && resp.contato; dP.pessoa = pessoaComprador();
       var rP = await msg({ t: 'acao', acao: 'pedLer', focar: true, arg: dP });
-      cmToast(rP && rP.ok ? '🧾 Abri no PF — lendo o pedido de compra' : naoDeu()); return;
+      cmToast(rP && rP.ok ? '🧾 Abri no Alt+ — lendo o pedido de compra' : naoDeu()); return;
     }
     // 17.4 - A pedido do Vitor ("mandei o print de uma cotação… esse preço deve ja ficar registrado" + "botão direito na imagem dela, ja lanço esses preços facilmente?"):
     // foto/PDF da cotação do FORNECEDOR → o PF lê, você confere e grava no 💰 Preços dos fornecedores (não é preço de concorrente).
@@ -6274,25 +6274,25 @@
         var duF = await fotoDados(A.b, src); if (!duF) { cmToast('Não consegui pegar a foto — abra a foto no WhatsApp e tente de novo'); return; } dF = { img: duF }; }
       dF.forn = resp && resp.tipo === 'fornecedor' ? (resp.titulo || '') : '';
       var rF = await msg({ t: 'acao', acao: 'precoFornLer', focar: true, arg: dF });
-      cmToast(rF && rF.ok ? '💰 Abri no PF — lendo a cotação do fornecedor' : naoDeu()); return;
+      cmToast(rF && rF.ok ? '💰 Abri no Alt+ — lendo a cotação do fornecedor' : naoDeu()); return;
     }
     var _iaMin = false; if (id === 'doc_iamin' || id === 'img_iamin') { _iaMin = true; id = id.replace('min', ''); } // 5.6 - A pedido do Vitor ("opção de criar minimizado tbm. às vezes atrapalha já abrir direto na tela")
     if (id === 'doc_ia') {
       if (!motorOk) await motorChecar();
-      if (!motorOk) { cmToast('Pra ler o PDF daqui o ⚙️ motor precisa estar ligado (recarregue o WhatsApp, F5). Ou baixe o PDF e use 📥 Subir lista na cotação do PF.'); return; }
+      if (!motorOk) { cmToast('Pra ler o PDF daqui o ⚙️ motor precisa estar ligado (recarregue o WhatsApp, F5). Ou baixe o PDF e use 📥 Subir lista na cotação do Alt+.'); return; }
       irAba('cot'); if (cotando) return; cotando = true; cot = null; cotErro = ''; pintaCorpo();
-      iaAviso(_iaMin ? 'Lendo o PDF no PF…' : 'Lendo o PDF com IA…', _iaMin ? 'A cotação vai ser criada minimizada no PF em breve — pode continuar conversando.' : 'Já já aparece aqui no painel, na aba Cotação.');
+      iaAviso(_iaMin ? 'Lendo o PDF no Alt+…' : 'Lendo o PDF com IA…', _iaMin ? 'A cotação vai ser criada minimizada no Alt+ em breve — pode continuar conversando.' : 'Já já aparece aqui no painel, na aba Cotação.');
       var md = await motor('midia', { nome: src || '' }, 60000);
-      if (!md || md.erro || !md.data) { iaAvisoFim(); cotando = false; cotErro = 'Não consegui baixar o PDF' + (md && md.erro ? ' (' + md.erro + ')' : '') + ' — baixe e use 📥 Subir lista na cotação do PF'; pintaCorpo(); return; }
+      if (!md || md.erro || !md.data) { iaAvisoFim(); cotando = false; cotErro = 'Não consegui baixar o PDF' + (md && md.erro ? ' (' + md.erro + ')' : '') + ' — baixe e use 📥 Subir lista na cotação do Alt+'; pintaCorpo(); return; }
       var r6 = await msg({ t: 'acao', acao: 'cotarImg', arg: { img: md.data, nome: md.nome, mime: md.mime, k: resp && resp.k, contato: resp && resp.contato } });
-      iaAvisoFim(); cotando = false; if (r6 && r6.jboss) { cotErro = ''; pintaCorpo(); await msg({ t: 'acao', acao: 'jbAbrir', focar: !_iaMin, arg: {} }); cmToast('✔ É a cotação ' + (r6.num || '') + ' da Triex — abri no PF pra criar com o preço da Triex'); return; } if (!r6 || r6.erro) cotErro = 'Não consegui ler o PDF' + (r6 && r6.msg ? ': ' + r6.msg : ''); else { cot = r6; if (_iaMin) { if (cot.itens && cot.itens.length) { abrirCot(false, true); cmToast('✔ Cotação criada minimizada no PF (' + cot.itens.length + ' peça' + (cot.itens.length > 1 ? 's' : '') + ')'); } else cmToast('A IA não achou peças no PDF'); } } pintaCorpo(); return;
+      iaAvisoFim(); cotando = false; if (r6 && r6.jboss) { cotErro = ''; pintaCorpo(); await msg({ t: 'acao', acao: 'jbAbrir', focar: !_iaMin, arg: {} }); cmToast('✔ É a cotação ' + (r6.num || '') + ' da Triex — abri no Alt+ pra criar com o preço da Triex'); return; } if (!r6 || r6.erro) cotErro = 'Não consegui ler o PDF' + (r6 && r6.msg ? ': ' + r6.msg : ''); else { cot = r6; if (_iaMin) { if (cot.itens && cot.itens.length) { abrirCot(false, true); cmToast('✔ Cotação criada minimizada no Alt+ (' + cot.itens.length + ' peça' + (cot.itens.length > 1 ? 's' : '') + ')'); } else cmToast('A IA não achou peças no PDF'); } } pintaCorpo(); return;
     }
     if (id === 'img_ia') {
       if (!src) return; irAba('cot'); if (cotando) return; cotando = true; cot = null; cotErro = ''; pintaCorpo();
-      iaAviso(_iaMin ? 'Lendo a foto no PF…' : 'Lendo a foto com IA…', _iaMin ? 'A cotação vai ser criada minimizada no PF em breve — pode continuar conversando.' : 'Já já aparece aqui no painel, na aba Cotação.');
+      iaAviso(_iaMin ? 'Lendo a foto no Alt+…' : 'Lendo a foto com IA…', _iaMin ? 'A cotação vai ser criada minimizada no Alt+ em breve — pode continuar conversando.' : 'Já já aparece aqui no painel, na aba Cotação.');
       var du2 = await fotoDados(A.b, src); if (!du2) { iaAvisoFim(); cotando = false; cotErro = 'Não consegui pegar a foto — abra a foto no WhatsApp e tente de novo'; pintaCorpo(); return; }
       var r3 = await msg({ t: 'acao', acao: 'cotarImg', arg: { img: du2, k: resp && resp.k, contato: resp && resp.contato } });
-      iaAvisoFim(); cotando = false; if (r3 && r3.jboss) { cotErro = ''; pintaCorpo(); await msg({ t: 'acao', acao: 'jbAbrir', focar: !_iaMin, arg: {} }); cmToast('✔ É a cotação ' + (r3.num || '') + ' da Triex — abri no PF pra criar com o preço da Triex'); return; } if (!r3 || r3.erro) cotErro = 'Não consegui ler a imagem' + (r3 && r3.msg ? ': ' + r3.msg : ''); else { cot = r3; if (_iaMin) { if (cot.itens && cot.itens.length) { abrirCot(false, true); cmToast('✔ Cotação criada minimizada no PF (' + cot.itens.length + ' peça' + (cot.itens.length > 1 ? 's' : '') + ')'); } else cmToast('A IA não achou peças na foto'); } } pintaCorpo(); return;
+      iaAvisoFim(); cotando = false; if (r3 && r3.jboss) { cotErro = ''; pintaCorpo(); await msg({ t: 'acao', acao: 'jbAbrir', focar: !_iaMin, arg: {} }); cmToast('✔ É a cotação ' + (r3.num || '') + ' da Triex — abri no Alt+ pra criar com o preço da Triex'); return; } if (!r3 || r3.erro) cotErro = 'Não consegui ler a imagem' + (r3 && r3.msg ? ': ' + r3.msg : ''); else { cot = r3; if (_iaMin) { if (cot.itens && cot.itens.length) { abrirCot(false, true); cmToast('✔ Cotação criada minimizada no Alt+ (' + cot.itens.length + ' peça' + (cot.itens.length > 1 ? 's' : '') + ')'); } else cmToast('A IA não achou peças na foto'); } } pintaCorpo(); return;
     }
     // 11.5 - A pedido do Vitor ("botão direito, para enviar para o avise-me os que não estiverem como imediato"): foto/PDF da cotação da Triex → o PF lê a coluna Prazo
     // e põe no 🔔 Avise-me os itens que não estão IMEDIATO, com o cliente da conversa.
@@ -6327,13 +6327,13 @@
     }
     if (id === 'img_pc') { // 4.93 - foto da cotação do concorrente que o cliente mandou
       if (!src) { var imP = A.b && A.b.querySelector('img'); src = imP ? imP.getAttribute('src') : ''; } if (!src) { cmToast('Clique com o botão direito em cima da foto'); return; }
-      cmToast('💲 Lendo a cotação do concorrente no PF…'); var duP = await fotoDados(A.b, src); pcMandar({ img: duP }); return;
+      cmToast('💲 Lendo a cotação do concorrente no Alt+…'); var duP = await fotoDados(A.b, src); pcMandar({ img: duP }); return;
     }
     if (id === 'doc_pc') { // 4.93 - PDF da cotação do concorrente
       if (!motorOk) await motorChecar();
-      if (!motorOk) { cmToast('Pra ler o PDF daqui o ⚙️ motor precisa estar ligado (F5 no WhatsApp). Ou baixe o PDF e use ⬆ Carregar arquivo no 💲 Preço do concorrente do PF.'); return; }
+      if (!motorOk) { cmToast('Pra ler o PDF daqui o ⚙️ motor precisa estar ligado (F5 no WhatsApp). Ou baixe o PDF e use ⬆ Carregar arquivo no 💲 Preço do concorrente do Alt+.'); return; }
       cmToast('💲 Baixando o PDF…'); var mdP = await motor('midia', { nome: src || '' }, 60000);
-      if (!mdP || mdP.erro || !mdP.data) { cmToast('Não consegui baixar o PDF — baixe e use ⬆ Carregar arquivo no PF'); return; }
+      if (!mdP || mdP.erro || !mdP.data) { cmToast('Não consegui baixar o PDF — baixe e use ⬆ Carregar arquivo no Alt+'); return; }
       pcMandar({ img: mdP.data, nome: mdP.nome, mime: mdP.mime }); return;
     }
     if (id === 'img_ff') { // 22.0 - 📷 foto/álbum → ficha da peça
@@ -6346,9 +6346,9 @@
     }
     if (id === 'img_plaq') { // 4.91 - A pedido do Vitor ("botão direito na imagem… enviar a plaqueta para o PF, para Máquinas")
       if (!src) { var im = A.b && A.b.querySelector('img'); src = im ? im.getAttribute('src') : ''; } if (!src) { cmToast('Clique com o botão direito em cima da foto'); return; }
-      cmToast('🏷️ Lendo a plaqueta no PF…'); var du3 = await fotoDados(A.b, src);
+      cmToast('🏷️ Lendo a plaqueta no Alt+…'); var du3 = await fotoDados(A.b, src);
       var rp = await msg({ t: 'acao', acao: 'plaqueta', focar: true, arg: { img: du3 } });
-      cmToast(rp && rp.ok ? '✔ Abri no PF — confira a máquina e clique em Gravar' : 'Não deu — ' + ((rp && rp.msg) || 'abra o PF')); return;
+      cmToast(rp && rp.ok ? '✔ Abri no Alt+ — confira a máquina e clique em Gravar' : 'Não deu — ' + ((rp && rp.msg) || 'abra o Alt+')); return;
     }
     if (id === 'cv_mat') { matMandadosAbrir(A.nome || ultimo); return; } // 6.8
     if (id === 'cv_ver') { svaAbrir(A.nome, A.row); return; } // 11.7
@@ -6370,7 +6370,7 @@
         cmToast(rm && rm.ok ? (rm.ja ? '📦 Já estava marcado' : '📦 Marcado: mandar o pedido de ' + (rm.titulo || A.nome) + (rm.cliente ? ' (Pendências e ☀️ Meu dia)' : ' (Pendências)')) : naoDeu()); }
       sitCache[A.nome] = stc; sitSig = ''; try { badgesRender(); carregarSituacoes(); } catch (e) { } return;
     }
-    if (id === 'cv_ficha') { var r5 = await msg({ t: 'acao', acao: 'fichaNome', focar: true, arg: { nome: A.nome } }); if (r5 && r5.ok === false) cmToast('Não achei esse cliente no PF'); return; }
+    if (id === 'cv_ficha') { var r5 = await msg({ t: 'acao', acao: 'fichaNome', focar: true, arg: { nome: A.nome } }); if (r5 && r5.ok === false) cmToast('Não achei esse cliente no Alt+'); return; }
     if (id === 'cv_grupo') {
       if (A.row) clicar(A.row);
       var ab = await esperar(function () { var c = contatoAtual(); return c && c.nome === A.nome ? c : null; }, 4000); if (!ab) return;
@@ -6415,12 +6415,12 @@
     setTimeout(function () {
       if (Date.now() - cvT > 2500) return; var it = cvMenu(); if (!it) { if (n < 15) cvProcurar(n + 1); return; }
       var lista = it.parentElement; if (!lista || lista.querySelector('.pfwa-wm')) return;
-      var A = cmAlvo || {}, st = sitCache[A.nome] || {}, its = [['cv_ver', '📄 Ver os itens sem abrir (PF)']]; // 11.7
-      its.push(st.pend ? ['cv_pendok', '✔ Resolvi a pendência (tirar o ⏳)'] : ['cv_pend', '⏳ Tenho pendência com esse contato (PF)']); // 6.2
-      its.push(st.emitir ? ['cv_pedok', '✔ Pedido enviado (tirar o 📦)'] : ['cv_ped', '📦 Tem pedido pra enviar (PF)']);
-      if (st.tipo === 'cliente') its.push(['cv_ficha', '🤝 Abrir o CRM do cliente (PF)']);
-      if (st.tipo === 'cliente') its.push(['cv_mat', '📎 O que já mandei pra ele (PF)']); // 6.8
-      its.push(['cv_grupo', '🏷️ Trocar grupo / tipo (PF)']); // 11.7
+      var A = cmAlvo || {}, st = sitCache[A.nome] || {}, its = [['cv_ver', '📄 Ver os itens sem abrir (Alt+)']]; // 11.7
+      its.push(st.pend ? ['cv_pendok', '✔ Resolvi a pendência (tirar o ⏳)'] : ['cv_pend', '⏳ Tenho pendência com esse contato (Alt+)']); // 6.2
+      its.push(st.emitir ? ['cv_pedok', '✔ Pedido enviado (tirar o 📦)'] : ['cv_ped', '📦 Tem pedido pra enviar (Alt+)']);
+      if (st.tipo === 'cliente') its.push(['cv_ficha', '🤝 Abrir o CRM do cliente (Alt+)']);
+      if (st.tipo === 'cliente') its.push(['cv_mat', '📎 O que já mandei pra ele (Alt+)']); // 6.8
+      its.push(['cv_grupo', '🏷️ Trocar grupo / tipo (Alt+)']); // 11.7
       its.push(['cv_nunca', ((AUTO.nunca || []).indexOf(A.nome) >= 0 ? '🔔 Voltar a mandar mensagem automática' : '🔕 Não mandar mensagem automática')]);
       wmPor(lista, it, its);
     }, n ? 60 : 30);
@@ -6445,7 +6445,7 @@
   var WM_ICO = { msg_conh: 'nota', msg_cotar: 'cot', msg_pedm: 'ped', img_ia: 'cot', doc_ia: 'cot', img_iamin: 'min', doc_iamin: 'min', img_ped: 'ped', doc_ped: 'ped', img_nfdev: 'ped', doc_nfdev: 'ped', doc_ds: 'nota', doc_catup: 'mc', doc_bolup: 'nota', img_fp: 'mapa', doc_fp: 'mapa', img_plaq: 'plaq', img_plaqp: 'plaq', msg_mc: 'mc', msg_pc: 'pc', img_pc: 'pc', doc_pc: 'pc',
     msg_leitor: 'leitor', msg_jb: 'leitor', msg_qk: 'curta', msg_avise: 'avise', img_avise: 'avise', doc_avise: 'avise', img_mapanim: 'mapa', doc_mapanim: 'mapa', msg_nota: 'nota', msg_lemb: 'lemb', cv_mat: 'mat', msg_rr: 'prontas', msg_mapa: 'mapa',
     __sub: 'pf', cv_ver: 'cot', cv_grupo: 'nota', cv_pend: 'pend', cv_pendok: 'ok', cv_ped: 'ped', cv_pedok: 'ok', cv_ficha: 'ficha', cv_nunca: 'nunca' }; // 7.1
-  function wmItemHtml(x) { var k = WM_ICO[x[0]], t = esc(String(x[1]).replace(/ \(PF\)$/, ''));
+  function wmItemHtml(x) { var k = WM_ICO[x[0]], t = esc(String(x[1]).replace(/ \((?:PF|Alt\+)\)$/, ''));
     if (!k || ICO_EST === 'emoji') return t;
     t = t.replace(/^[^A-Za-z0-9À-ÿ"“]+\s*/, '');
     return '<span style="display:inline-flex;align-items:center;gap:10px"><span class="pfwa-wmico">' + icoHtml(k, '', ICO_EST) + '</span>' + t + '</span>'; }
@@ -6453,55 +6453,55 @@
     var itens = [];
     if (fixos) itens = fixos; else { // 4.91 - menu da conversa (lista) manda os itens prontos
     var forn = resp && resp.tipo === 'fornecedor', bt = ((resp && resp.botoes) || []).some(function (x) { return x && x.acao === 'respForn'; });
-    if (forn || bt) itens.push(['msg_mapa', '📥 Lançar no mapa (PF)']);
+    if (forn || bt) itens.push(['msg_mapa', '📥 Lançar no mapa (Alt+)']);
     // 4.66 - A pedido do Vitor ("imagem, eu consigo tbm já mandar para a cotação?"): foto = ler com IA e cotar
     var imgSrc = '';
     try { imgSrc = fotoMelhor((cmAlvo || {}).b); } catch (e) { }
     // 19.3 - A pedido do Vitor ("2 ler como pedido de compra?"): mensagem com PDF tem a miniatura da 1ª página como imagem — ela não é foto, então vale só o menu do PDF
     try { var _tb0 = String((cmAlvo && cmAlvo.b && cmAlvo.b.innerText) || ''); if (DOC_RE.test(_tb0) || /\bPDF\b\s*[•·]/.test(_tb0)) imgSrc = ''; } catch (e) { }
-    if (imgSrc) itens.push(['img_iamin', '⬇ Ler a foto e criar a cotação minimizada (PF)', imgSrc]); // 5.6
-    if (imgSrc) itens.push(['img_ped', '🧾 Ler como pedido de compra (PF)', imgSrc]); // 8.0
-    if (imgSrc) itens.push(['img_nfdev', '🧾 Conferir NF de devolução (PF)', imgSrc]); // 26.9
-    if (imgSrc) itens.push(['img_fp', '💰 Lançar preço do fornecedor (PF)', imgSrc]); // 17.4
-    if (imgSrc) itens.push(['img_ff', '📷 Pôr as fotos na ficha da peça (PF)', imgSrc]); // 22.0
-    if (imgSrc) itens.push(['img_plaqp', '🔎 Ler a plaqueta e ver as peças (PF)', imgSrc]); // 13.1
-    if (imgSrc) itens.push(['img_plaq', '🏷️ Mandar a plaqueta pra Máquinas (PF)', imgSrc]); // 4.91
+    if (imgSrc) itens.push(['img_iamin', '⬇ Ler a foto e criar a cotação minimizada (Alt+)', imgSrc]); // 5.6
+    if (imgSrc) itens.push(['img_ped', '🧾 Ler como pedido de compra (Alt+)', imgSrc]); // 8.0
+    if (imgSrc) itens.push(['img_nfdev', '🧾 Conferir NF de devolução (Alt+)', imgSrc]); // 26.9
+    if (imgSrc) itens.push(['img_fp', '💰 Lançar preço do fornecedor (Alt+)', imgSrc]); // 17.4
+    if (imgSrc) itens.push(['img_ff', '📷 Pôr as fotos na ficha da peça (Alt+)', imgSrc]); // 22.0
+    if (imgSrc) itens.push(['img_plaqp', '🔎 Ler a plaqueta e ver as peças (Alt+)', imgSrc]); // 13.1
+    if (imgSrc) itens.push(['img_plaq', '🏷️ Mandar a plaqueta pra Máquinas (Alt+)', imgSrc]); // 4.91
     // 4.74 - A pedido do Vitor ("não consegui mandar o PDF pra já ler e fazer a cotação no PF"): mensagem com PDF = ler o PDF com IA e cotar
     var docNome = '';
     try { var tb = String((cmAlvo && cmAlvo.b && cmAlvo.b.innerText) || ''), md = tb.match(DOC_RE); if (md) docNome = md[1].trim(); else if (/\bPDF\b\s*[•·]/.test(tb)) docNome = '?'; } catch (e) { }
-    if (docNome) itens.push(['doc_ped', '🧾 Ler como pedido de compra (PF)', docNome === '?' ? '' : docNome]); // 8.0
-    if (docNome) itens.push(['doc_nfdev', '🧾 Conferir NF de devolução (PF)', docNome === '?' ? '' : docNome]); // 26.9
-    if (docNome) itens.push(['doc_fp', '💰 Lançar preço do fornecedor (PF)', docNome === '?' ? '' : docNome]); // 17.4
-    if (docNome && UP_DONO) itens.push(['doc_ds', '📄 Subir como Data Sheet (PF)', docNome === '?' ? '' : docNome]); // 25.2
-    if (docNome && UP_DONO) itens.push(['doc_bolup', '📰 Subir como boletim técnico (PF)', docNome === '?' ? '' : docNome]); // 25.3
-    if (docNome && UP_DONO) itens.push(['doc_catup', '📖 Subir como catálogo de peças (PF)', docNome === '?' ? '' : docNome]); // 25.2
-    if (docNome) itens.push(['doc_iamin', '⬇ Ler o PDF e criar a cotação minimizada (PF)', docNome === '?' ? '' : docNome]); // 5.6
+    if (docNome) itens.push(['doc_ped', '🧾 Ler como pedido de compra (Alt+)', docNome === '?' ? '' : docNome]); // 8.0
+    if (docNome) itens.push(['doc_nfdev', '🧾 Conferir NF de devolução (Alt+)', docNome === '?' ? '' : docNome]); // 26.9
+    if (docNome) itens.push(['doc_fp', '💰 Lançar preço do fornecedor (Alt+)', docNome === '?' ? '' : docNome]); // 17.4
+    if (docNome && UP_DONO) itens.push(['doc_ds', '📄 Subir como Data Sheet (Alt+)', docNome === '?' ? '' : docNome]); // 25.2
+    if (docNome && UP_DONO) itens.push(['doc_bolup', '📰 Subir como boletim técnico (Alt+)', docNome === '?' ? '' : docNome]); // 25.3
+    if (docNome && UP_DONO) itens.push(['doc_catup', '📖 Subir como catálogo de peças (Alt+)', docNome === '?' ? '' : docNome]); // 25.2
+    if (docNome) itens.push(['doc_iamin', '⬇ Ler o PDF e criar a cotação minimizada (Alt+)', docNome === '?' ? '' : docNome]); // 5.6
     // 7.9 - A pedido do Vitor ("esse cotar no pf faz exatamente o que?" → "pode ser"): mensagem com foto/PDF = o próprio 📄 Cotar no PF lê o arquivo com IA
     // (o item separado "Ler a foto/PDF com IA e cotar" saiu); só texto = lê os códigos sem IA, como antes.
-    if (imgSrc) itens.push(['img_ia', '📄 Cotar no PF (lê a foto com IA)', imgSrc]); else if (docNome) itens.push(['doc_ia', ehPlanilhaNome(docNome) ? '📄 Cotar no PF (lê a planilha)' : '📄 Cotar no PF (lê o PDF com IA)', docNome === '?' ? '' : docNome]); else itens.push(['msg_cotar', '📄 Cotar no PF']);
+    if (imgSrc) itens.push(['img_ia', '📄 Cotar no Alt+ (lê a foto com IA)', imgSrc]); else if (docNome) itens.push(['doc_ia', ehPlanilhaNome(docNome) ? '📄 Cotar no Alt+ (lê a planilha)' : '📄 Cotar no Alt+ (lê o PDF com IA)', docNome === '?' ? '' : docNome]); else itens.push(['msg_cotar', '📄 Cotar no Alt+']);
     // 10.3 - A pedido do Vitor (print do "manda pra mim por favor" + foto da cotação: "algo para eu marcar que é pedido, caso o PF não leia, e eu esquecer de emitir… pra ir lá na coluna")
-    itens.push(['msg_pedm', '📦 É pedido — anotar pra emitir (PF)', imgSrc ? '📷 foto' : (docNome ? '📎 ' + (docNome === '?' ? 'PDF' : docNome) : '')]);
-    itens.push(['msg_mc', '🔗 Monta com (PF)']); // 4.92
-    itens.push(['msg_pc', '💲 Preço do concorrente (PF)']); // 4.93
-    itens.push(['msg_end', '📍 Endereço do cliente (PF)', imgSrc ? '📷 lê a foto' : '']); // 24.9
-    if (imgSrc) itens.push(['img_pc', '💲 Cotação do concorrente (ler a foto) (PF)', imgSrc]);
-    if (docNome) itens.push(['doc_pc', '💲 Cotação do concorrente (ler o PDF) (PF)', docNome === '?' ? '' : docNome]);
+    itens.push(['msg_pedm', '📦 É pedido — anotar pra emitir (Alt+)', imgSrc ? '📷 foto' : (docNome ? '📎 ' + (docNome === '?' ? 'PDF' : docNome) : '')]);
+    itens.push(['msg_mc', '🔗 Monta com (Alt+)']); // 4.92
+    itens.push(['msg_pc', '💲 Preço do concorrente (Alt+)']); // 4.93
+    itens.push(['msg_end', '📍 Endereço do cliente (Alt+)', imgSrc ? '📷 lê a foto' : '']); // 24.9
+    if (imgSrc) itens.push(['img_pc', '💲 Cotação do concorrente (ler a foto) (Alt+)', imgSrc]);
+    if (docNome) itens.push(['doc_pc', '💲 Cotação do concorrente (ler o PDF) (Alt+)', docNome === '?' ? '' : docNome]);
     itens.push(['msg_jb', '📋 Copiar pro JBoss (regras do Leitor)']); // 9.7
-    itens.push(['msg_leitor', '📝 Mandar pro Leitor de Peças (PF)']); // 4.85
+    itens.push(['msg_leitor', '📝 Mandar pro Leitor de Peças (Alt+)']); // 4.85
     // 4.86 - A pedido do Vitor ("cadê o sem cadastro"): cada resposta curta direto no menu (NEGATIVO / SEM CADASTRO / ZEROU…), sem abrir a janelinha
     qkPal.forEach(function (w) { itens.push(['msg_qk', '🏷️ ' + w, w]); });
-    if (imgSrc) itens.push(['img_avise', '🔔 Avise-me os que não são imediato (PF)', imgSrc]); else if (docNome) itens.push(['doc_avise', '🔔 Avise-me os que não são imediato (PF)', docNome === '?' ? '' : docNome]); /* 11.5 */
-    if (imgSrc) itens.push(['img_mapanim', '🗂️ Mandar pro mapa os que não são imediato (PF)', imgSrc]); else if (docNome && !ehPlanilhaNome(docNome)) itens.push(['doc_mapanim', '🗂️ Mandar pro mapa os que não são imediato (PF)', docNome === '?' ? '' : docNome]); /* 15.2 */
-    itens.push(['msg_avise', '🔔 Avise-me (PF)']);
-    if (resp && resp.k) { itens.push(['msg_nota', '📝 Anotar na ficha (PF)']); itens.push(['msg_lemb', '⏰ Lembrete (PF)']); itens.push(['cv_mat', '📎 O que já mandei pra ele (PF)']); itens.push(['msg_conh', '📨 Mandar o link "Conhecer você" (PF)']); }
-    itens.push(['msg_rr', '⚡ Salvar como resposta rápida (PF)']);
+    if (imgSrc) itens.push(['img_avise', '🔔 Avise-me os que não são imediato (Alt+)', imgSrc]); else if (docNome) itens.push(['doc_avise', '🔔 Avise-me os que não são imediato (Alt+)', docNome === '?' ? '' : docNome]); /* 11.5 */
+    if (imgSrc) itens.push(['img_mapanim', '🗂️ Mandar pro mapa os que não são imediato (Alt+)', imgSrc]); else if (docNome && !ehPlanilhaNome(docNome)) itens.push(['doc_mapanim', '🗂️ Mandar pro mapa os que não são imediato (Alt+)', docNome === '?' ? '' : docNome]); /* 15.2 */
+    itens.push(['msg_avise', '🔔 Avise-me (Alt+)']);
+    if (resp && resp.k) { itens.push(['msg_nota', '📝 Anotar na ficha (Alt+)']); itens.push(['msg_lemb', '⏰ Lembrete (Alt+)']); itens.push(['cv_mat', '📎 O que já mandei pra ele (Alt+)']); itens.push(['msg_conh', '📨 Mandar o link "Conhecer você" (Alt+)']); }
+    itens.push(['msg_rr', '⚡ Salvar como resposta rápida (Alt+)']);
     }
     var sep = document.createElement('div'); sep.className = 'pfwa-wm'; sep.style.cssText = 'height:1px;background:rgba(127,127,127,.25);margin:4px 10px';
     lista.appendChild(sep);
     // 6.7 - A pedido do Vitor ("to procurando a função de responder a msg, mas está ficando escondido lá em cima"): no menu da MENSAGEM só ficam
     // "📄 Cotar no PF" e "🧩 PartsFlow ›" — o resto abre ao lado (submenu), o menu do WhatsApp não cresce e o Responder fica à vista.
     var sub = null;
-    if (itens.length > 2) { var _pri = function (x) { return x[0] === 'msg_cotar' || x[0] === 'img_ia' || x[0] === 'doc_ia' || x[0] === 'msg_pedm' || x[0] === 'cv_ver'; }; /* 11.7 - a conversa também: 📄 + 🧩 PartsFlow › */ sub = itens.filter(function (x) { return !_pri(x); }); itens = itens.filter(_pri); itens.push(['__sub', '🧩 PartsFlow ›']); }
+    if (itens.length > 2) { var _pri = function (x) { return x[0] === 'msg_cotar' || x[0] === 'img_ia' || x[0] === 'doc_ia' || x[0] === 'msg_pedm' || x[0] === 'cv_ver'; }; /* 11.7 - a conversa também: 📄 + 🧩 PartsFlow › */ sub = itens.filter(function (x) { return !_pri(x); }); itens = itens.filter(_pri); itens.push(['__sub', '🧩 Alt+Parts ›']); }
     itens.forEach(function (x) {
       var li = modelo.cloneNode(true); li.classList.add('pfwa-wm'); li.removeAttribute('aria-label'); li.removeAttribute('data-testid');
       li.innerHTML = ''; li.style.cssText = (li.style.cssText || '') + ';display:flex;align-items:center;cursor:pointer';
@@ -6518,7 +6518,7 @@
       var vai = function (ev) { ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation(); wmUsoAdd(x[0]);
         try { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true })); } catch (e) { }
         try { var ap = lista.closest('[role="application"]') || lista; if (document.body.contains(ap)) ap.style.display = 'none'; } catch (e) { }
-        cmExec(x[0], '', x[2] || '').catch(function (e) { console.warn('PF menu', e); }); };
+        cmExec(x[0], '', x[2] || '').catch(function (e) { console.warn('Alt+ menu', e); }); };
       li.addEventListener('mousedown', function (ev) { ev.stopPropagation(); }, true);
       li.addEventListener('click', vai, true);
       lista.appendChild(li);
@@ -6590,7 +6590,7 @@
     var _vai = function (x) { wmSubFechar(); wmUsoAdd(x[0]);
       try { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true })); } catch (e) { }
       try { var ap = lista.closest('[role="application"]') || lista; if (document.body.contains(ap)) ap.style.display = 'none'; } catch (e) { }
-      cmExec(x[0], '', x[2] || '').catch(function (e) { console.warn('PF menu', e); }); };
+      cmExec(x[0], '', x[2] || '').catch(function (e) { console.warn('Alt+ menu', e); }); };
     _g.forEach(function (o) {
       var x = o.x;
       if (o.g !== _ult) { _ult = o.g; _chips = null; _box = document.createElement('div'); if (o.g < 0) { _box.style.cssText = 'padding:0 0 4px'; WS.appendChild(_box); } else { _box.style.cssText = 'break-inside:avoid;padding:2px 0 6px'; WS.appendChild(_box); var hd = document.createElement('div'); hd.textContent = WM_GRP_NOME[o.g] || ''; hd.style.cssText = 'padding:6px 16px 3px;font-size:10.5px;font-weight:700;letter-spacing:.06em;opacity:.55;text-transform:uppercase;white-space:nowrap'; _box.appendChild(hd); } }
@@ -6652,7 +6652,7 @@
         if (med.tipo === 'document') { s._pdf = md.data; s._pdfNome = med.arq || 'pedido.pdf'; } else s._img = md.data;
         r = await msg({ t: 'acao', acao: 'cotarImg', arg: { img: md.data, nome: med.arq || '', mime: med.mime || md.mime || '', k: s._k, contato: '' } });
         s._de = (med.tipo === 'document' ? 'PDF' : 'foto') + ' lida com IA';
-        if (r && r.jboss) { if (spMsg !== s) return; spFechar(); await msg({ t: 'acao', acao: 'jbAbrir', focar: true, arg: {} }); cmToast('✔ É a cotação ' + (r.num || '') + ' da Triex — abri no PF'); return; }
+        if (r && r.jboss) { if (spMsg !== s) return; spFechar(); await msg({ t: 'acao', acao: 'jbAbrir', focar: true, arg: {} }); cmToast('✔ É a cotação ' + (r.num || '') + ' da Triex — abri no Alt+'); return; }
       }
     }
     if (spMsg !== s) return;
@@ -6669,7 +6669,7 @@
       MM.addEventListener('click', function (e) { if (e.target.closest('[data-mm="x"]')) MM.style.display = 'none'; });
       document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && MM.style.display === 'block') { e.stopPropagation(); MM.style.display = 'none'; } }, true); }
     var cab = '<div style="display:flex;align-items:center;gap:8px;padding:11px 14px;background:#1c2940;color:#fff;border-radius:12px 12px 0 0;position:sticky;top:0"><div style="flex:1"><b>📎 O que já mandei pra ele</b><div style="font-size:11.5px;opacity:.8">' + esc(nome || '') + '</div></div><span data-mm="x" title="Fechar (Esc)" style="cursor:pointer;font-size:18px;line-height:1">✕</span></div>';
-    MM.style.display = 'block'; MM.innerHTML = cab + '<div style="padding:14px;color:#667">Procurando no PF…</div>';
+    MM.style.display = 'block'; MM.innerHTML = cab + '<div style="padding:14px;color:#667">Procurando no Alt+…</div>';
     var r = await msg({ t: 'acao', acao: 'matMandados', arg: { nome: nome || '', k: (resp && resp.k) || '' } });
     if (!r || r.ok === false) { MM.innerHTML = cab + '<div style="padding:14px;color:#667">' + esc((r && r.msg) || naoDeu()) + '</div>'; return; }
     var L = r.itens || [];
@@ -6687,14 +6687,14 @@
     var h = '<div class="pfwa-bloco pfwa-crmf"><div class="pfwa-bt">' + crmImg(16) + 'Foi pro CRM <small style="font-weight:600;color:#8a9ab0">· últimos 30 dias' + (c.n30 ? ' · ' + c.n30 : '') + '</small></div>';
     if (!L.length) h += '<div class="pfwa-nada">Nada anotado na ficha nos últimos 30 dias.</div>';
     h += L.slice(0, 8).map(crmLinhaHtml).join('');
-    h += '<div class="pfwa-bots" style="margin-top:6px"><button data-acao="b-ficha">' + crmImg(16) + 'Abrir o CRM completo no PF ›</button><button data-acao="crmHoje">📒 Relatório</button></div></div>';
+    h += '<div class="pfwa-bots" style="margin-top:6px"><button data-acao="b-ficha">' + crmImg(16) + 'Abrir o CRM completo no Alt+ ›</button><button data-acao="crmHoje">📒 Relatório</button></div></div>';
     return h;
   }
   function crmQuando(ts) { var d = new Date(ts), h0 = new Date(); h0.setHours(0, 0, 0, 0); var hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
     if (ts >= h0.getTime()) return 'hoje ' + hm; if (ts >= h0.getTime() - 864e5) return 'ontem ' + hm; return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + ' ' + hm; }
   function crmLinhaHtml(x, cli) {
     return '<div class="pfwa-crml' + (x.ok ? ' ok' : '') + '"><span class="pfwa-crmi">' + esc(x.ic) + '</span><div style="flex:1;min-width:0"><b>' + esc(x.t) + '</b>' + (x.ok ? ' <small class="pfwa-crmok">✔ feito</small>' : '') +
-      '<small class="pfwa-crmq">' + esc(crmQuando(x.ts)) + (cli && x.cli ? ' · ' + (x.k ? '<span class="pfwa-crmcli" data-crm="ficha" data-v="' + esc(x.k) + '" title="Abrir a ficha deste cliente no CRM do PF">' + esc(x.cli) + ' ›</span>' : esc(x.cli)) : '') + (x.por ? ' · ' + esc(x.por) : '') + '</small>' + (x.d ? '<div class="pfwa-crmd">' + esc(x.d) + '</div>' : '') + '</div>' +
+      '<small class="pfwa-crmq">' + esc(crmQuando(x.ts)) + (cli && x.cli ? ' · ' + (x.k ? '<span class="pfwa-crmcli" data-crm="ficha" data-v="' + esc(x.k) + '" title="Abrir a ficha deste cliente no CRM do Alt+">' + esc(x.cli) + ' ›</span>' : esc(x.cli)) : '') + (x.por ? ' · ' + esc(x.por) : '') + '</small>' + (x.d ? '<div class="pfwa-crmd">' + esc(x.d) + '</div>' : '') + '</div>' +
       (x.desf ? '<button class="pfwa-crmx" data-acao="crmDesf" data-arg="' + esc(x.desf) + '" title="Não era isso — tira da ficha e dos lembretes">desfazer</button>' : '') + '</div>';
   }
   async function crmDesf(b, ch) {
@@ -6719,7 +6719,7 @@
   var crmR = null;
   async function crmHojeAbrir() {
     var el = crmEl(); el.style.display = 'block';
-    el.innerHTML = crmCab() + '<div class="pfwa-crmv">Procurando no PF…</div>';
+    el.innerHTML = crmCab() + '<div class="pfwa-crmv">Procurando no Alt+…</div>';
     var r = await msg({ t: 'acao', acao: 'crmHoje', arg: { per: crmPer, todos: crmTodos } });
     if (!r || r.erro || !r.l) { el.innerHTML = crmCab() + '<div class="pfwa-crmv">' + esc(naoDeu()) + '</div>'; return; }
     crmR = r; crmHojePinta();
@@ -6739,7 +6739,7 @@
     var L = (r.l || []).filter(function (x) { return !crmFil || x.ic === crmFil; });
     h += L.length ? '<div class="pfwa-crmlst">' + L.map(function (x) { return crmLinhaHtml(x, true); }).join('') + (r.n > (r.l || []).length ? '<div class="pfwa-crmv">mostrando as ' + r.l.length + ' mais novas</div>' : '') + '</div>'
       : '<div class="pfwa-crmv">Nada nesse período' + (crmTodos ? '' : ' (só as suas — marque "da equipe toda")') + '.</div>';
-    if (resp && resp.k && resp.tipo === 'cliente') h += '<div class="pfwa-crmft" style="border-top:0;padding-bottom:0"><span data-crm="fichaAtual">' + crmImg(16) + 'Abrir o CRM ' + (resp.titulo ? 'de ' + esc(resp.titulo) : 'deste cliente') + ' no CRM do PF ›</span></div>'; // 10.6
+    if (resp && resp.k && resp.tipo === 'cliente') h += '<div class="pfwa-crmft" style="border-top:0;padding-bottom:0"><span data-crm="fichaAtual">' + crmImg(16) + 'Abrir o CRM ' + (resp.titulo ? 'de ' + esc(resp.titulo) : 'deste cliente') + ' no CRM do Alt+ ›</span></div>'; // 10.6
     h += '<div class="pfwa-crmft"><span data-crm="cfg">⚙️ O que vai pro CRM ›</span><span data-crm="varrer">🔄 Varrer as conversas antigas ›</span><span data-crm="apr">🧠 O que aprendi ›</span></div>';
     el.innerHTML = h;
   }
@@ -6767,7 +6767,7 @@
         var ms = m.l.filter(function (x) { return x && (x.txt || x.arq); }).map(function (x) { return { eu: !!x.eu, t: x.t, txt: String(x.txt || '').slice(0, 600), arq: x.eu && /document/.test(x.tipo || '') ? (x.arq || '') : '' }; });
         if (!ms.length) continue;
         var g = await msg({ t: 'acao', acao: 'crmVarrer', arg: { nome: c.nome || '', tel: c.tel || '', msgs: ms } });
-        if (g && g.erro) { st.textContent = g.erro === 'semPF' ? '⚠ Abra o PF numa aba deste Chrome e rode de novo' : '⚠ Dê F5 na aba do PartsFlow (versão nova) e rode de novo'; crmVarRodando = false; b.textContent = '🔄 Varrer as conversas antigas'; return; }
+        if (g && g.erro) { st.textContent = g.erro === 'semPF' ? '⚠ Abra o Alt+ numa aba deste Chrome e rode de novo' : '⚠ Dê F5 na aba do Alt+Parts (versão nova) e rode de novo'; crmVarRodando = false; b.textContent = '🔄 Varrer as conversas antigas'; return; }
         if (!g || g.pulou) { tot.ign++; continue; }
         tot.conv++; if (g.n) { tot.n += g.n; tot.cli[g.k] = g.cli || g.k; Object.keys(g.tipos || {}).forEach(function (t) { tot.tipos[t] = (tot.tipos[t] || 0) + g.tipos[t]; }); }
         await dormir(120);
@@ -6776,7 +6776,7 @@
     crmVarRodando = false; b.textContent = '🔄 Varrer as conversas antigas';
     var nm = { emit: '📦 pedidos a emitir', wa: '📌 vou verificar', prom: '📨 promessas/pedidos de material', mat: '📎 materiais mandados' };
     st.innerHTML = '<div class="pfwa-prog"><div class="pfwa-progt"><b>' + (crmVarParar ? '⏸ Parado' : '✔ Varredura pronta') + '</b></div>' +
-      '<div class="pfwa-progs" style="line-height:1.5"><b>' + tot.n + '</b> anotações novas em <b>' + Object.keys(tot.cli).length + '</b> clientes · ' + (tot.jeito ? '🪞 aprendi seu jeito com <b>' + tot.jeito + '</b> contatos · ' : '') + tot.conv + ' conversas de cliente lidas' + (tot.ign ? ' · ' + tot.ign + ' não são clientes do PF' : '') + (tot.err ? ' · ' + tot.err + ' com erro' : '') +
+      '<div class="pfwa-progs" style="line-height:1.5"><b>' + tot.n + '</b> anotações novas em <b>' + Object.keys(tot.cli).length + '</b> clientes · ' + (tot.jeito ? '🪞 aprendi seu jeito com <b>' + tot.jeito + '</b> contatos · ' : '') + tot.conv + ' conversas de cliente lidas' + (tot.ign ? ' · ' + tot.ign + ' não são clientes do Alt+' : '') + (tot.err ? ' · ' + tot.err + ' com erro' : '') +
       (Object.keys(tot.tipos).length ? '<br>' + Object.keys(tot.tipos).map(function (t) { return (nm[t] || t) + ': ' + tot.tipos[t]; }).join(' · ') : '') +
       '<br><small>Foi como histórico, com a data da mensagem. Mudou as frases no ⚙️ O que vai pro CRM? É só rodar de novo.</small></div></div>' +
       '<div class="pfwa-cfgbtns" style="margin-top:6px"><button class="pfwa-cfgb" data-acao="crmHoje">📒 Ver o relatório</button></div>';
@@ -6814,12 +6814,12 @@
     if (filtro) lista = lista.filter(function (c) { var n = resNorm(c.nome); return filtro.some(function (ws) { return ws.every(function (w) { return n.indexOf(w) >= 0; }); }); });
     if (!lista.length) { st.textContent = '⚠ Não achei ' + (filtro ? 'conversa com esse nome' : 'conversas pelo motor') + '.'; return; }
     var est = await msg({ t: 'acao', acao: 'resumoEst', arg: { lista: lista.map(function (c) { return { nome: c.nome || '', tel: c.tel || '' }; }) } });
-    if (!est || est.erro) { st.textContent = '⚠ Abra o PF (versão nova, F5) numa aba deste Chrome.'; return; }
-    if (!est.temChave) { st.textContent = '⚠ Esse navegador não tem a chave da IA no PF (🔑 Minhas Chaves).'; return; }
-    if (!est.on) { st.textContent = '⚠ O resumo está desligado no PF (📒 O que vai pro CRM → 🧠).'; return; }
+    if (!est || est.erro) { st.textContent = '⚠ Abra o Alt+ (versão nova, F5) numa aba deste Chrome.'; return; }
+    if (!est.temChave) { st.textContent = '⚠ Esse navegador não tem a chave da IA no Alt+ (🔑 Minhas Chaves).'; return; }
+    if (!est.on) { st.textContent = '⚠ O resumo está desligado no Alt+ (📒 O que vai pro CRM → 🧠).'; return; }
     var g = est.gasto || {}, dias = filtro ? 15 : 6, prev = est.nCli * dias * (est.porLeitura || 0.0025);
     var brl = function (v) { return 'R$ ' + (+v || 0).toFixed(v < 1 ? 3 : 2).replace('.', ','); };
-    if (!est.nCli) { st.textContent = '⚠ Nenhuma dessas conversas é de cliente do PF.'; return; }
+    if (!est.nCli) { st.textContent = '⚠ Nenhuma dessas conversas é de cliente do Alt+.'; return; }
     if (!jaOk && !confirm('🧠 Resumir ' + (filtro ? 'essas conversas' : 'as conversas passadas') + '\n\n' + est.nCli + ' conversa(s) de cliente.\nCusto estimado: cerca de ' + brl(prev) + ' (cada dia de conversa ~' + brl(est.porLeitura) + ').\nGasto deste mês até agora: ' + brl(g.brl) + ' de ' + brl(g.teto) + ' (o teto).\n\nDia que já tem resumo não é lido de novo. Você pode parar quando quiser.')) return;
     resRodando = true; resParar = false; b.textContent = '⏸ Parar';
     var tot = { conv: 0, feitos: 0, usd: 0, ign: 0, err: 0, cli: [] }, erro = '';
@@ -6830,27 +6830,27 @@
       if (!m || m.erro || !Array.isArray(m.l)) { tot.err++; continue; }
       await jeitoDoHistorico(c, m.l); // 26.6
       var x = await resEnviar({ nome: c.nome || '', tel: c.tel || '', msgs: resMsgs(m.l), varr: 1 });
-      if (!x || x.erro && !x.k) { tot.err++; erro = (x && x.erro) || 'sem resposta do PF'; continue; }
+      if (!x || x.erro && !x.k) { tot.err++; erro = (x && x.erro) || 'sem resposta do Alt+'; continue; }
       if (x.pulou) continue;
       tot.conv++; tot.feitos += x.feitos || 0; tot.usd += x.usd || 0; tot.ign += x.ign || 0; if (x.erros) { tot.err += x.erros; erro = x.erro || erro; } if (x.feitos) tot.cli.push(x.cli);
-      if (x.parou === 'teto') { erro = 'bateu o teto do mês — aumente no PF (📒 O que vai pro CRM → 🧠) pra continuar'; break; }
+      if (x.parou === 'teto') { erro = 'bateu o teto do mês — aumente no Alt+ (📒 O que vai pro CRM → 🧠) pra continuar'; break; }
       if (/chave/.test(x.erro || '')) { erro = x.erro; break; }
     }
     resRodando = false; b.textContent = teste ? '🧪 Testar em 2 clientes' : '🧠 Resumir todas as conversas';
     st.innerHTML = '<div class="pfwa-prog"><div class="pfwa-progt"><b>' + (resParar ? '⏸ Parado' : '✔ Resumo pronto') + '</b></div>' +
       '<div class="pfwa-progs" style="line-height:1.5"><b>' + tot.feitos + '</b> dias de conversa resumidos em <b>' + tot.conv + '</b> clientes' + (tot.ign ? ' (' + tot.ign + ' só cumprimento, sem resumo na ficha)' : '') + ' · <b>gasto ' + brl(tot.usd * 5.5) + '</b>' +
       (tot.cli.length ? '<br>' + esc(tot.cli.slice(0, 6).join(' · ')) : '') + (tot.err ? '<br>⚠ ' + tot.err + ' com erro' + (erro ? ': ' + esc(erro) : '') : (erro ? '<br>⚠ ' + esc(erro) : '')) +
-      '<br><small>Abra a ficha do cliente no PF (CRM) e veja na linha do tempo, no 📋 Básico.</small></div></div>';
+      '<br><small>Abra a ficha do cliente no Alt+ (CRM) e veja na linha do tempo, no 📋 Básico.</small></div></div>';
   }
   // ═══ 4.92 - 🔗 MONTA COM ═══ (A pedido do Vitor: "dá pra bolar um monta c/ aqui… que vou selecionando"; prévia docs/referencias/whatsapp-montacom/previa.png):
   // botão direito no código (ou na mensagem) → janelinha com as peças que montam com ele, por tipo, Spicer na frente; vai marcando (marca e qtd) e manda
   // pra cotação de hoje, pra caixa da conversa (você confere e envia) ou copia.
   var MC = null, mcR = null, mcSel = {}, mcAba = '', mcVolta = '';
   // 20.2 - peças da máquina / série no WhatsApp (sem abrir o PF), na mesma janela do Monta com
-  function mcCab() { if (mcR && mcR.titulo) return '<div class="mc-cab"><div>' + (mcVolta != null && mcVolta !== '' ? '<span class="mc-vol" data-mc="volta" title="Voltar pra busca">‹</span> ' : '') + esc(mcR.titulo) + '<small>' + esc(mcR.sub || (mcR.tipo === 'serie' ? 'peças dessa série' : 'peças desta máquina')) + ' · <span class="mc-pf" data-mc="pf">abrir no PF ›</span></small></div><span class="mc-x" data-mc="x" title="Fechar (Esc)">✕</span></div>'; return MC_CAB; }
+  function mcCab() { if (mcR && mcR.titulo) return '<div class="mc-cab"><div>' + (mcVolta != null && mcVolta !== '' ? '<span class="mc-vol" data-mc="volta" title="Voltar pra busca">‹</span> ' : '') + esc(mcR.titulo) + '<small>' + esc(mcR.sub || (mcR.tipo === 'serie' ? 'peças dessa série' : 'peças desta máquina')) + ' · <span class="mc-pf" data-mc="pf">abrir no Alt+ ›</span></small></div><span class="mc-x" data-mc="x" title="Fechar (Esc)">✕</span></div>'; return MC_CAB; }
   async function mcAbrirMaq(arg, volta) {
     var el = mcEl(); el.style.display = 'block'; mcSel = {}; mcR = null; mcAba = ''; mcVolta = volta || '';
-    el.innerHTML = MC_CAB.replace('🔗 Monta com', arg.veic ? '🔩 Cardan pelo veículo' : arg.gk ? '⚙️ Peças da série' : '🚜 Peças da máquina') + '<div class="mc-dica">Procurando no PF…</div>';
+    el.innerHTML = MC_CAB.replace('🔗 Monta com', arg.veic ? '🔩 Cardan pelo veículo' : arg.gk ? '⚙️ Peças da série' : '🚜 Peças da máquina') + '<div class="mc-dica">Procurando no Alt+…</div>';
     var r = await msg({ t: 'acao', acao: 'maqPecas', arg: arg });
     if (!r || r.erro) { el.innerHTML = MC_CAB + '<div class="mc-dica">' + esc(naoDeu()) + '</div>'; return; }
     if (r.ok === false) { el.innerHTML = MC_CAB + '<div class="mc-dica">' + esc(r.msg || 'Não achei') + '</div>'; return; }
@@ -6861,8 +6861,8 @@
   var MC_CLI = null, MC_CLS = [], mcCliT = null, mcCliQ = '';
   function mcCliHtml() {
     if (MC_CLI) return '<span class="mc-cli on">👤 ' + esc(MC_CLI.nome) + ' <i data-mc="clix" title="Tirar — volta pro cliente da conversa">✕</i></span>';
-    return '<span class="mc-cli"><input data-mccli placeholder="Cliente: nome ou código (PF ou JBoss)" value="' + esc(mcCliQ) + '">' +
-      (MC_CLS.length ? '<span class="mc-cls">' + MC_CLS.map(function (c, i) { return '<i data-mc="cli" data-i="' + i + '"><b>' + esc(c.curto || c.razao) + '</b><small>' + esc([c.codigo ? 'PF ' + c.codigo : '', c.codJb ? 'JBoss ' + c.codJb : '', c.cidade].filter(Boolean).join(' · ')) + '</small></i>'; }).join('') + '</span>' : '') + '</span>';
+    return '<span class="mc-cli"><input data-mccli placeholder="Cliente: nome ou código (Alt+ ou JBoss)" value="' + esc(mcCliQ) + '">' +
+      (MC_CLS.length ? '<span class="mc-cls">' + MC_CLS.map(function (c, i) { return '<i data-mc="cli" data-i="' + i + '"><b>' + esc(c.curto || c.razao) + '</b><small>' + esc([c.codigo ? 'Alt+ ' + c.codigo : '', c.codJb ? 'JBoss ' + c.codJb : '', c.cidade].filter(Boolean).join(' · ')) + '</small></i>'; }).join('') + '</span>' : '') + '</span>';
   }
   function mcCliBuscar(q) {
     mcCliQ = q; clearTimeout(mcCliT);
@@ -6871,7 +6871,7 @@
       if (mcCliQ !== q) return; MC_CLS = (r && r.l) || [];
       var sp = MC && MC.querySelector('.mc-cli'); if (!sp) return;
       var old = sp.querySelector('.mc-cls'); if (old) old.remove();
-      if (MC_CLS.length) sp.insertAdjacentHTML('beforeend', '<span class="mc-cls">' + MC_CLS.map(function (c, i) { return '<i data-mc="cli" data-i="' + i + '"><b>' + esc(c.curto || c.razao) + '</b><small>' + esc([c.codigo ? 'PF ' + c.codigo : '', c.codJb ? 'JBoss ' + c.codJb : '', c.cidade].filter(Boolean).join(' · ')) + '</small></i>'; }).join('') + '</span>');
+      if (MC_CLS.length) sp.insertAdjacentHTML('beforeend', '<span class="mc-cls">' + MC_CLS.map(function (c, i) { return '<i data-mc="cli" data-i="' + i + '"><b>' + esc(c.curto || c.razao) + '</b><small>' + esc([c.codigo ? 'Alt+ ' + c.codigo : '', c.codJb ? 'JBoss ' + c.codJb : '', c.cidade].filter(Boolean).join(' · ')) + '</small></i>'; }).join('') + '</span>');
     }, 300);
   }
   function mcEl() { if (!MC) { MC = document.createElement('div'); MC.id = 'pfwa-mc'; document.body.appendChild(MC); MC.addEventListener('click', mcClique); MC.addEventListener('change', mcMuda); MC.addEventListener('input', mcMuda);
@@ -6880,9 +6880,9 @@
   async function mcAbrir(t) {
     t = String(t || '').trim(); var el = mcEl(); el.style.display = 'block';
     if (!t) { el.innerHTML = MC_CAB + '<div class="mc-dica">Selecione o código na mensagem e clique com o botão direito → 🔗 Monta com.</div>'; return; }
-    el.innerHTML = MC_CAB + '<div class="mc-dica">Procurando no PF…</div>'; mcSel = {}; mcR = null;
+    el.innerHTML = MC_CAB + '<div class="mc-dica">Procurando no Alt+…</div>'; mcSel = {}; mcR = null;
     var r = await msg({ t: 'acao', acao: 'montaCom', arg: { texto: t, k: resp && resp.k } });
-    if (!r || r.erro) { el.innerHTML = MC_CAB + '<div class="mc-dica">O PF não respondeu — dê F5 na aba do PartsFlow.</div>'; return; }
+    if (!r || r.erro) { el.innerHTML = MC_CAB + '<div class="mc-dica">O Alt+ não respondeu — dê F5 na aba do Alt+Parts.</div>'; return; }
     if (r.ok === false) { el.innerHTML = MC_CAB + '<div class="mc-dica">' + esc(r.msg || 'Não achei código') + '</div>'; return; }
     mcR = r; mcPinta();
   }
@@ -6893,7 +6893,7 @@
       var sd = b.saldo == null ? '<i class="z">não está no estoque</i>' : b.saldo > 0 ? '<i class="s">saldo ' + esc(b.saldo) + '</i>' : '<i class="z">sem saldo</i>';
       return '<div><b>' + esc(b.cod) + '</b>' + (b.desc ? ' · ' + esc(b.desc) : '') + (b.marca ? ' ' + esc(b.marca) : '') + ' ' + sd +
         (b.saldo != null ? ' <label class="mc-inc"><input type="checkbox" data-mcb="' + i + '"' + (mcSel['b' + i] ? ' checked' : '') + '> incluir também</label>' : '') + '</div>'; }).join('') + '</div>';
-    if (!r.n && r.titulo) h += '<div class="mc-dica">Nenhuma peça ligada ' + (r.tipo === 'serie' ? 'a essa série' : 'a essa máquina') + ' no PF ainda. Dá pra ver a página inteira em "abrir no PF ›".</div>';
+    if (!r.n && r.titulo) h += '<div class="mc-dica">Nenhuma peça ligada ' + (r.tipo === 'serie' ? 'a essa série' : 'a essa máquina') + ' no Alt+ ainda. Dá pra ver a página inteira em "abrir no Alt+ ›".</div>';
     else if (!r.n) h += '<div class="mc-dica">Nenhuma peça cadastrada monta com ' + esc(r.base.map(function (b) { return b.cod; }).join(', ')) + ' nos Componentes Cardan.</div>';
     (r.grupos || []).forEach(function (g, gi) { if (r.abas && r.abas.length > 1 && g.aba !== mcAba) return;
       h += '<div class="mc-fam">' + esc(String(g.fam).toUpperCase()) + ' (' + g.itens.length + ')</div>';
@@ -6941,7 +6941,7 @@
     if (a === 'pf') { if (!mcR) return; MC.style.display = 'none'; if (mcR.veic) { msg({ t: 'acao', acao: 'ccVeicPF', focar: true, arg: { veic: mcR.veic } }); return; } if (mcR.gk) msg({ t: 'acao', acao: 'altbSerie', focar: true, arg: { gk: mcR.gk } }); else msg({ t: 'acao', acao: 'altbMaq', focar: true, arg: { chave: mcR.chave } }); return; }
     var L = mcEscolhidos(); if (!L.length) return;
     var txt = L.map(function (x) { return (x.qtd > 1 ? x.qtd + ' - ' : '') + x.cod + (x.desc ? ' - ' + x.desc : '') + (x.marca ? ' - ' + x.marca : ''); }).join('\n');
-    if (a === 'cot') { cotHoje('', L.map(function (x) { return { cod: x.cod, qtd: x.qtd, marca: x.marca }; }), MC_CLI && MC_CLI.k); el.textContent = '✔ Mandei pro PF'; return; }
+    if (a === 'cot') { cotHoje('', L.map(function (x) { return { cod: x.cod, qtd: x.qtd, marca: x.marca }; }), MC_CLI && MC_CLI.k); el.textContent = '✔ Mandei pro Alt+'; return; }
     if (a === 'conv') { if (escreverNaCaixa(txt)) { MC.style.display = 'none'; cmToast('💬 Escrevi na caixa — confira e envie'); } else cmToast('Abra uma conversa primeiro'); return; }
     if (a === 'cop') { try { navigator.clipboard.writeText(txt); el.textContent = '✓ Copiado'; setTimeout(function () { el.textContent = '📋 Copiar'; }, 1500); } catch (er) { } return; }
   }
@@ -6959,11 +6959,11 @@
     e.stopImmediatePropagation();
     if (e.key === 'Enter') { e.preventDefault(); abAbrir(t.value.trim()); }
   }, true);
-  var AB_CAB = '<div class="ab-cab"><b>🔎 PartsFlow</b><span class="ab-x" data-ab="x" title="Fechar (Esc)">✕</span></div>';
+  var AB_CAB = '<div class="ab-cab"><b>🔎 Alt+Parts</b><span class="ab-x" data-ab="x" title="Fechar (Esc)">✕</span></div>';
   async function abAbrir(texto) {
     var el = abEl(); el.style.display = 'block';
     if (!texto) {
-      el.innerHTML = AB_CAB + '<div class="ab-q"><input class="ab-in" placeholder="Código da peça (ex.: 5-515X)"><button data-ab="buscar">🔎</button></div><div class="ab-dica">Dica: selecione o código na mensagem e aperte <b>Alt+B</b> (ou botão direito → 🧩 PartsFlow → Ver no PF).</div>';
+      el.innerHTML = AB_CAB + '<div class="ab-q"><input class="ab-in" placeholder="Código da peça (ex.: 5-515X)"><button data-ab="buscar">🔎</button></div><div class="ab-dica">Dica: selecione o código na mensagem e aperte <b>Alt+B</b> (ou botão direito → 🧩 Alt+Parts → Ver no Alt+).</div>';
       var i = el.querySelector('.ab-in'); i.focus(); i.onkeydown = function (ev) { if (ev.key === 'Enter') abAbrir(i.value.trim()); ev.stopPropagation(); };
       // 28.5 - A pedido do Vitor ("qnd dou alt+b, não ta indo para a caixa da busca, ta indo para a caixa do whats"): o WhatsApp devolve o cursor pra caixa dele logo depois;
       // nas primeiras 2 s, se o cursor sair pra caixa do WhatsApp (sem clique seu), volta pra busca; teclas da busca não chegam no WhatsApp.
@@ -6972,7 +6972,7 @@
       (function volta() { if (clicou || !i.isConnected || el.style.display === 'none' || Date.now() - t0 > 2000) return; if (document.activeElement !== i) { var vv = i.value; i.focus(); try { i.setSelectionRange(vv.length, vv.length); } catch (e) { } } setTimeout(volta, 60); })();
       return;
     }
-    el.innerHTML = AB_CAB + '<div class="ab-car">Procurando no PF…</div>';
+    el.innerHTML = AB_CAB + '<div class="ab-car">Procurando no Alt+…</div>';
     // 21.5 - A pedido do Vitor ("alt+b da extensão esta demorando muito… não resolveu nada"): 1º o PF manda só os dados (rápido) e o cartão já aparece;
     // fotos e desenhos chegam num 2º pedido. Embaixo do cartão: quanto tempo levou (total × dentro do PF) pra achar onde está a demora.
     var t0 = Date.now(), meu = (abSeq = (abSeq || 0) + 1);
@@ -7011,8 +7011,8 @@
   function abTempo(ms, r, falta, ms2, r2) {
     var el = abEl(), d = el.querySelector('.ab-tempo'); if (!d) { d = document.createElement('div'); d.className = 'ab-tempo'; d.style.cssText = 'font-size:10.5px;color:#8a94a3;padding:4px 12px 6px;text-align:right'; el.appendChild(d); }
     var s = function (x) { return (Math.round((x || 0) / 100) / 10).toString().replace('.', ',') + ' s'; };
-    var t = '⏱ achou em ' + s(ms) + (r && r._ms != null ? ' (no PF ' + s(r._ms) + ')' : '');
-    if (ms2 != null) t += ' · fotos/desenhos ' + s(ms2) + (r2 && r2._ms != null ? ' (no PF ' + s(r2._ms) + ')' : '');
+    var t = '⏱ achou em ' + s(ms) + (r && r._ms != null ? ' (no Alt+ ' + s(r._ms) + ')' : '');
+    if (ms2 != null) t += ' · fotos/desenhos ' + s(ms2) + (r2 && r2._ms != null ? ' (no Alt+ ' + s(r2._ms) + ')' : '');
     if (falta) t += ' · ' + falta;
     d.textContent = t;
   }
@@ -7029,7 +7029,7 @@
   }
   function rmPinta() {
     var el = abEl(), x = abR.itens[RM.i], r = RM.r || {};
-    if (!r.ok) { el.innerHTML = AB_CAB + '<div class="ab-car">' + esc(r.msg || 'O PF não respondeu.') + '</div><div class="ab-bts"><button data-ab="rmvolta">‹ Voltar</button></div>'; return; }
+    if (!r.ok) { el.innerHTML = AB_CAB + '<div class="ab-car">' + esc(r.msg || 'O Alt+ não respondeu.') + '</div><div class="ab-bts"><button data-ab="rmvolta">‹ Voltar</button></div>'; return; }
     var L = r.itens || [], f = function (n) { return n == null ? '—' : String(Math.round(n * 100) / 100).replace('.', ','); };
     el.innerHTML = AB_CAB + '<div class="ab-corpo"><div class="ab-it"><div class="ab-cod"><b>🔎 Retentores ' + esc(retMed(r.med)) + '</b></div><div class="ab-desc">' + (x.ret && x.ret.de === 'busca' ? 'Medida digitada' : 'Mesma medida do ' + esc(x.cod)) + ' · catálogo + estoque (até os não convertidos)</div>' +
       '<div class="rm-tol">Tolerância: ' + [0, 0.5, 1, 2].map(function (t) { return '<span data-ab="rmtol" data-t="' + t + '" class="' + (RM.tol === t ? 'on' : '') + '">' + (t ? '±' + f(t) : 'exata') + '</span>'; }).join('') + '</div>' +
@@ -7044,9 +7044,9 @@
   function rmMarcados() { var L = (RM && RM.r && RM.r.itens) || []; return L.filter(function (y, k) { return RM.sel[k]; }); }
   function abPinta(texto) {
     var el = abEl(), r = abR;
-    if (!r || r.erro) { el.innerHTML = AB_CAB + '<div class="ab-car">' + (r && r.erro === 'semPF' ? 'Abra o PartsFlow numa aba deste Chrome.' : 'O PF não respondeu. Dê F5 na aba do PartsFlow.') + '</div>'; return; }
-    if (r.semPlanilha) { el.innerHTML = AB_CAB + '<div class="ab-car">' + esc(r.msg || 'A planilha do estoque ainda não carregou no PF.') + '</div>'; return; } // 21.5
-    if (!Array.isArray(r.itens)) { el.innerHTML = AB_CAB + '<div class="ab-car">' + esc(r.msg || 'O PF respondeu, mas não entendeu o pedido — a aba do PartsFlow está numa versão antiga.') + ' Dê F5 na aba do PartsFlow e tente de novo.</div>'; return; } // 4.53
+    if (!r || r.erro) { el.innerHTML = AB_CAB + '<div class="ab-car">' + (r && r.erro === 'semPF' ? 'Abra o Alt+Parts numa aba deste Chrome.' : 'O Alt+ não respondeu. Dê F5 na aba do Alt+Parts.') + '</div>'; return; }
+    if (r.semPlanilha) { el.innerHTML = AB_CAB + '<div class="ab-car">' + esc(r.msg || 'A planilha do estoque ainda não carregou no Alt+.') + '</div>'; return; } // 21.5
+    if (!Array.isArray(r.itens)) { el.innerHTML = AB_CAB + '<div class="ab-car">' + esc(r.msg || 'O Alt+ respondeu, mas não entendeu o pedido — a aba do Alt+Parts está numa versão antiga.') + ' Dê F5 na aba do Alt+Parts e tente de novo.</div>'; return; } // 4.53
     // 4.68 - A pedido do Vitor ("tudo que tiver no Alt+B do PF quero que tenha na extensão"): máquinas, componentes e códigos parecidos também
     var ex = r.extras || {}, nEx = (ex.maqs || []).length + (ex.comps || []).length + (ex.ccv ? 1 : 0); // 24.2 - + peças de cardan pelo veículo
     var itens = r.itens.filter(function (x) { return nEx === 0 || (x.marcas && x.marcas.length) || x.cc || (x.mc && x.mc.length) || (x.parec && x.parec.length); });
@@ -7066,12 +7066,12 @@
       ms.forEach(function (m) { var n = String(m.nome || '').toUpperCase(), f = fams.find(function (F) { return n.indexOf(F.base) === 0 && (n.length === F.base.length || /^[\s\-]/.test(n.slice(F.base.length))); });
         if (f) f.outras.push(m); else fams.push({ base: n, m: m, outras: [] }); });
       exH += '<div class="ab-mct">' + (fams.length === 1 ? 'Máquina' : 'Máquinas (' + fams.length + ')') + '</div>' + fams.map(function (F) { var m = F.m;
-        return '<div class="ab-mq" data-ab="maq" data-c="' + esc(m.chave) + '" title="Ver as peças desta máquina aqui"><div class="ab-mqt"><b>' + (m.rod ? '🚚 ' : '🚜 ') + esc(m.nome) + '</b><i class="ab-crp">Peças ›</i><i class="ab-pfl" data-ab="maqpf" data-c="' + esc(m.chave) + '" title="Abrir a página da máquina no PF">PF</i></div>' + // 24.2 - "Peças ›" à vista (clicar no cartão já abria, mas não dava pra saber)
+        return '<div class="ab-mq" data-ab="maq" data-c="' + esc(m.chave) + '" title="Ver as peças desta máquina aqui"><div class="ab-mqt"><b>' + (m.rod ? '🚚 ' : '🚜 ') + esc(m.nome) + '</b><i class="ab-crp">Peças ›</i><i class="ab-pfl" data-ab="maqpf" data-c="' + esc(m.chave) + '" title="Abrir a página da máquina no Alt+">Alt+</i></div>' + // 24.2 - "Peças ›" à vista (clicar no cartão já abria, mas não dava pra saber)
           '<span class="ab-mqs">' + esc(_bon(m.sub || '')) + '</span>' +
           (F.outras.length ? '<div class="ab-mqo">também: ' + F.outras.map(function (o) { return '<i data-ab="maq" data-c="' + esc(o.chave) + '" title="Ver as peças desta variação">' + esc(String(o.nome).slice(F.base.length).replace(/^[\s\-]+/, '') || o.nome) + '</i>'; }).join('') + '</div>' : '') + '</div>'; }).join('');
     }
     if ((ex.comps || []).length) exH += '<div class="ab-mct">Componentes (' + ex.comps.length + ')</div>' + ex.comps.map(function (c) { var sb = String(c.sub || '').split(' · vai em')[0];
-      return '<div class="ab-cr" data-ab="' + (c.gk ? 'serie' : 'maq') + '" data-c="' + esc(c.gk || c.maq) + '" title="' + esc((c.gk ? 'Ver as peças dessa série' : 'Abrir a máquina') + (c.sub ? ' — ' + c.sub : '')) + '"><span class="ab-crt"><b>' + esc(_tit(c.tit)) + '</b><small>' + esc(_bon(sb)) + '</small></span><i class="ab-crp">Peças ›</i><i class="ab-pfl" data-ab="' + (c.gk ? 'seriepf' : 'maqpf') + '" data-c="' + esc(c.gk || c.maq) + '" title="Abrir no PF">PF</i></div>'; }).join('');
+      return '<div class="ab-cr" data-ab="' + (c.gk ? 'serie' : 'maq') + '" data-c="' + esc(c.gk || c.maq) + '" title="' + esc((c.gk ? 'Ver as peças dessa série' : 'Abrir a máquina') + (c.sub ? ' — ' + c.sub : '')) + '"><span class="ab-crt"><b>' + esc(_tit(c.tit)) + '</b><small>' + esc(_bon(sb)) + '</small></span><i class="ab-crp">Peças ›</i><i class="ab-pfl" data-ab="' + (c.gk ? 'seriepf' : 'maqpf') + '" data-c="' + esc(c.gk || c.maq) + '" title="Abrir no Alt+">Alt+</i></div>'; }).join('');
     el.innerHTML = AB_CAB + '<div class="ab-corpo">' + (exH ? '<div class="ab-it">' + exH + '</div>' : '') + itens.map(function (x, i) {
       i = r.itens.indexOf(x);
       var tem = x.marcas && x.marcas.length;
@@ -7093,7 +7093,7 @@
             '<br><span class="ab-apll" data-ab="cat" data-i="' + i + '" data-k="' + k + '">abrir no catálogo ›</span></div></div>'; }).join('') + '</div>' : '') +
 
         (tem ? x.marcas.map(function (m) { return '<div class="ab-mar ' + (m.saldo > 0 ? 'ok' : 'zero') + '"><span>' + esc(m.marca || '—') + '</span><span>' + (m.saldo > 0 ? 'saldo ' + esc(m.saldo) : 'sem saldo') + '</span><b>' + (m.preco ? reais(m.preco) : '') + '</b></div>'; }).join('')
-          : '<div class="ab-nada">' + (x.cc ? 'Não está no estoque — está no catálogo dos Componentes Cardan. <u data-ab="ligar" data-i="' + i + '" style="cursor:pointer;color:#1e6b33;font-weight:600">🔗 Ligar a um código do estoque</u>' : (x.parec && x.parec.length ? 'Nenhum código igual — achei estes parecidos:' : (x.ret && x.ret.de === 'busca' ? 'É uma medida de retentor — veja abaixo.' : 'Não achei no PF.'))) + '</div>');
+          : '<div class="ab-nada">' + (x.cc ? 'Não está no estoque — está no catálogo dos Componentes Cardan. <u data-ab="ligar" data-i="' + i + '" style="cursor:pointer;color:#1e6b33;font-weight:600">🔗 Ligar a um código do estoque</u>' : (x.parec && x.parec.length ? 'Nenhum código igual — achei estes parecidos:' : (x.ret && x.ret.de === 'busca' ? 'É uma medida de retentor — veja abaixo.' : 'Não achei no Alt+.'))) + '</div>');
       if (!tem && x.parec && x.parec.length) h += x.parec.map(function (p) { return '<div class="ab-mc" data-ab="par" data-c="' + esc(p.cod) + '" title="Ver esse código"><b>' + esc(p.cod) + '</b><span>' + esc([p.marca, p.desc, p.de].filter(Boolean).join(' · ')) + '</span><i class="s">ver ›</i></div>'; }).join('');
       // 26.2 - A pedido do Vitor ("cadê?" — 1C916 no Alt+B da extensão): código Spicer de parafuso/arruela = medida e rosca + o que tem no estoque com essa medida
       if (x.par) h += '<div class="ab-par"><div class="ab-part">🔩 ' + esc(x.par.txt) + '</div><div class="ab-pars">' + esc(x.par.spec) + '</div>' +
@@ -7114,7 +7114,7 @@
         return '<div class="ab-mc" data-ab="mc" data-f="' + esc(m.famK) + '" data-c="' + esc(m.cod) + '" title="' + esc((m.porque ? 'Por quê: ' + m.porque + ' · ' : '') + 'abrir no catálogo') + '"><b>' + esc(m.cod) + '</b><span>' + esc(m.fam) + (m.outros && m.outros.length ? ' · também ' + esc(m.outros.join(', ')) : '') + '</span>' +
           (m.saldo == null ? '<i class="z">sem cadastro</i>' : m.saldo > 0 ? '<i class="s">saldo ' + esc(m.saldo) + '</i>' : '<i class="z">sem saldo</i>') + '</div>'; }).join('');
       if ((x.mc && x.mc.length) || x.cc) h += '<div class="ab-bts"><button data-ab="mcsel" data-c="' + esc(x.cod) + '">🔗 Monta com' + (x.nMc ? ' (' + x.nMc + ')' : '') + ' ›</button></div>'; // 4.92 · 20.2 - sempre nas peças de cardan
-      h += '<div class="ab-bts"><button class="v" data-ab="cot" data-i="' + i + '">➕ Pôr na cotação</button><button data-ab="pf" data-c="' + esc(x.cod) + '">Abrir no PF ›</button>' +
+      h += '<div class="ab-bts"><button class="v" data-ab="cot" data-i="' + i + '">➕ Pôr na cotação</button><button data-ab="pf" data-c="' + esc(x.cod) + '">Abrir no Alt+ ›</button>' +
         (x.cc || (x.mc && x.mc.length) ? '<button data-ab="cat" data-c="' + esc(x.cod) + '">🔩 Catálogo</button>' : '') + '<button data-ab="mais" data-i="' + i + '" title="Mais funções">⋯ Mais</button></div>' + abMaisHtml(i, x) + '</div>';
       return h;
     }).join('') + '</div>';
@@ -7129,20 +7129,20 @@
     var x = abR && abR.itens && abR.itens[i]; if (!x || !du) return;
     var b = AB.querySelector('[data-ab="fotocolar"][data-i="' + i + '"]'); if (b) b.innerHTML = '⏳ Guardando a foto…';
     msg({ t: 'acao', acao: 'altbFoto', arg: { cod: x.cod, ccFam: x.cc ? x.cc.fam : '', ccCod: x.cc ? x.cc.cod : '', img: du } }).then(function (r) {
-      if (r && r.ok) { x.fotos = (x.fotos || []).concat([du]); abPinta(abTx); cmToast('📷 Foto guardada no PF' + (r.onde ? ' — ' + r.onde : '')); }
+      if (r && r.ok) { x.fotos = (x.fotos || []).concat([du]); abPinta(abTx); cmToast('📷 Foto guardada no Alt+' + (r.onde ? ' — ' + r.onde : '')); }
       else { if (b) b.innerHTML = '⚠ ' + esc((r && r.msg) || 'Não deu'); }
     });
   }
   // 18.3 - A pedido do Vitor ("um botão para inserir conversão por aqui… um botão múltiplo pra depois a gente ir incluindo funções"): ⋯ Mais no Alt+B
   // abre a lista de funções (🔁 Incluir conversão, 💲 preço do concorrente…). Função nova do Alt+B → linha no AB_MAIS.
-  var AB_MAIS = [['ficha', '📝', 'Abrir a ficha do item', 'cadastro do produto no PF'], ['conv', '🔁', 'Incluir conversão', 'código de outra marca/montadora que é esta peça'], ['pcnovo', '💲', 'Guardar preço do concorrente', ''], ['pasta', '📂', 'Procurar foto na pasta da Encopel', 'abre a pasta do OneDrive já procurando esta peça']]; // 20.4 · 21.4 · 24.7 o ⛔ inativo só aparece pra DANA/SPICER/ALBARUS (abaixo)
+  var AB_MAIS = [['ficha', '📝', 'Abrir a ficha do item', 'cadastro do produto no Alt+'], ['conv', '🔁', 'Incluir conversão', 'código de outra marca/montadora que é esta peça'], ['pcnovo', '💲', 'Guardar preço do concorrente', ''], ['pasta', '📂', 'Procurar foto na pasta da Encopel', 'abre a pasta do OneDrive já procurando esta peça']]; // 20.4 · 21.4 · 24.7 o ⛔ inativo só aparece pra DANA/SPICER/ALBARUS (abaixo)
   var PASTA_URL = 'https://encopelgtxe-my.sharepoint.com/shared?listurl=https%3A%2F%2Fencopelgtxe%2Dmy%2Esharepoint%2Ecom%2Fpersonal%2Fcamila%5Fvieira%5Fencopelrolamentos%5Fcom%5Fbr%2FDocuments&id=%2Fpersonal%2Fcamila%5Fvieira%5Fencopelrolamentos%5Fcom%5Fbr%2FDocuments%2FMaterial%20de%20Apoio%2E%2D%20Marketing%2FTriex%2FProdutos%20Triex%2FProdutos%20Sem%20Marca%20%2D%201500x1500';
   var abMaisAb = -1, abConvAb = -1;
   function abMaisHtml(i, x) {
     if (abConvAb === i) return '<div class="ab-maisbx"><div class="ab-mst">🔁 Incluir conversão de <b>' + esc(x.cod) + '</b></div>' +
       '<label>CÓDIGO DE OUTRA MARCA / MONTADORA</label><input class="ab-cvref" placeholder="Ex.: 6269961M91" autocomplete="off">' +
       '<label>LINHA / MARCA <i>(opcional)</i></label><input class="ab-cvln" placeholder="Ex.: MASSEY, CASE, REI…" autocomplete="off">' +
-      '<div class="ab-msx">O código vira conversão na ficha do ' + esc(x.cod) + ' (todas as marcas). Da próxima vez que o cliente mandar ele, o PF já acha esta peça.</div>' +
+      '<div class="ab-msx">O código vira conversão na ficha do ' + esc(x.cod) + ' (todas as marcas). Da próxima vez que o cliente mandar ele, o Alt+ já acha esta peça.</div>' +
       '<div class="ab-msb"><button data-ab="convx" data-i="' + i + '">Cancelar</button><button class="v" data-ab="convok" data-i="' + i + '">✔ Gravar conversão</button></div></div>';
     if (abMaisAb !== i) return '';
     return '<div class="ab-maisbx">' + AB_MAIS.concat(x.desenho && x.desenho.catId ? [['cat', '📖', 'Abrir no catálogo', x.desenho.nome || 'desenho com a peça marcada']] : []).concat((x.marcas || []).some(function (mm) { return /CASE|NEW\s*HOLLAND|CNH|FPT/i.test(mm.marca || ''); }) ? [['cnh', '🔎', 'Procurar foto no site da CNH', 'abre o mycnhstore.com já pesquisando — a foto vai pra ficha do código']] : []).concat((x.marcas || []).some(function (mm) { return /PERKINS/i.test(mm.marca || ''); }) ? [['perkins', '🔎', 'Procurar foto no site da Perkins', 'abre o shop.perkins.com já pesquisando — a foto vai só pra ficha Perkins']] : []).concat((x.foraLinha || (x.marcas || []).some(function (mm) { return /DANA|SPICER|ALBARUS/i.test(mm.marca || ''); })) ? [['inativo', '⛔', 'Marcar inativo na Dana/Spicer/Albarus', 'fora de linha — avisa no Alt+B e na cotação (de novo = desmarca)']] : []) /* 24.7 - A pedido do Vitor: só DANA, SPICER, ALBARUS e variações */.map(function (f) { return '<div class="ab-mi" data-ab="' + f[0] + '" data-i="' + i + '" data-c="' + esc(x.cod) + '"><span>' + f[1] + '</span><div><b>' + esc(f[2]) + '</b>' + (f[3] ? '<i>' + esc(f[3]) + '</i>' : '') + '</div></div>'; }).join('') + '</div>';
@@ -7205,7 +7205,7 @@
     if (a === 'buscar') { var i = AB.querySelector('.ab-in'); abAbrir(i ? i.value.trim() : ''); return; }
     if (a === 'copiar') { try { navigator.clipboard.writeText(c.replace(/\s+/g, '')); el.textContent = '✓'; setTimeout(function () { el.textContent = '📋'; }, 1500); } catch (er) { } return; }
     if (a === 'cot') { var x = abR && abR.itens && abR.itens[+el.getAttribute('data-i')]; if (!x) return; var m0 = (x.marcas || []).find(function (m) { return m.saldo > 0; }) || (x.marcas || [])[0];
-      cotHoje('', [{ cod: x.cod, qtd: x.qtd || 1, marca: m0 ? m0.marca : '', marcaPed: x.marcaPed || '', codCli: x.codCli || '' }]); el.textContent = '✔ Mandei pro PF'; return; }
+      cotHoje('', [{ cod: x.cod, qtd: x.qtd || 1, marca: m0 ? m0.marca : '', marcaPed: x.marcaPed || '', codCli: x.codCli || '' }]); el.textContent = '✔ Mandei pro Alt+'; return; }
     if (a === 'pf') { msg({ t: 'acao', acao: 'altbPF', focar: true, arg: { cod: c } }); return; }
     if (a === 'cat') { msg({ t: 'acao', acao: 'ccAbrir', focar: true, arg: { cod: c } }); return; }
     if (a === 'mc') { msg({ t: 'acao', acao: 'ccAbrirFam', focar: true, arg: { fam: el.getAttribute('data-f'), cod: c } }); return; }
@@ -7223,7 +7223,7 @@
     if (a === 'rmfoto') { var cf = el.getAttribute('data-c'); el.textContent = '⏳'; msg({ t: 'acao', acao: 'retFotos', arg: { cod: cf } }).then(function (r) { el.textContent = '📷'; if (r && r.ok && r.fotos && r.fotos.length) fvAbrir(r.fotos, 0, cf); else cmToast((r && r.msg) || naoDeu()); }); return; } // 25.8 - A pedido do Vitor: foto do retentor da lista
     if (a === 'rmtol') { rmAbrir(RM.i, +el.getAttribute('data-t')); return; }
     if (a === 'rmvolta') { abPinta(abTx); return; }
-    if (a === 'rmcot') { var Lc = rmMarcados(); if (!Lc.length) { el.textContent = 'Marque primeiro'; return; } cotHoje('', Lc.map(function (y) { return { cod: y.cod, qtd: 1, marca: y.marca || '' }; })); el.textContent = '✔ Mandei pro PF'; return; }
+    if (a === 'rmcot') { var Lc = rmMarcados(); if (!Lc.length) { el.textContent = 'Marque primeiro'; return; } cotHoje('', Lc.map(function (y) { return { cod: y.cod, qtd: 1, marca: y.marca || '' }; })); el.textContent = '✔ Mandei pro Alt+'; return; }
     if (a === 'rmconv') { var Lv = rmMarcados(), xb = abR.itens[RM.i]; if (!Lv.length) { el.textContent = 'Marque primeiro'; return; } el.textContent = 'Gravando…';
       msg({ t: 'acao', acao: 'retConv', arg: { cod: xb.cod, refs: Lv } }).then(function (rr) { el.textContent = rr && rr.ok ? (rr.n ? '✔ ' + rr.n + ' conversão(ões) gravada(s)' : 'Já eram conversões') : '⚠ ' + ((rr && rr.msg) || 'Não deu'); }); return; }
   }
@@ -7314,7 +7314,7 @@
     if (!fotos.length) { el.innerHTML = FF_CAB('Pôr fotos na ficha', ffS.quem) + '<div class="ff-corpo"><div class="ff-car">Não consegui pegar a foto. Abra a foto no WhatsApp e tente de novo (ou ligue o ⚙️ motor).</div></div>'; return; }
     ffS.fotos = fotos; fotos.forEach(function (f, i) { ffS.sel[i] = 1; });
     var txt = fotos.map(function (f) { return f.leg; }).join('\n') + '\n' + (b ? txtUtil(b) : '') + '\n' + lerMensagens().slice(-8).map(function (m) { return m.t; }).join('\n');
-    ffPinta('⏳ Procurando os códigos da conversa no PF…');
+    ffPinta('⏳ Procurando os códigos da conversa no Alt+…');
     var r = await msg({ t: 'acao', acao: 'fotoFichaPrep', arg: { texto: txt, k: ffS.k } }); if (!ffS) return;
     if (!r || r.erro) { ffPinta(naoDeu()); return; }
     ffS.cods = (r.itens || []).filter(function (x) { return x.achou; });
@@ -7322,7 +7322,7 @@
   }
   function ffEscolher(x) { ffS.cod = x.cod; ffS.info = x; ffS.marca = ''; ffPinta(''); }
   async function ffBuscar(cod) {
-    cod = String(cod || '').trim().toUpperCase(); if (!cod || !ffS) return; ffPinta('⏳ Procurando ' + cod + ' no PF…');
+    cod = String(cod || '').trim().toUpperCase(); if (!cod || !ffS) return; ffPinta('⏳ Procurando ' + cod + ' no Alt+…');
     var r = await msg({ t: 'acao', acao: 'fotoFichaPrep', arg: { cods: [cod], k: ffS.k } }); if (!ffS) return;
     var x = r && r.itens && r.itens[0];
     if (!x) { ffPinta(naoDeu()); return; }
@@ -7341,13 +7341,13 @@
     if (aviso) h += '<div class="ff-row">' + esc(aviso) + '</div>';
     var x = S.info;
     if (x && !aviso) {
-      if (!x.achou) h += '<div class="ff-row ff-ruim">⚠ ' + esc(x.cod) + ' não está no estoque, no cadastro nem nos Componentes Cardan do PF</div>';
+      if (!x.achou) h += '<div class="ff-row ff-ruim">⚠ ' + esc(x.cod) + ' não está no estoque, no cadastro nem nos Componentes Cardan do Alt+</div>';
       else {
         h += '<div class="ff-row ff-ok"><b>✔ ' + esc(x.desc || x.cod) + '</b>' + (String(x.desc || '').toUpperCase().indexOf(x.cod) >= 0 ? '' : ' · ' + esc(x.cod)) + (x.ondeTxt ? ' · ' + esc(x.ondeTxt) : '') + (x.nFotos ? ' · <b>já tem ' + x.nFotos + ' foto' + (x.nFotos > 1 ? 's' : '') + '</b>' : ' · ainda sem foto') + '</div>';
         if (x.marcas && x.marcas.length > 1) { h += '<div class="ff-lb">EM QUAL MARCA</div><div class="ff-chips"><span class="ff-chip' + (!S.marca ? ' on' : '') + '" data-ff="marca" data-m="">Todas</span>';
           x.marcas.forEach(function (m) { h += '<span class="ff-chip' + (S.marca === m.marca ? ' on' : '') + '" data-ff="marca" data-m="' + esc(m.marca) + '">' + esc(m.marca || 'sem marca') + (m.saldo ? ' · ' + m.saldo : '') + '</span>'; }); h += '</div>'; }
         h += '<div class="ff-lb">FAZER O QUÊ</div><div class="ff-chips"><span class="ff-chip' + (S.modo === 'add' ? ' on' : '') + '" data-ff="modo" data-m="add">➕ Acrescentar</span><span class="ff-chip' + (S.modo === 'trocar' ? ' on' : '') + '" data-ff="modo" data-m="trocar">🔁 Trocar a 1ª foto</span></div>';
-        if (x.criar) h += '<div class="ff-dica">essa peça está no estoque mas não tem ficha — o PF cria a ficha com a foto</div>';
+        if (x.criar) h += '<div class="ff-dica">essa peça está no estoque mas não tem ficha — o Alt+ cria a ficha com a foto</div>';
       }
     }
     var pode = x && x.achou && n > 0 && !aviso;
@@ -7374,26 +7374,26 @@
   }
   async function pqAbrir(img) {
     var el = pqEl(); el.style.display = 'flex'; pqImg = img || ''; pqR = null; pqSel = {}; pqK = resp && resp.k || '';
-    el.innerHTML = PQ_CAB('Lendo a plaqueta…') + '<div class="pq-corpo"><div class="pq-car">' + (pqImg ? '<img src="' + esc(pqImg) + '" class="pq-fotog">' : '') + '<div>⏳ A IA está lendo a plaqueta e o PF está procurando as peças…</div></div></div>';
+    el.innerHTML = PQ_CAB('Lendo a plaqueta…') + '<div class="pq-corpo"><div class="pq-car">' + (pqImg ? '<img src="' + esc(pqImg) + '" class="pq-fotog">' : '') + '<div>⏳ A IA está lendo a plaqueta e o Alt+ está procurando as peças…</div></div></div>';
     var r = await msg({ t: 'acao', acao: 'plaqLer', arg: { img: pqImg, k: pqK } }); pqR = r; pqPinta();
   }
   function pqLidoDe() { var o = {}; [].forEach.call(PQ.querySelectorAll('.pq-lido [data-f]'), function (i) { o[i.getAttribute('data-f')] = i.value.trim(); }); var a = (pqR && pqR.lido) || {}; o.tipo = a.tipo || ''; o.relacao = o.relacao || a.relacao || ''; return o; }
-  async function pqProcurar() { var L = pqLidoDe(), c = PQ.querySelector('.pq-res'); if (c) c.innerHTML = '<div class="pq-car">⏳ Procurando no PF…</div>';
+  async function pqProcurar() { var L = pqLidoDe(), c = PQ.querySelector('.pq-res'); if (c) c.innerHTML = '<div class="pq-car">⏳ Procurando no Alt+…</div>';
     var r = await msg({ t: 'acao', acao: 'plaqBuscar', arg: { lido: L, k: pqK } }); if (r && !r.erro) r.lido = L; pqR = r; pqSel = {}; pqPinta(); }
   async function pqLerDeNovo() { if (!pqImg) { cmToast('Sem a foto — clique de novo com o botão direito na plaqueta'); return; } pqAbrir(pqImg); }
   async function pqSubir(f) {
-    var L = pqLidoDe(), c = PQ.querySelector('.pq-res'); if (c) c.innerHTML = '<div class="pq-car">⏳ Mandando o catálogo pro PF — ele lê, grava os desenhos e as Aplicações. Pode levar 1 ou 2 minutos…</div>';
+    var L = pqLidoDe(), c = PQ.querySelector('.pq-res'); if (c) c.innerHTML = '<div class="pq-car">⏳ Mandando o catálogo pro Alt+ — ele lê, grava os desenhos e as Aplicações. Pode levar 1 ou 2 minutos…</div>';
     var du = await new Promise(function (ok) { var rd = new FileReader(); rd.onload = function () { ok(rd.result); }; rd.onerror = function () { ok(''); }; rd.readAsDataURL(f); });
     var r = await msg({ t: 'acao', acao: 'plaqCatSubir', focar: true, arg: { pdf: du, nome: f.name, lido: L, k: pqK } });
     if (!r || r.erro) { cmToast(naoDeu()); pqPinta(); return; }
     if (!r.grupos) { cmToast(r.msg || 'Não deu'); pqPinta(); return; }
-    r.lido = r.lido || L; pqR = r; pqSel = {}; pqPinta(); if (r.subiu) cmToast('✔ Catálogo gravado no PF');
+    r.lido = r.lido || L; pqR = r; pqSel = {}; pqPinta(); if (r.subiu) cmToast('✔ Catálogo gravado no Alt+');
   }
   function pqCampo(f, rot, v, w) { return '<label style="flex:' + (w || 1) + '"><span>' + rot + '</span><input data-f="' + f + '" value="' + esc(v || '') + '"></label>'; }
   function pqPinta() {
     var el = pqEl(), r = pqR;
     if (!r || r.erro) { el.innerHTML = PQ_CAB('Plaqueta') + '<div class="pq-corpo"><div class="pq-car">' + esc(naoDeu()) + '</div></div>'; return; }
-    if (!r.ok && !r.grupos) { el.innerHTML = PQ_CAB('Plaqueta') + '<div class="pq-corpo"><div class="pq-car">' + esc(r.msg || 'Não consegui ler a plaqueta.') + (r.msg && /vers/.test(r.msg) ? '' : '<br><small>Se a aba do PartsFlow estiver antiga, dê F5 nela.</small>') + '</div></div>'; return; }
+    if (!r.ok && !r.grupos) { el.innerHTML = PQ_CAB('Plaqueta') + '<div class="pq-corpo"><div class="pq-car">' + esc(r.msg || 'Não consegui ler a plaqueta.') + (r.msg && /vers/.test(r.msg) ? '' : '<br><small>Se a aba do Alt+Parts estiver antiga, dê F5 nela.</small>') + '</div></div>'; return; }
     var L = r.lido || {};
     var h = PQ_CAB(r.titulo || 'Plaqueta') + '<div class="pq-corpo">';
     // números lidos — editáveis (a IA pode ler errado)
@@ -7413,10 +7413,10 @@
     if (r.modo === 'cat') h += '<div class="pq-st ok">✔ Catálogo achado <span>' + esc(r.sub || '') + '</span></div>';
     else if (r.modo === 'aplic') h += '<div class="pq-st ok">✔ Lista de peças achada (sem desenho) <span>' + esc(r.sub || '') + '</span></div>';
     else if (r.modo === 'var') h += '<div class="pq-st warn">⚠ Não tenho o catálogo dessa referência <span>peças prováveis pelas ' + esc(r.nRefs) + ' outras referências do mesmo modelo (' + esc(r.todas) + ' iguais em todas)</span></div>';
-    else h += '<div class="pq-st bad">⚠ Não achei catálogo nem lista dessa referência no PF</div>';
+    else h += '<div class="pq-st bad">⚠ Não achei catálogo nem lista dessa referência no Alt+</div>';
     if (r.grupos && r.grupos.length) {
       h += '<div class="pq-sub">' + esc(r.nPecas) + ' peças em ' + r.grupos.filter(function (g) { return !/^🛡/.test(g.nome); }).length + ' grupos · <b class="ok">' + esc(r.nSaldo) + ' com saldo</b>' +
-        (r.catId ? ' · <span class="pq-lk" data-pq="cat">📖 abrir o desenho no PF ›</span>' : '') + (r.varKey ? ' · <span class="pq-lk" data-pq="var">🧬 ver as variações no PF ›</span>' : '') + '</div>';
+        (r.catId ? ' · <span class="pq-lk" data-pq="cat">📖 abrir o desenho no Alt+ ›</span>' : '') + (r.varKey ? ' · <span class="pq-lk" data-pq="var">🧬 ver as variações no Alt+ ›</span>' : '') + '</div>';
       if (r.modo === 'var') h += '<div class="pq-dica">A % é a chance de a peça ser a mesma nessa referência. Abaixo de 75% = confirmar com o cliente (série/PN).</div>';
       h += r.grupos.map(function (g, gi) {
         var ns = g.itens.filter(function (x) { return x.saldo > 0; }).length;
@@ -7430,7 +7430,7 @@
     }
     if (r.modo !== 'cat') {
       if (r.outros && r.outros.length) h += '<div class="pq-dica">Tenho catálogo de outra referência do mesmo modelo: ' + r.outros.map(function (o) { return '<span class="pq-lk" data-pq="catid" data-id="' + esc(o.id) + '">ref ' + esc(o.ref || '?') + ' ›</span>'; }).join(' · ') + '</div>';
-      if (r.pode) h += '<div class="pq-drop">📥 <b>Arraste aqui o PDF do catálogo ' + (r.modo === 'nada' ? '' : 'desta referência ') + '</b><br><small>o PF lê, grava (desenhos, Aplicações, fichas) e já mostra as peças deste ' + esc((L0(r).tipo || 'eixo').toLowerCase()) + '</small>' +
+      if (r.pode) h += '<div class="pq-drop">📥 <b>Arraste aqui o PDF do catálogo ' + (r.modo === 'nada' ? '' : 'desta referência ') + '</b><br><small>o Alt+ lê, grava (desenhos, Aplicações, fichas) e já mostra as peças deste ' + esc((L0(r).tipo || 'eixo').toLowerCase()) + '</small>' +
         '<div class="pq-bts c"><button class="r" data-pq="arq">⬆ Carregar arquivo</button></div><small>Marca, modelo e referência vão dos campos aqui de cima.</small></div>';
       else h += '<div class="pq-dica">Sem o catálogo desse ' + esc((L0(r).tipo || 'eixo').toLowerCase()) + ' — peça pro Vitor subir o PDF.</div>';
     }
@@ -7456,7 +7456,7 @@
       var L = (mk.length && so.length) ? so : ds; fvAbrir(L.map(function (g) { return g.img; }), 0, L.length === 1 ? L[0].nome : 'desenho'); return; }
     if (a === 'verif') { var Lv = L0(r); escreverNaCaixa('Vou verificar as peças desse ' + ((Lv.tipo || 'eixo').toLowerCase()) + (Lv.modelo ? ' ' + Lv.modelo : '') + ' e já te retorno.'); cmToast('Mensagem na caixa — confira e aperte enviar'); return; }
     if (a === 'cot') { var its = [], vis = {}; (r.grupos || []).forEach(function (g) { g.itens.forEach(function (x) { if (pqSel[x.cod] && !vis[x.cod]) { vis[x.cod] = 1; its.push({ cod: x.cod, qtd: 1, marca: x.marca || '' }); } }); });
-      if (!its.length) { cmToast('Marque as peças que o cliente precisa'); return; } cotHoje('', its); el.textContent = '✔ Mandei ' + its.length + ' pro PF'; return; }
+      if (!its.length) { cmToast('Marque as peças que o cliente precisa'); return; } cotHoje('', its); el.textContent = '✔ Mandei ' + its.length + ' pro Alt+'; return; }
   }
   // 13.0 - foto da peça ampliada: ‹ › entre as fotos, 📋 Copiar a foto (cola no WhatsApp com Ctrl+V) e 💬 Pôr na conversa (abre a prévia do WhatsApp; você aperta enviar)
   var FV = null, fvL = [], fvI = 0, fvCod = '';
@@ -7488,7 +7488,7 @@
         var cx = caixaTexto(); if (!cx) { cmToast('Abra a conversa do cliente primeiro'); return; } cx.focus();
         cx.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
         FV.style.display = 'none'; if (AB) AB.style.display = 'none'; cmToast('📷 Foto na conversa — confira e aperte enviar'); }
-    } catch (er) { cmToast('Não consegui pegar a foto (' + (er.message || er) + ') — abra no PF'); }
+    } catch (er) { cmToast('Não consegui pegar a foto (' + (er.message || er) + ') — abra no Alt+'); }
   }
 
   function autoModoSet(m) {
@@ -7521,7 +7521,7 @@
     return '<div class="au-fr"><small><b>👥 GRUPOS</b> — escolha pra quais grupos vai a mensagem automática (vale pra saudação, status e avisos). Bom pra testar: crie o grupo "Triex", marque o pessoal da Triex no 👤 Salvar contato e deixe "Só estes grupos".</small>' +
       '<div class="au-modos au-est"><span data-acao="autoGrpModo" data-arg="todos" class="' + (gm === 'todos' ? 'on' : '') + '">Todos</span><span data-acao="autoGrpModo" data-arg="so" class="' + (gm === 'so' ? 'on' : '') + '">✅ Só estes grupos</span><span data-acao="autoGrpModo" data-arg="menos" class="' + (gm === 'menos' ? 'on' : '') + '">🚫 Menos estes grupos</span></div>' +
       (gm !== 'todos' ? '<div class="au-modos">' + nomes.map(function (g) { return '<span data-acao="autoGrp" data-arg="' + esc(g) + '" class="' + (sel.indexOf(g) >= 0 ? 'on' : '') + '"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;background:' + esc(cor[g] || '#7A869A') + '"></i>' + esc(g) + '</span>'; }).join('') + '</div>' +
-        (!sel.length ? '<small style="color:#b26a00">Marque pelo menos um grupo (sem nenhum marcado vale "Todos").</small>' : (gm === 'so' ? '<small>"Só estes grupos" manda mesmo pra quem não é cliente do PF (ex.: o pessoal da Triex).</small>' : '')) : '') + '</div>';
+        (!sel.length ? '<small style="color:#b26a00">Marque pelo menos um grupo (sem nenhum marcado vale "Todos").</small>' : (gm === 'so' ? '<small>"Só estes grupos" manda mesmo pra quem não é cliente do Alt+ (ex.: o pessoal da Triex).</small>' : '')) : '') + '</div>';
   }
   function htmlAuto() {
     var A = AUTO, inp = 'class="au-in"', aus = (autoAusente(), (AUTO.modo && AUTO.modo !== 'normal') ? AUTO.modo : ''), nomeEx = contatoAt ? contatoAt.nome : 'Carlos - Trackpeças';
@@ -7536,7 +7536,7 @@
       h += '<div class="au-g"><label>Até<input type="datetime-local" data-au="ate" value="' + esc(A.ate) + '" ' + inp + '></label>' +
         (aus === 'ferias' ? '<label>Quem atende<input type="text" data-au="subst" value="' + esc(A.subst) + '" placeholder="ex.: Carlos" ' + inp + '></label><label>Telefone dele<input type="text" data-au="substTel" value="' + esc(A.substTel) + '" placeholder="(11) 9…" ' + inp + '></label>' : '') +
         '<label>Responder depois de<input type="number" min="0" max="60" data-au="ausMin" value="' + esc(A.ausMin) + '" ' + inp + '> min</label></div>' +
-        '<div class="au-fr"><small>Mensagem própria (deixe vazio pra o PF variar sozinho · use {saudacao} {nome} {volta}' + (aus === 'ferias' ? ' {substituto}' : '') + ')</small><textarea data-au="ausTxt.' + aus + '" rows="2">' + esc((A.ausTxt || {})[aus] || '') + '</textarea></div>' +
+        '<div class="au-fr"><small>Mensagem própria (deixe vazio pra o Alt+ variar sozinho · use {saudacao} {nome} {volta}' + (aus === 'ferias' ? ' {substituto}' : '') + ')</small><textarea data-au="ausTxt.' + aus + '" rows="2">' + esc((A.ausTxt || {})[aus] || '') + '</textarea></div>' +
         '<div class="au-ex">Vai sair algo assim:' + ex(function () { return autoTexto(nomeEx, null, aus); }) + '</div>' +
         '<div class="au-st">Manda UMA vez só pra cada conversa enquanto você estiver ' + esc(AUTO_MODOS[aus][1].toLowerCase()) + ' — se o cliente continuar mandando mensagem, não repete. A qualquer hora, e abre as conversas que chegarem sozinho (se você não estiver mexendo no WhatsApp). No "até" volta sozinho pra 🟢 Disponível.</div>';
     }
@@ -7547,13 +7547,13 @@
       '<div class="au-g"><label>Sem resposta há<input type="number" min="1" max="120" data-au="min" value="' + esc(A.min) + '" ' + inp + '> min</label>' +
       '<label>Das<input type="time" data-au="ini" value="' + esc(A.ini) + '" ' + inp + '> às<input type="time" data-au="fim" value="' + esc(A.fim) + '" ' + inp + '></label>' +
       '<label>Dias<select data-au="dias" ' + inp + '><option value="semana"' + (A.dias === 'semana' ? ' selected' : '') + '>segunda a sexta</option><option value="sabado"' + (A.dias === 'sabado' ? ' selected' : '') + '>segunda a sábado</option><option value="todos"' + (A.dias === 'todos' ? ' selected' : '') + '>todos os dias</option></select></label>' +
-      '<label>Pra quem<select data-au="quem" ' + inp + '><option value="clientes"' + (A.quem === 'clientes' ? ' selected' : '') + '>só clientes do PF</option><option value="todos"' + (A.quem === 'todos' ? ' selected' : '') + '>todos (menos grupos)</option></select></label>' +
+      '<label>Pra quem<select data-au="quem" ' + inp + '><option value="clientes"' + (A.quem === 'clientes' ? ' selected' : '') + '>só clientes do Alt+</option><option value="todos"' + (A.quem === 'todos' ? ' selected' : '') + '>todos (menos grupos)</option></select></label>' +
       '</div>' + autoGrpHtml() + '<div class="au-g">' +
       '<label>Não repetir na conversa por<input type="number" min="1" max="72" data-au="horas" value="' + esc(A.horas) + '" ' + inp + '> h</label>' +
       '<label>No máximo<input type="number" min="1" max="100" data-au="porHora" value="' + esc(A.porHora) + '" ' + inp + '> por hora</label></div>' +
       '<div class="au-modos au-est"><span data-acao="autoEstilo" data-arg="natural" class="' + (A.estilo !== 'minhas' ? 'on' : '') + '">✨ Natural (varia sozinho)</span><span data-acao="autoEstilo" data-arg="minhas" class="' + (A.estilo === 'minhas' ? 'on' : '') + '">✍️ Minhas frases</span></div>' +
       (A.estilo === 'minhas' ? '<div class="au-fr"><small>Uma por linha · a extensão sorteia · use {saudacao} e {nome}</small><textarea data-au="frases" rows="4">' + esc((A.frases || []).join('\n')) + '</textarea></div>'
-        : '<div class="au-fr"><small>O PF lê o que o cliente mandou e responde de acordo: códigos → "já vou ver esses códigos", foto → "vi a foto", áudio → "vou ouvir aqui", preço → "já te passo o valor". Varia a saudação, às vezes sem nome, não repete a última, e espera uns segundos "digitando".</small></div>') +
+        : '<div class="au-fr"><small>O Alt+ lê o que o cliente mandou e responde de acordo: códigos → "já vou ver esses códigos", foto → "vi a foto", áudio → "vou ouvir aqui", preço → "já te passo o valor". Varia a saudação, às vezes sem nome, não repete a última, e espera uns segundos "digitando".</small></div>') +
       // 4.27 - chamar pelo nome / começar com saudação (vale pra "Minhas frases" sem precisar digitar {nome}/{saudacao})
       '<div class="pfwa-cfgl" data-acao="autoTogJeito"><span class="pfwa-cfgi">🪞</span><div><b>Imitar o meu jeito com cada cliente</b><br><small>Usa o apelido, o jeito de abrir e de fechar e o tom que VOCÊ usa com aquela pessoa (aprendido das suas mensagens).</small></div><span class="pfwa-sw' + (A.jeito !== false ? ' on' : '') + '"><i></i></span></div>' +
       '<div class="pfwa-cfgl" data-acao="autoTog" data-arg="chamarNome"><span class="pfwa-cfgi">👤</span><div><b>Chamar o cliente pelo nome</b><br><small>Põe o nome na frente quando dá pra saber. Você não precisa digitar {nome} nas frases.</small></div><span class="pfwa-sw' + (A.chamarNome !== false ? ' on' : '') + '"><i></i></span></div>' +
@@ -7590,7 +7590,7 @@
         (vale ? '<span class="au-vale">valendo agora</span>' : '') + '<span class="pfwa-sw' + (a.on ? ' on' : '') + '" data-acao="autoAvTog" data-arg="' + i + '"><i></i></span></div>' +
         '<div class="au-g"><label>Dias<select data-au="av.' + i + '.dias" class="au-in">' + AUTO_DIAS.map(function (d) { return '<option value="' + d[0] + '"' + (a.dias === d[0] ? ' selected' : '') + '>' + d[1] + '</option>'; }).join('') + '</select></label>' +
         '<label>Das<input type="time" data-au="av.' + i + '.ini" value="' + esc(a.ini || '') + '" class="au-in"> às<input type="time" data-au="av.' + i + '.fim" value="' + esc(a.fim || '') + '" class="au-in"></label></div>' +
-        '<div class="au-fr"><small>Mensagem (vazio = o PF varia sozinho · use {saudacao} {nome} {volta})</small><textarea data-au="av.' + i + '.txt" rows="2">' + esc(a.txt || '') + '</textarea></div>' +
+        '<div class="au-fr"><small>Mensagem (vazio = o Alt+ varia sozinho · use {saudacao} {nome} {volta})</small><textarea data-au="av.' + i + '.txt" rows="2">' + esc(a.txt || '') + '</textarea></div>' +
         (a.on ? '<div class="au-ex">Vai sair algo assim:' + ex(function () { return autoTexto(nomeEx, null, 'av:' + a.id); }) + '</div>' : '') +
         '<span class="pfwa-link au-avdel" data-acao="autoAvDel" data-arg="' + i + '">🗑 apagar este aviso</span></div>';
     });
@@ -7745,7 +7745,7 @@
       if (!aberta && antes) { var vt = linhaDoNome(antes); if (vt) clicar(vt); }
     } finally { autoOcup = false; }
   }
-  setInterval(function () { cmdTick().catch(function (e) { console.warn('PF cmd', e); }); }, 8000);
+  setInterval(function () { cmdTick().catch(function (e) { console.warn('Alt+ cmd', e); }); }, 8000);
   // 9.2 - 🤖 ASSISTENTE (pedido do Vitor, 27/11/2026: "um WhatsApp como se fosse meu assistente… a demanda chega pra mim, eu encaminho pra esse WhatsApp e
   // peço pra ele fazer, de repente uma cotação pro cliente tal… no futuro o cliente fala direto com ele"). Liga no WhatsApp DO ASSISTENTE (chip próprio, outro perfil
   // do Chrome com o PF aberto e logado). Mensagem de número AUTORIZADO → junta o que chegou em sequência (encaminhadas + sua instrução; espera ASS_QUIETO sem
@@ -7771,11 +7771,11 @@
     await motor('enviar', { id: c.id, texto: '⏳ Recebi! Já estou fazendo…' }, 20000);
     for (var j = 0; j < md.length; j++) { var b = await motor('midia', { id: md[j].id }, 40000); if (b && b.data) midias.push({ data: b.data, mime: b.mime || md[j].mime || '', nome: md[j].arq || b.nome || '', fw: !!md[j].fw }); }
     var R = await msg({ t: 'acao', acao: 'assistente', arg: { tel: c.tel, nome: c.nome, textos: textos, midias: midias } });
-    var txt = R && R.texto ? R.texto : (R && R.msg ? '⚠️ ' + R.msg : (R && (R.erro === 'semPF' || R.erro === 'pfF5') ? '⚠️ O PartsFlow não está aberto (ou precisa de F5) no computador do assistente.' : '⚠️ Não consegui falar com o PF agora. Tenta de novo daqui a pouco.'));
+    var txt = R && R.texto ? R.texto : (R && R.msg ? '⚠️ ' + R.msg : (R && (R.erro === 'semPF' || R.erro === 'pfF5') ? '⚠️ O Alt+Parts não está aberto (ou precisa de F5) no computador do assistente.' : '⚠️ Não consegui falar com o Alt+ agora. Tenta de novo daqui a pouco.'));
     await motor('enviar', { id: c.id, texto: txt }, 30000);
     if (R && R.pdf && R.pdf.data) {
       var e2 = await motor('enviarArqPara', { id: c.id, data: R.pdf.data, mime: 'application/pdf', nome: R.pdf.nome || 'cotacao.pdf', legenda: R.pdf.legenda || '' }, 90000);
-      if (e2 && e2.erro) await motor('enviar', { id: c.id, texto: '⚠️ Não consegui mandar o PDF (' + e2.erro + '). A cotação está no PF.' }, 20000);
+      if (e2 && e2.erro) await motor('enviar', { id: c.id, texto: '⚠️ Não consegui mandar o PDF (' + e2.erro + '). A cotação está no Alt+.' }, 20000);
     }
     assLog.push({ ts: Date.now(), de: c.nome, pedido: textos.map(function (t) { return t.t; }).join(' ').slice(0, 140) + (midias.length ? ' [' + midias.length + ' arquivo(s)]' : ''), resp: String(txt).split('\n')[0].slice(0, 160) }); assGravar();
     try { pinta(); } catch (e) { }
@@ -7800,10 +7800,10 @@
       }
     } finally { assOcup = false; }
   }
-  setInterval(function () { assTick().catch(function (e) { console.warn('PF assistente', e); assOcup = false; }); }, 5000);
+  setInterval(function () { assTick().catch(function (e) { console.warn('Alt+ assistente', e); assOcup = false; }); }, 5000);
   function htmlAss() {
     var A = ASS, ult = assLog.slice(-4).reverse();
-    return '<div class="au-sec"><div class="pfwa-cfgl" data-acao="assTog"><span class="pfwa-cfgi">🤖</span><div><b>Este WhatsApp é o ASSISTENTE</b><br><small>Ligue só no WhatsApp do assistente (chip próprio). Você encaminha a mensagem do cliente pra ele e escreve "cota pro Maximus" — ele monta a cotação no PF e te responde com o resumo e o PDF. Precisa do ⚙️ motor e do PF aberto e logado neste Chrome.</small></div><span class="pfwa-sw' + (A.on ? ' on' : '') + '"><i></i></span></div>' +
+    return '<div class="au-sec"><div class="pfwa-cfgl" data-acao="assTog"><span class="pfwa-cfgi">🤖</span><div><b>Este WhatsApp é o ASSISTENTE</b><br><small>Ligue só no WhatsApp do assistente (chip próprio). Você encaminha a mensagem do cliente pra ele e escreve "cota pro Maximus" — ele monta a cotação no Alt+ e te responde com o resumo e o PDF. Precisa do ⚙️ motor e do Alt+ aberto e logado neste Chrome.</small></div><span class="pfwa-sw' + (A.on ? ' on' : '') + '"><i></i></span></div>' +
       (A.on ? '<div class="au-fr"><small>Quem pode pedir (número com DDD, um por linha). Mensagem de outro número é ignorada.</small><textarea data-au="assQuem" rows="2" placeholder="(11) 98888-7777">' + esc((A.quem || []).join('\n')) + '</textarea></div>' +
         (motorOk ? '' : '<div class="au-st" style="color:#b42318">⚠️ Motor desligado — o assistente não funciona sem ele.</div>') +
         '<div class="au-st">Exemplos: <b>cota pro Maximus</b> (encaminhando a lista/foto/PDF) · <b>cota pro 000183: 5-515X 2, 3-28-97 TX 1</b> · <b>saldo 5-515X</b> · <b>pdf da 131</b> · <b>ajuda</b></div>' +
@@ -7845,10 +7845,10 @@
     var c2 = !!CFG.faixaC2, partes = [];
     /* 15.8 - A pedido do Vitor ("o botão de salvar… mais intuitivo de baixo do nome"): o 👤 salvar abre a faixa, logo embaixo do nome (verde = salvar, azul = já está no PF) */
     // 24.3 - esperando o PF responder (conversa nova): um só "carregando…" no lugar de mostrar "salvar" e depois trocar
-    if (window._pfwaQuemEsp && !resp && contatoAt && !contatoAt.grupo) return '<span class="fxg fxk k-bl"><span class="fxt">PF</span><span class="fxr">' + fxChip('', '⏳', '', 'carregando…', '', 'Buscando este contato no PF', '…') + '</span></span>';
+    if (window._pfwaQuemEsp && !resp && contatoAt && !contatoAt.grupo) return '<span class="fxg fxk k-bl"><span class="fxt">Alt+</span><span class="fxr">' + fxChip('', '⏳', '', 'carregando…', '', 'Buscando este contato no Alt+', '…') + '</span></span>';
     if (CFG.salvar && contatoAt && !contatoAt.grupo) {
       /* 27.0 - A pedido do Vitor ("bom aparecer o cargo aqui tbm"): chip do colega mostra o cargo */ var ok = resp && resp.achou && resp.tipo !== 'colega', col = resp && resp.tipo === 'colega';
-      partes.push(['CONTATO', fxChip('sv', col ? '👔' : '👤', '', ok ? 'Contato' : col ? ('Colega' + (resp.cargo ? ' · ' + resp.cargo : '')) : 'Salvar contato', 'fxsv' + (ok || col ? ' ok' : ''), ok ? 'Contato já ligado no PF — clique pra conferir ou mudar' : col ? ('Colega da empresa' + (resp.cargo ? ' · ' + resp.cargo : '') + ' — clique pra mudar') : 'Salvar este contato no PF', ok ? '✔' : '+')]);
+      partes.push(['CONTATO', fxChip('sv', col ? '👔' : '👤', '', ok ? 'Contato' : col ? ('Colega' + (resp.cargo ? ' · ' + resp.cargo : '')) : 'Salvar contato', 'fxsv' + (ok || col ? ' ok' : ''), ok ? 'Contato já ligado no Alt+ — clique pra conferir ou mudar' : col ? ('Colega da empresa' + (resp.cargo ? ' · ' + resp.cargo : '') + ' — clique pra mudar') : 'Salvar este contato no Alt+', ok ? '✔' : '+')]);
     }
     var R = (!rsOculto[ultimo] && rsDados()) || null;
     if (R && R.etq && R.etq.length) {
@@ -7997,7 +7997,7 @@
     var cor = { v: '#1e8a4c', l: '#c76a00', r: '#c0392b' }, h = '<div class="ob-hd">🪐 ' + esc(r.nome || '') + ' na órbita <span class="ob-s">· só ele aceso</span><span class="ob-x" data-orb="x">✕</span></div>';
     if (r.img) h += '<img class="ob-img" src="' + r.img + '">';
     h += '<div class="ob-rows">' + (r.linhas || []).map(function (l) { return '<div class="ob-row"><span>' + esc(l.t) + '</span><b' + (l.cor ? ' style="color:' + cor[l.cor] + '"' : '') + '>' + esc(l.v) + '</b></div>'; }).join('') + '</div>';
-    h += '<div class="ob-ft"><span class="ob-bt" data-orb="crm">CRM</span><span class="ob-bt v" data-orb="pf">🪐 Abrir a Órbita no PF</span></div>';
+    h += '<div class="ob-ft"><span class="ob-bt" data-orb="crm">CRM</span><span class="ob-bt v" data-orb="pf">🪐 Abrir a Órbita no Alt+</span></div>';
     ORB.innerHTML = h; orbPos(anc);
   }
   function orbPos(anc) {
@@ -8008,6 +8008,6 @@
   }
   setInterval(function () { try { if (!vivo()) return; fxVigiar(); } catch (e) { } }, 1000);
   processarEnvio();
-  setInterval(function () { vigiar().catch(function (e) { console.warn('PF', e); }); try { carregarSituacoes(); badgesRender(); aplicarFiltro(); } catch (e) { } }, 1500);
+  setInterval(function () { vigiar().catch(function (e) { console.warn('Alt+', e); }); try { carregarSituacoes(); badgesRender(); aplicarFiltro(); } catch (e) { } }, 1500);
   window.addEventListener('resize', posicionar);
 })();

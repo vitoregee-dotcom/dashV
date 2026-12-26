@@ -5,12 +5,12 @@
 var SECS = [
   ['aparencia', '🎨', 'Aparência', 'Jeito dos botões, cor do menu e ícones.', 'cor visual icone ícone botão tema azul discreta'],
   ['barra', '🧰', 'Barra e botões', 'O que aparece em volta das conversas do WhatsApp.', 'menu etiqueta selo coluna pedidos barra salvar contato resposta rápida'],
-  ['auto', '👋', 'Mensagens automáticas', 'O que o PF responde sozinho quando você não consegue responder. Tudo grava na hora.', 'saudação status reunião férias ausente almoço expediente frase automática comando'],
-  ['assist', '🤖', 'Assistente', 'Este WhatsApp é o seu assistente: você encaminha o pedido do cliente e ele monta a cotação no PF e te manda o PDF.', 'assistente agente robô encaminhar cotação automático'],
+  ['auto', '👋', 'Mensagens automáticas', 'O que o Alt+ responde sozinho quando você não consegue responder. Tudo grava na hora.', 'saudação status reunião férias ausente almoço expediente frase automática comando'],
+  ['assist', '🤖', 'Assistente', 'Este WhatsApp é o seu assistente: você encaminha o pedido do cliente e ele monta a cotação no Alt+ e te manda o PDF.', 'assistente agente robô encaminhar cotação automático'],
   ['disparo', '📣', 'Disparos em massa', 'Mandar uma mensagem pra muitos clientes, filtrando por linha, tipo, estado e cidade — na hora ou agendado.', 'disparo massa agendar agenda campanha linha tipo estado cidade rodoviário oficina cliente final'],
   ['stauto', '📢', 'Status automático', 'Postar sozinho no Status do WhatsApp: o que chegou no estoque e status programados.', 'status automático chegou estoque programado story'],
   ['avisos', '🔔', 'Avisos e lembretes', 'Avisos que aparecem enquanto você conversa.', 'cotação oferta frota portfólio verificar conhecer pedido emitir sugestão'],
-  ['contatos', '📇', 'Contatos', 'Trazer os contatos do WhatsApp pro PF.', 'importar números lista cliente pf'],
+  ['contatos', '📇', 'Contatos', 'Trazer os contatos do WhatsApp pro Alt+.', 'importar números lista cliente pf'],
   ['audio', '🎤', 'Áudio', 'Descrever os áudios que os clientes mandam.', 'áudio transcrição chave'],
   ['motor', '⚙️', 'Motor', 'Como a extensão trabalha por dentro do WhatsApp.', 'motor'],
   ['ajuda', 'ℹ️', 'Sobre e ajuda', 'Pra que serve cada função da extensão.', 'ajuda como funciona']
@@ -44,7 +44,7 @@ function pintarCon(el, ok, txt) { el.className = 'cfg-con ' + (ok ? 'ok' : 'no')
 async function conexoes() {
   await acharWA();
   pintarCon($('conWa'), !!waTab, waTab ? '● WhatsApp aberto' : '● WhatsApp fechado');
-  try { var r = await chrome.runtime.sendMessage({ t: 'pfStatus' }); pintarCon($('conPf'), r && r.ok, r && r.ok ? '● Conectado ao PF' : (r && r.temAba ? '● Dê F5 no PF' : '● PF fechado')); } catch (e) { pintarCon($('conPf'), false, '● PF fechado'); }
+  try { var r = await chrome.runtime.sendMessage({ t: 'pfStatus' }); pintarCon($('conPf'), r && r.ok, r && r.ok ? '● Conectado ao Alt+' : (r && r.temAba ? '● Dê F5 no Alt+' : '● Alt+ fechado')); } catch (e) { pintarCon($('conPf'), false, '● Alt+ fechado'); }
 }
 
 function mostrar(r) {
@@ -73,7 +73,7 @@ $('corpo').addEventListener('click', async function (e) {
   if (PERGUNTA[ac]) { if (!confirm(PERGUNTA[ac])) return; ok = true; }
   // 20.6 - teste do resumo pela IA: os nomes e o ok do custo são perguntados AQUI (na aba do WhatsApp a pergunta ficava escondida)
   if (ac === 'resTeste' && !/Parar/.test(b.textContent)) { var q = prompt('🧪 Testar o resumo em quais conversas?\nEscreva um pedaço do nome de cada uma, separado por vírgula.\nEx.: rogerio 1525, adailton', 'rogerio 1525, adailton'); if (q == null || !q.trim()) return; arg = q; ok = true; }
-  if (ac === 'resTodas' && !/Parar/.test(b.textContent)) { if (!confirm('🧠 Resumir com a IA todas as conversas passadas de cliente?\n\nO gasto aparece no andamento e para sozinho no teto do mês (no PF: 📒 O que vai pro CRM → 🧠). Dia já resumido não é lido de novo.')) return; ok = true; }
+  if (ac === 'resTodas' && !/Parar/.test(b.textContent)) { if (!confirm('🧠 Resumir com a IA todas as conversas passadas de cliente?\n\nO gasto aparece no andamento e para sozinho no teto do mês (no Alt+: 📒 O que vai pro CRM → 🧠). Dia já resumido não é lido de novo.')) return; ok = true; }
   b.style.opacity = '.55';
   var r = await falar({ op: 'acao', ac: ac, arg: arg, ok: ok });
   mostrar(r); if (r) avisoSalvo();

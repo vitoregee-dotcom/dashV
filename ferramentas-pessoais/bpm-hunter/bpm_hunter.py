@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "3.42"
+VERSAO = "3.43"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -89,7 +89,7 @@ PAUSA = threading.Event()   # v3.38: "Fazer agora": para o que está fazendo, fa
 class Fila:
     """v3.38: a fila de trabalhos, que dá pra ver e mudar a ordem no painel."""
     NOMES = {"atualizar": "Ler as playlists do Spotify", "organizar": "Procurar no Mac as músicas das playlists",
-             "arrumar": "Arrumar as músicas do Mac", "autorizar": "Arrumar as músicas do Mac", "desarrumar": "Desfazer a arrumação", "consertar": "Devolver os artistas e as versões",
+             "arrumar": "Arrumar as músicas do Mac", "autorizar": "Arrumar as músicas do Mac", "desarrumar": "Desfazer a arrumação", "consertar": "Devolver os artistas e as versões", "devolver_gen": "Devolver os gêneros que eu troquei",
              "conferir": "Conferir a pasta", "baixar": "Baixar músicas", "baixa_auto": "Baixar o que falta (automático)",
              "radar": "Olhar o Radar", "radar_baixar": "Baixar do Radar", "agora": "Conferir o Spotify e baixar o novo", "varredura": "Olhar as músicas do Mac"}
 
@@ -148,7 +148,7 @@ class Fila:
 
 
 CMDS = Fila()
-CONTINUA = ("atualizar", "arrumar", "autorizar", "baixar", "baixa_auto", "organizar", "agora", "consertar")     # dá pra pausar e continuar depois
+CONTINUA = ("atualizar", "arrumar", "autorizar", "baixar", "baixa_auto", "organizar", "agora", "consertar", "devolver_gen")     # dá pra pausar e continuar depois
 PARAR = threading.Event()
 FECHAR = threading.Event()
 
@@ -394,7 +394,29 @@ class Spotify:
             url = j.get("next")
         return out
 
+    def _desenha(self, liga=True):
+        """v3.43: com a janela minimizada o Spotify não desenhava a lista (só 1 playlist aparecia). Faz a página se
+        comportar como se estivesse aberta, num tamanho normal, sem mostrar nada na sua tela."""
+        try:
+            if liga:
+                self._cdp = self.ctx.new_cdp_session(self.page)
+                self._cdp.send("Emulation.setFocusEmulationEnabled", {"enabled": True})
+                self._cdp.send("Emulation.setDeviceMetricsOverride", {"width": 1440, "height": 1800, "deviceScaleFactor": 1, "mobile": False})
+            elif getattr(self, "_cdp", None):
+                self._cdp.send("Emulation.clearDeviceMetricsOverride")
+                self._cdp.detach()
+                self._cdp = None
+        except Exception:
+            self._cdp = None
+
     def _pl_pagina(self):
+        self._desenha()
+        try:
+            return self._pl_pagina2()
+        finally:
+            self._desenha(False)
+
+    def _pl_pagina2(self):
         pg = self.page
         try:
             pg.goto("https://open.spotify.com/collection/playlists", wait_until="domcontentloaded")
@@ -422,8 +444,14 @@ class Spotify:
             extra = pg.evaluate(self.LIB_JS) or []
         except Exception as e:
             log("   ⚠ lista completa (página): %s" % str(e)[:80])
+        inteira = False
         try:
-            pg.evaluate(self.ROOT_JS)
+            usu = pg.evaluate(self.USU_JS) or EST["varr"].get("spUsu") or ""
+            tok = pg.evaluate("window.__bpmTok||''") or getattr(self, "_tk", "") or self.token or ""
+            inteira = bool(pg.evaluate(self.ROOT_JS.replace("%USU%", json.dumps(usu)).replace("%TOK%", json.dumps(tok))))
+            if inteira and usu and usu != EST["varr"].get("spUsu"):
+                EST["varr"]["spUsu"] = usu
+                cfg_gravar()
             extra += pg.evaluate(self.LIB_JS) or []
         except Exception as e:
             log("   ⚠ lista completa (pastas): %s" % str(e)[:80])
@@ -450,6 +478,16 @@ class Spotify:
                 v["pasta"] = p["pasta"]
             if p.get("total") not in (None, "", "?"):
                 v["total"] = p["total"]
+        if not inteira:       # v3.43: o Spotify não deu a lista completa agora: não perde as que eu já conhecia
+            n0 = len(vis)
+            for x in list(EST["playlists"]) + pls_ler() + (EST["varr"].get("plsCon") or []):
+                if x.get("id") and not str(x["id"]).startswith("csv"):
+                    vis.setdefault(x["id"], {"id": x["id"], "nome": x.get("nome") or "Playlist", "total": "?", "pasta": x.get("pasta") or ""})
+            if len(vis) > n0:
+                log("   ⚠ O Spotify só mostrou %d playlists agora — uso também as %d que eu já conhecia." % (n0, len(vis) - n0))
+        if len(vis) >= len(EST["varr"].get("plsCon") or []) or inteira:
+            EST["varr"]["plsCon"] = [{"id": x["id"], "nome": x["nome"], "pasta": x.get("pasta") or ""} for x in vis.values()]
+            cfg_gravar()
         log("   📚 Achei %d playlists no Spotify (%d na tela, %d com as das pastas)." % (len(vis), n_dom, len(vis) - n_dom))
         return list(vis.values())
 
@@ -466,11 +504,19 @@ class Spotify:
       for(const j of (window.__bpmLib||[])) anda(j,0);
       return out; }"""
 
-    ROOT_JS = r"""async () => { const u=window.__bpmUser, t=window.__bpmTok; if(!u||!t) return [];
+    ROOT_JS = r"""async () => { const u=window.__bpmUser||%USU%, t=window.__bpmTok||%TOK%; if(!u||!t) return [];
       const h={'Authorization':'Bearer '+t,'Accept':'application/json'}; if(window.__bpmCT) h['client-token']=window.__bpmCT;
       const r=await fetch('https://spclient.wg.spotify.com/playlist/v2/user/'+encodeURIComponent(u)+'/rootlist?decorate=revision,length,attributes,timestamp,owner&from=0&length=1000',{headers:h});
       if(!r.ok) return [];
-      const j=await r.json(); (window.__bpmLib=window.__bpmLib||[]).push(j); return []; }"""
+      const j=await r.json(); (window.__bpmLib=window.__bpmLib||[]).push(j); return [1]; }"""
+
+    # v3.43: o nome da conta, de onde der (respostas do player ou o que ele guarda no navegador)
+    USU_JS = r"""() => { if(window.__bpmUser) return window.__bpmUser; let u='';
+      const anda=(o,d)=>{ if(u||!o||typeof o!=='object'||d>9) return; if(o.me&&o.me.profile&&(o.me.profile.username||o.me.profile.uri)){u=o.me.profile.username||String(o.me.profile.uri).split(':').pop();return} for(const k in o) anda(o[k],d+1); };
+      for(const j of (window.__bpmLib||[])) anda(j,0);
+      if(!u){ const n={}; try{ for(let i=0;i<localStorage.length;i++){ const m=String(localStorage.key(i)).match(/^([A-Za-z0-9._-]{4,40}):/); if(m&&!/^(anonymous|https?|spotify|com|sp|loglevel)$/i.test(m[1])) n[m[1]]=(n[m[1]]||0)+1; } }catch(e){}
+        const L=Object.entries(n).sort((a,b)=>b[1]-a[1]); if(L.length&&L[0][1]>=2) u=L[0][0]; }
+      return u; }"""
 
     # v3.24: músicas tiradas das respostas que o próprio player baixa (pathfinder) — não depende do desenho da página
     PFT_JS = r"""() => { const out=[], vis=new Set();
@@ -1347,8 +1393,58 @@ NAO_MEXER = re.compile(r"(PioneerDJ|rekordbox|Serato|Ableton|Logic|GarageBand|Na
 PASTA_DO_MAC = "Do Mac"
 
 
+MUD_ARQ = CASA / "mudancas.json"         # v3.43: o que mudou em cada música (📋 O que mudou)
+MUD = {}                                 # arquivo de hoje → {ts, de, antes:{a,t,g,d,l}, dep:{…}}
+
+
+def mud_ler():
+    if not MUD and MUD_ARQ.exists():
+        try:
+            MUD.update(json.loads(MUD_ARQ.read_text(encoding="utf-8")))
+        except Exception:
+            pass
+    return MUD
+
+
+def mud_gravar():
+    try:
+        tmp = MUD_ARQ.with_suffix(".novo")
+        tmp.write_text(json.dumps(MUD, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, MUD_ARQ)
+    except Exception:
+        pass
+
+
+def tags5(f):
+    """artista, título, gênero, data e gravadora que estão DENTRO do arquivo."""
+    try:
+        from mutagen import File as MF
+        t = MF(str(f), easy=True)
+        g = (lambda k: str((t.tags.get(k) or [""])[0] or "")) if t is not None and t.tags else (lambda k: "")
+        def gg(k):
+            try:
+                return g(k)
+            except Exception:
+                return ""
+        return {"a": junta_art(t.tags.get("artist")) if t is not None and t.tags else "", "t": gg("title"), "g": gg("genre"),
+                "d": gg("date"), "l": gg("organization")}
+    except Exception:
+        return {"a": "", "t": "", "g": "", "d": "", "l": ""}
+
+
+def anota(de, para, antes):
+    """Guarda como a música era e como ficou (se já mexi nela outra vez, vale o "antes" da primeira)."""
+    de, para = str(de), str(para)
+    mud_ler()
+    x = MUD.pop(de, None) or {"de": de, "antes": antes}
+    x.update(ts=time.time(), dep=tags5(para))
+    if x["de"] != para or x["antes"] != x["dep"]:
+        MUD[para] = x
+
+
 def gravar_tags_bp(f, artista, titulo, info):
-    """Etiquetas limpas + o que veio do Beatport (gênero, data, gravadora, BPM, tom)."""
+    """Etiquetas limpas + gênero, data e gravadora achados.
+    v3.43: só preenche o que está VAZIO. Antes trocava o gênero que você já tinha (Tech House) pelo da Deezer (Electro)."""
     gravar_tags(f, artista, titulo)
     if not info:
         return
@@ -1357,21 +1453,49 @@ def gravar_tags_bp(f, artista, titulo, info):
         t = MF(str(f), easy=True)
         if t is None:
             return
-        for k, v in (("genre", info.get("genero")), ("date", info.get("data")), ("organization", info.get("gravadora")),
-                     ("bpm", str(int(round(info["bpm"]))) if info.get("bpm") else "")):
-            if v:
-                try:
+        for k, v in (("genre", info.get("genero")), ("date", info.get("data")), ("organization", info.get("gravadora"))):
+            try:
+                if v and not str((t.get(k) or [""])[0] or "").strip():
                     t[k] = v
-                except Exception:
-                    pass
+            except Exception:
+                pass
         t.save()
-        if str(f).lower().endswith(".mp3") and info.get("tom"):
-            from mutagen.id3 import ID3, TKEY
-            id3 = ID3(str(f))
-            id3.add(TKEY(encoding=3, text=info["tom"]))
-            id3.save()
     except Exception:
         pass
+
+
+def generos_dos_programas():
+    """v3.43: o gênero que o Traktor / Apple Music guardou de cada arquivo (pra devolver os que eu troquei)."""
+    import urllib.parse
+    import xml.etree.ElementTree as ET
+    out, h = {}, Path.home()
+    arqs = []
+    for raiz in (h / "Documents" / "Native Instruments", h / "Music" / "Traktor", h / "Music"):
+        try:
+            arqs += [x for x in raiz.glob("Traktor*/**/*.nml") if x.stat().st_size > 2000] if raiz.exists() else []
+        except Exception:
+            pass
+    # o mais novo ganha; a coleção principal antes das cópias
+    for f in sorted(set(arqs), key=lambda x: -x.stat().st_mtime)[:12]:
+        try:
+            for _, e in ET.iterparse(str(f)):
+                if e.tag == "ENTRY":
+                    lo, inf = e.find("LOCATION"), e.find("INFO")
+                    if lo is not None and inf is not None and inf.get("GENRE"):
+                        out.setdefault(norm(lo.get("FILE") or ""), inf.get("GENRE"))
+                    e.clear()
+        except Exception:
+            pass
+    for f in (h / "Music/iTunes/iTunes Library.xml", h / "Music/iTunes/iTunes Music Library.xml", h / "Music/Music/Library.xml"):
+        try:
+            if f.exists():
+                import plistlib
+                for x in plistlib.loads(f.read_bytes()).get("Tracks", {}).values():
+                    if x.get("Genre") and x.get("Location"):
+                        out.setdefault(norm(urllib.parse.unquote(x["Location"]).split("/")[-1]), x["Genre"])
+        except Exception:
+            pass
+    return out
 
 
 def _bp_faixas(dado):
@@ -1583,8 +1707,8 @@ def varredura_mac(pasta):
 
 def tags_vivo(info, a):
     i = info or {}
-    return [x for x in (i.get("genero") or a.get("g"), "%d BPM" % round(i["bpm"]) if i.get("bpm") else "", i.get("tom"),
-                        str(i.get("data") or a.get("d") or "")[:4]) if x]
+    return [x for x in (a.get("g") or i.get("genero"), "%d BPM" % round(i["bpm"]) if i.get("bpm") else "", i.get("tom"),
+                        str(a.get("d") or i.get("data") or "")[:4]) if x]
 
 
 def avisa_sets(orig, final):
@@ -2383,6 +2507,7 @@ class Trabalho:
                 ARRUMA_ARQ.write_text(json.dumps(reg, ensure_ascii=False), encoding="utf-8")
                 BP_ARQ.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
                 bib_salvar()
+                mud_gravar()
             muda(ocupado="Arrumando as do Mac: %d de %d" % (i, len(sobra)), prog={"feito": i - 1, "total": len(sobra)},
                  arr={"fase": "Arrumando", "feito": i - 1, "total": len(sobra), "ini": t_ini, "ok": n_ok, "bp": n_bp,
                       "atual": Path(a["p"]).name, "bpOff": falhas >= 5})
@@ -2446,11 +2571,13 @@ class Trabalho:
             ext = ".aiff" if ext == ".aif" else ext
             final = destino / (nome + ext)
             if str(final) == a["p"] or (final.exists() and os.path.samefile(final, a["p"])):
+                t0 = tags5(a["p"])
                 gravar_tags_bp(final, art_n, tit_n, info)   # nome já certo: só as etiquetas
+                anota(a["p"], final, t0)
                 a["ok"] = 1
                 if info:
                     a["bp"] = 1
-                    a["d"], a["g"] = info.get("data") or a.get("d", ""), info.get("genero") or a.get("g", "")
+                    a["d"], a["g"] = a.get("d") or info.get("data") or "", a.get("g") or info.get("genero") or ""
                 bib_marca(a)
                 avisa_sets(final, final)
                 n_ok += 1
@@ -2465,14 +2592,15 @@ class Trabalho:
             except Exception as e:
                 log("   ⚠ não movi %s (%s)" % (Path(a["p"]).name, e))
                 continue
-            de = a["p"]
+            de, t0 = a["p"], tags5(final)
             rodada["mov"].append([de, str(final)])
             a["p"], a["ok"] = str(final), 1
             a["a"], a["t"] = art_n or a.get("a"), tit_n
             if info:
                 a["bp"] = 1
-                a["d"], a["g"] = info.get("data") or a.get("d", ""), info.get("genero") or a.get("g", "")
+                a["d"], a["g"] = a.get("d") or info.get("data") or "", a.get("g") or info.get("genero") or ""
             gravar_tags_bp(final, art_n, tit_n, info)
+            anota(de, final, t0)
             bib_marca(a)
             avisa_sets(de, final)
             n_ok += 1
@@ -2480,6 +2608,7 @@ class Trabalho:
         ARRUMA_ARQ.write_text(json.dumps(reg, ensure_ascii=False), encoding="utf-8")
         BP_ARQ.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
         bib_salvar()
+        mud_gravar()
         muda(ocupado="", prog=None)
         log("✔ Arrumei %d músicas do Mac (%d com gênero, data ou gravadora achados na internet). %s O 🎛 Sets já mede e usa. ↩ Dá pra desfazer." % (
             n_ok, n_bp, ("Estão em Música › BPM Hunter › %s." % PASTA_DO_MAC) if juntar else "Cada uma ficou na pasta onde estava."))
@@ -2524,6 +2653,7 @@ class Trabalho:
             final, nome, ext, k = Path(p), nome_faixa(art, tit), Path(p).suffix, 2
             # só troca o nome se faltava artista ou versão nele
             falta = not (set(norm(art + " " + v).split()) <= set(norm(Path(p).stem).split()))
+            t0 = tags5(p)
             if falta and nome != Path(p).stem:
                 final = Path(p).parent / (nome + ext)
                 while final.exists():
@@ -2543,6 +2673,7 @@ class Trabalho:
             if art != ta or tit != tt:
                 gravar_tags(final, art, tit)
                 n_tag += 1
+            anota(p, final, t0)
             b = porp.get(p)
             if b:
                 b.update(p=str(final), a=art, t=tit, x=norm("%s %s %s" % (art, tit, Path(final).stem)))
@@ -2561,6 +2692,90 @@ class Trabalho:
         if BIB["arqs"]:
             muda(varrRel=relatorio_mac(self.pasta))
         if (n_nome or n_tag) and SETS_MOD is not None:
+            threading.Thread(target=SETS_MOD.ler_biblioteca, daemon=True).start()
+
+    def devolver_generos(self):
+        """v3.43: na 3.41/3.42 o gênero que a música JÁ tinha foi trocado pelo da Deezer. Monta o relatório do que já
+        foi mexido e devolve os gêneros que o Traktor / Apple Music ainda lembram."""
+        bib_carregar()
+        mud_ler()
+        try:
+            cache = json.loads(BP_ARQ.read_text(encoding="utf-8"))
+        except Exception:
+            cache = {}
+        bp_gen = {}
+        for k, L in cache.items():
+            for x in (L or []) if k.startswith("2|") else []:
+                if x.get("genero"):
+                    bp_gen.setdefault(k[2:], set()).add(x["genero"])
+        db = {}
+        if SETS_MOD is not None:
+            for f in list(SETS_MOD.DB.values()):
+                db[f.get("p")] = f
+        alvo = [a for a in BIB["arqs"] if a.get("ok") and os.path.exists(a["p"])]
+        prog, n_dev, n_conf = None, 0, 0
+        if alvo:
+            garantir_mutagen()
+        for i, a in enumerate(alvo, 1):
+            if PARAR.is_set() or FECHAR.is_set():
+                mud_gravar()
+                break
+            p = a["p"]
+            if i % 25 == 1:
+                muda(ocupado="Conferindo o que mudou: %d de %d" % (i, len(alvo)), prog={"feito": i - 1, "total": len(alvo), "atual": Path(p).name})
+                tique()
+            nm = nomes_antes(p)
+            ini = (db.get(p) or {}).get("ini") or {}
+            hoje = tags5(p)
+            x = MUD.get(p) or {"de": str(Path(p).parent / (nm[0] + Path(p).suffix)) if nm else p, "antes": dict(hoje), "ts": time.time(), "velho": 1}
+            if not a.get("bp") or not x.get("velho") or x.get("visto"):
+                if x.get("velho") and nm:
+                    x["dep"] = hoje
+                    MUD.setdefault(p, x)
+                continue
+            busca = norm("%s %s" % (artistas_de(a, nm).split(",")[0], limpa_titulo(limpa_desc(a.get("t") or "") or limpa_desc(Path(p).stem))))
+            meu = hoje["g"] and hoje["g"] in bp_gen.get(busca, ())        # este gênero fui eu que pus
+            if ini.get("d") == 1:
+                x["antes"]["d"] = ""
+            if meu and ini.get("g") == 1:
+                x["antes"]["g"] = ""
+            elif meu:
+                if prog is None:
+                    prog = generos_dos_programas()
+                g = next((prog[k] for k in [norm(Path(p).name)] + [norm(y + Path(p).suffix) for y in nm] if prog.get(k)), "")
+                if g and g != hoje["g"]:
+                    try:
+                        from mutagen import File as MF
+                        t = MF(p, easy=True)
+                        t["genre"] = g
+                        t.save()
+                        a["g"] = g
+                        bib_marca(a)
+                        avisa_sets(p, p)
+                        n_dev += 1
+                    except Exception:
+                        pass
+                    x["antes"]["g"] = g
+                elif g:
+                    x["antes"]["g"] = g
+                elif ini.get("g") == 0:
+                    x["conf"] = 1            # tinha outro gênero e ninguém lembra qual
+                    x["antes"]["g"] = "?"
+                    n_conf += 1
+            x["dep"], x["visto"] = tags5(p), 1
+            if x["antes"] != x["dep"] or x["de"] != p:
+                MUD[p] = x
+        else:
+            EST["varr"]["gen343"] = 1
+            cfg_gravar()
+        mud_gravar()
+        bib_salvar()
+        muda(ocupado="", prog=None)
+        if n_dev:
+            log("✔ Devolvi o gênero de antes em %d músicas (pelo que o Traktor/Apple Music guardou)." % n_dev)
+        if n_conf:
+            log("⚠ Em %d músicas eu troquei o gênero que já existia e não achei qual era. Estão em 📋 O que mudou › Conferir." % n_conf)
+        if n_dev and SETS_MOD is not None:
             threading.Thread(target=SETS_MOD.ler_biblioteca, daemon=True).start()
 
     def desarrumar(self):
@@ -2582,13 +2797,17 @@ class Trabalho:
                 if os.path.exists(novo) and not os.path.exists(orig):
                     Path(orig).parent.mkdir(parents=True, exist_ok=True)
                     shutil.move(novo, orig)
+                    x = mud_ler().pop(novo, None)
+                    if x and x["antes"].get("a"):
+                        gravar_tags(orig, x["antes"]["a"], x["antes"]["t"])
                     avisa_sets(novo, orig)
                     n += 1
             except Exception:
                 pass
         ARRUMA_ARQ.write_text(json.dumps(reg, ensure_ascii=False), encoding="utf-8")
         BIB["ts"] = 0
-        log("↩ Desfiz: %d músicas voltaram pro lugar e o nome de antes (as etiquetas limpas ficaram)." % n)
+        mud_gravar()
+        log("↩ Desfiz: %d músicas voltaram pro lugar e o nome de antes (gênero, data e gravadora achados ficaram)." % n)
         if SETS_MOD is not None:
             threading.Thread(target=SETS_MOD.ler_biblioteca, daemon=True).start()
 
@@ -2663,6 +2882,8 @@ class Trabalho:
                     log("💿 MuzJet: entre na sua conta 1x (clique em MuzJet lá em cima). O navegador lembra depois.")
                 if not EST["varr"].get("cons339") and (ARRUMA_ARQ.exists() or BIB_ARQ.exists()):
                     CMDS.put({"acao": "consertar"})   # v3.39: devolve os artistas/versões que sumiram
+                if not EST["varr"].get("gen343") and BIB_ARQ.exists():
+                    CMDS.put({"acao": "devolver_gen"})
                 CMDS.put({"acao": "atualizar"})       # v3.38: tudo pela fila (dá pra mudar a ordem no painel)
                 if not EST["varr"].get("olhou") and not EST["varr"].get("nao"):
                     # v3.18: 1ª vez = PERGUNTA antes de olhar o Mac (cada um organiza de um jeito)
@@ -2729,6 +2950,8 @@ class Trabalho:
                     self.autorizar(c.get("modo") or "lugar", continua=bool(c.get("cont")))
                 elif ac == "consertar":
                     self.consertar()
+                elif ac == "devolver_gen":
+                    self.devolver_generos()
                 elif ac == "desarrumar":
                     self.desarrumar()
                 elif ac == "conferir":
@@ -3330,6 +3553,35 @@ class Web(BaseHTTPRequestHandler):
             c = {"acao": "radar"}
             if EST.get("ocupado"):
                 log("📡 O Radar roda assim que eu terminar o que estou fazendo (%s)." % EST["ocupado"])
+        if ac == "mudancas":                     # v3.43: 📋 O que mudou
+            L = []
+            for p, x in list(mud_ler().items()):
+                L.append({"p": p if self._local() else "", "de": Path(x["de"]).name, "para": Path(p).name, "ts": x.get("ts"),
+                          "a": x["antes"], "d": x.get("dep") or {}, "c": 1 if x.get("conf") else 0})
+            L.sort(key=lambda x: -(x["ts"] or 0))
+            return self._resp(200, json.dumps({"ok": True, "lista": L}, ensure_ascii=False))
+        if ac == "mud_genero":                   # corrige o gênero na própria lista
+            p, g = str(c.get("p") or ""), str(c.get("g") or "").strip()[:60]
+            ok = False
+            if p in mud_ler() and g and os.path.exists(p):
+                try:
+                    from mutagen import File as MF
+                    t = MF(p, easy=True)
+                    t["genre"] = g
+                    t.save()
+                    MUD[p]["dep"] = tags5(p)
+                    MUD[p].pop("conf", None)
+                    mud_gravar()
+                    b = next((a for a in BIB["arqs"] if a["p"] == p), None)
+                    if b:
+                        b["g"] = g
+                        bib_marca(b)
+                        bib_salvar()
+                    avisa_sets(p, p)
+                    ok = True
+                except Exception:
+                    pass
+            return self._resp(200, json.dumps({"ok": ok}))
         if ac == "parar":
             PAUSA.clear()
             PARAR.set()

@@ -232,6 +232,7 @@ def _medir_biblioteca(S):
     log("📡 Radar: aprendendo o som das suas %d músicas (só na 1ª vez, ~1 s cada)…" % len(falta))
     for n, (k, p, d) in enumerate(falta):
         ST["an"] = "Aprendendo o som da sua biblioteca: %d de %d" % (n + 1, len(falta))
+        S.vivo("som", n, len(falta), os.path.basename(p), pronta={"n": os.path.splitext(os.path.basename(p))[0], "t": []} if n % 3 == 0 else None)
         try:
             v = timbre(p, max(0.0, d * 0.4 - 5) if d else None)
             with S.TR:
@@ -246,6 +247,7 @@ def _medir_biblioteca(S):
             S.gravar()
     S.gravar()
     ST["an"] = ""
+    S.vivo_fim("som")
     perfil(True)
     reavaliar()
     log("✔ Radar: aprendi o som das suas músicas.")

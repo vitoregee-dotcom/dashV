@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "3.36"
+VERSAO = "3.37"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -450,7 +450,8 @@ class Spotify:
             return []
         # espera aparecer música por qualquer um dos 3 jeitos (até 30 s)
         t0 = time.time()
-        while time.time() - t0 < 30:
+        esp = getattr(self, "_esp", 30)
+        while time.time() - t0 < esp:
             time.sleep(1.5)
             tique()
             try:
@@ -460,6 +461,9 @@ class Spotify:
                 n = 0
             if n:
                 break
+        else:
+            if esp < 30:
+                return []
         vis, parado = {}, 0
         chaves = set()
         try:      # v3.25: quantas músicas a playlist tem (pra parar assim que pegar todas)
@@ -831,6 +835,27 @@ def marcar_situacao(pasta):
             SETS_MOD.set_lanc(tem_l, falta_l)
         except Exception:
             pass
+
+
+def vivo(k, *a, **kw):
+    """v3.37: conta pro painel "trabalhando ao vivo" o que está sendo feito."""
+    if SETS_MOD is not None:
+        SETS_MOD.vivo(k, *a, **kw)
+
+
+def vivo_fim(k):
+    if SETS_MOD is not None:
+        SETS_MOD.vivo_fim(k)
+
+
+PLS_ARQ = CASA / "playlists.json"     # v3.37: as playlists da última leitura (aparecem na hora quando abre)
+
+
+def pls_ler():
+    try:
+        return json.loads(PLS_ARQ.read_text(encoding="utf-8")).get("lista") or []
+    except Exception:
+        return []
 
 
 def montar_playlists(lista):
@@ -1268,6 +1293,12 @@ def varredura_mac(pasta):
         VARR_TR.release()
 
 
+def tags_vivo(info, a):
+    i = info or {}
+    return [x for x in (i.get("genero") or a.get("g"), "%d BPM" % round(i["bpm"]) if i.get("bpm") else "", i.get("tom"),
+                        str(i.get("data") or a.get("d") or "")[:4]) if x]
+
+
 def avisa_sets(orig, final):
     """v3.34: a música mudou de nome/etiqueta: o 🎛 Sets leva BPM, hot cues, estrelas e os sets junto."""
     if SETS_MOD is not None:
@@ -1533,17 +1564,30 @@ class Trabalho:
             for x in EST.get("extras") or []:
                 if x.get("id") and x["id"] not in ja:
                     pls.append({"id": x["id"], "nome": x.get("nome") or "Playlist", "total": "?", "_extra": True})
-            lista = []
+            lista, vazias = [], []
+            velhas = {x.get("id"): x for x in pls_ler()}
+            progressivo = not EST["playlists"]     # 1ª vez: vai mostrando conforme lê
+            PARAR.clear()
             for k, p in enumerate(pls, 1):
                 self.mj_tick()
                 muda(ocupado="Lendo playlists… %d de %d" % (k, len(pls)), prog={"feito": k, "total": len(pls), "atual": p["nome"]})
+                vivo("pl", k - 1, len(pls), p["nome"])
+                if PARAR.is_set():
+                    log("⏹ Parei de ler as playlists. As que faltavam ficam como na última leitura.")
+                    break
                 if economia_bloqueia("ler as playlists"):
                     break
                 self.sp._tot = p.get("total") if str(p.get("total") or "").isdigit() else 0
+                # v3.37: playlist que não mostra música prendia a leitura por mais de 1 min. Agora espera pouco e
+                # as vazias ganham uma 2ª chance só no final.
+                self.sp._esp = 12
                 p["musicas"] = self.sp.musicas(p["id"])
+                vm = (velhas.get(p["id"]) or {}).get("musicas")
                 if not p["musicas"]:
-                    time.sleep(2)
-                    p["musicas"] = self.sp.musicas(p["id"])
+                    if vm:
+                        p["musicas"] = vm            # não respondeu agora: fica com a leitura de antes
+                    elif vm is None:
+                        vazias.append(p)             # nunca lida (lida e vazia antes = é vazia mesmo)
                 if p.get("_extra"):
                     nm = self.sp.nome_pl(p["id"])
                     if nm and nm != p["nome"]:
@@ -1554,6 +1598,27 @@ class Trabalho:
                         cfg_gravar()
                 log("   🎵 %s: %d músicas" % (p["nome"], len(p["musicas"])))
                 lista.append(p)
+                vivo("pl", k, pronta={"n": p["nome"], "t": ["%d música%s" % (len(p["musicas"]), "" if len(p["musicas"]) == 1 else "s")]})
+                if progressivo and (k <= 3 or k % 4 == 0):
+                    muda(playlists=montar_playlists(lista))
+                    marcar_situacao(self.pasta)
+            for p in pls[len(lista):]:           # parou no meio: o resto vem da leitura de antes
+                if (velhas.get(p["id"]) or {}).get("musicas"):
+                    lista.append(dict(p, musicas=velhas[p["id"]]["musicas"]))
+            self.sp._esp = 30
+            for p in vazias:
+                if PARAR.is_set() or economia_bloqueia("ler as playlists"):
+                    break
+                p["musicas"] = self.sp.musicas(p["id"])
+                if p["musicas"]:
+                    log("   🎵 %s: %d músicas" % (p["nome"], len(p["musicas"])))
+            vivo_fim("pl")
+            if len(lista) == len(pls) and any(p["musicas"] for p in lista):
+                try:
+                    PLS_ARQ.write_text(json.dumps({"ts": time.time(), "lista": [
+                        {x: p.get(x) for x in ("id", "nome", "pasta", "musicas")} for p in lista]}, ensure_ascii=False), encoding="utf-8")
+                except Exception:
+                    pass
         if quieto and not lista and EST["playlists"]:
             muda(ocupado="", prog=None)
             log("⚠ O Spotify não respondeu agora; tento de novo na próxima.")
@@ -1637,6 +1702,7 @@ class Trabalho:
                 tique()
                 muda(ocupado="Baixando %d de %d" % (k, len(fila)),
                      prog={"feito": k - 1, "total": len(fila), "atual": "%s — %s" % (m["artista"], m["titulo"])})
+                vivo("baixa", k - 1, len(fila), "%s - %s" % (m["artista"], m["titulo"]))
                 base = base_da(self.pasta, pl["nome"], m)
                 base.parent.mkdir(parents=True, exist_ok=True)
                 with TRAVA:
@@ -1681,9 +1747,11 @@ class Trabalho:
                         pl["tem"] = sum(1 for x in pl["musicas"] if x["st"] == "tem")
                 sim = {"ok": "✔", "copiada": "✔", "nao_achou": "✖ não achei", "erro": "⚠"}.get(sit, sit)
                 log("%s %s — %s  %s" % (sim, m["artista"], m["titulo"], det))
+                vivo("baixa", k, len(fila), "", pronta={"n": "%s - %s" % (m["artista"], m["titulo"]), "t": [pl["nome"]], "x": sit not in ("ok", "copiada")})
                 if not outra:
                     pausa()
         muda(ocupado="", prog=None)
+        vivo_fim("baixa")
         cfg_gravar()
         log("🏁 %d baixadas · %d copiadas · %d não achei · %d erro" % (tot["ok"], tot["copiada"], tot["nao_achou"], tot["erro"]))
 
@@ -1815,6 +1883,7 @@ class Trabalho:
                 cfg_gravar()
         finally:
             muda(arr=None)
+            vivo_fim("arr")
         muda(varrRel=relatorio_mac(self.pasta))
 
     def arrumar_outras(self, modo=None, continua=False):
@@ -1871,6 +1940,8 @@ class Trabalho:
             muda(ocupado="Arrumando as do Mac: %d de %d" % (i, len(sobra)), prog={"feito": i - 1, "total": len(sobra)},
                  arr={"fase": "Arrumando", "feito": i - 1, "total": len(sobra), "ini": t_ini, "ok": n_ok, "bp": n_bp,
                       "atual": Path(a["p"]).name, "bpOff": falhas >= 5})
+            vivo("arr", i - 1, len(sobra), Path(a["p"]).name, ok=n_ok, bp=n_bp, bpOff=falhas >= 5)
+            era = Path(a["p"]).name
             self.mj_tick() if self.mj else None
             art, tit = (a.get("a") or "").strip(), (a.get("t") or "").strip()
             if not tit:
@@ -1929,6 +2000,7 @@ class Trabalho:
                 bib_marca(a)
                 avisa_sets(final, final)
                 n_ok += 1
+                vivo("arr", i, ok=n_ok, bp=n_bp, pronta={"n": nome, "t": tags_vivo(info, a), "ok": bool(info)})
                 continue
             k = 2
             while final.exists():
@@ -1950,6 +2022,7 @@ class Trabalho:
             bib_marca(a)
             avisa_sets(de, final)
             n_ok += 1
+            vivo("arr", i, ok=n_ok, bp=n_bp, ren=len(rodada["mov"]), pronta={"o": era, "n": final.stem, "t": tags_vivo(info, a), "ok": bool(info)})
         ARRUMA_ARQ.write_text(json.dumps(reg, ensure_ascii=False), encoding="utf-8")
         BP_ARQ.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
         bib_salvar()
@@ -2033,6 +2106,11 @@ class Trabalho:
             self.sp = Spotify(self.ctx)
             self.mj = MuzJet(self.ctx, DIAG)
             TICK[0] = self.mj_tick
+            if not EST["playlists"] and not self.a.csv:      # v3.37: as playlists de antes aparecem na hora
+                v = pls_ler()
+                if v:
+                    muda(playlists=montar_playlists([dict(x, pasta=x.get("pasta") or "") for x in v]))
+                    marcar_situacao(self.pasta)
             try:
                 muda(muzjet="entrando")
                 self.mj.abrir_fundo()
@@ -2133,6 +2211,8 @@ class Trabalho:
             except Exception as e:
                 log("⚠ %s" % e)
                 muda(ocupado="", prog=None)
+                for x in ("arr", "baixa", "pl"):
+                    vivo_fim(x)
 
 
 class Demo(Trabalho):
@@ -2515,6 +2595,7 @@ class Web(BaseHTTPRequestHandler):
             with TRAVA:
                 d = dict(EST)
             d["nova"] = REMOTO["nova"]
+            d["vivo"] = SETS_MOD.vivos() if SETS_MOD is not None else {}
             if self._local() and FECHA_J:
                 d["fechaj"] = list(FECHA_J)
             try:      # v3.25: espaço livre no disco (pra previsão do tamanho)

@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "3.44"
+VERSAO = "3.45"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -1992,6 +1992,15 @@ def mata_navegador(seg=5):
                 out |= {int(v) for v in q.split() if v.isdigit() and int(v) != os.getpid()}
             except Exception:
                 pass
+        # v3.45: ao ligar, o Mac reabre sozinho o navegador que ficou aberto — sem nenhuma das opções acima.
+        # É o que vem com o BPM Hunter (pasta ms-playwright), aberto "pelado": não serve pra nada, fecha também.
+        try:
+            for ln in subprocess.run(["ps", "-axww", "-o", "pid=,command="], capture_output=True, text=True, timeout=5).stdout.splitlines():
+                mt = re.match(r"\s*(\d+)\s+(/.*/ms-playwright/chromium-\d+/.*\.app/Contents/MacOS/[^/]+?)\s*$", ln)
+                if mt and " --" not in mt.group(2):
+                    out.add(int(mt.group(1)))
+        except Exception:
+            pass
         return out
     def manda(sinal):
         for v in vivos():

@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "3.33"
+VERSAO = "3.34"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -1091,6 +1091,8 @@ def mover_do_mac(origem, base, m, pasta_bpm):
         shutil.move(str(origem), str(final))
         a["p"] = str(final)  # a próxima playlist com a mesma música acha aqui e só faz o link
     gravar_tags(final, m["artista"].split(",")[0].strip(), titulo)
+    if not ja_no_bpm:
+        avisa_sets(origem, final)
     return final
 
 
@@ -1252,6 +1254,21 @@ def varredura_mac(pasta):
         log("⚠ Não consegui olhar o Mac: %s" % e)
     finally:
         VARR_TR.release()
+
+
+def avisa_sets(orig, final):
+    """v3.34: a música mudou de nome/etiqueta: o 🎛 Sets leva BPM, hot cues, estrelas e os sets junto."""
+    if SETS_MOD is not None:
+        SETS_MOD.renomeou(orig, final)
+
+
+def bib_marca(a):
+    """v3.34: tamanho e data novos depois de mexer na etiqueta (senão a próxima olhada esquecia que já arrumou)."""
+    try:
+        st = os.stat(a["p"])
+        a["s"], a["m"] = st.st_size, int(st.st_mtime)
+    except Exception:
+        pass
 
 
 def bib_salvar():
@@ -1764,20 +1781,25 @@ class Trabalho:
         if SETS_MOD is not None:
             threading.Thread(target=SETS_MOD.ler_biblioteca, daemon=True).start()
 
-    def autorizar(self, modo):
+    def autorizar(self, modo, continua=False):
         """v3.18: autorizou — 1º as que estão nas playlists do Spotify (se tiver), depois as outras."""
-        EST["varr"].update(ok=time.time(), modo=modo)
+        # v3.34: "pend" = falta terminar. Fechou/atualizou no meio? Continua sozinho na próxima abertura.
+        EST["varr"].update(ok=time.time(), modo=modo, pend=modo)
         cfg_gravar()
         muda(arr={"fase": "Começando…", "feito": 0, "total": 0, "ini": time.time()})
         if EST["playlists"] and modo == "juntar":
             self.organizar(baixar_depois=False)
         try:
-            self.arrumar_outras(modo)
+            r = self.arrumar_outras(modo, continua)
+            if not FECHAR.is_set():
+                EST["varr"].pop("pend", None)
+                EST["varr"]["fim"] = dict(r or {}, ts=time.time(), parou=PARAR.is_set())
+                cfg_gravar()
         finally:
             muda(arr=None)
         muda(varrRel=relatorio_mac(self.pasta))
 
-    def arrumar_outras(self, modo=None):
+    def arrumar_outras(self, modo=None, continua=False):
         """v3.18: as músicas do Mac que NÃO estão em playlist do Spotify: procura no Beatport,
         renomeia (Artista - Música (Mix)), põe gênero/data/gravadora/BPM/tom e move pra
         Música › BPM Hunter › Do Mac (aí o 🎛 Sets mede e usa). Guarda de onde veio (↩ desfazer)."""
@@ -1792,10 +1814,14 @@ class Trabalho:
         bpm = str(Path(self.pasta).resolve())
         sobra = [a for a in BIB["arqs"] if not str(Path(a["p"]).resolve()).startswith(bpm)
                  and os.path.exists(a["p"]) and not NAO_MEXER.search(a["p"])]
+        ja = [a for a in sobra if a.get("ok") and (a.get("bp") or continua)]   # v3.34: não refaz as que já ficaram prontas
+        if ja:
+            log("   %d já estavam prontas — faço só as outras %d." % (len(ja), len(sobra) - len(ja)))
+            sobra = [a for a in sobra if not (a.get("ok") and (a.get("bp") or continua))]
         if not sobra:
-            log("✔ Não sobrou música no Mac fora das playlists.")
+            log("✔ Todas as músicas do Mac já estão arrumadas.")
             muda(ocupado="", prog=None)
-            return
+            return {"n": 0, "ok": 0, "bp": 0, "ja": len(ja)}
         try:
             cache = json.loads(BP_ARQ.read_text(encoding="utf-8"))
         except Exception:
@@ -1804,8 +1830,11 @@ class Trabalho:
             reg = json.loads(ARRUMA_ARQ.read_text(encoding="utf-8"))
         except Exception:
             reg = {"rodadas": []}
-        rodada = {"ts": time.time(), "mov": []}
-        reg["rodadas"].append(rodada)
+        if continua and reg["rodadas"]:
+            rodada = reg["rodadas"][-1]           # v3.34: é a mesma arrumação (o ↩ desfaz inteira)
+        else:
+            rodada = {"ts": time.time(), "mov": []}
+            reg["rodadas"].append(rodada)
         juntar = modo == "juntar"
         if juntar:
             Path(self.pasta, PASTA_DO_MAC).mkdir(parents=True, exist_ok=True)
@@ -1817,6 +1846,10 @@ class Trabalho:
             if PARAR.is_set() or FECHAR.is_set():
                 log("⏹ Parei. Clique de novo pra continuar de onde parou.")
                 break
+            if i % 20 == 0:                       # v3.34: guarda o andamento sempre (não só quando muda o nome)
+                ARRUMA_ARQ.write_text(json.dumps(reg, ensure_ascii=False), encoding="utf-8")
+                BP_ARQ.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
+                bib_salvar()
             muda(ocupado="Arrumando as do Mac: %d de %d" % (i, len(sobra)), prog={"feito": i - 1, "total": len(sobra)},
                  arr={"fase": "Arrumando", "feito": i - 1, "total": len(sobra), "ini": t_ini, "ok": n_ok, "bp": n_bp,
                       "atual": Path(a["p"]).name, "bpOff": falhas >= 5})
@@ -1872,6 +1905,11 @@ class Trabalho:
             if str(final) == a["p"] or (final.exists() and os.path.samefile(final, a["p"])):
                 gravar_tags_bp(final, art_n.split(",")[0].strip() if art_n else "", tit_n, info)   # nome já certo: só as etiquetas
                 a["ok"] = 1
+                if info:
+                    a["bp"] = 1
+                    a["d"], a["g"] = info.get("data") or a.get("d", ""), info.get("genero") or a.get("g", "")
+                bib_marca(a)
+                avisa_sets(final, final)
                 n_ok += 1
                 continue
             k = 2
@@ -1883,16 +1921,17 @@ class Trabalho:
             except Exception as e:
                 log("   ⚠ não movi %s (%s)" % (Path(a["p"]).name, e))
                 continue
-            rodada["mov"].append([a["p"], str(final)])
+            de = a["p"]
+            rodada["mov"].append([de, str(final)])
             a["p"], a["ok"] = str(final), 1
             a["a"], a["t"] = art_n or a.get("a"), tit_n
             if info:
+                a["bp"] = 1
                 a["d"], a["g"] = info.get("data") or a.get("d", ""), info.get("genero") or a.get("g", "")
             gravar_tags_bp(final, art_n.split(",")[0].strip() if art_n else "", tit_n, info)
+            bib_marca(a)
+            avisa_sets(de, final)
             n_ok += 1
-            if n_ok % 20 == 0:
-                ARRUMA_ARQ.write_text(json.dumps(reg, ensure_ascii=False), encoding="utf-8")
-                BP_ARQ.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
         ARRUMA_ARQ.write_text(json.dumps(reg, ensure_ascii=False), encoding="utf-8")
         BP_ARQ.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
         bib_salvar()
@@ -1901,6 +1940,7 @@ class Trabalho:
             n_ok, n_bp, ("Estão em Música › BPM Hunter › %s." % PASTA_DO_MAC) if juntar else "Cada uma ficou na pasta onde estava."))
         if SETS_MOD is not None:
             threading.Thread(target=SETS_MOD.ler_biblioteca, daemon=True).start()
+        return {"n": len(sobra), "ok": n_ok, "bp": n_bp, "ja": len(ja)}
 
     def desarrumar(self):
         """↩ Devolve os arquivos da última arrumação pro lugar e nome de antes."""
@@ -1921,6 +1961,7 @@ class Trabalho:
                 if os.path.exists(novo) and not os.path.exists(orig):
                     Path(orig).parent.mkdir(parents=True, exist_ok=True)
                     shutil.move(novo, orig)
+                    avisa_sets(novo, orig)
                     n += 1
             except Exception:
                 pass
@@ -1994,6 +2035,9 @@ class Trabalho:
                     muda(varrRel=relatorio_mac(self.pasta))
                 elif bib_carregar():
                     muda(varrRel=relatorio_mac(self.pasta))
+                if EST["varr"].get("pend"):       # v3.34: fechou no meio da arrumação = continua de onde parou
+                    log("▶ Continuando a arrumação das músicas do Mac de onde parou.")
+                    self.autorizar(EST["varr"]["pend"], continua=True)
                 if EST["auto"]:
                     log("🤖 Automático ligado: baixando o que falta e conferindo o Spotify a cada %d min." % EST["intervalo"])
                     self.rodada_auto()
@@ -2030,7 +2074,7 @@ class Trabalho:
                     PARAR.clear()
                     self.organizar()
                 elif ac == "arrumar":
-                    self.arrumar_outras(c.get("modo"))
+                    self.autorizar(c.get("modo") or EST["varr"].get("modo") or "lugar")   # v3.34: antes o quadro "Arrumando" ficava preso depois de acabar
                 elif ac == "varr_nao":
                     EST["varr"]["nao"] = time.time()
                     cfg_gravar()
@@ -2691,6 +2735,9 @@ class Web(BaseHTTPRequestHandler):
         elif ac in ("autorizar", "arrumar") and EST.get("ocupado"):
             log("⏳ Vou arrumar assim que terminar o que estou fazendo agora (%s)." % EST["ocupado"])
             muda(arr={"fila": 1, "antes": EST["ocupado"]})   # v3.20: o painel mostra que está na fila
+            EST["varr"].update(ok=EST["varr"].get("ok") or time.time(), modo=c.get("modo") or EST["varr"].get("modo") or "lugar")
+            EST["varr"]["pend"] = EST["varr"]["modo"]     # v3.34: se fechar antes de começar, não se perde
+            cfg_gravar()
             CMDS.put(c)
         elif ac == "atualizar_app":
             if not atualizar_app():

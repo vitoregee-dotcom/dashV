@@ -447,6 +447,45 @@ def energia_escala():
     return esc
 
 
+# ---------------------------------------------------------------- v3.37: 👀 trabalhando ao vivo
+# "e se mostrasse as tracks sendo renomeadas, tipo o sistema trabalhando" — cada trabalho conta aqui o que
+# está fazendo (feito/total/atual) e as últimas prontas; o painel anima.
+VIVO = {}
+_VIVO_N = [0]
+_VIVO_TR = threading.Lock()
+
+
+def vivo(k, feito=None, total=None, atual=None, pronta=None, **mais):
+    """pronta = {"o": como era, "n": como ficou, "t": [etiquetas], "ok": achou no Beatport}"""
+    with _VIVO_TR:
+        v = VIVO.setdefault(k, {"feito": 0, "total": 0, "atual": "", "ini": time.time(), "ult": []})
+        v["ts"] = time.time()
+        if feito is not None:
+            v["feito"] = feito
+        if total is not None:
+            v["total"] = total
+        if atual is not None:
+            v["atual"] = atual
+        v.update(mais)
+        if pronta:
+            _VIVO_N[0] += 1
+            v["ult"] = [dict(pronta, k=_VIVO_N[0])] + v["ult"][:5]
+
+
+def vivo_fim(k):
+    with _VIVO_TR:
+        VIVO.pop(k, None)
+
+
+def vivos():
+    with _VIVO_TR:
+        return {k: dict(v) for k, v in VIVO.items() if time.time() - v.get("ts", 0) < 900}
+
+
+def _hms(s):
+    return "%d:%02d" % (int(s) // 60, int(s) % 60)
+
+
 def _laco():
     """Fica rodando: relê a biblioteca a cada 5 min e mede o que falta (BPM/tom/energia)."""
     time.sleep(8)
@@ -470,11 +509,13 @@ def _laco():
                 log("🎛 Medindo BPM, tom e energia de %d músicas (só na 1ª vez, roda sozinho)…" % len(falta))
                 for n, (k, p, d) in enumerate(falta):
                     ST["analise"] = os.path.basename(p)
+                    vivo("bpm", n, len(falta), os.path.basename(p))
                     try:
                         bpm, tom, enb = analisar_faixa(p, d)
                         with TR:
                             if k in DB:
                                 DB[k].update(bpm=bpm, tom=tom, enB=enb)
+                        vivo("bpm", n + 1, pronta={"n": os.path.splitext(os.path.basename(p))[0], "t": ["%d BPM" % round(bpm or 0), str(tom or "")]})
                     except Exception as e:
                         with TR:
                             if k in DB:
@@ -486,6 +527,7 @@ def _laco():
                         break
                 gravar()
                 ST["analise"] = ""
+                vivo_fim("bpm")
                 if not VOCAL_PEDIDO.is_set():
                     log("✔ BPM, tom e energia medidos.")
             if VOCAL_PEDIDO.is_set():
@@ -581,11 +623,13 @@ def marcar_cues():
             log("⏹ Parei os hot cues. Clique de novo pra continuar de onde parou.")
             break
         ST["cue"] = os.path.basename(p)
+        vivo("cue", i, len(falta), os.path.basename(p))
         try:
             cs = achar_cues(p, bpm)
             with TR:
                 if k in DB:
                     DB[k]["cues"] = cs
+            vivo("cue", i + 1, pronta={"n": os.path.splitext(os.path.basename(p))[0], "c": [[c["n"], CUE_NOMES[c["n"]], _hms(c["t"])] for c in cs]})
         except Exception as e:
             with TR:
                 if k in DB:
@@ -595,6 +639,7 @@ def marcar_cues():
             gravar()
             rekordbox_xml()
     ST["cue"] = ""
+    vivo_fim("cue")
     gravar()
     rekordbox_xml()
     log("✔ Hot cues marcados — no Rekordbox, puxe as músicas do \"rekordbox xml\" pra coleção e eles vêm junto.")

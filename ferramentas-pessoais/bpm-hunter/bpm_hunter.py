@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "3.38"
+VERSAO = "3.39"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -89,7 +89,7 @@ PAUSA = threading.Event()   # v3.38: "Fazer agora": para o que está fazendo, fa
 class Fila:
     """v3.38: a fila de trabalhos, que dá pra ver e mudar a ordem no painel."""
     NOMES = {"atualizar": "Ler as playlists do Spotify", "organizar": "Procurar no Mac as músicas das playlists",
-             "arrumar": "Arrumar as músicas do Mac", "autorizar": "Arrumar as músicas do Mac", "desarrumar": "Desfazer a arrumação",
+             "arrumar": "Arrumar as músicas do Mac", "autorizar": "Arrumar as músicas do Mac", "desarrumar": "Desfazer a arrumação", "consertar": "Devolver os artistas e as versões",
              "conferir": "Conferir a pasta", "baixar": "Baixar músicas", "baixa_auto": "Baixar o que falta (automático)",
              "radar": "Olhar o Radar", "radar_baixar": "Baixar do Radar", "agora": "Conferir o Spotify e baixar o novo", "varredura": "Olhar as músicas do Mac"}
 
@@ -148,7 +148,7 @@ class Fila:
 
 
 CMDS = Fila()
-CONTINUA = ("atualizar", "arrumar", "autorizar", "baixar", "baixa_auto", "organizar", "agora")     # dá pra pausar e continuar depois
+CONTINUA = ("atualizar", "arrumar", "autorizar", "baixar", "baixa_auto", "organizar", "agora", "consertar")     # dá pra pausar e continuar depois
 PARAR = threading.Event()
 FECHAR = threading.Event()
 
@@ -898,7 +898,7 @@ class MuzJet:
                 self.salvar_diag("clique-sem-download " + tit)
                 return "erro", "cliquei mas não veio arquivo"
         ext = Path(d.suggested_filename or "").suffix or ".mp3"
-        final = destino_base.with_suffix(ext)
+        final = com_ext(destino_base, ext)
         d.save_as(str(final))
         return "ok", "%s (%.0f%%)" % (final.name, nota_m * 100)
 
@@ -908,32 +908,70 @@ class MuzJet:
 EXTS = (".mp3", ".wav", ".aiff", ".aif", ".flac", ".m4a", ".zip")
 
 
+def nome_faixa(art, tit):
+    """v3.39: 'Artista 1, Artista 2 - Música (versão)' com TODOS os artistas. Só corta artista se o nome passar do limite."""
+    L = [x.strip() for x in (art or "").split(",") if x.strip()]
+    while len(L) > 1 and len("%s - %s" % (", ".join(L), tit)) > 150:
+        L.pop()
+    return nome_arquivo("%s - %s" % (", ".join(L), tit) if L else tit)
+
+
+def com_ext(base, e):
+    """v3.39: o .with_suffix do Python cortava nome com ponto ('X feat. Y - Som' virava 'X feat')."""
+    return base.parent / (base.name + e)
+
+
 def base_da(pasta, pl_nome, m):
-    return pasta / nome_arquivo(pl_nome) / nome_arquivo("%s - %s" % (m["artista"].split(",")[0], m["titulo"]))
+    return pasta / nome_arquivo(pl_nome) / nome_faixa(m["artista"], m["titulo"])
 
 
-def arquivo_de(base):
-    for e in EXTS:
-        if base.with_suffix(e).exists():
-            return base.with_suffix(e)
-    return None
+def _lista_pasta(d, cache=None):
+    if cache is not None and d in cache:
+        return cache[d]
+    try:
+        L = [f for f in os.listdir(d) if f.lower().endswith(EXTS) and not f.startswith("._")]
+    except Exception:
+        L = []
+    if cache is not None:
+        cache[d] = L
+    return L
+
+
+def _bate(f, base):
+    """O arquivo é essa música? Vale o nome de hoje, o de antes (só o 1º artista) e com a versão no fim (Edit, Remix…)."""
+    st = os.path.splitext(f)[0]
+    nomes = [base.name]
+    if " - " in base.name:
+        a, t = base.name.split(" - ", 1)
+        nomes.append(nome_arquivo("%s - %s" % (a.split(",")[0], t)))
+    return any(st == n or (st.startswith(n + " (") and st.endswith(")")) for n in nomes)
+
+
+def arquivo_de(base, cache=None):
+    L = [f for f in _lista_pasta(base.parent, cache) if _bate(f, base)]
+    return base.parent / min(L, key=len) if L else None
 
 
 def acha_em_outra(pasta, base):
     """A mesma música já baixada em outra playlist? (aí só copia)"""
-    for e in EXTS:
-        for f in pasta.glob("*/" + base.name + e):
-            if f.parent != base.parent:
-                return f
+    try:
+        ds = [d for d in Path(pasta).iterdir() if d.is_dir() and d != base.parent]
+    except Exception:
+        ds = []
+    for d in ds:
+        f = arquivo_de(d / base.name)
+        if f:
+            return f
     return None
 
 
 def marcar_situacao(pasta):
+    cache = {}
     with TRAVA:
         for pl in EST["playlists"]:
             tem = 0
             for m in pl["musicas"]:
-                f = arquivo_de(base_da(pasta, pl["nome"], m))
+                f = arquivo_de(base_da(pasta, pl["nome"], m), cache)
                 if f:
                     m["st"], m["arq"] = "tem", f.name
                     tem += 1
@@ -1024,7 +1062,19 @@ def limpa_desc(s):
     s = re.sub(r"\s+[-–—|~]+\s*$", "", s)
     s = re.sub(r"^\s*[-–—|~]+\s*", "", s)
     s = re.sub(r"\s{2,}", " ", s).strip(" -–—.,|")
+    s = re.sub(r"([)\]])\s*(?:[6-9]\d|1\d\d)$", r"\1", s)     # v3.39: BPM solto depois da versão: "(Extended Edit) 125"
     return s
+
+
+def junta_art(v):
+    """v3.39: a etiqueta pode ter vários artistas separados (antes só o 1º era lido)."""
+    v = [v] if isinstance(v, str) else list(v or [])
+    L = []
+    for x in v:
+        for y in re.split(r"\s*;\s*|\s+/\s+|\x00", str(x)):
+            if y.strip() and y.strip() not in L:
+                L.append(y.strip())
+    return ", ".join(L)
 
 
 def _tags(f, tudo=False):
@@ -1033,7 +1083,7 @@ def _tags(f, tudo=False):
         t = MF(str(f), easy=True)
         if not t or not t.tags:
             return ("", "", "", "") if tudo else ("", "")
-        a, ti = (t.tags.get("artist") or [""])[0], (t.tags.get("title") or [""])[0]
+        a, ti = junta_art(t.tags.get("artist")), (t.tags.get("title") or [""])[0]
         if tudo:   # v3.18: data e gênero pro relatório da varredura
             return a, ti, str((t.tags.get("originaldate") or t.tags.get("date") or [""])[0] or ""), (t.tags.get("genre") or [""])[0]
         return a, ti
@@ -1141,7 +1191,7 @@ def bib_carregar():
         return False
 
 
-VERSAO_RE = re.compile(r"\b(remix|rmx|edit|bootleg|vip|mashup|flip|rework|dub|acapella|instrumental|extended|radio|club|live)\b", re.I)
+VERSAO_RE = re.compile(r"\b(remix|rmx|edit|bootleg|vip|mashup|flip|rework|dub|acapella|instrumental|extended|radio|club|live|mix|re-?edit|refix|remake|version)\b", re.I)
 
 
 def acha_no_mac_todos(m):
@@ -1210,18 +1260,51 @@ def gravar_tags(f, artista, titulo):
         pass
 
 
-def versao_do_arquivo(a, titulo_sp):
-    """v2.4: 'Extended Mix', 'Remix'… que está no arquivo e não no título do Spotify — fica no nome."""
-    txt = limpa_desc(a.get("t") or "") or limpa_desc(Path(a["p"]).stem)
-    pedacos = re.findall(r"[\(\[]([^)\]]*)[\)\]]", txt)
-    mt = re.search(r"\s-\s([^-]*(mix|remix|rmx|edit|bootleg|vip|rework|dub|version|flip)[^-]*)$", txt, re.I)
-    if mt:
-        pedacos.append(mt.group(1))
-    sp = norm(titulo_sp)
-    for pc in pedacos:
-        if VERSAO_RE.search(pc) and norm(pc) not in sp:
-            return pc.strip()
+VAZIAS_V = {"mix", "version", "original", "the"}
+
+
+def versoes_de(txt, pasta=False):
+    """v3.39: as versões escritas no nome: (Extended Mix), (Fulano Remix), (Nic Edit)… e ' - Fulano Edit' no fim."""
+    txt = limpa_desc(txt)
+    out = [x for x in re.findall(r"[\(\[]([^()\[\]]*)[\)\]]", txt) if VERSAO_RE.search(x)]
+    mt = re.search(r"\s-\s([^-()]*\b(mix|remix|rmx|edit|bootleg|vip|rework|dub|version|flip)\b[^-()]*)$", txt, re.I)
+    if mt and (not pasta or txt[:mt.start()].count(" - ")):       # no nome do arquivo, o 1º " - " separa artista e música
+        out.append(mt.group(1))
+    return [x.strip() for x in out if x.strip()]
+
+
+def pv(v):
+    return set(norm(v).split()) - VAZIAS_V
+
+
+def versao_do_arquivo(a, titulo_sp, antes=()):
+    """v2.4: 'Extended Mix', 'Remix', 'Edit'… que está no arquivo e não no título — fica no nome.
+    v3.39: olha a etiqueta, o nome do arquivo E o nome que ele tinha antes de arrumar."""
+    tem = set(norm(titulo_sp).split())
+    for txt, arq in [(a.get("t") or "", False), (Path(a["p"]).stem, True)] + [(x, True) for x in antes]:
+        for v in versoes_de(txt, arq):
+            if pv(v) and not pv(v) <= tem:
+                return v
     return ""
+
+
+def artistas_de(a, antes=()):
+    """v3.39: TODOS os artistas. A etiqueta às vezes só tem o 1º; se o nome do arquivo (o de hoje ou o de antes
+    de arrumar) tem esse mesmo artista e mais outros, vale o do nome."""
+    art = junta_art(limpa_desc(a.get("a") or ""))
+    base, melhor = set(norm(art).split()), art
+    if not base:
+        return art
+    n = len([x for x in art.split(",") if x.strip()])
+    for x in [Path(a["p"]).stem] + list(antes):
+        x = limpa_desc(x)
+        if " - " not in x:
+            continue
+        cand = x.split(" - ", 1)[0].strip()
+        q = len([y for y in re.split(r",|\s&\s|\s(?:feat\.?|ft\.?|vs\.?|x)\s", cand, flags=re.I) if y.strip()])
+        if q > n and base <= set(norm(cand).split()):
+            melhor, n = cand, q
+    return melhor
 
 
 def mover_do_mac(origem, base, m, pasta_bpm):
@@ -1233,9 +1316,9 @@ def mover_do_mac(origem, base, m, pasta_bpm):
     v = versao_do_arquivo(a, titulo)
     if v:
         titulo = "%s (%s)" % (titulo, v)
-        base = base.parent / nome_arquivo("%s - %s" % (m["artista"].split(",")[0], titulo))
+        base = base.parent / nome_faixa(m["artista"], titulo)
     ext = origem.suffix.lower() if origem.suffix.lower() != ".aif" else ".aiff"
-    final = base.with_suffix(ext)
+    final = com_ext(base, ext)
     base.parent.mkdir(parents=True, exist_ok=True)
     if final.exists():
         return final
@@ -1248,7 +1331,7 @@ def mover_do_mac(origem, base, m, pasta_bpm):
     else:
         shutil.move(str(origem), str(final))
         a["p"] = str(final)  # a próxima playlist com a mesma música acha aqui e só faz o link
-    gravar_tags(final, m["artista"].split(",")[0].strip(), titulo)
+    gravar_tags(final, m["artista"].strip(), titulo)
     if not ja_no_bpm:
         avisa_sets(origem, final)
     return final
@@ -1337,13 +1420,35 @@ def _bp_faixas(dado):
     return res
 
 
+_ANTES = {"m": None, "d": {}}
+
+
+def nomes_antes(p):
+    """v3.39: os nomes que o arquivo tinha antes de eu arrumar (pelo registro do ↩ Desfazer)."""
+    try:
+        m = ARRUMA_ARQ.stat().st_mtime
+    except Exception:
+        return []
+    if m != _ANTES["m"]:
+        d = {}
+        try:
+            for rd in json.loads(ARRUMA_ARQ.read_text(encoding="utf-8"))["rodadas"]:
+                for orig, novo in rd.get("mov") or []:
+                    d[novo] = d.pop(orig, []) + [Path(orig).stem]
+        except Exception:
+            pass
+        _ANTES.update(m=m, d=d)
+    return _ANTES["d"].get(p) or []
+
+
 def nome_limpo_de(a):
     """O nome que o arquivo deveria ter: 'Artista - Música (versão)'."""
-    art, tit = (a.get("a") or "").strip(), (a.get("t") or "").strip() or limpa_desc(Path(a["p"]).stem)
-    v = versao_do_arquivo(a, tit)
-    if v and norm(v) not in norm(tit):
+    antes = nomes_antes(a["p"])
+    art, tit = artistas_de(a, antes), limpa_desc(a.get("t") or "") or limpa_desc(Path(a["p"]).stem)
+    v = versao_do_arquivo(a, tit, antes)
+    if v:
         tit = "%s (%s)" % (tit, v)
-    return nome_arquivo(("%s - %s" % (art, tit)) if art else tit) or Path(a["p"]).stem
+    return nome_faixa(art, tit) or Path(a["p"]).stem
 
 
 def relatorio_mac(pasta_bpm):
@@ -1853,7 +1958,7 @@ class Trabalho:
                 do_mac = todos_mac[0] if todos_mac else None
                 if outra:
                     import shutil
-                    shutil.copy2(outra, base.with_suffix(outra.suffix))
+                    shutil.copy2(outra, base.parent / outra.name)      # v3.39: fica com a versão (Edit, Remix…) no nome
                     sit, det = "copiada", "copiei de “%s”" % outra.parent.name
                 elif do_mac:
                     org = do_mac.parent.name
@@ -2083,7 +2188,8 @@ class Trabalho:
             vivo("arr", i - 1, len(sobra), Path(a["p"]).name, ok=n_ok, bp=n_bp, bpOff=falhas >= 5)
             era = Path(a["p"]).name
             self.mj_tick() if self.mj else None
-            art, tit = (a.get("a") or "").strip(), (a.get("t") or "").strip()
+            antes = nomes_antes(a["p"])
+            art, tit = artistas_de(a, antes), limpa_desc(a.get("t") or "")
             if not tit:
                 tit = limpa_desc(Path(a["p"]).stem)
             busca = ("%s %s" % (art.split(",")[0], limpa_titulo(tit))).strip()
@@ -2110,29 +2216,33 @@ class Trabalho:
                     n = nota(txt, tit, art or " ".join(r["artistas"]))
                     vf = set(w.lower() for w in VERSAO_RE.findall(tit + " " + Path(a["p"]).stem))
                     vb = set(w.lower() for w in VERSAO_RE.findall(r["mix"]))
-                    if vf - {"extended", "radio", "club", "original"} and not (vf - {"extended", "radio", "club", "original"}) & vb:
-                        n -= 0.2                  # o arquivo é um Remix/Dub e o Beatport achou outra versão
+                    fr = {"extended", "radio", "club", "original", "mix", "version"}
+                    va = versao_do_arquivo(a, "", antes)
+                    if (vf - fr and not (vf - fr) & vb) or (pv(va) - fr and not pv(va) - {"extended"} <= set(norm(txt).split())):
+                        continue                  # v3.39: o arquivo é um Edit/Remix/Dub e o Beatport achou outra versão: não vale
                     if n > nm:
                         melhor, nm = r, n
                 if melhor and nm >= 0.72:
                     info = melhor
             if info:
-                art_n = ", ".join(info["artistas"][:3])
+                art_n = ", ".join(info["artistas"])
+                if len(art.split(",")) > len(info["artistas"]):
+                    art_n = art
                 mix = info["mix"].strip()
                 tit_n = info["nome"] + (" (%s)" % mix if mix and mix.lower() != "original mix" else "")
                 n_bp += 1
             else:
                 art_n, tit_n = art, tit
-                v = versao_do_arquivo(a, tit)
-                if v and norm(v) not in norm(tit_n):
-                    tit_n = "%s (%s)" % (tit_n, v)
-            nome = nome_arquivo(("%s - %s" % (art_n, tit_n)) if art_n else tit_n) or Path(a["p"]).stem
+            v = versao_do_arquivo(a, tit_n, antes)       # v3.39: Edit/Remix/Extended do arquivo nunca some
+            if v:
+                tit_n = "%s (%s)" % (tit_n, v)
+            nome = nome_faixa(art_n, tit_n) or Path(a["p"]).stem
             destino = Path(self.pasta) / PASTA_DO_MAC if juntar else Path(a["p"]).parent
             ext = Path(a["p"]).suffix.lower()
             ext = ".aiff" if ext == ".aif" else ext
             final = destino / (nome + ext)
             if str(final) == a["p"] or (final.exists() and os.path.samefile(final, a["p"])):
-                gravar_tags_bp(final, art_n.split(",")[0].strip() if art_n else "", tit_n, info)   # nome já certo: só as etiquetas
+                gravar_tags_bp(final, art_n, tit_n, info)   # nome já certo: só as etiquetas
                 a["ok"] = 1
                 if info:
                     a["bp"] = 1
@@ -2158,7 +2268,7 @@ class Trabalho:
             if info:
                 a["bp"] = 1
                 a["d"], a["g"] = info.get("data") or a.get("d", ""), info.get("genero") or a.get("g", "")
-            gravar_tags_bp(final, art_n.split(",")[0].strip() if art_n else "", tit_n, info)
+            gravar_tags_bp(final, art_n, tit_n, info)
             bib_marca(a)
             avisa_sets(de, final)
             n_ok += 1
@@ -2172,6 +2282,82 @@ class Trabalho:
         if SETS_MOD is not None:
             threading.Thread(target=SETS_MOD.ler_biblioteca, daemon=True).start()
         return {"n": len(sobra), "ok": n_ok, "bp": n_bp, "ja": len(ja)}
+
+    def consertar(self):
+        """v3.39: até a 3.38 a etiqueta ficava só com o 1º artista, e arrumar de novo tirava os outros do nome
+        (e podia sumir com Edit/Remix). Volta tudo pelo nome que o arquivo tinha antes. O ↩ Desfazer continua valendo."""
+        import shutil
+        try:
+            reg = json.loads(ARRUMA_ARQ.read_text(encoding="utf-8"))
+        except Exception:
+            reg = {"rodadas": []}
+        par = {}                                   # arquivo de hoje → a linha do registro
+        for rd in reg["rodadas"]:
+            for x in rd.get("mov") or []:
+                par[x[1]] = x
+        bib_carregar()
+        porp = {a["p"]: a for a in BIB["arqs"]}
+        alvo = [p for p in dict.fromkeys(list(par) + [a["p"] for a in BIB["arqs"] if a.get("ok")])
+                if os.path.exists(p) and not NAO_MEXER.search(p)]
+        if alvo:
+            garantir_mutagen()
+        n_nome = n_tag = 0
+        for i, p in enumerate(alvo, 1):
+            if PARAR.is_set() or FECHAR.is_set():
+                break
+            if i % 25 == 1:
+                muda(ocupado="Devolvendo os artistas e as versões: %d de %d" % (i, len(alvo)), prog={"feito": i - 1, "total": len(alvo), "atual": Path(p).name})
+                tique()
+            antes = nomes_antes(p)
+            ta, tt = _tags(p)
+            a = {"p": p, "a": ta or (porp.get(p) or {}).get("a") or "", "t": tt or (porp.get(p) or {}).get("t") or ""}
+            art, tit = artistas_de(a, antes), limpa_desc(a["t"]) or limpa_desc(Path(p).stem)
+            v = versao_do_arquivo(a, tit, antes)
+            if v:
+                tit = "%s (%s)" % (tit, v)
+            if not art or (art == ta and tit == tt and nome_faixa(art, tit) == Path(p).stem):
+                continue
+            final, nome, ext, k = Path(p), nome_faixa(art, tit), Path(p).suffix, 2
+            # só troca o nome se faltava artista ou versão nele
+            falta = not (set(norm(art + " " + v).split()) <= set(norm(Path(p).stem).split()))
+            if falta and nome != Path(p).stem:
+                final = Path(p).parent / (nome + ext)
+                while final.exists():
+                    final = Path(p).parent / ("%s (%d)%s" % (nome, k, ext))
+                    k += 1
+                try:
+                    shutil.move(p, str(final))
+                except Exception:
+                    continue
+                if p in par:
+                    par[p][1] = str(final)
+                else:
+                    if not reg["rodadas"]:
+                        reg["rodadas"].append({"ts": time.time(), "mov": []})
+                    reg["rodadas"][-1]["mov"].append([p, str(final)])
+                n_nome += 1
+            if art != ta or tit != tt:
+                gravar_tags(final, art, tit)
+                n_tag += 1
+            b = porp.get(p)
+            if b:
+                b.update(p=str(final), a=art, t=tit, x=norm("%s %s %s" % (art, tit, Path(final).stem)))
+                bib_marca(b)
+            avisa_sets(p, final)
+            if falta:
+                ARRUMA_ARQ.write_text(json.dumps(reg, ensure_ascii=False), encoding="utf-8")
+        else:
+            EST["varr"]["cons339"] = 1
+            cfg_gravar()
+        _bib_indice()
+        bib_salvar()
+        muda(ocupado="", prog=None)
+        if n_nome or n_tag:
+            log("✔ Artistas e versões de volta: %d etiquetas completadas e %d nomes de arquivo corrigidos." % (n_tag, n_nome))
+        if BIB["arqs"]:
+            muda(varrRel=relatorio_mac(self.pasta))
+        if (n_nome or n_tag) and SETS_MOD is not None:
+            threading.Thread(target=SETS_MOD.ler_biblioteca, daemon=True).start()
 
     def desarrumar(self):
         """↩ Devolve os arquivos da última arrumação pro lugar e nome de antes."""
@@ -2263,6 +2449,8 @@ class Trabalho:
                 else:
                     muda(muzjet="sair")
                     log("💿 MuzJet: entre na sua conta 1x (clique em MuzJet lá em cima). O navegador lembra depois.")
+                if not EST["varr"].get("cons339") and (ARRUMA_ARQ.exists() or BIB_ARQ.exists()):
+                    CMDS.put({"acao": "consertar"})   # v3.39: devolve os artistas/versões que sumiram
                 CMDS.put({"acao": "atualizar"})       # v3.38: tudo pela fila (dá pra mudar a ordem no painel)
                 if not EST["varr"].get("olhou") and not EST["varr"].get("nao"):
                     # v3.18: 1ª vez = PERGUNTA antes de olhar o Mac (cada um organiza de um jeito)
@@ -2327,6 +2515,8 @@ class Trabalho:
                     self.varredura()
                 elif ac == "autorizar":
                     self.autorizar(c.get("modo") or "lugar", continua=bool(c.get("cont")))
+                elif ac == "consertar":
+                    self.consertar()
                 elif ac == "desarrumar":
                     self.desarrumar()
                 elif ac == "conferir":

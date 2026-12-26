@@ -4,9 +4,9 @@
 cd "$(dirname "$0")"
 U=https://raw.githubusercontent.com/vitoregee-dotcom/dashV/main/ferramentas-pessoais/bpm-hunter
 # v3.22: com o repositório privado o endereço de cima deixa de responder; aí baixa do site do PF
-curl -fsSL -m 15 "$U/abrir.command?t=$(date +%s)" -o /dev/null 2>/dev/null || U=https://vitoregee-dotcom.github.io/dashV/ferramentas-pessoais/bpm-hunter
+curl -fsSL -m 6 "$U/abrir.command?t=$(date +%s)" -o /dev/null 2>/dev/null || U=https://vitoregee-dotcom.github.io/dashV/ferramentas-pessoais/bpm-hunter
 # Atualiza este próprio arquivo (se mudou, recomeça com o novo)
-if [ -z "$BPM_NOVO" ] && curl -fsSL "$U/abrir.command?t=$(date +%s)" -o abrir.command.novo 2>/dev/null; then
+if [ -z "$BPM_NOVO" ] && curl -fsSL -m 12 "$U/abrir.command?t=$(date +%s)" -o abrir.command.novo 2>/dev/null; then
   if ! cmp -s abrir.command.novo abrir.command; then mv abrir.command.novo abrir.command; chmod +x abrir.command; BPM_NOVO=1 exec bash abrir.command "$@"; fi
   rm -f abrir.command.novo
 fi
@@ -33,9 +33,11 @@ if [ ! -x .venv/bin/python ] || [ ! -f .venv/.ok ]; then
     || { echo "⚠ Não consegui instalar. Mande um print desta janela pro Claude."; read -p "ENTER pra fechar"; exit 1; }
 fi
 # Pega a versão mais nova sozinho (se não tiver internet, usa a que já está aqui)
+# v3.33: todos ao mesmo tempo e com limite de tempo (internet lenta não segura mais a abertura)
 for f in bpm_hunter.py sets.py radar.py interface.html icone.png icone-p.png; do
-  curl -fsSL "$U/$f?t=$(date +%s)" -o "$f.novo" 2>/dev/null && mv "$f.novo" "$f" || rm -f "$f.novo"
+  ( curl -fsSL -m 12 "$U/$f?t=$(date +%s)" -o "$f.novo" 2>/dev/null && mv "$f.novo" "$f" || rm -f "$f.novo" ) &
 done
+wait
 
 # App: abre o BPM Hunter sem Terminal (roda escondido e abre o painel). Fica em ~/Aplicativos, na Mesa e no Dock.
 D="$(pwd)"; APP="$HOME/Applications/BPM Hunter.app"
@@ -55,8 +57,9 @@ cat > "$APP/Contents/Info.plist" <<PL
 PL
 cat > "$APP/Contents/MacOS/bpmhunter" <<SH
 #!/bin/bash
+{ # (o bloco inteiro é lido antes de rodar: este arquivo é refeito enquanto abre)
 # Já aberto? só mostra o painel.
-if curl -s -m 2 http://127.0.0.1:8765/api/estado >/dev/null 2>&1; then curl -sf -m 5 http://127.0.0.1:8765/api/mostrar >/dev/null 2>&1 || open http://127.0.0.1:8765/; exit 0; fi
+if curl -s -m 8 http://127.0.0.1:8765/api/estado >/dev/null 2>&1; then curl -sf -m 5 http://127.0.0.1:8765/api/mostrar >/dev/null 2>&1 || open http://127.0.0.1:8765/; exit 0; fi
 cd "$D"
 if [ ! -f .venv/.ok ]; then open -a Terminal "$D/abrir.command"; exit 0; fi
 # v3.5: roda pelo launchd (fora do app). Antes o app ficava "aberto" pra sempre e,
@@ -64,11 +67,22 @@ if [ ! -f .venv/.ok ]; then open -a Terminal "$D/abrir.command"; exit 0; fi
 echo "\$(date '+%d/%m %H:%M') ▶ aberto pelo ícone" >> "\$HOME/.bpm-hunter/log.txt"
 PL="\$HOME/Library/LaunchAgents/local.bpmhunter.run.plist"
 launchctl bootout gui/\$(id -u)/local.bpmhunter.run 2>/dev/null
-launchctl bootstrap gui/\$(id -u) "\$PL" 2>/dev/null || { exec bash "$D/abrir.command" --escondido >> "\$HOME/.bpm-hunter/log.txt" 2>&1; }
-for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
-  sleep 1; curl -s -m 1 http://127.0.0.1:8765/api/estado >/dev/null 2>&1 && break
+# v3.33: logo depois de desligar o Mac às vezes recusa a partida por 1 ou 2 segundos: tenta de novo
+OK=0
+for i in 1 2 3 4 5; do
+  launchctl bootstrap gui/\$(id -u) "\$PL" 2>/dev/null && { OK=1; break; }
+  sleep 1
 done
+if [ \$OK = 1 ]; then
+  for i in \$(seq 1 60); do
+    sleep 1; curl -s -m 2 http://127.0.0.1:8765/api/estado >/dev/null 2>&1 && exit 0
+  done
+fi
+# Não subiu de jeito nenhum: abre pelo Terminal, que mostra o que aconteceu (antes ficava quieto)
+echo "\$(date '+%d/%m %H:%M') ⚠ não subiu pelo ícone — abrindo pelo Terminal" >> "\$HOME/.bpm-hunter/log.txt"
+open -a Terminal "$D/abrir.command"
 exit 0
+}
 SH
 chmod +x "$APP/Contents/MacOS/bpmhunter"
 # v3.5: tarefa do launchd que roda o BPM Hunter (o app só dá a partida e fecha)

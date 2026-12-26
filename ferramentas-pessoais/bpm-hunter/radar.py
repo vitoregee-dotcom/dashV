@@ -496,6 +496,10 @@ def bp_faixas(dado):
     return res
 
 
+class Barrado(BaseException):
+    """v3.41: o Beatport pediu "verificação de segurança". Para na hora: não fica tentando de novo."""
+
+
 class Pagina:
     """Uma aba escondida pro Beatport, que guarda também as respostas da API dele."""
     def __init__(self, ctx):
@@ -526,6 +530,12 @@ class Pagina:
         self.resp = []
         pg.goto(url, wait_until="domcontentloaded", timeout=40000)
         time.sleep(espera + random.random() * 1.5)
+        try:
+            tt = pg.title() or ""
+        except Exception:
+            tt = ""
+        if "beatport.com" in url and re.search(r"um momento|just a moment|attention required", tt, re.I):
+            raise Barrado("O Beatport pediu verificação de segurança e não deixou olhar agora. Tento de novo mais tarde.")
         try:
             pg.evaluate("window.scrollTo(0, document.body.scrollHeight/2)")
             time.sleep(1.2)
@@ -789,7 +799,7 @@ def rodar(trab, parar=None, motivo="automático"):
         gravar()
         log("📡 Radar: %d novidades · %d pelo caminho das gravadoras · %d de artistas que você tem." % (novos["novidade"], novos["grav"], novos["art"]))
         avisar_novas()
-    except Exception as e:
+    except (Exception, Barrado) as e:
         R["erro"] = str(e)[:160]
         log("⚠ Radar: %s" % e)
         R["prox"] = time.time() + 3600

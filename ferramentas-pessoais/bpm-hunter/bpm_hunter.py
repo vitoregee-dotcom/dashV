@@ -13,7 +13,7 @@ import argparse, csv, json, os, queue, random, re, subprocess, sys, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSAO = "3.40"
+VERSAO = "3.41"
 AQUI = Path(__file__).resolve().parent
 CASA = Path.home() / ".bpm-hunter"
 PERFIL = CASA / "perfil-navegador"          # guarda os logins (Spotify e MuzJet)
@@ -774,6 +774,7 @@ class MuzJet:
                 self.page.goto(MUZJET, wait_until="domcontentloaded")
         except Exception:
             pass
+        MJ_ESP[0] = not self.logado()
         trazer_chrome()
 
     def entrar(self):
@@ -788,6 +789,7 @@ class MuzJet:
             p.bring_to_front()
         except Exception:
             pass
+        MJ_ESP[0] = True
         trazer_chrome()
         MJ_FRENTE.clear()
         for i in range(1800):
@@ -1420,6 +1422,66 @@ def _bp_faixas(dado):
     return res
 
 
+def _json(url):
+    import urllib.request
+    rq = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
+    return json.loads(urllib.request.urlopen(rq, timeout=12).read().decode("utf-8", "replace"))
+
+
+def catalogo(busca):
+    """v3.41: procura nos catálogos abertos da Deezer e, se não achar, do iTunes (sem abrir página nenhuma).
+    A página do Beatport pedia "verificação de segurança" a cada busca e nunca trazia os dados. None = sem internet."""
+    import urllib.parse
+    q = urllib.parse.quote(busca)
+    out, foi = [], False
+    try:
+        j = _json("https://api.deezer.com/search?limit=8&q=" + q)
+        if "data" in j:
+            foi = True
+            for x in j["data"] or []:
+                v = re.sub(r"^[\(\[]\s*|\s*[\)\]]$", "", (x.get("title_version") or "").strip())
+                v = v if VERSAO_RE.search(v) else ""
+                out.append({"nome": (x.get("title_short") if v else x.get("title")) or x.get("title") or "", "mix": v,
+                            "artistas": [(x.get("artist") or {}).get("name") or ""], "remix": [], "bpm": None, "tom": "",
+                            "genero": "", "data": "", "gravadora": "", "_dz": x.get("id"), "_al": (x.get("album") or {}).get("id")})
+    except Exception:
+        pass
+    if not out:
+        try:
+            out = _itunes(q)
+            foi = True
+        except Exception:
+            pass
+    return out if foi else None
+
+
+def _itunes(q):
+    out = []
+    for x in _json("https://itunes.apple.com/search?media=music&entity=song&limit=8&country=BR&term=" + q).get("results") or []:
+        out.append({"nome": x.get("trackName") or "", "mix": "", "artistas": [x.get("artistName") or ""], "remix": [], "bpm": None, "tom": "",
+                    "genero": x.get("primaryGenreName") or "", "data": str(x.get("releaseDate") or "")[:10], "gravadora": ""})
+    return out
+
+
+def completa(x):
+    """Gênero, data de lançamento e gravadora da música escolhida (só dela, pra não perguntar à toa)."""
+    if x.get("_dz"):
+        try:
+            t = _json("https://api.deezer.com/track/%s" % x["_dz"])
+            al = _json("https://api.deezer.com/album/%s" % (x.get("_al") or (t.get("album") or {}).get("id")))
+            d = str(t.get("release_date") or al.get("release_date") or "")
+            x["data"] = "" if d.startswith("0000") else d
+            x["genero"] = next((g.get("name") for g in ((al.get("genres") or {}).get("data") or []) if g.get("name")), "")
+            x["gravadora"] = al.get("label") or ""
+            ar = [c.get("name") for c in t.get("contributors") or [] if c.get("name")]
+            x["artistas"] = ar or x["artistas"]
+            x.pop("_dz", None)
+            x.pop("_al", None)
+        except Exception:
+            pass
+    return x
+
+
 _ANTES = {"m": None, "d": {}}
 
 
@@ -1565,6 +1627,7 @@ CHROME_PID = [None]
 CHROME_APP = [None]  # v3.2: o .app do navegador do BPM Hunter (pra trazer pra frente sem pedir permissão)
 
 NAV_CTX = [None]
+MJ_ESP = [False]    # v3.41: você clicou em MuzJet e ainda não entrou
 NAV_LOGIN = [0.0]   # v3.16: última vez que precisou mostrar (login / você pediu)
 NAV_EST = [None]    # "min" | "normal"
 NAV_ULT = [0.0]
@@ -1604,6 +1667,19 @@ def nova_guia(ctx):
     """v3.40: guia nova na MESMA janela (o navegador escondido às vezes abria uma janela pra cada site)."""
     base = next((x for x in ctx.pages if not x.is_closed()), None)
     if base is not None:
+        try:
+            cdp = ctx.new_cdp_session(base)
+            try:
+                with ctx.expect_page(timeout=5000) as nv:
+                    cdp.send("Target.createTarget", {"url": "about:blank", "background": True})     # v3.41: atrás, sem trazer a janela
+            finally:
+                cdp.detach()
+            pg = nv.value
+            if janela_de(ctx, pg) == janela_de(ctx, base):
+                return pg
+            pg.close()
+        except Exception:
+            pass
         try:
             with ctx.expect_page(timeout=5000) as nv:
                 base.evaluate("() => { window.open('about:blank', '_blank', 'noopener') }")
@@ -1703,22 +1779,44 @@ def nav_tick(mj=None):
     ctx = NAV_CTX[0]
     if not ctx:
         return
-    precisa = agora - NAV_LOGIN[0] < 25
+    # v3.41: só aparece se VOCÊ pediu (clicou em Spotify, MuzJet ou Entrar em…). Antes ela pulava na tela sozinha
+    # enquanto o MuzJet ainda carregava ou quando abria uma guia nova.
+    pediu = agora - NAV_LOGIN[0]
+    precisa = pediu < 25
     try:
-        for pg in list(ctx.pages):
-            u = pg.url or ""
-            if "accounts.spotify.com" in u or "/login" in u or "/signin" in u or "account.beatport.com" in u or "accounts.google.com" in u:
-                precisa = True
-        if mj is not None and mj.page is not None and not mj.page.is_closed() and not mj.logado():
-            if "muzjet" in (mj.page.url or ""):
+        if not precisa and pediu < 900:
+            for pg in list(ctx.pages):
+                u = pg.url or ""
+                if "accounts.spotify.com" in u or "/login" in u or "/signin" in u or "account.beatport.com" in u or "accounts.google.com" in u:
+                    precisa = True
+            if mj is not None and mj.page is not None and not mj.page.is_closed() and not mj.logado() and MJ_ESP[0]:
                 precisa = True
     except Exception:
         pass
     quer = "normal" if precisa else "minimized"
-    if NAV_EST[0] != quer and nav_janela(quer):
-        if quer == "normal" and NAV_EST[0] == "minimized":
-            trazer_chrome(marcar=False)
+    if quer == "minimized":
+        # confere de verdade: guia nova às vezes traz a janela de volta sem avisar
+        if NAV_EST[0] != quer or janela_aparece(ctx):
+            NAV_EST[0] = quer if nav_janela(quer) else NAV_EST[0]
+    elif NAV_EST[0] != quer and nav_janela(quer):
         NAV_EST[0] = quer
+
+
+def janela_aparece(ctx):
+    vis = set()
+    for pg in list(ctx.pages):
+        try:
+            cdp = ctx.new_cdp_session(pg)
+            try:
+                w = cdp.send("Browser.getWindowForTarget")
+                if w["windowId"] not in vis and w["bounds"].get("windowState") != "minimized":
+                    return True
+                vis.add(w["windowId"])
+            finally:
+                cdp.detach()
+        except Exception:
+            pass
+    return False
 
 
 def trazer_chrome(marcar=True):
@@ -1960,7 +2058,7 @@ class Trabalho:
         for pl in ordem_playlists(EST["playlists"]):
             if ids and pl["id"] not in ids:
                 continue
-            if auto and pl["id"] in EST["ignorar"]:
+            if not ids and pl["id"] in EST["ignorar"]:      # v3.41: chavinha desligada = não baixa, nem no "Baixar tudo"
                 continue
             for m in pl["musicas"]:
                 if m["st"] not in ("falta", "nao_achou", "erro"):
@@ -1984,6 +2082,10 @@ class Trabalho:
         if not fila:
             if not auto:
                 log("Nada pra baixar aí — já tem tudo.")
+            return
+        if auto and self.mj and not self.mj.logado():      # v3.41: sozinho ele não puxa a janela do login pra sua frente
+            log("💿 Pra baixar sozinho, entre no MuzJet 1x (clique em MuzJet lá em cima).")
+            muda(muzjet="sair")
             return
         if not self.entrar_muzjet():
             return
@@ -2127,29 +2229,6 @@ class Trabalho:
             log("⬇ Agora vou baixar no MuzJet o que falta, começando pela Pesquisa 29…")
             self.baixar([])
 
-    def beatport(self, busca):
-        """Pesquisa no Beatport pela página (no navegador escondido do BPM Hunter)."""
-        if not getattr(self, "bp_page", None) or self.bp_page.is_closed():
-            self.bp_page = nova_guia(self.ctx)
-        pg = self.bp_page
-        import urllib.parse
-        pg.goto("https://www.beatport.com/search/tracks?q=" + urllib.parse.quote(busca), wait_until="domcontentloaded", timeout=30000)
-        txt = ""
-        for _ in range(16):
-            try:
-                txt = pg.evaluate("(document.getElementById('__NEXT_DATA__')||{}).textContent||''")
-            except Exception:
-                txt = ""
-            if txt:
-                break
-            time.sleep(0.5)
-        if not txt:
-            return None                          # não abriu (Cloudflare / sem internet)
-        try:
-            return _bp_faixas(json.loads(txt))
-        except Exception:
-            return []
-
     def varredura(self):
         varredura_mac(self.pasta)
 
@@ -2223,7 +2302,7 @@ class Trabalho:
         juntar = modo == "juntar"
         if juntar:
             Path(self.pasta, PASTA_DO_MAC).mkdir(parents=True, exist_ok=True)
-        log("🎧 Arrumando %d músicas do Mac (procuro no Beatport e renomeio%s)…" % (
+        log("🎧 Arrumando %d músicas do Mac (renomeio e procuro gênero, data e gravadora%s)…" % (
             len(sobra), " — vão pra Música › BPM Hunter › " + PASTA_DO_MAC if juntar else " — cada uma fica na pasta onde está"))
         n_bp = n_ok = falhas = 0
         t_ini = time.time()
@@ -2248,21 +2327,21 @@ class Trabalho:
             busca = ("%s %s" % (art.split(",")[0], limpa_titulo(tit))).strip()
             info = None
             if busca:
-                ck = norm(busca)
+                ck = "2|" + norm(busca)               # v3.41: as respostas vazias do Beatport não valem mais
                 res = cache.get(ck)
                 if res is None and falhas < 5:
                     try:
-                        res = self.beatport(busca)
+                        res = catalogo(busca)
                     except Exception:
                         res = None
                     if res is None:
                         falhas += 1
                         if falhas == 5:
-                            log("⚠ O Beatport não está abrindo agora — sigo só limpando o nome (as de agora ficam pra próxima).")
+                            log("⚠ Os catálogos de música não estão respondendo agora — sigo só limpando o nome (as de agora ficam pra próxima).")
                     else:
                         falhas = 0
                         cache[ck] = res
-                    pausa(1.5, 3.0)
+                    pausa(0.4, 0.8)
                 melhor, nm = None, 0
                 for r in res or []:
                     txt = "%s %s %s %s" % (" ".join(r["artistas"]), r["nome"], r["mix"], " ".join(r["remix"]))
@@ -2276,8 +2355,11 @@ class Trabalho:
                     if n > nm:
                         melhor, nm = r, n
                 if melhor and nm >= 0.72:
-                    info = melhor
-            if info:
+                    info = completa(melhor)
+            if info and art:
+                art_n, tit_n = art, tit              # v3.41: o nome é o seu; do catálogo vêm só gênero, data e gravadora
+                n_bp += 1
+            elif info:
                 art_n = ", ".join(info["artistas"])
                 if len(art.split(",")) > len(info["artistas"]):
                     art_n = art
@@ -2330,7 +2412,7 @@ class Trabalho:
         BP_ARQ.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
         bib_salvar()
         muda(ocupado="", prog=None)
-        log("✔ Arrumei %d músicas do Mac (%d com os dados do Beatport: gênero, data, gravadora, BPM e tom). %s O 🎛 Sets já mede e usa. ↩ Dá pra desfazer." % (
+        log("✔ Arrumei %d músicas do Mac (%d com gênero, data ou gravadora achados na internet). %s O 🎛 Sets já mede e usa. ↩ Dá pra desfazer." % (
             n_ok, n_bp, ("Estão em Música › BPM Hunter › %s." % PASTA_DO_MAC) if juntar else "Cada uma ficou na pasta onde estava."))
         if SETS_MOD is not None:
             threading.Thread(target=SETS_MOD.ler_biblioteca, daemon=True).start()
